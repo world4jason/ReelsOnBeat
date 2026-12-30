@@ -15,22 +15,25 @@ try {
   await page.goto(baseURL);
   console.log('home ready');
   await page.locator('[data-testid="template-card"][data-id="sticker"]').getByRole('button').first().click();
-  await page.getByRole('dialog').getByRole('button', { name: '用範例試編' }).click();
+  const picker = page.waitForEvent('filechooser');
+  await page.getByRole('dialog').getByRole('button', { name: /選照片/ }).click();
+  const photos = Array.from({ length: 24 }, (_, i) => 'public/samples/' + String(i % 12 + 1).padStart(2, '0') + '.webp');
+  await (await picker).setFiles(photos);
   try {
     await page.locator('[data-testid="preview-canvas"][data-template="sticker"]').waitFor({ timeout: 30_000 });
   } catch (error) {
-    console.error('sample editor did not load:', (await page.locator('body').innerText()).slice(-1400));
+    console.error('upload editor did not load:', (await page.locator('body').innerText()).slice(-1400));
     throw error;
   }
-  console.log('sample editor ready');
+  console.log('upload editor ready');
   const qualitySelect = page.locator('select[aria-label="匯出畫質"]:visible').first();
-  await qualitySelect.selectOption('2160');
+  assert.equal(await qualitySelect.inputValue(), '2160', 'New projects must default to 4K');
   const musicToggle = button('關閉配樂');
   if (await musicToggle.isVisible()) await musicToggle.click();
   await button('製作影片').click();
   console.log('first 4K export started');
   const saveFirst = page.waitForEvent('download', { timeout: 300_000 });
-  await page.getByRole('link', { name: '下載影片檔', exact: true }).click();
+  await page.getByRole('link', { name: '下載影片檔', exact: true }).click({ timeout: 300_000 });
   await (await saveFirst).saveAs(output + '/first-4k.mp4');
   console.log('first 4K export complete');
   assert.match(await page.locator('body').innerText(), /2160p/);
@@ -41,7 +44,7 @@ try {
   console.log('4K selection persisted after return');
   await button('製作影片').click();
   const saveSecond = page.waitForEvent('download', { timeout: 300_000 });
-  await page.getByRole('link', { name: '下載影片檔', exact: true }).click();
+  await page.getByRole('link', { name: '下載影片檔', exact: true }).click({ timeout: 300_000 });
   await (await saveSecond).saveAs(output + '/second-4k.mp4');
   assert.match(await page.locator('body').innerText(), /2160p/);
 

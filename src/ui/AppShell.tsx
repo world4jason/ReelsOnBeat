@@ -11,7 +11,7 @@ import type { TimelineAudio } from '../media/timeline-audio';
 import { BitmapCache } from '../media/bitmap-cache';
 import { calibrateColorRange } from '../media/color-range';
 import { EncoderError, exportVideo, probeExport } from '../media/exporter';
-import { DEFAULT_EXPORT_QUALITY, type ExportQuality } from '../core/export-size';
+import { DEFAULT_EXPORT_QUALITY, FALLBACK_EXPORT_QUALITY, type ExportQuality } from '../core/export-size';
 import { blobOfTier, ingestFiles } from '../media/photo-pipeline';
 import { keepScreenAwake } from '../platform/wake-lock';
 import { editorScene } from './editor-scene';
@@ -423,7 +423,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
           });
         }
       } else if (outcome.kind === 'unsupported') {
-        if (quality > DEFAULT_EXPORT_QUALITY && outcome.reason === 'no-avc') dispatch({ type: 'exportFailed', failure: 'quality' });
+        if (quality > FALLBACK_EXPORT_QUALITY && outcome.reason === 'no-avc') dispatch({ type: 'exportFailed', failure: 'quality' });
         else dispatch({ type: 'unsupported', reason: outcome.reason });
       }
     } catch (error) {
@@ -709,7 +709,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
             <FailedAlert
               t={t}
               failure={state.failure}
-              onRetry={() => make(state.failure === 'quality' ? DEFAULT_EXPORT_QUALITY : lastQuality.current)}
+              onRetry={() => make(state.failure === 'quality' ? FALLBACK_EXPORT_QUALITY : lastQuality.current)}
               onClose={() => dispatch({ type: 'failureDismissed' })}
             />
           )}

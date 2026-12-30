@@ -173,6 +173,7 @@ test('shows a photo the fast decoder refuses', async ({ page }) => {
 test('30 large photos make a video', async ({ page }, testInfo) => {
   await page.goto('/zh-tw');
   await pickPhotos(page, await makeMany(page, 30, PHOTOS));
+  await page.locator('select[aria-label="匯出畫質"]:visible').first().selectOption('720');
   await page.getByRole('button', { name: '製作影片' }).click({ timeout: 60_000 });
   const link = page.getByRole('link', { name: '下載影片檔' });
   await expect(link).toBeVisible({ timeout: 90_000 });
