@@ -1,5 +1,6 @@
 import type { TemplateId } from './contract';
 export const localCopy: Partial<Record<TemplateId, { title?: string; subtitle?: string }>> = {
+  calling: { subtitle: 'IS CALLING...' },
   'year-dump': { title: '2026', subtitle: 'RECAP' },
   'travel-2025': { title: '', subtitle: '2026' },
   'wild-travel': { title: 'CINEMATIC', subtitle:'#Naturetrip' },

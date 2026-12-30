@@ -31,9 +31,6 @@
   transform: translate(-50%, -50%); border: 2px solid transparent; border-radius: 16.5%;
   background: transparent; pointer-events: auto;
 }
-.cinemaProfileTarget[aria-pressed=true] {
-  border-color: rgb(255 255 255 / 90%); box-shadow: 0 0 10px rgb(255 255 255 / 45%);
-}
 .cinemaProfileTarget:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .header {
   width: min(100%, max(56.25cqh, 286px)); position: absolute; top: 0; left: 50%; transform: translateX(-50%);

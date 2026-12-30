@@ -145,8 +145,7 @@ function drawIntro(ctx: Ctx2D, frame: number, scene: Scene, assets: AssetLookup,
   ctx.fillText(to.slice(shared), cell, 197 * (1 - roll));
   ctx.restore();
   ctx.shadowBlur = 0;
-  const subtitle = ['我的這一年', 'My year', '我的这一年', 'わたしの一年'].includes(scene.subtitle) ? 'IS CALLING...' : scene.subtitle;
-  fitText(ctx, subtitle || 'IS CALLING...', left, baseline + 48, {
+  fitText(ctx, scene.subtitle || 'IS CALLING...', left, baseline + 48, {
     size: 44, family: 'Arial, Helvetica, sans-serif', color: '#fff7dc', maxWidth: 620, weight: 600, align: 'left',
   });
   ctx.restore();
