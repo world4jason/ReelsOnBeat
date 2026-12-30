@@ -21,4 +21,6 @@ import { template as t18 } from './month-book';
 import { template as t19 } from './retro-play';
 import { template as t20 } from './city-recap';
 import { template as t21 } from './keep-smiling';
-export const localTemplates = { "credits": t0, "year-finale": t1, "wild-travel": t2, "dtmf-grid": t3, "camera-roll": t4, "year-dump": t5, "end-roll": t6, "travel-record": t7, "photo-dump": t8, "love-film": t9, "season-end": t10, "film-trip": t11, "pop-grid": t12, "here-with-me": t13, "travel-2025": t14, "city-moments": t15, "thank-year": t16, "plane-window": t17, "month-book": t18, "retro-play": t19, "city-recap": t20, "keep-smiling": t21 };
+import { template as t22 } from './cinema-memories';
+import { template as t23 } from './cinema-2026';
+export const localTemplates = { "credits": t0, "year-finale": t1, "wild-travel": t2, "dtmf-grid": t3, "camera-roll": t4, "year-dump": t5, "end-roll": t6, "travel-record": t7, "photo-dump": t8, "love-film": t9, "season-end": t10, "film-trip": t11, "pop-grid": t12, "here-with-me": t13, "travel-2025": t14, "city-moments": t15, "thank-year": t16, "plane-window": t17, "month-book": t18, "retro-play": t19, "city-recap": t20, "keep-smiling": t21, "cinema-memories": t22, "cinema-2026": t23 };

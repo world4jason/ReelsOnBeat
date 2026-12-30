@@ -29,7 +29,7 @@ export function sanitizeLine(input: string, max: number): string {
 }
 
 /** A complete end card may contain many lines and intentionally blank lines. */
-export function sanitizeMultiline(input: string, max = LIMITS.credits): string {
+export function sanitizeMultiline(input: string, max: number = LIMITS.credits): string {
   const block = input.normalize('NFC').replace(/\r\n?/g, '\n').replace(/(?!\n)[\p{Cc}\p{Cf}]/gu, '');
   return graphemes(block).slice(0, max).join('');
 }

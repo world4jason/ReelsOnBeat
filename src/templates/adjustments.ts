@@ -21,7 +21,8 @@ const stills: Partial<Record<TemplateId, number>> = {
   'end-roll': 410, 'travel-record': 145, 'photo-dump': 98, 'love-film': 73, 'season-end': 85,
   'film-trip': 89, 'pop-grid': 116, 'here-with-me': 124, 'travel-2025': 73, 'city-moments': 100,
   'thank-year': 94, 'plane-window': 86, 'month-book': 470, 'retro-play': 197, 'city-recap': 95,
-  credits: 65, cinema: 315, calling: 96, timeline: 935, nest: 32, pairs: 279, pile: 266, rollover: 68, sticker: 80, portal: 85, mosaic: 164,
+  credits: 65, cinema: 315, 'cinema-memories': 213, 'cinema-2026': 212,
+  calling: 96, timeline: 935, nest: 32, pairs: 279, pile: 266, rollover: 68, sticker: 80, portal: 85, mosaic: 164,
 };
 
 /** Show a useful frame even when motion is turned off. */

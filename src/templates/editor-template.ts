@@ -224,6 +224,10 @@ export function editorTemplate(base:Template, scene:Scene):Template {
     const end = base.partialFrames(count);
     if (end !== undefined) return { ...base, frames: () => end, durationFor: () => end / FPS };
   }
+  // The two vertical cinema references own a precise count-based timeline.
+  // Preserve their cut points and appended-photo cadence instead of applying
+  // the generic fixed-duration speed mapper.
+  if (id === 'cinema-memories' || id === 'cinema-2026') return base;
   if (id === 'keep-smiling') return smilingCut(count, a?.lengthMode ?? 'original', scene);
   const sourceCount = sourceMediaCount(id, a?.variant);
   if (sourceCount !== undefined && scene.photos.length > sourceCount

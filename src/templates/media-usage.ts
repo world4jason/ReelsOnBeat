@@ -1,4 +1,5 @@
 import type { Scene, Template } from './contract';
+import { VERTICAL_MOVIE_CUTS } from './vertical-cuts';
 
 export type MediaUsageSpan = {
   id: string;
@@ -34,7 +35,9 @@ export function mediaUsage(
   }
 
   const indexById = new Map(scene.photos.map((photo, index) => [photo.id, index]));
-  const montageStart = template.id === 'cinema' ? 446 : 0;
+  const montageStart = template.id === 'cinema' ? 446
+    : template.id === 'cinema-memories' ? VERTICAL_MOVIE_CUTS.memories.mediaStarts[0]
+      : template.id === 'cinema-2026' ? VERTICAL_MOVIE_CUTS.recap2026.mediaStarts[0] : 0;
   const appearances = new Map<number, number>();
   const firstStart = new Map<number, number>();
 

@@ -2,6 +2,7 @@ import motion from './cinema-motion.json';
 import { ease, FPS } from '../core/timeline';
 import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, type Template } from './contract';
 import { coverPhoto, fitText } from './shared/draw';
+import { drawMovieControls } from './movie-controls';
 
 const TOTAL = 963;
 const W = 1280;
@@ -38,6 +39,35 @@ function box(ctx: Ctx2D, x: number, y: number, w: number, h: number, r: number, 
 function text(ctx: Ctx2D, value: string, x: number, y: number, size: number, color = '#fff',
   align: CanvasTextAlign = 'left', family = sans, weight = 700, maxWidth = W) {
   fitText(ctx, value, x, y, { size, family, color, maxWidth, weight, align });
+}
+
+function descriptionLines(ctx: Ctx2D, value: string, maxWidth: number, maxLines: number) {
+  ctx.save();
+  ctx.font = `400 15px ${sans}`;
+  const lines: string[] = [];
+  for (const paragraph of value.trim().split(/\n/u)) {
+    let line = '';
+    for (const token of paragraph.match(/[A-Za-z0-9’'-]+|./gu) ?? []) {
+      if (line && ctx.measureText(line + token).width > maxWidth) {
+        lines.push(line.trimEnd());
+        line = '';
+      }
+      line += line ? token : token.trimStart();
+    }
+    lines.push(line.trimEnd());
+  }
+  const overflow = lines.length > maxLines;
+  if (overflow) lines.length = maxLines;
+  ctx.restore();
+  if (overflow && lines.length === maxLines) {
+    let last = lines[maxLines - 1]!;
+    ctx.save();
+    ctx.font = `400 15px ${sans}`;
+    while (last && ctx.measureText(last + '…').width > maxWidth) last = last.slice(0, -1);
+    ctx.restore();
+    lines[maxLines - 1] = last.trimEnd() + '…';
+  }
+  return lines;
 }
 
 export function intro(ctx: Ctx2D, f: number) {
@@ -104,7 +134,7 @@ function profiles(ctx: Ctx2D, f: number, scene: Scene, get: AssetLookup) {
   const lift = smooth(f, LOADING + 22, LOADING + 37);
   ctx.globalAlpha = smooth(f, PROFILES, 145) * (1 - smooth(f, 277, DETAIL));
   if (!loading) {
-    text(ctx, "Who's watching?", 640, 154, 38, '#fff', 'center');
+    text(ctx, scene.cinemaCopy?.profileHeading || "Who's watching?", 640, 154, 38, '#fff', 'center', sans, 700, 720);
     text(ctx, 'MEMORIES FAVORITE', 640, 587, 17, '#ddd', 'center');
   }
   for (const [i, label] of labels.entries()) {
@@ -138,6 +168,7 @@ function profiles(ctx: Ctx2D, f: number, scene: Scene, get: AssetLookup) {
 
 function detail(ctx: Ctx2D, f: number, scene: Scene, get: AssetLookup) {
   const photo = cinemaPhoto(scene, cinemaProfileIndex(scene.title));
+  const copy = scene.cinemaCopy;
   ctx.globalAlpha = smooth(f, DETAIL, 290);
   coverPhoto(ctx, get(photo.id, 'L'), photo, 430, 108, 850, 612, 1.03 + 0.07 * unit(f, DETAIL, PLAYER));
   const shade = ctx.createLinearGradient(430, 0, 820, 0);
@@ -157,7 +188,8 @@ function detail(ctx: Ctx2D, f: number, scene: Scene, get: AssetLookup) {
   text(ctx, "IT’S MY MEMORIES", 153, 194, 13);
   // Preserve the compact year lockup. A longer CJK title gets two balanced
   // lines in the same space, with the recap label in the metadata below.
-  const title = scene.title.trim();
+  const legacyTitle = /^\d{4}$/u.test(scene.title.trim()) ? `${scene.title.trim()} RECAP` : scene.title.trim();
+  const title = copy?.title.trim() || legacyTitle;
   const letters = Array.from(title);
   const wrap = letters.length > 7 && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(title);
   if (wrap) {
@@ -165,14 +197,20 @@ function detail(ctx: Ctx2D, f: number, scene: Scene, get: AssetLookup) {
     text(ctx, letters.slice(0, mid).join(''), 110, 259, 58, '#fff', 'left', scene.fontStack, 900, 444);
     text(ctx, letters.slice(mid).join(''), 110, 324, 58, '#fff', 'left', scene.fontStack, 900, 444);
   } else {
-    text(ctx, scene.title + ' RECAP', 110, 299, 98, '#fff', 'left', headline, 400, 444);
+    text(ctx, title, 110, 299, 98, '#fff', 'left', headline, 400, 444);
   }
   const label = wrap ? cinemaYears[cinemaProfileIndex(scene.title)] : scene.title;
   text(ctx, label + '  ·  RECAP MEMORY', 110, 382, 22, '#fff', 'left', sans, 700, 308);
   text(ctx, 'HD', 460, 382, 22);
   text(ctx, scene.subtitle, 110, 425, 19, '#fff', 'left', scene.fontStack, 600, 409);
-  text(ctx, 'All the little things, the people and the places', 110, 452, 16, '#ddd', 'left', sans, 400);
-  text(ctx, 'that made this year ours.', 110, 472, 16, '#ddd', 'left', sans, 400);
+  if (copy?.description.trim()) {
+    descriptionLines(ctx, copy.description, 409, 3).forEach((line, index) => {
+      text(ctx, line, 110, 452 + index * 18, 15, '#ddd', 'left', sans, 400, 409);
+    });
+  } else {
+    text(ctx, 'All the little things, the people and the places', 110, 452, 16, '#ddd', 'left', sans, 400);
+    text(ctx, 'that made this year ours.', 110, 472, 16, '#ddd', 'left', sans, 400);
+  }
   box(ctx, 110, 510, 110, 42, 4, f >= PLAYER - 2 ? '#a7000c' : '#e0081d');
   text(ctx, '▶ Play', 165, 531, 21, '#fff', 'center');
   box(ctx, 246, 510, 156, 42, 4, '#292929');
@@ -191,11 +229,16 @@ function player(ctx: Ctx2D, f: number, title: string) {
   ctx.fillStyle = shade;
   ctx.fillRect(0, 565, W, 155);
   box(ctx, 65, 78, 5, 39, 1, '#db0018');
-  text(ctx, title + ' Recap', 89, 98, 24, '#fff', 'left', sans, 700, 530);
+  ctx.save();
+  ctx.shadowColor = '#000';
+  ctx.shadowBlur = 5;
+  ctx.shadowOffsetY = 1;
+  text(ctx, title, 89, 98, 24, '#fff', 'left', sans, 700, 530);
+  ctx.restore();
   box(ctx, x, y, W - x * 2, 4, 2, '#fff8');
   box(ctx, x, y, played, 4, 2, '#e20922');
   box(ctx, x + played - 8, y - 6, 16, 16, 8, '#d90519');
-  text(ctx, '▤   Episodes          ▣   Audio & Subtitles          ▷I   Next Episode', 640, 685, 22, '#fff', 'center');
+  drawMovieControls(ctx, 95, 655, 1090, 58);
 }
 
 function television(ctx: Ctx2D, f: number, scene: Scene, get: AssetLookup) {
@@ -315,6 +358,9 @@ export const cinema: Template = {
       text(ctx, scene.title, 1068, 365, 58, yellow, 'center', headline, 400, 300);
       ctx.restore();
     }
-    player(ctx, f, scene.title);
+    const legacyTitle = /^\d{4}$/u.test(scene.title.trim()) ? `${scene.title.trim()} Recap` : scene.title.trim();
+    const playerTitle = scene.cinemaCopy?.title.trim() || legacyTitle;
+    const episode = scene.cinemaCopy?.episode.trim();
+    player(ctx, f, episode ? `${playerTitle}  ·  ${episode}` : playerTitle);
   },
 };

@@ -20,6 +20,8 @@ export const localCopy: Partial<Record<TemplateId, { title?: string; subtitle?: 
   'city-moments': {title:'',subtitle:''},
   'here-with-me': {title:'Here With Me',subtitle:''},
   'retro-play': {title:'Memories',subtitle:''},
+  'cinema-memories': {title:'Memories', subtitle:'To Remember'},
+  'cinema-2026': {title:'2026', subtitle:'My memory'},
   'credits': { title:'2026' },
 };
 
@@ -40,4 +42,6 @@ export const editableCopy: Partial<Record<TemplateId, {title?: string; subtitle?
   'travel-2025': {title:'影片署名',subtitle:'旅行日期'},
   'season-end': {title:'年份',subtitle:'結尾文字'}, 'year-dump': {title:'年份'},
   'month-book': {title:'年份'}, 'thank-year': {title:'年份',subtitle:'結尾文字'},
+  'cinema-memories': {title:'片名', subtitle:'副標題'},
+  'cinema-2026': {title:'年份', subtitle:'副標題'},
 };

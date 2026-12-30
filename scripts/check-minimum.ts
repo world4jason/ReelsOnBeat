@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { VERTICAL_MOVIE_CUTS } from '../src/templates/vertical-cuts';
+import { stageFor } from '../src/templates/contract';
 import { FPS, MIN_PHOTOS } from '../src/core/timeline';
 import { editorTemplate } from '../src/templates/editor-template';
 import { minimumMedia, recommendedPhotos, requiredMedia, sourceMediaCount } from '../src/templates/media-requirements';
@@ -36,9 +38,25 @@ for (const tpl of offered) {
     }
     const frames = (n: number) => cut(n).frames;
     const originalCut = cut(min);
+    if (id === 'cinema-memories' || id === 'cinema-2026') {
+      const ref = id === 'cinema-memories' ? VERTICAL_MOVIE_CUTS.memories : VERTICAL_MOVIE_CUTS.recap2026;
+      assert.equal(min, ref.mediaStarts.length);
+      assert.equal(originalCut.frames, ref.sourceFrames);
+      assert.equal(tpl.soundtrack, id);
+      assert.equal(stageFor(tpl).width / stageFor(tpl).height, 9 / 16);
+      for (const n of [min, min + 1, 187]) {
+        const input = sceneFor(n);
+        const scene = editorScene(input, input.adjustment);
+        const template = editorTemplate(tpl, scene);
+        for (const [index, frame] of ref.mediaStarts.entries()) {
+          assert.equal(template.assetsAt(frame, scene)[0]?.id, String(index), id + ' cut ' + frame);
+        }
+        if (n > min) assert.equal(template.assetsAt(ref.sourceFrames, scene)[0]?.id, String(min));
+      }
+    }
     // A short editor preview may show an opening collage, but must not replay
     // the main sequence just to reach the reference runtime.
-    if (['calling', 'cinema', 'end-roll', 'season-end', 'keep-smiling', 'here-with-me', 'dtmf-grid', 'month-book'].includes(id)) {
+    if (['calling', 'cinema', 'cinema-memories', 'cinema-2026', 'end-roll', 'season-end', 'keep-smiling', 'here-with-me', 'dtmf-grid', 'month-book'].includes(id)) {
       for (let n = 1; n < min; n++) {
         const partial = cut(n);
         assert.equal(partial.usage.used, n, id + ' should show all ' + n + ' available items');

@@ -26,6 +26,8 @@ import { loadSamples } from './sample-photos';
 import { type Photo, buildScene, initialState, reducer, toProject } from './editor-state';
 import DoneScreen from './screens/DoneScreen';
 import EditorScreen from './screens/EditorScreen';
+import { CinemaCopyMode, DEFAULT_CINEMA_COPY } from './screens/CinemaCopyMode';
+import { cinemaProfileIndex, cinemaYears } from '../templates/cinema';
 import FailedAlert from './screens/FailedAlert';
 import HomeScreenSheet from './HomeScreenSheet';
 import HistoryList from './screens/HistoryList';
@@ -86,7 +88,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const inProject = state.phase === 'home' && !!projectPage;
   const history = useHistory(state.phase === 'home' && !inProject);
   const url = state.result?.url;
-  const { templateId, subtitle, credits, photos, seed, pairGroups } = state;
+  const { templateId, subtitle, credits, photos, seed, pairGroups, cinemaCopy } = state;
   const removalMinimum = minimumMedia(templateId, state.adjustments[templateId]?.cameraPace, state.adjustments[templateId]?.variant);
   const alternate = templateId === 'year-finale' && state.adjustments[templateId]?.variant === 1;
   const defaultYear = templateId === 'year-finale' && !alternate ? '2027' : '2026';
@@ -96,11 +98,11 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const videoLocale = state.videoLocale ?? locale;
   const scene = useMemo(
     () => ({
-      ...buildScene({ templateId, title, subtitle, credits, photos, seed, pairGroups }, videoLocale),
+      ...buildScene({ templateId, title, subtitle, credits, photos, seed, pairGroups, cinemaCopy }, videoLocale),
       localAudio: templateId === 'timeline' ? localAudio : undefined,
       musicDisabled: state.musicDisabled,
     }),
-    [templateId, title, subtitle, credits, photos, seed, pairGroups, videoLocale, localAudio, state.musicDisabled],
+    [templateId, title, subtitle, credits, photos, seed, pairGroups, cinemaCopy, videoLocale, localAudio, state.musicDisabled],
   );
   const captioned = photos.findIndex((photo) => photo.id === captionId);
   const removed = state.removed?.photo;
@@ -588,6 +590,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               onFramePhoto={(id, framing) => dispatch({ type: 'framingSet', id, framing })}
               onOpenPhotos={() => setSheetOpen(true)}
               onSetText={(title, subtitle) => dispatch({ type: 'textSet', title, subtitle })}
+              onSetCinemaCopy={value => dispatch({ type: 'cinemaCopySet', value })}
               onEditTitle={() => setTitleOpen(true)}
               creditsEditor={templateId === 'keep-smiling' && !titleOpen ? (
                 <QuoteFields t={t} inline initial={scene.credits}
@@ -643,7 +646,20 @@ export default function AppShell({ locale }: { locale: Locale }) {
             />
           )}
           {state.phase === 'edit' && titleOpen && (
-            templateId === 'keep-smiling' ? (
+            templateId === 'cinema' ? (
+              <CinemaCopyMode t={t} initialYear={String(cinemaYears[cinemaProfileIndex(scene.title)])} initialSubtitle={scene.subtitle}
+                initialCopy={scene.cinemaCopy ?? {
+                  ...DEFAULT_CINEMA_COPY,
+                  title: /^\d{4}$/u.test(scene.title.trim()) ? '' : scene.title,
+                }}
+                onDone={(year, nextSubtitle, nextCopy) => {
+                  if (year !== scene.title || nextSubtitle !== scene.subtitle) {
+                    dispatch({ type: 'textSet', title: year, subtitle: nextSubtitle });
+                  }
+                  dispatch({ type: 'cinemaCopySet', value: nextCopy });
+                  setTitleOpen(false);
+                }} />
+            ) : templateId === 'keep-smiling' ? (
               <QuoteFields t={t} initial={scene.credits} onDone={text => {
                 dispatch({ type: 'creditsSet', title: scene.title, credits: text });
                 setTitleOpen(false);

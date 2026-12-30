@@ -26,6 +26,16 @@ export interface AssetProvider {
 export type FocalPoint = { x: number; y: number };
 export type ScenePhoto = { id: PhotoId; aspect: number; caption: string; cutout: boolean; framing?: FocalPoint; samples?: number; videoSeconds?: number; detail?: Uint8Array };
 
+/** Independently editable text used by the Netflix-style Annual Movie template. */
+export type CinemaCopy = {
+  profileHeading: string;
+  title: string;
+  description: string;
+  episode: string;
+};
+export const CINEMA_COPY_LIMIT = 48;
+export const CINEMA_DESCRIPTION_LIMIT = 180;
+
 export type Scene = {
   creditFrame?: number;
   remainingFrames?: number;
@@ -39,6 +49,7 @@ export type Scene = {
   templateId: TemplateId;
   title: string;
   subtitle: string;
+  cinemaCopy?: CinemaCopy;
   /** Optional multiline ending copy for local templates with editable credits. */
   credits?: string;
   photos: readonly ScenePhoto[];

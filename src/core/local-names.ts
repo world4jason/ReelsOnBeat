@@ -21,7 +21,9 @@ export const localNames = {
   "month-book": "十二月曆",
   "retro-play": "復古放映室",
   "city-recap": "城市旅誌",
-  "keep-smiling": "永遠微笑"
+  "keep-smiling": "永遠微笑",
+  "cinema-memories": "回憶影集",
+  "cinema-2026": "年度精選"
 } as const;
 export type LocalId = keyof typeof localNames;
 export const localIds = Object.keys(localNames) as LocalId[];

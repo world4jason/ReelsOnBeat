@@ -44,6 +44,8 @@ const LOCALIZED_NAMES: Record<Exclude<Locale, 'zh-Hant'>, Partial<Record<LocalId
     'retro-play': '复古放映室',
     'city-recap': '城市旅志',
     'keep-smiling': '永远微笑',
+    'cinema-memories': '回忆影集',
+    'cinema-2026': '年度精选',
   },
   en: {
     credits: 'Year-End Credits',
@@ -68,6 +70,8 @@ const LOCALIZED_NAMES: Record<Exclude<Locale, 'zh-Hant'>, Partial<Record<LocalId
     'retro-play': 'Retro Screening',
     'city-recap': 'City Recap',
     'keep-smiling': 'Keep Smiling',
+    'cinema-memories': 'Memory Collection',
+    'cinema-2026': '2026 Highlights',
   },
   ja: {
     credits: '年間エンドクレジット',
@@ -92,6 +96,8 @@ const LOCALIZED_NAMES: Record<Exclude<Locale, 'zh-Hant'>, Partial<Record<LocalId
     'retro-play': 'レトロ上映室',
     'city-recap': '街の旅日記',
     'keep-smiling': '笑顔のままで',
+    'cinema-memories': '思い出コレクション',
+    'cinema-2026': '2026年のハイライト',
   },
 };
 

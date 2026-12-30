@@ -23,6 +23,7 @@ const styleByTemplate: Record<TemplateId, TemplateStyle> = {
   'travel-2025': 'cinematic', 'city-moments': 'quick', 'thank-year': 'cinematic',
   'plane-window': 'cinematic', 'month-book': 'collage', 'retro-play': 'cinematic',
   'city-recap': 'cinematic', nest: 'collage', pairs: 'collage', pile: 'collage',
+  'cinema-memories': 'cinematic', 'cinema-2026': 'cinematic',
   rollover: 'collage', sticker: 'collage', portal: 'collage', mosaic: 'collage',
   flash: 'quick', polaroid: 'cinematic', film: 'cinematic', grid: 'collage',
   months: 'collage', timeline: 'quick',

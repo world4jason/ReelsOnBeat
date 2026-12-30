@@ -8,6 +8,9 @@ type SourceMediaKey = TemplateId | `${TemplateId}:${0 | 1}`;
 const sourceMediaCounts: Partial<Record<SourceMediaKey, number>> = {
   // Full-screen sequence has 36 measured photo positions after the profiles.
   cinema: 36,
+  // Two independently edited vertical cinema references.
+  'cinema-memories': 27,
+  'cinema-2026': 60,
   // One opening image plus the source's 60 montage cuts.
   calling: 61,
   'keep-smiling': 8, // One opener followed by seven quote cards.

@@ -17,6 +17,8 @@ import { pairLabel } from '../../templates/pair-groups';
 import { offered, templates } from '../../templates/registry';
 import type { Photo, EditorState } from '../editor-state';
 import { cinemaProfileIndex, cinemaYears } from '../../templates/cinema';
+import type { CinemaCopy } from '../../templates/contract';
+import { CinemaCopyFields, DEFAULT_CINEMA_COPY } from './CinemaCopyMode';
 import Icon from '../Icon';
 import { editorScene } from '../editor-scene';
 import { type Adjustment, controls, preset, reshuffle } from '../../templates/adjustments';
@@ -143,8 +145,9 @@ function RemovalOffer({ t, onUndo, onExpire }: { t: Dictionary; onUndo: () => vo
   </div>;
 }
 
-function TextInspector({ t, fields, title, subtitle, disabled, onSetText, cinema, creditsEditor }: {
+function TextInspector({ t, fields, title, subtitle, disabled, onSetText, onSetCinemaCopy, cinema, cinemaCopy, creditsEditor }: {
   cinema: boolean;
+  cinemaCopy?: CinemaCopy;
   creditsEditor?: ReactNode;
   t: Dictionary;
   fields: Partial<{ title: string; subtitle: string }>;
@@ -152,17 +155,20 @@ function TextInspector({ t, fields, title, subtitle, disabled, onSetText, cinema
   subtitle: string;
   disabled: boolean;
   onSetText: (title: string, subtitle: string) => void;
+  onSetCinemaCopy: (value: CinemaCopy) => void;
 }) {
   return (
     <section className={css.textInspector} aria-label="文字">
       <h2>文字</h2>
-      {fields.title !== undefined && <InspectorTextField
+      {!cinema && fields.title !== undefined && <InspectorTextField
         label={fields.title || t.titleLabel} value={title} disabled={disabled}
         onCommit={value => onSetText(value, subtitle)} />}
-      {cinema && <p className="mt-2 text-xs text-kit-text-2">短標題會加上 RECAP，下方另有 RECAP MEMORY。</p>}
       {fields.subtitle !== undefined && <InspectorTextField
         label={fields.subtitle || t.subtitleLabel} value={subtitle} disabled={disabled}
         onCommit={value => onSetText(title, value)} />}
+      {cinema && <CinemaCopyFields value={cinemaCopy ?? DEFAULT_CINEMA_COPY}
+        titlePlaceholder={/^\d{4}$/u.test(title.trim()) ? `${title.trim()} RECAP` : title}
+        disabled={disabled} onChange={onSetCinemaCopy} />}
       {creditsEditor && <details className="mt-3 text-sm">
         <summary className="cursor-pointer font-semibold">{t.creditsHeading}</summary>
         {creditsEditor}
@@ -373,6 +379,7 @@ export default function EditorScreen({
   onEditTitle,
   creditsEditor,
   onSetText,
+  onSetCinemaCopy,
   onSelectCinemaYear,
   onTemplate,
   onClose,
@@ -410,6 +417,7 @@ export default function EditorScreen({
   onEditTitle: () => void;
   creditsEditor?: ReactNode;
   onSetText: (title: string, subtitle: string) => void;
+  onSetCinemaCopy: (value: CinemaCopy) => void;
   onSelectCinemaYear: (year: string) => void;
   onTemplate: (id: TemplateId) => void;
   onClose: (button: HTMLElement) => void;
@@ -654,8 +662,8 @@ export default function EditorScreen({
           {id === 'keep-smiling' ? (
             <section className={css.textInspector}><h2>逐張字幕</h2>{creditsEditor}</section>
           ) : showTitleTool && (
-            <TextInspector key={id} cinema={id === 'cinema'} creditsEditor={creditsEditor} t={t} fields={inspectorFields} title={scene.title} subtitle={scene.subtitle}
-              disabled={exporting} onSetText={onSetText} />
+            <TextInspector key={id} cinema={id === 'cinema'} cinemaCopy={scene.cinemaCopy} creditsEditor={creditsEditor} t={t} fields={inspectorFields} title={scene.title} subtitle={scene.subtitle}
+              disabled={exporting} onSetText={onSetText} onSetCinemaCopy={onSetCinemaCopy} />
           )}
         <div className={css.dock} hidden={!!panel}>
           <div className={css.mobileTabs}>

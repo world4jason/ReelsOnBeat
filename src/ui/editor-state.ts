@@ -4,14 +4,14 @@ import { offered } from '../templates/registry';
 import { isRecap, preset, type Adjustment, type Adjustments } from '../templates/adjustments';
 import { minimumMedia } from '../templates/media-requirements';
 import { mediaLimit } from '../core/timeline';
-import { LIMITS, sanitizeLine, sanitizeMultiline } from '../core/text';
+import { LIMITS, sanitizeDraft, sanitizeLine, sanitizeMultiline } from '../core/text';
 import { type Locale, videoStrings } from '../i18n';
 import type { UnsupportedReason } from '../media/exporter';
 import type { PhotoAsset } from '../media/photo-pipeline';
 import { matchedMusicFor } from '../media/matched-music';
 import type { Draft } from '../projects/import';
 import type { Project } from '../storage/history';
-import type { FocalPoint, Scene, TemplateId } from '../templates/contract';
+import { CINEMA_COPY_LIMIT, CINEMA_DESCRIPTION_LIMIT, type CinemaCopy, type FocalPoint, type Scene, type TemplateId } from '../templates/contract';
 import type { ExportQuality } from '../core/export-size';
 
 /**
@@ -49,8 +49,9 @@ export type EditorState = {
   title: string | null;
   subtitle: string | null;
   credits: string | null;
+  cinemaCopy: CinemaCopy | null;
   // Keep independently edited titles and end rolls while browsing other looks.
-  copyDrafts: Record<string, {title: string | null; subtitle: string | null; credits: string | null}>;
+  copyDrafts: Record<string, {title: string | null; subtitle: string | null; credits: string | null; cinemaCopy?: CinemaCopy | null}>;
   /** Every random-looking choice a template makes comes from this. */
   seed: number;
   /** The history record this video is kept in; `null` until it is first made. */
@@ -73,6 +74,7 @@ export type Action =
   | { type: 'framingSet'; id: string; framing: FocalPoint }
   | { type: 'textSet'; title: string; subtitle: string }
   | { type: 'creditsSet'; title: string; credits: string }
+  | { type: 'cinemaCopySet'; value: CinemaCopy }
   | { type: 'pairsSet'; groups?: PairGroups }
   | { type: 'adjusted'; value: Adjustment }
   | { type: 'musicDisabledSet'; disabled: boolean }
@@ -145,6 +147,7 @@ export const initialState: EditorState = {
   title: null,
   subtitle: null,
   credits: null,
+  cinemaCopy: null,
   copyDrafts: {},
   seed: 1,
   projectId: null,
@@ -169,15 +172,16 @@ function switchCopy(state: EditorState, next: TemplateId, variant = state.adjust
   const before = key(state.templateId, state.adjustments[state.templateId]?.variant);
   const after = key(next, variant);
   if (before === after) return state;
-  const { title, subtitle, credits } = state;
-  const copyDrafts = { ...state.copyDrafts, [before]: { title, subtitle, credits } };
+  const { title, subtitle, credits, cinemaCopy } = state;
+  const copyDrafts = { ...state.copyDrafts, [before]: { title, subtitle, credits, cinemaCopy } };
   const saved = copyDrafts[after];
   const carry = title && titleTemplates.has(state.templateId) && titleTemplates.has(next)
     && !/^\d{4}$/.test(title) && title !== localCopy[state.templateId]?.title;
   return { ...state, templateId: next, copyDrafts,
     title: saved?.title ?? (carry ? title : null),
     subtitle: saved?.subtitle ?? null,
-    credits: saved?.credits ?? null };
+    credits: saved?.credits ?? null,
+    cinemaCopy: saved?.cinemaCopy ?? null };
 }
 
 export function reducer(state: EditorState, action: Action): EditorState {
@@ -232,6 +236,13 @@ export function reducer(state: EditorState, action: Action): EditorState {
       };
     case 'creditsSet':
       return { ...state, title: sanitizeLine(action.title, LIMITS.title), credits: sanitizeMultiline(action.credits) };
+    case 'cinemaCopySet':
+      return { ...state, cinemaCopy: {
+        profileHeading: sanitizeDraft(action.value.profileHeading, CINEMA_COPY_LIMIT),
+        title: sanitizeDraft(action.value.title, CINEMA_COPY_LIMIT),
+        description: sanitizeMultiline(action.value.description, CINEMA_DESCRIPTION_LIMIT),
+        episode: sanitizeDraft(action.value.episode, CINEMA_COPY_LIMIT),
+      } };
     case 'pairsSet':
       return { ...state, pairGroups: action.groups };
     case 'adjusted':
@@ -331,7 +342,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
     case 'restored': {
       // Only from the home page: a slow read must not replace what was started meanwhile.
       if (state.phase !== 'home') return state;
-      const { id, locale, templateId, title, subtitle, credits, seed } = action.project;
+      const { id, locale, templateId, title, subtitle, credits, seed, cinemaCopy } = action.project;
       return {
         ...initialState,
         unsupported: state.unsupported,
@@ -341,6 +352,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
         title,
         subtitle,
         credits: credits ?? null,
+        cinemaCopy: cinemaCopy ?? null,
         seed,
         adjustments: restoredMixes(action.project.adjustments ?? {}),
         pairGroups: action.project.pairGroups,
@@ -368,7 +380,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
 
 /** The one description of the video. The preview and the export both draw from it. */
 export function buildScene(
-  state: Pick<EditorState, 'templateId' | 'title' | 'subtitle' | 'seed' | 'pairGroups'> & { credits?: string | null; photos: readonly Omit<Photo, 'thumb'>[] },
+  state: Pick<EditorState, 'templateId' | 'title' | 'subtitle' | 'seed' | 'pairGroups'> & { credits?: string | null; cinemaCopy?: CinemaCopy | null; photos: readonly Omit<Photo, 'thumb'>[] },
   locale: Locale,
 ): Scene {
   const words = videoStrings(locale);
@@ -377,6 +389,7 @@ export function buildScene(
     pairGroups: state.pairGroups,
     title: state.title ?? localCopy[state.templateId]?.title ?? words.title,
     subtitle: state.subtitle ?? localCopy[state.templateId]?.subtitle ?? words.subtitle,
+    ...(state.cinemaCopy && { cinemaCopy: state.cinemaCopy }),
     ...(state.credits === null || state.credits === undefined ? {} : { credits: sanitizeMultiline(state.credits) }),
     photos: state.photos.map(({ id, width, height, caption, cutout, motion, videoSeconds, detail, framing }) => ({
       id,
@@ -396,11 +409,12 @@ export function buildScene(
 
 /** What history keeps of the video just made. */
 export function toProject(state: EditorState, id: string, locale: Locale, updatedAt: number): Project {
-  const { templateId, title, subtitle, credits, seed, pairGroups } = state;
+  const { templateId, title, subtitle, credits, seed, pairGroups, cinemaCopy } = state;
   const photos = state.photos.map(({ id, name, width, height, caption, videoSeconds, framing }) => ({ id, name, width, height, caption, videoSeconds, framing }));
   return { v: 1, id, updatedAt, locale, templateId, title, subtitle, ...(credits !== null && { credits }), seed,
     photos, ...(pairGroups && { pairGroups }), adjustments: state.adjustments,
     ...(Object.keys(state.copyDrafts).length && { copyDrafts: state.copyDrafts }),
+    ...(cinemaCopy && { cinemaCopy }),
     ...(state.musicDisabled && { musicDisabled: true }),
   };
 }

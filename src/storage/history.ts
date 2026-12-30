@@ -10,7 +10,7 @@ import { LIMITS, sanitizeLine, sanitizeMultiline } from '../core/text';
 import { mediaLimit, MIN_PHOTOS } from '../core/timeline';
 import { dictionaries, type Locale } from '../i18n';
 import type { PhotoAsset } from '../media/photo-pipeline';
-import type { TemplateId } from '../templates/contract';
+import { CINEMA_COPY_LIMIT, CINEMA_DESCRIPTION_LIMIT, type CinemaCopy, type TemplateId } from '../templates/contract';
 import { FPS } from '../core/timeline';
 
 const DB_NAME = STORAGE_NS;
@@ -19,7 +19,7 @@ export const LOCAL_DRAFT_ID = '__recap_studio_local_draft__';
 
 export type PhotoFraming = { x: number; y: number };
 export type ProjectPhoto = { id: string; name: string; width: number; height: number; caption: string; videoSeconds?: number; framing?: PhotoFraming };
-export type CopyDraft = { title: string | null; subtitle: string | null; credits: string | null };
+export type CopyDraft = { title: string | null; subtitle: string | null; credits: string | null; cinemaCopy?: CinemaCopy | null };
 
 export type Project = {
   v: 1;
@@ -31,6 +31,7 @@ export type Project = {
   title: string | null;
   subtitle: string | null;
   credits?: string | null;
+  cinemaCopy?: CinemaCopy | null;
   seed: number;
   adjustments?: Adjustments;
   pairGroups?: PairGroups;
@@ -88,6 +89,18 @@ function parsePhoto(value: unknown): ProjectPhoto | null {
   };
 }
 
+function parseCinemaCopy(value: unknown): CinemaCopy | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const fields = value as Record<string, unknown>;
+  if (![fields.profileHeading, fields.title, fields.description, fields.episode].every(isText)) return undefined;
+  return {
+    profileHeading: sanitizeLine(fields.profileHeading as string, CINEMA_COPY_LIMIT),
+    title: sanitizeLine(fields.title as string, CINEMA_COPY_LIMIT),
+    description: sanitizeMultiline(fields.description as string, CINEMA_DESCRIPTION_LIMIT),
+    episode: sanitizeLine(fields.episode as string, CINEMA_COPY_LIMIT),
+  };
+}
+
 /** `null` for a record this version cannot use. Such a record is skipped, never deleted. */
 function parseCopyDrafts(value: unknown): Record<string, CopyDraft> | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
@@ -97,10 +110,12 @@ function parseCopyDrafts(value: unknown): Record<string, CopyDraft> | undefined 
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
     const fields = raw as Record<string, unknown>;
     if (![fields.title, fields.subtitle, fields.credits].every(item => item === null || typeof item === 'string')) continue;
+    const cinemaCopy = fields.cinemaCopy === null ? null : parseCinemaCopy(fields.cinemaCopy);
     result[id] = {
       title: fields.title === null ? null : sanitizeLine(fields.title as string, LIMITS.title),
       subtitle: fields.subtitle === null ? null : sanitizeLine(fields.subtitle as string, LIMITS.subtitle),
       credits: fields.credits === null ? null : sanitizeMultiline(fields.credits as string),
+      ...(fields.cinemaCopy === undefined ? {} : { cinemaCopy }),
     };
   }
   return result;
@@ -114,6 +129,7 @@ function parseProject(value: unknown): Project | null {
   if (!isText(templateId) || !TEMPLATE_IDS.has(templateId)) return null;
   if (!isTextOrNull(title) || !isTextOrNull(subtitle) || !Array.isArray(record.photos)) return null;
   if (credits !== undefined && !isTextOrNull(credits)) return null;
+  const cinemaCopy = record.cinemaCopy === null ? null : parseCinemaCopy(record.cinemaCopy);
   const draft = record.draft === true;
   if (record.draft !== undefined && typeof record.draft !== 'boolean') return null;
   if (record.musicDisabled !== undefined && typeof record.musicDisabled !== 'boolean') return null;
@@ -130,6 +146,7 @@ function parseProject(value: unknown): Project | null {
     title: title === null ? null : sanitizeLine(title, LIMITS.title),
     subtitle: subtitle === null ? null : sanitizeLine(subtitle, LIMITS.subtitle),
     ...(credits === undefined ? {} : { credits: credits === null ? null : sanitizeMultiline(credits) }),
+    ...(record.cinemaCopy === undefined ? {} : { cinemaCopy }),
     seed: seed as number,
     adjustments: readAdjustments(record.adjustments),
     pairGroups: readPairGroups(record.pairGroups, photos),
