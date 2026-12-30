@@ -5,7 +5,7 @@ import { sanitizeMultiline } from '../../core/text';
 import { EditorSheet } from './EditorSheet';
 
 const translated = [
-  '🗣️：你打了這麼久的板球，|從中學到了什麼？|❤️',
+  '「去做那些讓你快樂的事。」',
   '「永遠別忘了微笑」', '「沒有什麼不可能」', '「尊重」', '「年齡只是個數字」',
   '「只要有 1% 的機會，|就要付出 100% 的努力」', '「放下過去」', '「不是每個傳奇，|都能捧起獎盃」',
 ].join('\n');
