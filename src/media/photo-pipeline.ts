@@ -196,6 +196,7 @@ export async function toAsset(
   _background: boolean,
   signal: AbortSignal,
   safeStillHeader?: SafeStillHeader | null,
+  onStillDecodeReleased?: () => void,
 ): Promise<PhotoAsset> {
   const clip = isVideo(file) ? await readClip(file, signal) : undefined;
   if (clip) {
@@ -216,6 +217,7 @@ export async function toAsset(
   const metadataFreeStill = (safeStillHeader === undefined
     ? await inspectSafeStillHeader(file)
     : safeStillHeader) !== null;
+  signal.throwIfAborted();
   const full = await decode(file);
   const width = full.width;
   const height = full.height;
@@ -223,38 +225,53 @@ export async function toAsset(
   const reuseLarge = metadataFreeStill && maxEdge <= LARGE_EDGE;
   const reuseSmall = reuseLarge && maxEdge <= SMALL_EDGE;
   let large: HTMLCanvasElement | undefined;
-  let small: HTMLCanvasElement;
+  let small: HTMLCanvasElement | undefined;
   let clear: HTMLCanvasElement | null = null;
-  try {
-    large = reuseLarge ? undefined : shrink(full.source, width, height, LARGE_EDGE);
-    small = shrink(reuseLarge ? full.source : large!, reuseLarge ? width : large!.width, reuseLarge ? height : large!.height, SMALL_EDGE);
-    if (!metadataFreeStill && file.type !== 'image/jpeg' && !/\.jpe?g$/iu.test(file.name) && isCutout(full.source, width, height)) {
-      clear = shrink(full.source, width, height, CUTOUT_EDGE, null);
-    }
-  } finally {
-    // The full-size decode is the biggest allocation, so it goes first.
+  let fullReleased = false;
+  const releaseFull = () => {
+    if (fullReleased) return;
+    fullReleased = true;
     full.release();
-  }
+    onStillDecodeReleased?.();
+  };
   try {
+    try {
+      signal.throwIfAborted();
+      large = reuseLarge ? undefined : shrink(full.source, width, height, LARGE_EDGE);
+      small = shrink(reuseLarge ? full.source : large!, reuseLarge ? width : large!.width, reuseLarge ? height : large!.height, SMALL_EDGE);
+      if (!metadataFreeStill && file.type !== 'image/jpeg' && !/\.jpe?g$/iu.test(file.name) && isCutout(full.source, width, height)) {
+        clear = shrink(full.source, width, height, CUTOUT_EDGE, null);
+      }
+    } finally {
+      // The full-size decode is the biggest allocation, so release it before encoding tiers.
+      releaseFull();
+    }
+    signal.throwIfAborted();
     const [largeBlob, smallBlob] = await Promise.all([
       reuseLarge ? file : encode(large!, 'image/jpeg'),
-      reuseSmall ? file : encode(small, 'image/jpeg'),
+      reuseSmall ? file : encode(small!, 'image/jpeg'),
     ]);
+    signal.throwIfAborted();
+    const detail = compositionOf(small!);
+    signal.throwIfAborted();
+    const cutout = clear ? await encode(clear, 'image/png') : undefined;
+    signal.throwIfAborted();
     originalStillByLargeTier.set(largeBlob, file);
     return {
       id: crypto.randomUUID(),
       name: file.name,
       width: reuseLarge ? width : large!.width,
       height: reuseLarge ? height : large!.height,
-      detail: compositionOf(small),
+      detail,
       large: largeBlob,
       small: smallBlob,
-      ...(clear && { cutout: await encode(clear, 'image/png') }),
+      ...(cutout && { cutout }),
     };
   } finally {
+    releaseFull();
     // iOS counts canvas memory until the canvas is emptied.
     if (large) large.width = large.height = 0;
-    small.width = small.height = 0;
+    if (small) small.width = small.height = 0;
     if (clear) clear.width = clear.height = 0;
   }
 }
@@ -360,14 +377,14 @@ export async function ingestFiles(
     if (kinds[index] !== 'skip') pending.push(index);
   }
 
-  const process = async (index: number) => {
+  const process = async (index: number, onStillDecodeReleased?: () => void) => {
     const file = batch[index]!;
     signal.throwIfAborted();
     let outcome: Outcome;
     try {
       const hint = isVideo(file) ? undefined : headers[index];
       const asset = await untilAborted(
-        toAsset(file, existingCount + index === 0, signal, hint),
+        toAsset(file, existingCount + index === 0, signal, hint, onStillDecodeReleased),
         signal,
       );
       outcome = { asset };
@@ -381,15 +398,15 @@ export async function ingestFiles(
   };
 
   // Two jobs total means two clip posters or two known-small images can proceed
-  // together. A full or unknown still is exclusive with other full stills.
-  let activeFullStill: Promise<void> | null = null;
+  // together. Full still decodes stay exclusive while their tier encodes can overlap.
+  let activeFullStillDecode: Promise<void> | null = null;
   const worker = async () => {
     for (;;) {
       signal.throwIfAborted();
-      const position = pending.findIndex((index) => kinds[index] !== 'full' || activeFullStill === null);
+      const position = pending.findIndex((index) => kinds[index] !== 'full' || activeFullStillDecode === null);
       if (position < 0) {
         if (pending.length === 0) return;
-        const waiting = activeFullStill;
+        const waiting = activeFullStillDecode;
         if (waiting) await waiting;
         continue;
       }
@@ -400,12 +417,18 @@ export async function ingestFiles(
       }
       let finish!: () => void;
       const done = new Promise<void>((resolve) => { finish = resolve; });
-      activeFullStill = done;
-      try {
-        await process(index);
-      } finally {
-        if (activeFullStill === done) activeFullStill = null;
+      activeFullStillDecode = done;
+      let released = false;
+      const releaseDecodeSlot = () => {
+        if (released) return;
+        released = true;
+        if (activeFullStillDecode === done) activeFullStillDecode = null;
         finish();
+      };
+      try {
+        await process(index, releaseDecodeSlot);
+      } finally {
+        releaseDecodeSlot();
       }
     }
   };
