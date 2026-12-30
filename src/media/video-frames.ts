@@ -1,4 +1,5 @@
 import { FPS } from '../core/timeline';
+import { previewCanvasSize, takeFirstPreviewFrame } from './preview-frame';
 
 /** Sequential, bounded-memory decoding of one source video. */
 export class VideoFrameReader {
@@ -44,14 +45,20 @@ export class VideoFrameReader {
     const { Input, BlobSource, ALL_FORMATS, CanvasSink } = await import('mediabunny');
     this.check(signal);
     const input = new Input({ source: new BlobSource(this.source), formats: ALL_FORMATS });
+    this.input = input;
     try {
       const track = await input.getPrimaryVideoTrack();
       if (!track) throw new Error('Video has no decodable video track');
-      this.firstTimestamp = await track.getFirstTimestamp();
-      this.duration = Math.min(await track.computeDuration(), this.sourceSeconds);
+      this.check(signal);
+      const [firstTimestamp, duration, width, height] = await Promise.all([
+        track.getFirstTimestamp(),
+        track.computeDuration(),
+        track.getDisplayWidth(),
+        track.getDisplayHeight(),
+      ]);
+      this.firstTimestamp = firstTimestamp;
+      this.duration = Math.min(duration, this.sourceSeconds);
       if (!(this.duration > 0)) throw new Error('Video has no duration');
-      const width = await track.getDisplayWidth();
-      const height = await track.getDisplayHeight();
       // High-rate preview clips need only the sampled 30 fps frames. Mediabunny's
       // sparse timestamp iterator skips Canvas conversion for the intervening frames.
       if (this.maxShortEdge === undefined) {
@@ -64,24 +71,31 @@ export class VideoFrameReader {
       // that crop. Decode exports at up to a 1920 short edge (2160 for 4K), while keeping
       // the decoder surface within a 4K pixel budget. Portrait preview matches its
       // 540x960 canvas; landscape preview retains its smaller 480-pixel short edge.
-      const shortEdge = this.maxShortEdge === undefined
-        ? (width < height ? 540 : 480)
-        : Math.min(2160, Math.max(1920, this.maxShortEdge));
-      const scale = Math.min(
-        1,
-        shortEdge / Math.min(width, height),
-        3840 / Math.max(width, height),
-        Math.sqrt((3840 * 2160) / (width * height)),
-      );
-      this.input = input;
+      let size: { width: number; height: number };
+      if (this.maxShortEdge === undefined) {
+        size = previewCanvasSize(width, height);
+      } else {
+        const shortEdge = Math.min(2160, Math.max(1920, this.maxShortEdge));
+        const scale = Math.min(
+          1,
+          shortEdge / Math.min(width, height),
+          3840 / Math.max(width, height),
+          Math.sqrt((3840 * 2160) / (width * height)),
+        );
+        size = {
+          width: Math.max(1, Math.round(width * scale)),
+          height: Math.max(1, Math.round(height * scale)),
+        };
+      }
       this.sink = new CanvasSink(track, {
-        width: Math.max(1, Math.round(width * scale)),
-        height: Math.max(1, Math.round(height * scale)),
+        width: size.width,
+        height: size.height,
         fit: 'fill',
         poolSize: 2,
       });
     } catch (error) {
       input.dispose();
+      if (this.input === input) this.input = undefined;
       throw error;
     }
   }
@@ -163,23 +177,53 @@ export class VideoFrameReader {
 
     this.lastTime = time;
     if (!this.current) throw new Error('Cannot decode video frame');
-    return createImageBitmap(this.current.canvas);
+    return this.snapshotCurrent(signal);
+  }
+
+  private async snapshotCurrent(signal?: AbortSignal, frame = this.current!): Promise<ImageBitmap> {
+    this.check(signal);
+    const bitmap = await createImageBitmap(frame.canvas);
+    try {
+      this.check(signal);
+      return bitmap;
+    } catch (error) {
+      bitmap.close();
+      throw error;
+    }
   }
 
   private async readFrame(sample: number, signal?: AbortSignal): Promise<ImageBitmap> {
     this.check(signal);
+    // Only satisfy the first preview read. Seeking and export must retain
+    // the normal decoder state, including pending frames and timestamps.
+    if (!this.sink && sample === 0 && this.maxShortEdge === undefined) {
+      const cached = takeFirstPreviewFrame(this.source);
+      if (cached) {
+        try {
+          return await this.snapshotCurrent(signal, cached);
+        } finally {
+          cached.canvas.width = cached.canvas.height = 0;
+        }
+      }
+    }
     await this.open(signal);
     this.check(signal);
     const bounded = Math.max(0, Math.min(this.samples - 1, Math.floor(sample)));
     const time = this.firstTimestamp + Math.min(this.duration - 0.00001, bounded * this.duration / this.samples);
     if (this.highRatePreview) return this.readSparseFrame(bounded, time, signal);
+    // After a cached poster, initial playback can start one sample in.
+    // Use one sequential cursor instead of seeking and then decoding again.
+    if (!this.current && this.maxShortEdge === undefined && bounded === 1) {
+      await this.reset(this.firstTimestamp, signal, true);
+      this.lastTime = this.firstTimestamp;
+    }
     const firstFrame = bounded === 0 && Math.abs(time - this.firstTimestamp) <= 0.0001;
     const initializedAtFirstFrame = !this.current && firstFrame;
     const exactInitialFrame = initializedAtFirstFrame && await this.reset(time, signal, true);
     if (exactInitialFrame) {
       this.check(signal);
       this.lastTime = time;
-      return createImageBitmap(this.current!.canvas);
+      return this.snapshotCurrent(signal);
     }
     if (!initializedAtFirstFrame && (!this.current || time < this.lastTime - 0.0001 || time - this.lastTime > 1)) {
       await this.reset(time, signal);
@@ -204,7 +248,7 @@ export class VideoFrameReader {
     this.check(signal);
     this.lastTime = time;
     if (!this.current) throw new Error('Cannot decode video frame');
-    return createImageBitmap(this.current.canvas);
+    return this.snapshotCurrent(signal);
   }
 
   close() {

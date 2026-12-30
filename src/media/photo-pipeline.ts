@@ -383,12 +383,12 @@ async function processStillInWorker(
 
 export async function toAsset(
   file: File,
-  _background: boolean,
+  firstInProject: boolean,
   signal: AbortSignal,
   safeStillHeader?: StillHeader | null,
   onStillDecodeReleased?: () => void,
 ): Promise<PhotoAsset> {
-  const clip = isVideo(file) ? await readClip(file, signal) : undefined;
+  const clip = isVideo(file) ? await readClip(file, signal, firstInProject) : undefined;
   if (clip) {
     return {
       id: crypto.randomUUID(),
