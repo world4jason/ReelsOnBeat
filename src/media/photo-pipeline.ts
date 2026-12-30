@@ -244,9 +244,25 @@ export const isVideo = (file: File) => file.type.startsWith('video/') || /\.(mp4
 
 type StillWorkerResult = { large: Blob; small: Blob; width: number; height: number; detail: Uint8Array; cutout?: Blob };
 
-type StillWorkerSlot = { worker: Worker; busy: boolean; idleTimer?: ReturnType<typeof setTimeout> };
+type StillWorkerSlot = { worker: Worker; workerUrl: string | undefined; busy: boolean; idleTimer?: ReturnType<typeof setTimeout> };
 const stillWorkerPool: StillWorkerSlot[] = [];
 const stillWorkerWaiters = new Set<() => void>();
+
+function createStillWorker() {
+  const code = process.env.NEXT_PUBLIC_PHOTO_WORKER_CODE;
+  if (!code) return {
+    worker: new Worker(new URL('./photo-worker.ts', import.meta.url), { type: 'module' }),
+    workerUrl: undefined,
+  };
+
+  const workerUrl = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+  try {
+    return { worker: new Worker(workerUrl), workerUrl };
+  } catch (error) {
+    URL.revokeObjectURL(workerUrl);
+    throw error;
+  }
+}
 
 function stillWorkerLimit() {
   if (typeof navigator === 'undefined') return 1;
@@ -267,7 +283,7 @@ async function acquireStillWorker(signal: AbortSignal) {
       return idle;
     }
     if (stillWorkerPool.length < stillWorkerLimit()) {
-      const slot = { worker: new Worker(new URL('./photo-worker.ts', import.meta.url), { type: 'module' }), busy: true };
+      const slot = { ...createStillWorker(), busy: true };
       // An idle preload can fail before a job attaches its own error handler.
       slot.worker.addEventListener('error', () => {
         if (!slot.busy) releaseStillWorker(slot, true);
@@ -295,6 +311,7 @@ function releaseStillWorker(slot: StillWorkerSlot, terminate = false) {
   if (terminate) {
     clearTimeout(slot.idleTimer);
     slot.worker.terminate();
+    if (slot.workerUrl) URL.revokeObjectURL(slot.workerUrl);
     const index = stillWorkerPool.indexOf(slot);
     if (index >= 0) stillWorkerPool.splice(index, 1);
   } else {

@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { buildSync } from 'esbuild';
 import { existsSync, readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
@@ -9,9 +10,24 @@ const audioFiles = existsSync(audioRoot)
     .map(entry => relative(audioRoot, join(audioRoot, entry)).split(sep).join('/'))
   : [];
 
+const photoWorkerCode = process.env.NODE_ENV === 'production'
+  ? buildSync({
+    entryPoints: [join(process.cwd(), 'src/media/photo-worker.ts')],
+    bundle: true,
+    format: 'iife',
+    minify: true,
+    platform: 'browser',
+    target: 'es2020',
+    write: false,
+  }).outputFiles[0]!.text
+  : '';
+
 const nextConfig: NextConfig = {
   output: 'export',
-  env: { NEXT_PUBLIC_AUDIO_FILES: JSON.stringify(audioFiles) },
+  env: {
+    NEXT_PUBLIC_AUDIO_FILES: JSON.stringify(audioFiles),
+    NEXT_PUBLIC_PHOTO_WORKER_CODE: photoWorkerCode,
+  },
   devIndicators: false,
   reactStrictMode: true,
   // Stops `next dev` from writing AGENTS.md into the repository.
