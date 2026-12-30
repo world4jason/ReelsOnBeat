@@ -73,7 +73,7 @@ function Review({ locale, draft, onDone, onCancel }: Props & { draft: Draft }) {
           </div>
         </div>
         <p className="truncate px-4 py-4 text-center text-sm">
-          <span className="capitalize">{draft.style || templateName(t, draft.templateId)}</span> · {fill(t.memories, draft.photos.length)}
+          <span className="capitalize">{draft.style || templateName(locale, t, draft.templateId)}</span> · {fill(t.memories, draft.photos.length)}
         </p>
         <div className="grid grid-cols-2 gap-3 px-4 pb-4">
           <button className="rounded-xl bg-kit-surface font-semibold" onClick={onCancel}>{t.cancel}</button>

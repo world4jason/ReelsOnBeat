@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { YEAR } from '../../config/brand';
 import { SheetHeader } from './EditorSheet';
-import { type Dictionary, fill } from '../../i18n';
+import { type Dictionary, type Locale, fill } from '../../i18n';
 import { type Adjustment, controls, preset, reshuffle, SPEED, timelineSpeed } from '../../templates/adjustments';
 import type { TemplateId } from '../../templates/contract';
 import Icon from '../Icon';
@@ -59,16 +59,16 @@ function YearField({ label, year, onChange }: { label: string; year: number; onC
 const speeds = [75, 90, 100, 125, 150, 200];
 const styles = ['soft', 'original', 'dynamic'] as const;
 
-export default function AdjustmentSheet({ ref, t, id, panel, seconds, onChange, onClose, hasCues }: {
+export default function AdjustmentSheet({ ref, t, locale, id, panel, seconds, onChange, onClose, hasCues }: {
   hasCues?: boolean;
-  ref: React.Ref<HTMLElement>; t: Dictionary; id: TemplateId; panel: Panel; seconds: number;
+  ref: React.Ref<HTMLElement>; t: Dictionary; locale: Locale; id: TemplateId; panel: Panel; seconds: number;
   onChange: (next: Adjustment) => void; onClose: (save: boolean) => void;
 }) {
   const { mode, value } = panel;
   const spec = controls[id]!;
   const timeline = id === 'timeline';
   const rates = timeline ? [75, 100, 125, 150, 175, 200] : speeds;
-  const title = mode === 'speed' ? t.speed : templateName(t, id);
+  const title = mode === 'speed' ? t.speed : templateName(locale, t, id);
   const amount = t[(id + 'Amount') as keyof Dictionary];
   const choice = t[(id + 'Choice') as keyof Dictionary];
   const options = t[(id + 'Options') as keyof Dictionary].split('|');

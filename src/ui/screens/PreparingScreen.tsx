@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { MAX_PHOTOS } from '../../core/timeline';
 import type { Dictionary } from '../../i18n';
 import type { Photo } from '../editor-state';
@@ -18,6 +19,14 @@ export default function PreparingScreen({
   total: number;
   onCancel: () => void;
 }) {
+  const [stalledAt, setStalledAt] = useState<number | null>(null);
+  const stalled = done < total && stalledAt === done;
+  useEffect(() => {
+    if (!total || done >= total) return;
+    const timeout = window.setTimeout(() => setStalledAt(done), 20_000);
+    return () => window.clearTimeout(timeout);
+  }, [done, total]);
+
   return (
     <div className="enter-screen mx-auto min-h-dvh max-w-md pb-8">
       <div className="relative flex h-12 items-center justify-center px-2">
@@ -62,6 +71,7 @@ export default function PreparingScreen({
         {t.preparingPrivacy}
       </p>
       <p className="px-4 pt-2 text-center text-[13px] text-balance text-kit-text-2">{t.preparingHint}</p>
+      {stalled && <output className="px-4 pt-2 text-center text-[13px] text-balance text-kit-text-2">{t.preparingStalled}</output>}
     </div>
   );
 }

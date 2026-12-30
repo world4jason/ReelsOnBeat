@@ -99,7 +99,7 @@ try {
   await button('完成').click();
   assert.deepEqual(await thumbnails(), order);
   await button('回首頁').click();
-  await page.getByRole('alertdialog').getByRole('button', { name: '回首頁', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: '保存草稿，回首頁', exact: true }).click();
   await button('繼續編輯').waitFor();
   await page.reload();
   await button('繼續編輯').click();

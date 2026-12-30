@@ -52,6 +52,7 @@
 .compact > button { width: 100%; min-width: 0; min-height: 32px; padding-inline: 8px; font-size: 10px; }
 @media (max-width: 560px) {
   .filters { gap: 6px; }
+  .compact { margin-inline: 12px; }
   .filters label { flex: 1 1 auto; justify-content: space-between; min-width: 0; padding-inline: 8px; }
   .filters select { max-width: 120px; }
   .filters > button { flex: 0 0 auto; padding-inline: 9px; }

@@ -4,7 +4,7 @@ import { sourceHint } from './media-hint';
 import { requiredMedia, sourceMediaCount } from '../../templates/media-requirements';
 import { editorTemplate, photoCapacity } from '../../templates/editor-template';
 import { type CSSProperties, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { DEFAULT_EXPORT_QUALITY, exportDimensions, type ExportQuality } from '../../core/export-size';
+import { exportDimensions, type ExportQuality } from '../../core/export-size';
 import { FPS, mediaLimit, MIN_PHOTOS } from '../../core/timeline';
 import { type Dictionary, type Locale, fill } from '../../i18n';
 import { readTimelineAudio, type TimelineAudio } from '../../media/timeline-audio';
@@ -179,6 +179,8 @@ function DesktopTimeline({ photos, scene, template, used, total, frame, playing,
     [photos.length, template, scene, safeTotal],
   );
   const photoById = useMemo(() => new Map(photos.map((photo, index) => [photo.id, { photo, index }])), [photos]);
+  const [hover, setHover] = useState<{ span: typeof spans[number]; x: number; y: number }>();
+  const hovered = hover && spans.includes(hover.span) ? photoById.get(hover.span.id) : undefined;
   const laneCount = Math.max(1, ...spans.map(span => span.lane + 1));
   const laneHeight = 18;
   const timelineWidth = Math.max(900, safeTotal / FPS * 48);
@@ -224,7 +226,7 @@ function DesktopTimeline({ photos, scene, template, used, total, frame, playing,
       </div>
       <div className={css.actualTimeline}>
         <strong>實際剪輯時間軸</strong>
-        <div className={css.timelineScroll}>
+        <div className={css.timelineScroll} onScroll={() => setHover(undefined)}>
           <div className={css.actualTimelineContent} style={{ width: timelineWidth }}>
             <div className={css.timelineRuler} aria-hidden="true">
               {Array.from({ length: 9 }, (_, index) => <span key={index}>{frameTimecode(Math.round(safeTotal * index / 8))}</span>)}
@@ -237,7 +239,6 @@ function DesktopTimeline({ photos, scene, template, used, total, frame, playing,
                   data-photo-index={entry?.index}
                   data-start-frame={span.start}
                   data-end-frame={span.end}
-                  title={label + ' · ' + frameTimecode(span.start) + '–' + frameTimecode(span.end)}
                   style={{ left: (span.start / safeTotal * 100) + '%', width: ((span.end - span.start) / safeTotal * 100) + '%', top: span.lane * laneHeight }}>
                   {entry && (span.end - span.start) * timelineWidth / safeTotal >= 21 && label}
                 </span>;
@@ -245,8 +246,29 @@ function DesktopTimeline({ photos, scene, template, used, total, frame, playing,
               <div className={css.timelinePlayhead} style={{ left: progress + '%' }} aria-hidden="true" />
               <input type="range" aria-label="時間軸定位" disabled={disabled} min={0} max={safeTotal - 1}
                 value={Math.min(frame, safeTotal - 1)} onChange={event => onSeek(Number(event.currentTarget.value))}
+                onPointerMove={event => {
+                  if (event.pointerType === 'touch' || event.buttons) return;
+                  // The range control covers every lane, including one-frame clips.
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  const lane = Math.floor((event.clientY - rect.top) / laneHeight);
+                  const at = (event.clientX - rect.left) * safeTotal / rect.width;
+                  const span = spans.find(item => item.lane === lane && item.start <= at && at < item.end);
+                  setHover(span ? { span, x: event.clientX, y: rect.top + lane * laneHeight } : undefined);
+                }}
+                onPointerLeave={() => setHover(undefined)}
+                onPointerDown={() => setHover(undefined)}
                 className={css.timelineScrubber} style={{ '--played': progress + '%' } as CSSProperties} />
             </div>
+            {hover && hovered && (
+              <div className={css.clipHint} role="tooltip" style={{ left: `clamp(142px, ${hover.x}px, 100vw - 142px)`, top: hover.y }}>
+                {/* oxlint-disable-next-line nextjs/no-img-element -- already decoded local thumbnail. */}
+                <img src={hovered.photo.thumb} alt="" />
+                <div>
+                  <strong>{hovered.index + 1} · {hovered.photo.name}</strong>
+                  <span>{frameTimecode(hover.span.start)} – {frameTimecode(hover.span.end)}</span>
+                </div>
+              </div>
+            )}
             {track && <div className={css.timelineAudio}>
               <Icon name="music" className="size-4 shrink-0" />
               <span>{track}</span>
@@ -264,6 +286,8 @@ export default function EditorScreen({
   locale,
   t,
   photos,
+  quality,
+  onQualityChange,
   samplePreview,
   scene,
   adjustment,
@@ -291,6 +315,8 @@ export default function EditorScreen({
   locale: Locale;
   t: Dictionary;
   photos: readonly Photo[];
+  quality: ExportQuality;
+  onQualityChange: (quality: ExportQuality) => void;
   samplePreview: boolean;
   scene: Scene;
   adjustment?: Adjustment;
@@ -318,12 +344,11 @@ export default function EditorScreen({
   onCancel: () => void;
 }) {
   const exporting = percent !== null;
-  const [quality, setQuality] = useState<ExportQuality>(DEFAULT_EXPORT_QUALITY);
   const qualityPicker = (
     <label className={css.quality}>
       畫質
       <select aria-label="匯出畫質" value={quality} disabled={exporting}
-        onChange={event => setQuality(event.target.value === '2160' ? 2160 : event.target.value === '1080' ? 1080 : 720)}>
+        onChange={event => onQualityChange(event.target.value === '2160' ? 2160 : event.target.value === '1080' ? 1080 : 720)}>
         <option value="720">720p</option>
         <option value="1080">1080p</option>
         <option value="2160">4K</option>
@@ -381,6 +406,21 @@ export default function EditorScreen({
   const addLabel = sourceCount ? `＋ 補 ${shortfall} 個素材` : `＋ 補 ${shortfall} 張照片`;
   const sourceGap = sourceCount && shortfall > 0 && !exporting;
   const followCut = tpl.paced && (id !== 'keep-smiling' || value?.lengthMode === 'minute' || value?.lengthMode === 'auto');
+  const hasVideo = photos.some(photo => photo.motion);
+  const outputRequirement = sourceCount
+    ? locale === 'en' ? `Original layout needs ${required} items to export.`
+      : locale === 'ja' ? `元の構成で書き出すには素材が${required}点必要です。`
+        : locale === 'zh-Hans' ? `原片配置需要 ${required} 个素材才能制作。`
+          : `原片配置需要 ${required} 個素材才能製作。`
+    : followCut
+      ? locale === 'en' ? `Beat sync needs at least ${required} ${hasVideo ? 'items' : 'photos'} to export.`
+        : locale === 'ja' ? `ビート同期で書き出すには素材が最低${required}点必要です。`
+          : locale === 'zh-Hans' ? `跟拍至少需要 ${required} ${hasVideo ? '个素材' : '张照片'}才能制作。`
+            : `跟拍至少需要 ${required} ${hasVideo ? '個素材' : '張照片'}才能製作。`
+      : locale === 'en' ? `At least ${required} ${hasVideo ? 'items' : 'photos'} are needed to export.`
+        : locale === 'ja' ? `書き出すには素材が最低${required}点必要です。`
+          : locale === 'zh-Hans' ? `至少需要 ${required} ${hasVideo ? '个素材' : '张照片'}才能制作。`
+            : `至少需要 ${required} ${hasVideo ? '個素材' : '張照片'}才能製作。`;
   const canCompare = !missing && !exporting && id !== 'timeline' && (followCut || value?.lengthMode === 'original');
   const pacedCapacity = photoCapacity(templates[id], preview);
   const count = fill(photos.some(p => p.motion) ? t.mediaCount : t.photoCount, photos.length);
@@ -474,6 +514,7 @@ export default function EditorScreen({
         <Icon name="image" className="size-8.5 opacity-85" />
         <p className="mt-2.5 text-base font-medium tabular-nums">{fill(t.needMoreToPreview, missing)}</p>
         <p className="mt-1 text-[13px] text-white/80">{id === 'timeline' ? t.timelineRange : sourceHint(id, locale) ?? t.range}</p>
+        {shortfall > 0 && <p className="mt-1 max-w-[90%] text-xs text-white/65">{outputRequirement}</p>}
         <button
           type="button"
           onClick={onAdd}
@@ -522,7 +563,7 @@ export default function EditorScreen({
             <div className={css.header}>
               <Tool label={t.closeEditor} onClick={onClose}><Icon name="cross" /></Tool>
               <button className={css.meta} type="button" onClick={onOpenPhotos} aria-label={count}>
-                <strong>{templateName(t, id)}</strong>
+                <strong>{templateName(locale, t, id)}</strong>
                 <span>{count}</span>
               </button>
               {showTitleTool && <Tool label={t.titleTool} onClick={onEditTitle}><span className="text-xl">Aa</span></Tool>}
@@ -698,7 +739,7 @@ export default function EditorScreen({
         <header className={css.desktopTopbar}>
           {!exporting && <Tool label={t.closeEditor} onClick={onClose}><Icon name="cross" /></Tool>}
           <div className={css.desktopProjectName}>
-            <strong>{templateName(t, id)}</strong>
+            <strong>{templateName(locale, t, id)}</strong>
             <span>{count}</span>
           </div>
           <button type="button" className={css.desktopPhotoButton} disabled={exporting} onClick={onOpenPhotos} aria-label={t.photos}>
@@ -722,7 +763,7 @@ export default function EditorScreen({
             </button>
           )}
         </header>
-        {panel && <AdjustmentSheet hasCues={scene.localAudio?.cues} ref={sheet} t={t} panel={panel} id={id} seconds={tpl.durationFor(photos.length)}
+        {panel && <AdjustmentSheet hasCues={scene.localAudio?.cues} ref={sheet} t={t} locale={locale} panel={panel} id={id} seconds={tpl.durationFor(photos.length)}
           onChange={value => setPanel({ ...panel, value })} onClose={close} />}
       </div>
     </div>

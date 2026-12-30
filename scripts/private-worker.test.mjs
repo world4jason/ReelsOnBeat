@@ -97,7 +97,11 @@ describe('password-protected deployment', () => {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }), env);
     expect(wrongType.status).toBe(415);
     const cookie = await login(env);
-    const tampered = cookie.slice(0, -1) + (cookie.endsWith('x') ? 'y' : 'x');
+    const signatureStart = cookie.lastIndexOf('.') + 1;
+    const tampered = cookie.slice(0, signatureStart)
+      + (cookie[signatureStart] === 'A' ? 'B' : 'A')
+      + cookie.slice(signatureStart + 1);
+    expect(tampered).not.toBe(cookie);
     const response = await siteWorker.fetch(request('/audio/test.m4a', { headers: { Cookie: tampered } }), env);
     expect(response.status).toBe(401);
     const headWithPassword = await siteWorker.fetch(request('/audio/test.m4a?password=wrong', {

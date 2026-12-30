@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { type Dictionary, fill, videoStrings } from '../../i18n';
+import { type Dictionary, type Locale, fill, videoStrings } from '../../i18n';
 import { isIosSafari, isStandalone } from '../../platform/env';
 import { HISTORY_CAP, type ListedProject } from '../../storage/history';
 import AlertDialog, { ALERT_ROW, returnTarget } from '../AlertDialog';
@@ -22,11 +22,13 @@ function Cover({ photo }: { photo: Blob }) {
 /** The videos made in this browser, newest first. Shown after the page has loaded, never prerendered. */
 export default function HistoryList({
   t,
+  locale,
   projects,
   onOpen,
   onDelete,
 }: {
   t: Dictionary;
+  locale: Locale;
   projects: readonly ListedProject[];
   onOpen: (id: string) => void;
   onDelete: (id: string) => void;
@@ -85,7 +87,7 @@ export default function HistoryList({
                   <span className="block truncate text-[17px] leading-6 font-medium">{title}</span>
                   <span className="block pt-0.5 text-[13px] leading-4.5 text-kit-text-2 tabular-nums">
                     {date.getMonth() + 1}/{date.getDate()} · {fill(t.photosCount, project.photos.length)} ·{' '}
-                    {templateName(t, project.templateId)}
+                    {templateName(locale, t, project.templateId)}
                   </span>
                 </span>
               </button>

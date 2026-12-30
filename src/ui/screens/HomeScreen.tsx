@@ -25,10 +25,10 @@ const studioCopy = {
     title: '選一個模板，剪出你的回憶。',
     featured: '精選模板',
     collection: '模板庫',
-    featuredNote: (minimum: number, recommended: number) => `最低 ${minimum} 張 · 約 ${recommended} 張接近原版片長`,
+    featuredNote: (minimum: number, recommended: number, follow = false) => `${follow ? '跟拍至少' : '最低'} ${minimum} 張 · 約 ${recommended} 張接近原版片長`,
     timingNote: '照卡片上的張數選照片或短片。沒標原片格數時，跟拍至少 15 秒，短片按長度算，節奏不變。',
     noResults: '沒有符合條件的模板，請調整或清除篩選。',
-    minimum: (minimum: number, recommended: number) => `最低 ${minimum} 張 · 建議約 ${recommended} 張`,
+    minimum: (minimum: number, recommended: number, follow = false) => `${follow ? '跟拍至少' : '最低'} ${minimum} 張 · 建議約 ${recommended} 張`,
     filteredCount: (shown: number, total: number) => `顯示 ${shown}／${total} 個模板`,
     maxLength: '最長 60 秒',
     original: '原版',
@@ -48,29 +48,29 @@ const studioCopy = {
     title: '选一个模板，剪出你的回忆。',
     featured: '精选模板', collection: '模板库',
     maxLength: '最长 60 秒', original: '原版', aspectFilm: '电影横版 · 16:9', aspectPortrait: '竖版短片 · 9:16',
-    featuredNote: (minimum: number, recommended: number) => `最低 ${minimum} 张 · 约 ${recommended} 张接近原版时长`,
+    featuredNote: (minimum: number, recommended: number, _follow = false) => `最低 ${minimum} 张 · 约 ${recommended} 张接近原版时长`,
     timingNote: '卡片显示原版片长。能确认原片格数时，每张照片或短片各算一格。其余模板跟拍至少 15 秒，短片按时长计算，节奏不变。',
     noResults: '没有符合条件的模板，请调整或清除筛选。',
-    minimum: (minimum: number, recommended: number) => `最低 ${minimum} 张 · 建议约 ${recommended} 张`, filteredCount: (shown: number, total: number) => `显示 ${shown}／${total} 个模板`,
+    minimum: (minimum: number, recommended: number, _follow = false) => `最低 ${minimum} 张 · 建议约 ${recommended} 张`, filteredCount: (shown: number, total: number) => `显示 ${shown}／${total} 个模板`,
     local: '照片只在这台设备处理', start: '选照片开始', saved: '我的作品', draftHeading: '继续编辑草稿', resumeDraft: '继续编辑', draftSaved: '草稿只保存在这台设备', draftError: '草稿保存失败，请确认设备有足够空间。', templateCount: (n: number) => `${n} 个模板`,
   },
   en: {
     eyebrow: 'Your personal video studio',
     title: 'Choose a template and cut your memories.',
-    featured: 'Featured templates', collection: 'Template library', featuredNote: (minimum: number, recommended: number) => `Minimum ${minimum} items · About ${recommended} near the original length`,
+    featured: 'Featured templates', collection: 'Template library', featuredNote: (minimum: number, recommended: number, _follow = false) => `Minimum ${minimum} items · About ${recommended} near the original length`,
     timingNote: 'Cards show original lengths. Each photo or clip fills one known slot. Other templates require 15 seconds in beat sync, counting clips by duration.',
     noResults: 'No templates match these filters. Adjust or clear your filters.',
-    minimum: (minimum: number, recommended: number) => `Min ${minimum} · About ${recommended} recommended`, filteredCount: (shown: number, total: number) => `Showing ${shown} of ${total} templates`,
+    minimum: (minimum: number, recommended: number, _follow = false) => `Min ${minimum} · About ${recommended} recommended`, filteredCount: (shown: number, total: number) => `Showing ${shown} of ${total} templates`,
     maxLength: 'Up to 60 sec', original: 'Original', aspectFilm: 'Widescreen film · 16:9', aspectPortrait: 'Vertical short · 9:16',
     local: 'Your photos stay on this device', start: 'Choose photos to start', saved: 'Your projects', draftHeading: 'Continue your draft', resumeDraft: 'Resume editing', draftSaved: 'Saved on this device', draftError: 'Could not save the draft. Check available storage.', templateCount: (n: number) => `${n} templates`,
   },
   ja: {
     eyebrow: '自分だけの動画スタジオ',
     title: 'テンプレートを選んで、思い出を映像に。',
-    featured: 'おすすめテンプレート', collection: 'テンプレート', featuredNote: (minimum: number, recommended: number) => `最低 ${minimum} 点 · 元の長さは約 ${recommended} 点`,
+    featured: 'おすすめテンプレート', collection: 'テンプレート', featuredNote: (minimum: number, recommended: number, _follow = false) => `最低 ${minimum} 点 · 元の長さは約 ${recommended} 点`,
     timingNote: 'カードは元の長さです。元の枠数が分かる場合は写真・動画を各1点と数えます。それ以外のビート同期は15秒以上で、動画は長さで計算します。',
     noResults: '条件に合うテンプレートがありません。条件を変更するかクリアしてください。',
-    minimum: (minimum: number, recommended: number) => `最低 ${minimum} 枚 · おすすめ約 ${recommended} 枚`, filteredCount: (shown: number, total: number) => `${total} 個中 ${shown} 個を表示`,
+    minimum: (minimum: number, recommended: number, _follow = false) => `最低 ${minimum} 枚 · おすすめ約 ${recommended} 枚`, filteredCount: (shown: number, total: number) => `${total} 個中 ${shown} 個を表示`,
     maxLength: '最長 60 秒', original: 'オリジナル', aspectFilm: 'ワイド映画 · 16:9', aspectPortrait: '縦型ショート · 9:16',
     local: '写真はこの端末で処理されます', start: '写真を選んで開始', saved: '自分の作品', draftHeading: '下書きを続ける', resumeDraft: '編集を再開', draftSaved: 'この端末に保存', draftError: '下書きを保存できませんでした。空き容量を確認してください。', templateCount: (n: number) => `${n} 個のテンプレート`,
   },
@@ -96,7 +96,7 @@ function FeatureCard({
   onOpen: (event: MouseEvent<HTMLButtonElement>, index: number) => void;
 }) {
   const copy = studioCopy[locale];
-  const name = templateName(t, tpl.id);
+  const name = templateName(locale, t, tpl.id);
   const aspect = tpl.id === 'cinema' ? copy.aspectFilm : copy.aspectPortrait;
   const source = sourceHint(tpl.id, locale);
   const minimum = minimumMedia(tpl.id);
@@ -121,7 +121,7 @@ function FeatureCard({
         </span>
         <span className={css.featureInfo}>
           <span className={css.featureName}>{name}<span className={css.format}>{aspect}</span></span>
-          <span className={css.featureText}>{source ?? copy.featuredNote(minimum, recommended)}</span>
+          <span className={css.featureText}>{source ?? copy.featuredNote(minimum, recommended, minimum > 6)}</span>
           <span className={css.featureAction}>{copy.maxLength}<Icon name="chevronRight" className="size-4" /></span>
         </span>
       </button>
@@ -139,7 +139,7 @@ function TemplateCard({
   mode: 'off' | 'still' | 'play';
   onOpen: (event: MouseEvent<HTMLButtonElement>, index: number) => void;
 }) {
-  const name = templateName(t, tpl.id);
+  const name = templateName(locale, t, tpl.id);
   const copy = studioCopy[locale];
   const source = sourceHint(tpl.id, locale);
   const minimum = minimumMedia(tpl.id);
@@ -155,7 +155,7 @@ function TemplateCard({
           <span className={css.libraryTime}><Icon name="play" className="size-3.5" />{copy.original} · {durationLabel(tpl)}</span>
         </span>
         <span className={css.libraryName}>{tpl.id === 'timeline' && '✦ '}{name}</span>
-        <span className={css.libraryMeta} title={source ?? copy.minimum(minimum, recommended)}>{source ?? copy.minimum(minimum, recommended)}</span>
+        <span className={css.libraryMeta} title={source ?? copy.minimum(minimum, recommended, minimum > 6)}>{source ?? copy.minimum(minimum, recommended, minimum > 6)}</span>
       </button>
     </li>
   );
@@ -284,7 +284,7 @@ export default function HomeScreen({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="truncate text-base font-semibold text-kit-text">{copy.draftHeading}: {draft.title || videoStrings(draft.locale).title}</h2>
-                <p className="mt-1 text-sm text-kit-text-2">{templateName(t, draft.templateId)} · {fill(t.photosCount, draft.photos.length)} · {copy.draftSaved}{draftSaving ? ' · …' : ''}</p>
+                <p className="mt-1 text-sm text-kit-text-2">{templateName(locale, t, draft.templateId)} · {fill(t.photosCount, draft.photos.length)} · {copy.draftSaved}{draftSaving ? ' · …' : ''}</p>
               </div>
               <button type="button" disabled={!ready || draftSaving} onClick={onResumeDraft} className="kit-button kit-primary min-h-11 shrink-0 px-4">{copy.resumeDraft}</button>
             </div>

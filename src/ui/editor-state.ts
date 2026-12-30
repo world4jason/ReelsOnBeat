@@ -66,7 +66,7 @@ export type EditorState = {
 
 export type Action =
   /** `templateId` is set where the picker was opened for one template; otherwise the chosen one stays. */
-  | { type: 'ingestStarted'; total: number; seed: number; templateId?: TemplateId; samplePreview?: boolean }
+  | { type: 'ingestStarted'; total: number; seed: number }
   | { type: 'reordered'; from: string; to: string }
   | { type: 'captionSet'; id: string; caption: string }
   | { type: 'framingSet'; id: string; framing: FocalPoint }
@@ -77,7 +77,7 @@ export type Action =
   | { type: 'musicDisabledSet'; disabled: boolean }
   | { type: 'templateSet'; templateId: TemplateId }
   | { type: 'photoRead'; done: number; photo: Photo | null }
-  | { type: 'ingestFinished'; failed: number; truncated: number; duplicates: number; updates?: ReadonlyMap<number, Photo> }
+  | { type: 'ingestFinished'; failed: number; truncated: number; duplicates: number; templateId?: TemplateId; samplePreview?: boolean; updates?: ReadonlyMap<number, Photo> }
   | { type: 'ingestCancelled' }
   | { type: 'removed'; id: string }
   | { type: 'removalUndone' }
@@ -155,6 +155,14 @@ export const initialState: EditorState = {
   nextToastId: 1,
 };
 
+// Only reuse custom titles in other title fields. Dates, profile years,
+// author credits and quote cards keep their template-specific values.
+const titleTemplates = new Set<TemplateId>([
+  'cinema', 'calling', 'camera-roll', 'love-film', 'wild-travel', 'plane-window',
+  'city-recap', 'city-moments', 'photo-dump', 'retro-play', 'travel-record',
+  'film-trip', 'nest', 'pairs', 'pile', 'rollover', 'sticker', 'portal', 'mosaic',
+]);
+
 function switchCopy(state: EditorState, next: TemplateId, variant = state.adjustments[next]?.variant) {
   const key = (id: TemplateId, style?: number) => id === 'year-finale' && style === 1 ? 'year-finale-alt' : id;
   const before = key(state.templateId, state.adjustments[state.templateId]?.variant);
@@ -162,8 +170,13 @@ function switchCopy(state: EditorState, next: TemplateId, variant = state.adjust
   if (before === after) return state;
   const { title, subtitle, credits } = state;
   const copyDrafts = { ...state.copyDrafts, [before]: { title, subtitle, credits } };
+  const saved = copyDrafts[after];
+  const carry = title && titleTemplates.has(state.templateId) && titleTemplates.has(next)
+    && !/^\d{4}$/.test(title) && title !== localCopy[state.templateId]?.title;
   return { ...state, templateId: next, copyDrafts,
-    ...(copyDrafts[after] ?? { title: null, subtitle: null, credits: null }) };
+    title: saved?.title ?? (carry ? title : null),
+    subtitle: saved?.subtitle ?? null,
+    credits: saved?.credits ?? null };
 }
 
 export function reducer(state: EditorState, action: Action): EditorState {
@@ -171,10 +184,9 @@ export function reducer(state: EditorState, action: Action): EditorState {
     case 'ingestStarted':
       return {
         ...state,
-        samplePreview: action.samplePreview ?? false,
-        adjustments: action.samplePreview ? newMixes(true) : state.adjustments,
+        // Commit preview mode only after at least one asset was actually read.
+        // This keeps cancelled or wholly unreadable imports from changing it.
         phase: 'preparing',
-        templateId: action.templateId ?? state.templateId,
         removed: null,
         // Kept while adding more, so the video does not reshuffle.
         seed: state.photos.length > 0 ? state.seed : action.seed,
@@ -250,9 +262,15 @@ export function reducer(state: EditorState, action: Action): EditorState {
       const added = action.updates
         ? Array.from(action.updates).filter(([index]) => index >= photos.length).map(([, photo]) => photo)
         : state.incoming;
+      const hasImportedAssets = state.incoming.length > 0 || Boolean(action.updates?.size);
       return {
         ...state,
         phase: 'edit',
+        templateId: action.templateId ?? state.templateId,
+        ...(hasImportedAssets ? {
+          samplePreview: action.samplePreview ?? false,
+          ...(action.samplePreview ? { adjustments: newMixes(true) } : {}),
+        } : {}),
         photos: [...photos, ...added],
         pairGroups: state.photos.length ? state.pairGroups?.map((group, i) => {
           const ids = group.map(id => remap.get(id) ?? id);
@@ -266,7 +284,12 @@ export function reducer(state: EditorState, action: Action): EditorState {
     case 'ingestCancelled': {
       if (state.photos.length > 0) return { ...state, phase: 'edit', incoming: [] };
       // Back home, where the main button gives the default template, whichever card was tapped.
-      return { ...state, phase: 'home', templateId: initialState.templateId, incoming: [] };
+      return {
+        ...state,
+        phase: 'home',
+        templateId: initialState.templateId,
+        incoming: [],
+      };
     }
     case 'removed': {
       const index = state.photos.findIndex((photo) => photo.id === action.id);

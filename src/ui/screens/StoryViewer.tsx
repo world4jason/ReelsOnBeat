@@ -78,7 +78,7 @@ function MobileStoryViewer({
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const pullTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const tpl = offered[at]!;
-  const name = templateName(t, tpl.id);
+  const name = templateName(locale, t, tpl.id);
 
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const face = (index: number) => stage.current?.querySelector<HTMLElement>(`[data-face="${index}"]`);
@@ -330,7 +330,7 @@ function MobileStoryViewer({
         {(incoming === null ? [at] : [at, incoming]).map((index) => {
           const pane = offered[index]!;
           const current = index === at;
-          const label = templateName(t, pane.id);
+          const label = templateName(locale, t, pane.id);
           const length = clock(pane.durationFor(SAMPLES.length));
           return (
             <div
@@ -409,7 +409,7 @@ function MobileStoryViewer({
         <button
           key={dir}
           type="button"
-          aria-label={templateName(t, offered[wrap(at + dir)]!.id)}
+          aria-label={templateName(locale, t, offered[wrap(at + dir)]!.id)}
           onClick={() => glide(dir)}
           className="kit-story-arrow absolute z-5 grid size-11 place-items-center rounded-full active:opacity-60"
           data-direction={dir}
@@ -441,7 +441,7 @@ function DesktopTemplateGallery({
   const playButton = useRef<HTMLButtonElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const tpl = offered[at]!;
-  const name = templateName(t, tpl.id);
+  const name = templateName(locale, t, tpl.id);
   const length = clock(tpl.durationFor(SAMPLES.length));
   const stage = stageFor(tpl);
   const ratio = stage.width / stage.height;
@@ -556,7 +556,7 @@ function DesktopTemplateGallery({
       <nav ref={strip} aria-label={locale === 'zh-Hant' ? '選擇模板' : 'Choose a template'}
         className="kit-gallery-strip flex shrink-0 items-stretch gap-3 overflow-x-auto px-7 pt-3 pb-5">
         {offered.map((item, index) => {
-          const itemName = templateName(t, item.id);
+          const itemName = templateName(locale, t, item.id);
           const selected = index === at;
           return (
             <button key={item.id} type="button" data-template-index={index} aria-current={selected ? 'true' : undefined}

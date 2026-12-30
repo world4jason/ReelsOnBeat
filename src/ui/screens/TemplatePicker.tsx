@@ -119,7 +119,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
     <>
     <p className={css.selectedName} aria-live="polite">
       <span>{locale === 'en' ? 'Selected template' : locale === 'ja' ? '選択中のテンプレート' : locale === 'zh-Hans' ? '当前模板' : '目前選擇'}</span>
-      <strong>{templateName(t, selected)}</strong>
+      <strong>{templateName(locale, t, selected)}</strong>
     </p>
     <TemplateFilters value={filters} onChange={setFilters} locale={locale} compact />
     <div className={css.picker}>
@@ -146,7 +146,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
               onSelect(id);
             }}>
               <canvas aria-hidden="true" width={Math.round(stage.width * 192 / stage.height)} height={192} />
-              <span>{templateName(t, id)}</span>
+              <span>{templateName(locale, t, id)}</span>
             </button>
           );
         })}

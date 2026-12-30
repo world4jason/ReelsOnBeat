@@ -9,11 +9,12 @@ import { BitmapCache } from '../media/bitmap-cache';
 import { calibrateColorRange } from '../media/color-range';
 import { EncoderError, exportVideo, probeExport } from '../media/exporter';
 import { DEFAULT_EXPORT_QUALITY, type ExportQuality } from '../core/export-size';
-import { blobOfTier, isVideo, ingestFiles } from '../media/photo-pipeline';
+import { blobOfTier, ingestFiles } from '../media/photo-pipeline';
 import { keepScreenAwake } from '../platform/wake-lock';
 import { adjustedScene, isRecap } from '../templates/adjustments';
 import { requiredMedia } from '../templates/media-requirements';
 import type { TemplateId } from '../templates/contract';
+import type { Draft } from '../projects/import';
 import { drawsCaption, templates } from '../templates/registry';
 import AlertDialog, { ALERT_ROW, returnTarget } from './AlertDialog';
 import { editableCopy } from '../templates/local-copy';
@@ -52,8 +53,15 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const [localAudio, setLocalAudio] = useState<TimelineAudio>();
   const [titleOpen, setTitleOpen] = useState(false);
   const [localDraft, setLocalDraft] = useState<Project | null>(null);
+  const localDraftRef = useRef<Project | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
+  const [draftCheckFailed, setDraftCheckFailed] = useState(false);
   const [draftSaving, setDraftSaving] = useState(false);
   const [draftFailed, setDraftFailed] = useState(false);
+  const [exportQuality, setExportQuality] = useState<ExportQuality>(DEFAULT_EXPORT_QUALITY);
+  const [replaceDraftAction, setReplaceDraftAction] = useState<(() => void) | null>(null);
+  const [pendingDraftCheckAction, setPendingDraftCheckAction] = useState<(() => void) | null>(null);
+  const draftActionTrigger = useRef<HTMLElement | null>(null);
   const draftQueue = useRef<Promise<void>>(Promise.resolve());
   const pendingDraftWrites = useRef(0);
   /** The close button, while the question it asks is up. */
@@ -103,7 +111,11 @@ export default function AppShell({ locale }: { locale: Locale }) {
     setDraftFailed(false);
     const write = draftQueue.current.catch(() => {}).then(() => saveLocalDraft(project, snapshot.photos));
     draftQueue.current = write.catch(() => {});
-    void write.then(() => setLocalDraft(project), () => setDraftFailed(true)).finally(() => {
+    void write.then(() => {
+      localDraftRef.current = project;
+      setLocalDraft(project);
+      setDraftCheckFailed(false);
+    }, () => setDraftFailed(true)).finally(() => {
       pendingDraftWrites.current--;
       setDraftSaving(pendingDraftWrites.current > 0);
     });
@@ -130,10 +142,18 @@ export default function AppShell({ locale }: { locale: Locale }) {
   useEffect(() => {
     let live = true;
     void loadLocalDraftInfo().then((project) => {
-      if (live) setLocalDraft(project);
+      if (live) {
+        localDraftRef.current = project;
+        setLocalDraft(project);
+        setDraftReady(true);
+      }
     }).catch((error: unknown) => {
       console.warn(error);
-      if (live) setDraftFailed(true);
+      if (live) {
+        setDraftCheckFailed(true);
+        setDraftFailed(true);
+        setDraftReady(true);
+      }
     });
     return () => { live = false; };
   }, []);
@@ -184,20 +204,52 @@ export default function AppShell({ locale }: { locale: Locale }) {
     setProjectPage('');
   }
 
-  function openPicker(templateId?: TemplateId) {
+  function requestNewProject(run: () => void, trigger?: HTMLElement | null) {
+    if (state.phase !== 'home' && !state.samplePreview) {
+      run();
+      return;
+    }
+    if (!draftReady) {
+      draftActionTrigger.current = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      setPendingDraftCheckAction(() => run);
+      return;
+    }
+    if (!localDraftRef.current && !draftCheckFailed) {
+      run();
+      return;
+    }
+    draftActionTrigger.current = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    setReplaceDraftAction(() => run);
+  }
+
+  useEffect(() => {
+    const action = pendingDraftCheckAction;
+    if (!draftReady || !action) return;
+    setPendingDraftCheckAction(null);
+    if (localDraftRef.current || draftCheckFailed) setReplaceDraftAction(() => action);
+    else action();
+  }, [draftReady, draftCheckFailed, pendingDraftCheckAction]);
+
+  function launchPicker(templateId?: TemplateId) {
     wanted.current = templateId;
     replacement.current = null;
     if (input.current) input.current.multiple = true;
     input.current?.click();
   }
+  function openPicker(templateId?: TemplateId) {
+    requestNewProject(() => launchPicker(templateId));
+  }
   const pick = () => openPicker();
-  function replace(index?: number) {
+  function launchReplacement(index?: number) {
     wanted.current = undefined;
     replacement.current = index ?? 'all';
     if (input.current) {
       input.current.multiple = index === undefined;
       input.current.click();
     }
+  }
+  function replace(index?: number) {
+    requestNewProject(() => launchReplacement(index));
   }
 
   async function trySamples(id: TemplateId) {
@@ -231,20 +283,28 @@ export default function AppShell({ locale }: { locale: Locale }) {
     const selected = wanted.current ?? state.templateId;
     const limit = typeof target === 'number' ? 1 : mediaLimit(selected);
     const total = Math.min(files.length, limit - existingCount);
-    const hasClips = files.slice(0, total).some(isVideo);
-    const templateId = !replacing && hasClips && selected !== 'timeline' && !isRecap(selected) && !templates[selected].soundtrack ? 'portal' : wanted.current;
-    dispatch({ type: 'ingestStarted', total, seed: seed!, templateId, samplePreview });
+    if (state.photos.length === 0) setExportQuality(DEFAULT_EXPORT_QUALITY);
+    let hasReadableAsset = false;
+    let hasReadableClip = false;
+    dispatch({ type: 'ingestStarted', total, seed: seed! });
     try {
       const { failed, truncated, duplicates } = await ingestFiles(files, {
         limit, existingCount, distinct: selected === 'timeline',
         signal: controller.signal,
         onProgress: (done, _total, asset) => {
+          if (asset) hasReadableAsset = true;
+          if (asset?.motion?.length) hasReadableClip = true;
           const photo = asset && { ...asset, thumb: URL.createObjectURL(asset.small), caption: '' };
           if (photo && replacing) updates.set(typeof target === 'number' ? target : done - 1, photo);
           dispatch({ type: 'photoRead', done, photo });
         },
       });
-      dispatch({ type: 'ingestFinished', failed: failed.length, truncated, duplicates, updates: replacing ? updates : undefined });
+      const templateId = !replacing && hasReadableAsset
+        ? hasReadableClip && selected !== 'timeline' && !isRecap(selected) && !templates[selected].soundtrack
+          ? 'portal'
+          : selected
+        : undefined;
+      dispatch({ type: 'ingestFinished', failed: failed.length, truncated, duplicates, templateId, samplePreview, updates: replacing ? updates : undefined });
       for (const index of updates.keys()) {
         const before = state.photos[index];
         if (before) URL.revokeObjectURL(before.thumb);
@@ -340,10 +400,16 @@ export default function AppShell({ locale }: { locale: Locale }) {
         dispatch({ type: 'exportSucceeded', result, projectId });
         // Not awaited, and after the video is on screen: a full or broken store cannot cost the user the video.
         history.save(state, projectId, videoLocale);
-        void draftQueue.current.then(() => deleteLocalDraft()).then(() => setLocalDraft(null), (error: unknown) => {
-          console.warn(error);
-          setDraftFailed(true);
-        });
+        if (!state.samplePreview) {
+          void draftQueue.current.then(() => deleteLocalDraft()).then(() => {
+            localDraftRef.current = null;
+            setLocalDraft(null);
+            setDraftCheckFailed(false);
+          }, (error: unknown) => {
+            console.warn(error);
+            setDraftFailed(true);
+          });
+        }
       } else if (outcome.kind === 'unsupported') {
         if (quality > DEFAULT_EXPORT_QUALITY && outcome.reason === 'no-avc') dispatch({ type: 'exportFailed', failure: 'quality' });
         else dispatch({ type: 'unsupported', reason: outcome.reason });
@@ -367,6 +433,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   }
 
   function startOver() {
+    setExportQuality(DEFAULT_EXPORT_QUALITY);
     setLocalAudio(undefined);
     for (const photo of state.photos) URL.revokeObjectURL(photo.thumb);
     dispatch({ type: 'startedOver' });
@@ -381,7 +448,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   }
 
   async function leaveEditor(discardUnsaved = false) {
-    if (!discardUnsaved) {
+    if (!discardUnsaved && !state.samplePreview) {
       try { await saveDraft(state); } catch (error) {
         console.warn(error);
         return;
@@ -391,13 +458,25 @@ export default function AppShell({ locale }: { locale: Locale }) {
     startOver();
   }
 
-  async function reopen(id: string) {
+  async function reopenSavedProject(id: string) {
     const turn = ++opening.current;
     const saved = await history.load(id);
     // Asked before any thumbnail URL is made: a record that is not shown must leave none behind.
     if (!saved || turn !== opening.current) return;
     const restored = saved.photos.map((photo) => ({ ...photo, thumb: URL.createObjectURL(photo.small) }));
     dispatch({ type: 'restored', project: saved.project, photos: restored });
+  }
+
+  function reopen(id: string) {
+    requestNewProject(() => { void reopenSavedProject(id); });
+  }
+
+  function importProject(draft: Draft) {
+    requestNewProject(() => {
+      const photos = draft.photos.map(asset => ({ ...asset, thumb: URL.createObjectURL(asset.small) }));
+      dispatch({ type: 'imported', draft, photos });
+      leaveProject();
+    });
   }
 
   // Photos being added count after the ones already there.
@@ -431,17 +510,13 @@ export default function AppShell({ locale }: { locale: Locale }) {
         <>
           {inProject && (
             <ProjectScreen key={projectPage} locale={locale} importing={projectPage === '#import'}
-              onCancel={leaveProject} onDone={draft => {
-                const photos = draft.photos.map(asset => ({ ...asset, thumb: URL.createObjectURL(asset.small) }));
-                dispatch({ type: 'imported', draft, photos });
-                leaveProject();
-              }} />
+              onCancel={leaveProject} onDone={importProject} />
           )}
           {state.phase === 'home' && !projectPage && (
             <HomeScreen
               t={t}
               locale={locale}
-              ready={ready}
+              ready={ready && draftReady}
               onPick={openPicker}
               onSamples={trySamples}
               draft={localDraft}
@@ -450,7 +525,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               draftFailed={draftFailed}
               history={
                 history.projects.length > 0 && (
-                  <HistoryList t={t} projects={history.projects} onOpen={reopen} onDelete={history.remove} />
+                  <HistoryList t={t} locale={locale} projects={history.projects} onOpen={reopen} onDelete={history.remove} />
                 )
               }
               notice={
@@ -478,6 +553,8 @@ export default function AppShell({ locale }: { locale: Locale }) {
               locale={locale}
               t={t}
               photos={photos}
+              quality={exportQuality}
+              onQualityChange={setExportQuality}
               samplePreview={state.samplePreview}
               scene={scene}
               onAudio={setLocalAudio}
@@ -507,7 +584,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
                 if (year !== scene.title) dispatch({ type: 'textSet', title: year, subtitle: scene.subtitle });
               }}
               onTemplate={(templateId) => dispatch({ type: 'templateSet', templateId })}
-              onClose={setLeaving}
+              onClose={button => state.samplePreview ? startOver() : setLeaving(button)}
               onMake={make}
               onCancel={cancelExport}
             />
@@ -627,11 +704,28 @@ export default function AppShell({ locale }: { locale: Locale }) {
                   {t.cancel}
                 </button>
                 <button type="button" disabled={draftSaving} onClick={() => { void leaveEditor(); }} className={`${ALERT_ROW} font-bold`}>
-                  {draftSaving ? t.draftSaving : t.closeEditor}
+                  {draftSaving ? t.draftSaving : t.saveDraftAndLeave}
                 </button>
                 {draftFailed && <button type="button" onClick={() => { void leaveEditor(true); }} className={`${ALERT_ROW} font-bold text-danger`}>
                   {t.leaveWithoutSaving}
                 </button>}
+              </div>
+            </AlertDialog>
+          )}
+          {replaceDraftAction && (
+            <AlertDialog
+              title={draftCheckFailed ? t.draftCheckTitle : t.replaceDraftTitle}
+              body={draftCheckFailed ? t.draftCheckBody : t.replaceDraftBody}
+              home={() => (draftActionTrigger.current?.isConnected ? draftActionTrigger.current : returnTarget('pick'))}
+              onCancel={() => setReplaceDraftAction(null)}
+            >
+              <div className="grid">
+                <button type="button" className={ALERT_ROW} onClick={() => setReplaceDraftAction(null)}>{t.keepDraft}</button>
+                <button type="button" className={`${ALERT_ROW} font-bold`} onClick={() => {
+                  const action = replaceDraftAction;
+                  setReplaceDraftAction(null);
+                  if (action) action();
+                }}>{t.startNew}</button>
               </div>
             </AlertDialog>
           )}
