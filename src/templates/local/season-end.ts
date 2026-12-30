@@ -111,6 +111,7 @@ export const template: Template = {
   id: 'season-end',
   soundtrack: 'season-end',
   stage: { width: W, height: H },
+  partialFrames: n => CUTS[n],
   frames: () => TOTAL,
   durationFor: () => TOTAL / FPS,
   assetsAt(frame, scene): AssetReq[] {

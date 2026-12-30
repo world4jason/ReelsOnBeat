@@ -9,6 +9,7 @@ import { AudioFrameClock } from '../../render/audio-frame-clock';
 import { type Scene, stageFor, type Template } from '../../templates/contract';
 import { isRecap, representativeFrame } from '../../templates/adjustments';
 import { cinemaProfileIndex, cinemaYears } from '../../templates/cinema';
+import { minimumMedia } from '../../templates/media-requirements';
 import Icon from '../Icon';
 import css from './editor.module.css';
 
@@ -98,6 +99,11 @@ export default function PreviewCanvas({
     if (touch?.comparing) onCompare?.(false);
   };
   const total = tpl.frames(photos.length);
+  const underMinimum = photos.length < minimumMedia(
+    tpl.id,
+    scene.adjustment?.cameraPace,
+    scene.adjustment?.variant,
+  );
   const stage = stageFor(tpl);
 
   // Effects run in this order, so the player exists before it gets its first scene.
@@ -135,6 +141,8 @@ export default function PreviewCanvas({
         // A gapless strip only needs one fill, even on a 100-photo project.
         track.style.setProperty('--photos', String((frame / count) * track.childElementCount));
       },
+      undefined,
+      () => setPlaying(false),
     );
     player.current = created;
     return () => { created.destroy(); previousId.current = undefined; };
@@ -155,9 +163,10 @@ export default function PreviewCanvas({
         ? previous.frame : Math.round(previous.frame * (total - 1) / (previous.total - 1));
     previous.speed = speed;
     previous.audioSpeed = audioSpeed;
+    player.current!.setLooping(!underMinimum);
     player.current!.setScene(scene, tpl);
     if (target !== undefined) player.current!.seek(target);
-  }, [scene, tpl, photos, speed, audioSpeed, total, reduced]);
+  }, [scene, tpl, photos, speed, audioSpeed, total, reduced, underMinimum]);
   useEffect(() => player.current!.setPlaying(playing), [playing]);
   useEffect(() => {
     onPlayingChange?.(playing);
@@ -221,6 +230,7 @@ export default function PreviewCanvas({
           const frame = audioClock.current.read(audio.currentTime, audio.duration);
           if (frame === undefined) return;
           if (frame >= playback.current.total) {
+            if (underMinimum) return frame;
             audio.currentTime = trackPosition(audio, 0);
             audioClock.current.reset(0, audio.currentTime, audio.duration, audioSpeed);
             return 0;
@@ -240,7 +250,7 @@ export default function PreviewCanvas({
       };
     }
     return () => audio.pause();
-  }, [ready, audible, playing, hold, tpl.id, trackName, audioSpeed, total, profileSeek]);
+  }, [ready, audible, playing, hold, tpl.id, trackName, audioSpeed, total, profileSeek, underMinimum]);
 
   return (
     <>

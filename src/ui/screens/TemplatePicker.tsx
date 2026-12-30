@@ -26,7 +26,7 @@ function rangeLabel(locale: Locale, minimum: number, maximum: number, compact = 
 function rangeStatus(locale: Locale, count: number, minimum: number, maximum: number, compact = false) {
   if (count < minimum) {
     const missing = minimum - count;
-    if (compact) return locale === 'en' ? `Need ${missing}` : locale === 'ja' ? `あと${missing}` : `少 ${missing}`;
+    if (compact) return locale === 'en' ? `Need ${missing}` : locale === 'ja' ? `あと${missing}` : `還缺 ${missing}`;
     if (locale === 'en') return `${count} photos now, ${missing} more needed`;
     if (locale === 'ja') return `現在${count}枚、あと${missing}枚必要`;
     if (locale === 'zh-Hans') return `目前 ${count} 张，还差 ${missing} 张`;
@@ -34,13 +34,13 @@ function rangeStatus(locale: Locale, count: number, minimum: number, maximum: nu
   }
   if (count > maximum) {
     const excess = count - maximum;
-    if (compact) return locale === 'en' ? `${excess} over` : locale === 'ja' ? `${excess}超過` : `多 ${excess}`;
+    if (compact) return locale === 'en' ? `${excess} over` : locale === 'ja' ? `${excess}超過` : `未用 ${excess}`;
     if (locale === 'en') return `${count} photos now, ${excess} over the limit`;
     if (locale === 'ja') return `現在${count}枚、上限を${excess}枚超過`;
     if (locale === 'zh-Hans') return `目前 ${count} 张，超出 ${excess} 张`;
-    return `目前 ${count} 張，超出 ${excess} 張`;
+    return `可用 ${maximum} 張，另保留 ${excess} 張`;
   }
-  return '';
+  return locale === 'en' ? 'Fits' : locale === 'ja' ? '使用可能' : locale === 'zh-Hans' ? '可直接用' : '可直接用';
 }
 
 // One still per template. Only the small local thumbnails needed for the
@@ -58,7 +58,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
     return { minimum, maximum: Math.max(minimum, mediaCapacity(id, adjustment)) };
   };
   const selectedLimits = limits(selected);
-  const selectedStatus = hasClips ? '' : rangeStatus(locale, photos.length, selectedLimits.minimum, selectedLimits.maximum);
+  const selectedStatus = hasClips && photos.length >= selectedLimits.minimum ? '' : rangeStatus(locale, photos.length, selectedLimits.minimum, selectedLimits.maximum);
   const [filters, setFilters] = useState(DEFAULT_TEMPLATE_FILTERS);
   const choices = useMemo(() => offered.filter(tpl => {
     const stage = stageFor(tpl);
@@ -183,7 +183,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
           const { id } = tpl;
           const stage = stageFor(tpl);
           const itemLimits = limits(id);
-          const itemStatus = hasClips ? '' : rangeStatus(locale, photos.length, itemLimits.minimum, itemLimits.maximum);
+          const itemStatus = hasClips && photos.length >= itemLimits.minimum ? '' : rangeStatus(locale, photos.length, itemLimits.minimum, itemLimits.maximum);
           const itemName = templateName(locale, t, id);
           const description = [
             rangeLabel(locale, itemLimits.minimum, itemLimits.maximum),
@@ -199,7 +199,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
               <canvas aria-hidden="true" width={Math.round(stage.width * 192 / stage.height)} height={192} />
               <span className={css.name}>{itemName}</span>
               <span className={css.cardLimits} aria-hidden="true">{rangeLabel(locale, itemLimits.minimum, itemLimits.maximum)}</span>
-              {itemStatus && <span className={css.cardStatus} aria-hidden="true">{rangeStatus(locale, photos.length, itemLimits.minimum, itemLimits.maximum, true)}</span>}
+              {itemStatus && <span className={css.cardStatus} data-fit={photos.length >= itemLimits.minimum && photos.length <= itemLimits.maximum} aria-hidden="true">{rangeStatus(locale, photos.length, itemLimits.minimum, itemLimits.maximum, true)}</span>}
               <span id={`template-range-${id}`} className={css.srOnly}>{description}</span>
             </button>
           );

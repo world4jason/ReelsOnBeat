@@ -70,21 +70,34 @@ function MovePhotoButtons({ photos, index, disabled, onReorder }: {
   );
 }
 
-function AddMediaTile({ count, appended, disabled, onAdd }: {
-  count: number; appended: boolean; disabled: boolean; onAdd: () => void;
+function AddMediaTile({ count, minimum, appended, disabled, onAdd }: {
+  count: number; minimum: number; appended: boolean; disabled: boolean; onAdd: () => void;
 }) {
   const tile = useRef<HTMLButtonElement>(null);
+  const needed = Math.max(0, minimum - count);
   useEffect(() => {
     const row = tile.current?.parentElement;
-    if (appended && row) row.scrollLeft = row.scrollWidth;
-  }, [appended]);
-  return (
+    if (!appended || !row) return;
+    if (!needed) row.scrollLeft = row.scrollWidth;
+    else if (tile.current) {
+      const delta = tile.current.getBoundingClientRect().right - row.getBoundingClientRect().right;
+      if (delta > 0) row.scrollLeft += delta;
+    }
+  }, [appended, count, needed]);
+  return <>
     <button type="button" ref={tile} className={css.addMediaTile} disabled={disabled} onClick={onAdd}
+      data-empty-slot={needed ? count + 1 : undefined}
       aria-label={`從第 ${count + 1} 張開始新增素材，可多選`} title="新增照片或短片，可多選">
       <Icon name="plus" className="size-5" />
-      <span>第 {count + 1} 張</span>
+      <span>{needed ? `補第 ${count + 1} 格` : '可再加'}</span>
     </button>
-  );
+    {Array.from({ length: Math.max(0, needed - 1) }, (_, i) => (
+      <button key={count + i + 2} type="button" className={css.emptySlot} disabled={disabled}
+        data-empty-slot={count + i + 2} onClick={onAdd}
+        aria-label={`第 ${count + i + 2} 格待補，從第 ${count + 1} 格依序填入，可多選`}
+        title="可多選，從第一個空格依序填入">{count + i + 2}</button>
+    ))}
+  </>;
 }
 
 function MobileReplaceStrip({ addTile, photos, used, included, minimum, disabled, onReplace, onReorder, onRemove }: { addTile: ReactNode; photos: readonly Photo[]; used: number; included: ReadonlySet<number>; minimum: number; disabled: boolean; onReplace: (index?: number) => void; onReorder: (from: string, to: string) => void; onRemove: (id: string) => void }) {
@@ -92,7 +105,7 @@ function MobileReplaceStrip({ addTile, photos, used, included, minimum, disabled
   return (
     <section className={css.mobileReplace} aria-label="替換素材">
       <div className={css.mobileReplaceHead}>
-        <span aria-live="polite">已排入 {used}／{photos.length} 個素材{used < photos.length && <b> · {photos.length - used} 個未排入</b>}</span>
+        <span aria-live="polite">{photos.length < minimum ? `已有 ${photos.length}／${minimum} · 還缺 ${minimum - photos.length} 格` : `已排入 ${used}／${photos.length} 個素材`}{used < photos.length && <b> · 另保留 {photos.length - used} 個</b>}</span>
         <button type="button" disabled={disabled} onClick={() => onReplace()} aria-label="批次替換" className={css.batchReplace}>
           <Icon name="squares" />批次替換
         </button>
@@ -229,8 +242,10 @@ function DesktopTimeline({ addTile, photos, spans, used, included, minimum, tota
     <section className={css.desktopTimeline} aria-label="時間軸">
       <div className={css.timelineHead}>
         <div className={css.timelineCount}>
-          <strong aria-live="polite">{used < photos.length
-            ? <span style={{ color: '#ffd28a' }}>已排入 {used}／{photos.length} · {photos.length - used} 個未排入</span>
+          <strong aria-live="polite">{photos.length < minimum
+            ? `已有 ${photos.length}／${minimum} · 還缺 ${minimum - photos.length} 格`
+            : used < photos.length
+            ? <span style={{ color: '#ffd28a' }}>已排入 {used}／{photos.length} · 另保留 {photos.length - used} 個</span>
             : `已排入 ${used}／${photos.length} 個素材`}</strong>
           <span>{frameTimecode(safeTotal)}</span>
         </div>
@@ -431,7 +446,7 @@ export default function EditorScreen({
       if (audioRequest.current === request) setLoadingAudio(false);
     }
   }
-  const missing = Math.max(0, MIN_PHOTOS - photos.length);
+  const missing = Math.max(0, (scene.templateId === 'timeline' ? MIN_PHOTOS : 1) - photos.length);
   const id = scene.templateId;
   const adjustment = adjustments[id];
   const textFields = editableCopy[id];
@@ -450,7 +465,7 @@ export default function EditorScreen({
   const spec = controls[id];
   const value = panel?.value ?? adjustment;
   const active = original ? undefined : value;
-  const preview = useMemo(() => editorScene(scene, active, samplePreview), [scene, active, samplePreview]);
+  const preview = useMemo(() => editorScene(scene, active), [scene, active]);
   const tpl = useMemo(() => editorTemplate(templates[id], preview), [id, preview]);
   const soundtrackIsAvailable = selectedSoundtrackAvailable(preview, tpl);
   const timelineTrack = !musicDisabled && soundtrackIsAvailable && selectedSoundtrack(preview, tpl)
@@ -458,8 +473,9 @@ export default function EditorScreen({
     : undefined;
   const photoLimit = mediaCapacity(id, value);
   const maxSeconds = id === 'year-dump' ? templates[id].durationFor(photoLimit) : 60;
+  const minimum = minimumMedia(id, value?.cameraPace, value?.variant);
   const addTile = photos.length < photoLimit
-    ? <AddMediaTile count={photos.length} appended={appended} onAdd={onAdd} disabled={exporting} />
+    ? <AddMediaTile minimum={minimum} count={photos.length} appended={appended} onAdd={onAdd} disabled={exporting} />
     : null;
   const spans = useMemo(() => missing ? [] : renderedTimeline(tpl, preview), [missing, tpl, preview]);
   const { used, reused, repeats, indices } = useMemo(() => mediaUsage(tpl, preview, spans), [tpl, preview, spans]);
@@ -470,7 +486,6 @@ export default function EditorScreen({
     reused > 0 && `${reused} 個素材重複使用${repeats > reused ? `（共多用 ${repeats} 次）` : ''}`,
   ].filter(Boolean).join(' · ');
   const required = useMemo(() => requiredMedia(preview, samplePreview), [preview, samplePreview]);
-  const minimum = minimumMedia(id, value?.cameraPace, value?.variant);
   const shortfall = Math.max(0, required - photos.length);
   const addLabel = `＋ 補 ${shortfall} 個素材`;
   const outputRequirement = locale === 'en' ? `At least ${required} items to export. Add ${shortfall} more.`
@@ -649,7 +664,7 @@ export default function EditorScreen({
           </div>
           <div className={css.durationChoice} data-short={shortfall > 0 || !!usageNotice}>
             <div aria-live="polite">
-              <strong data-testid="cut-length" data-frames={totalFrames}>{(totalFrames / FPS).toFixed(2)} 秒 · {samplePreview ? '範例試編' : `純照片 ${minimum}–${photoLimit} 張`}</strong>
+              <strong data-testid="cut-length" data-frames={totalFrames}>{(totalFrames / FPS).toFixed(2)} 秒 · {samplePreview ? '範例試編 · ' + photos.length + ' 個素材' : `純照片 ${minimum}–${photoLimit} 張`}</strong>
               {shortfall > 0 && <span>{outputRequirement}</span>}
               {usageNotice && <span data-testid="usage-notice">已排入 {used}／{photos.length} · {usageNotice}</span>}
               {!shortfall && !usageNotice && <span>{photos.length >= photoLimit ? '已達此模板張數上限，可替換或調整順序' : totalFrames >= FPS * maxSeconds ? `已達 ${maxSeconds} 秒上限` : `增加素材，依節奏延長至最多 ${maxSeconds} 秒`}</span>}

@@ -73,6 +73,13 @@ function scheduledResolve(scene: Scene, panel: Panel, plan: YearDumpBeatPlan, ou
 /** Retain the animated collage, mapping its rhythmic layers to the supplied media in order. */
 export function yearDumpOnBeat(base: Template, scene: Scene): Template {
   const plan = yearDumpBeatPlan(scene);
+  // The title montage cuts every .52s, then accelerates to 7.5 shots/sec.
+  // Stop before it wraps onto the first image in an incomplete preview.
+  const count = scene.photos.length;
+  if (count && count < 20) {
+    const end = Math.ceil(FPS * (count < 8 ? count * .52 : 4.14 + (count - 8) / 7.5));
+    return { ...base, frames: () => end, durationFor: () => end / FPS };
+  }
   // The schedule and visual cut map share the source's 0.503-second beat clock.
   const timedAssetsAt = (frame: number, current: Scene): AssetReq[] => layout(frame).flatMap(panel => {
     const resolved = scheduledResolve(current, panel, plan, frame);

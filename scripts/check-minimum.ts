@@ -36,6 +36,16 @@ for (const tpl of offered) {
     }
     const frames = (n: number) => cut(n).frames;
     const originalCut = cut(min);
+    // A short editor preview may show an opening collage, but must not replay
+    // the main sequence just to reach the reference runtime.
+    if (['calling', 'cinema', 'end-roll', 'season-end', 'keep-smiling', 'here-with-me', 'dtmf-grid', 'month-book'].includes(id)) {
+      for (let n = 1; n < min; n++) {
+        const partial = cut(n);
+        assert.equal(partial.usage.used, n, id + ' should show all ' + n + ' available items');
+        assert.equal(partial.usage.repeats, 0, id + ' should not wrap at ' + n);
+        assert.ok(partial.frames < originalCut.frames, id + ' should stop early at ' + n);
+      }
+    }
     const extended = cut(min + 1);
     assert.equal(originalCut.usage.used, min, id + ' must use every required item');
     assert.equal(extended.usage.used, min + 1, id + ' must include the next item');
@@ -44,7 +54,7 @@ for (const tpl of offered) {
     const expectedMaxFrames = id === 'year-dump' ? 1911 : 60 * FPS;
     assert.ok(full.frames <= expectedMaxFrames && full.frames >= extended.frames, id + ' must respect the maximum');
     if (id === 'year-dump') {
-      assert.equal(tpl.frames(12), 1911, 'reference and sample cut keep the full original');
+      assert.equal(tpl.frames(12), 1911, 'reference keeps the full original');
       assert.equal(tpl.durationFor(12), 63.7);
       const capacity = yearDumpPhotoCapacity();
       assert.equal(capacity, 115, 'year-dump retains the 63.7-second source duration at the 0.503-second beat spacing');

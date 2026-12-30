@@ -512,3 +512,13 @@
   font-size: 9px;
   padding: 0 2px;
 }
+
+.addMediaTile[data-empty-slot] { position: static; box-shadow: none; }
+.emptySlot {
+  flex: 0 0 62px; align-self: flex-start; min-height: 58px; border-radius: 7px;
+  border: 1px dashed #687079; color: #b4bdc7; font-size: 13px; font-variant-numeric: tabular-nums;
+  background-color: #262b31; background-size: 14px 14px;
+  background-image: linear-gradient(#ffffff09 1px, transparent 1px), linear-gradient(90deg, #ffffff09 1px, transparent 1px);
+}
+.emptySlot:hover, .emptySlot:focus-visible { color: white; border-color: #67c9b5; cursor: pointer; }
+@media (max-width: 950px) { .emptySlot { flex-basis: 52px; min-height: 56px; } }

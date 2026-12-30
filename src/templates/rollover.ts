@@ -28,7 +28,8 @@ function rollProgress(frame: number) {
 function photoAt(frame: number, scene: Scene) {
   const shot = STARTS.findLastIndex((start) => start <= frame);
   const n = scene.photos.length;
-  let index = shot < EVEN ? shot % n : n - (STARTS.length - shot);
+  const rawIndex = shot < EVEN ? shot % n : n - (STARTS.length - shot);
+  let index = ((rawIndex % n) + n) % n;
   // With some counts the last quarter-second shot would show the same photo as the shot after it.
   if (shot === EVEN - 1 && index === n - 3) index = n - 2;
   const start = STARTS[shot]!;

@@ -128,6 +128,11 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
     shots.push({start:time, end, index, source:0, stop:0, transition:0, view:scene});
     time = end;
   }
+  // With a single opener there is no montage yet. Falling through would
+  // repeat the opener across the entire 60-second soundtrack.
+  if (!shots.length && first === 1 && photos.length === 1) {
+    return { ...base, frames: () => intro, durationFor: () => intro / FPS };
+  }
   if (!shots.length) return undefined;
   // Extra photos remain editable but must never leak into an opening or
   // a crossfade as the previous image from a wrapped native shot.
@@ -213,7 +218,13 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
 export function editorTemplate(base:Template, scene:Scene):Template {
   const a = scene.adjustment;
   const {id} = base;
-  if (id === 'keep-smiling') return smilingCut(scene.photos.length, a?.lengthMode ?? 'original', scene);
+  // Only the editor shortens an incomplete cut. Gallery previews retain the reference runtime.
+  const count = scene.photos.length;
+  if (count && base.partialFrames && a?.lengthMode === 'original') {
+    const end = base.partialFrames(count);
+    if (end !== undefined) return { ...base, frames: () => end, durationFor: () => end / FPS };
+  }
+  if (id === 'keep-smiling') return smilingCut(count, a?.lengthMode ?? 'original', scene);
   const sourceCount = sourceMediaCount(id, a?.variant);
   if (sourceCount !== undefined && scene.photos.length > sourceCount
     && a?.lengthMode === 'minute' && !scene.localAudio) {

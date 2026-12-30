@@ -81,8 +81,7 @@ export function recommendedPhotos(id: TemplateId, pace?: CameraRollPace, variant
  * use six synthetic images and remain available without meeting user-media floors.
  */
 export function requiredMedia(scene: Scene, samplePreview = false): number {
-  // The example editor intentionally loops its small synthetic image set over
-  // templates with larger source slot counts and follow schedules.
+  // Samples can export their shorter preview without filling every slot.
   if (samplePreview) return MIN_PHOTOS;
   return minimumMedia(scene.templateId, scene.adjustment?.cameraPace, scene.adjustment?.variant);
 }

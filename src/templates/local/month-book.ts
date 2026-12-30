@@ -114,6 +114,12 @@ export function monthBookOnBeat(base: Template, scene: Scene): Template {
   };
 }
 
+// In a partial edit leave the later months empty rather than assigning
+// one photo to several months. Preserve the original 22-frame spacing.
+const revealStart = (i: number) => 175 + i * 22;
+const pageFrames = (count: number) => count > 0 && count < MONTHS.length ? revealStart(count) : TOTAL;
+const monthPhoto = (i: number, count: number) => count <= MONTHS.length ? i : Math.round(i * (count - 1) / 11);
+
 function drawPage(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
   ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
   const title = scene.title ? 'Memories Of ' + scene.title : '';
@@ -123,10 +129,11 @@ function drawPage(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
     const col = i%3, row = Math.floor(i/3);
     const x = GRID_X + col*(CELL_W+GAP_X), y=GRID_Y+row*(CELL_H+GAP_Y);
     text(ctx, MONTHS[i]!, x+CELL_W/2, y+18, 19, '#c6bfce', CELL_W*.92, { family:'Georgia, serif', weight:400 });
-    const start = 175 + i*22;
+    if (i >= scene.photos.length) continue;
+    const start = revealStart(i);
     const alpha = smooth((frame-start)/18);
     if (alpha <= .001) continue;
-    const p = image(scene,get,Math.round(i*(scene.photos.length-1)/11),frame,0,TOTAL,'S');
+    const p = image(scene,get,monthPhoto(i, scene.photos.length),frame,0,TOTAL,'S');
     const w=160,h=143;
     const dx=x+(CELL_W-w)/2, dy=y+42;
     ctx.save(); ctx.globalAlpha*=alpha*.92;
@@ -142,10 +149,10 @@ function drawPage(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
 }
 export const template: Template = {
   id:'month-book',soundtrack:'month-book',stage:{width:W,height:H},
-  frames:()=>TOTAL,durationFor:()=>TOTAL/30,
+  frames:pageFrames,durationFor:count=>pageFrames(count)/FPS,
   assetsAt(frame,scene):AssetReq[]{
     const current=[] as AssetReq[];
-    for(let i=0;i<MONTHS.length;i++) if(frame>175+i*22) current.push(photoRequest(scene,Math.round(i*(scene.photos.length-1)/11),frame,TOTAL,'S'));
+    for(let i=0;i<Math.min(MONTHS.length,scene.photos.length);i++) if(frame>revealStart(i)) current.push(photoRequest(scene,monthPhoto(i, scene.photos.length),frame,TOTAL,'S'));
     return uniqueRequests(current);
   },
   draw(ctx,frame,scene,get){drawPage(ctx,frame,scene,get);},

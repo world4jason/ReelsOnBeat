@@ -21,6 +21,7 @@ export class PreviewPlayer {
   private fontReady = false;
   private frame = 0;
   private playing = true;
+  private looping = true;
   private hold: Hold = 'none';
   /** Changes whenever a draw in flight becomes stale. */
   private generation = 0;
@@ -36,6 +37,7 @@ export class PreviewPlayer {
     blobOf: (id: PhotoId, tier: Tier, sample?: number) => Blob,
     private onFrame: (frame: number, total: number) => void,
     private onDrawn?: (frame: number) => void,
+    private onEnded?: () => void,
   ) {
     this.ctx = canvas.getContext('2d', { alpha: false })!;
     this.cache = new BitmapCache(blobOf);
@@ -56,8 +58,13 @@ export class PreviewPlayer {
   }
 
   setPlaying(playing: boolean) {
+    if (playing && !this.looping && this.frame >= this.total - 1) this.moveTo(0);
     this.playing = playing;
     this.run();
+  }
+
+  setLooping(looping: boolean) {
+    this.looping = looping;
   }
 
   /** Follows a synchronized media clock while it is playing, then falls back to RAF. */
@@ -118,9 +125,17 @@ export class PreviewPlayer {
       if (interval > 0 && interval <= 1000 / FPS + 1) refresh += (interval - refresh) * 0.25;
       const elapsed = now - startedAt + refresh / 2;
       const clockFrame = this.frameClock?.();
-      const next = clockFrame === undefined
-        ? (from + Math.floor((elapsed * FPS) / 1000)) % this.total
-        : clockFrame % this.total;
+      const rawNext = clockFrame === undefined
+        ? from + Math.floor((elapsed * FPS) / 1000)
+        : clockFrame;
+      if (!this.looping && rawNext >= this.total) {
+        if (this.frame !== this.total - 1) this.moveTo(this.total - 1);
+        this.playing = false;
+        this.raf = 0;
+        this.onEnded?.();
+        return;
+      }
+      const next = this.looping ? rawNext % this.total : rawNext;
       if (next !== this.frame) this.moveTo(next);
       this.raf = requestAnimationFrame(tick);
     };

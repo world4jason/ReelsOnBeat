@@ -15,7 +15,7 @@ function plan(scene: Scene) {
   let shots = plans.get(scene);
   if (shots) return shots;
   const count = Math.max(1, scene.photos.length);
-  const shotsCount = Math.max(count, 30);
+  const shotsCount = Math.max(count, 36);
   shots = Array.from({ length: shotsCount }, (_, index) => ({
     start: Math.round(index * TOTAL / shotsCount),
     end: Math.round((index + 1) * TOTAL / shotsCount),
@@ -67,6 +67,7 @@ export const template: Template = {
   id: 'end-roll',
   soundtrack: 'end-roll',
   stage: { width: W, height: H },
+  partialFrames: n => n < 36 ? Math.round(n * TOTAL / 36) : undefined,
   frames: () => TOTAL,
   durationFor: () => TOTAL / FPS,
   assetsAt(frame, scene): AssetReq[] {

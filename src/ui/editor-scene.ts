@@ -4,12 +4,12 @@ import { sourceMediaCount } from '../templates/media-requirements';
 
 /** A single cut for the editor, restored projects, preview and export.
  * The length option is now an internal soundtrack selector, never a user override. */
-export function editorScene(scene: Scene, value?: Adjustment, samplePreview = false): Scene {
+export function editorScene(scene: Scene, value?: Adjustment): Scene {
   const id = scene.templateId;
   if (id === 'timeline' || scene.localAudio) return adjustedScene(scene, value);
   const current = value ?? preset(id);
   const slots = sourceMediaCount(id, current.variant);
-  const original = samplePreview || (id !== 'camera-roll' && slots !== undefined && scene.photos.length <= slots);
+  const original = id !== 'camera-roll' && slots !== undefined && scene.photos.length <= slots;
   return adjustedScene(scene, {
     ...current,
     lengthMode: original ? 'original' : 'minute',

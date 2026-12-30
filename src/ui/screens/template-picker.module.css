@@ -189,3 +189,5 @@
 @media (prefers-reduced-motion: no-preference) {
   .rail { scroll-behavior: smooth; }
 }
+
+.rail button .cardStatus[data-fit="true"] { color: #86dfc8; }

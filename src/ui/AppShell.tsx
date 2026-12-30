@@ -333,7 +333,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   async function make(quality: ExportQuality = DEFAULT_EXPORT_QUALITY, confirmed = false) {
     // A second tap can arrive before the button is gone.
     const value = state.adjustments[templateId];
-    const outputScene = editorScene(scene, value, state.samplePreview);
+    const outputScene = editorScene(scene, value);
     if (exporting.current || state.photos.length < requiredMedia(outputScene, state.samplePreview)) return;
     if (templateId === 'pairs' && pairGroups?.some(group => !group.length)) {
       setPairsOpen(true);

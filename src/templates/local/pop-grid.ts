@@ -45,12 +45,14 @@ function drawCell(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup, ind
   ctx.restore();
 }
 
+const cutFrames = (count: number) => FULL_STARTS[count] ?? TOTAL;
+
 export const template: Template = {
   id: 'pop-grid', soundtrack: 'pop-grid', stage: { width: W, height: H },
-  frames: () => TOTAL, durationFor: () => TOTAL / 30,
+  frames: cutFrames, durationFor: count => cutFrames(count) / 30,
   assetsAt(frame, scene): AssetReq[] {
     if (frame < 147) {
-      const count = visibleGridCount(frame);
+      const count = Math.min(scene.photos.length, visibleGridCount(frame));
       return uniqueRequests(Array.from({ length: count }, (_, i) => request(scene, i, frame, 0, TOTAL, 'S')));
     }
     let fullIndex = 0;
@@ -64,7 +66,7 @@ export const template: Template = {
     ctx.fillRect(0, 0, W, H);
 
     if (frame < 147) {
-      const count = visibleGridCount(frame);
+      const count = Math.min(scene.photos.length, visibleGridCount(frame));
       for (let i = 0; i < count; i++) drawCell(ctx, frame, scene, get, i);
       return;
     }

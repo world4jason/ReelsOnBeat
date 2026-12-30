@@ -13,6 +13,10 @@ export function cinemaProfileIndex(title: string) {
   return index < 0 ? 1 : index;
 }
 
+function cinemaPhoto(scene: Scene, index: number) {
+  return scene.photos[((index % scene.photos.length) + scene.photos.length) % scene.photos.length]!;
+}
+
 const PROFILES = 138;
 // Mouse-down transients in the shared 30 fps soundtrack intro.
 const LOADING = 187;
@@ -108,7 +112,7 @@ function profiles(ctx: Ctx2D, f: number, scene: Scene, get: AssetLookup) {
     const side = 194 - 50 * move + 49 * lift;
     const x = 72 + i * 314 + move * (640 - selectedX) - side / 2 + 97;
     const y = 264 + 24 * move - 111 * lift;
-    const p = scene.photos[i]!;
+    const p = cinemaPhoto(scene, i);
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(x, y, side, side, 32);
@@ -133,7 +137,7 @@ function profiles(ctx: Ctx2D, f: number, scene: Scene, get: AssetLookup) {
 }
 
 function detail(ctx: Ctx2D, f: number, scene: Scene, get: AssetLookup) {
-  const photo = scene.photos[cinemaProfileIndex(scene.title)]!;
+  const photo = cinemaPhoto(scene, cinemaProfileIndex(scene.title));
   ctx.globalAlpha = smooth(f, DETAIL, 290);
   coverPhoto(ctx, get(photo.id, 'L'), photo, 430, 108, 850, 612, 1.03 + 0.07 * unit(f, DETAIL, PLAYER));
   const shade = ctx.createLinearGradient(430, 0, 820, 0);
@@ -267,7 +271,7 @@ function montageAt(f: number, scene: Scene) {
   const shot = (next < 0 ? motion.cuts.length : next) - 1;
   const index = shot % count;
   const t = unit(f, motion.cuts[shot]!, motion.cuts[shot + 1] ?? TOTAL);
-  const photo = scene.photos[index]!;
+  const photo = cinemaPhoto(scene, index);
   const sample = photo.samples ? Math.min(photo.samples - 1, Math.floor(t * photo.samples)) : undefined;
   return { photo, sample, t };
 }
@@ -275,8 +279,8 @@ function montageAt(f: number, scene: Scene) {
 function requests(f: number, scene: Scene): AssetReq[] {
   if (f < PROFILES) return [];
   if (f < LOADING) return scene.photos.slice(0, 4).map(p => ({ id: p.id, tier: 'S' }));
-  if (f < DETAIL) return [{ id: scene.photos[cinemaProfileIndex(scene.title)]!.id, tier: 'S' }];
-  if (f < FULL) return [{ id: scene.photos[f < PLAYER ? cinemaProfileIndex(scene.title) : 0]!.id, tier: 'L' }];
+  if (f < DETAIL) return [{ id: cinemaPhoto(scene, cinemaProfileIndex(scene.title)).id, tier: 'S' }];
+  if (f < FULL) return [{ id: cinemaPhoto(scene, f < PLAYER ? cinemaProfileIndex(scene.title) : 0).id, tier: 'L' }];
   const { photo, sample } = montageAt(f, scene);
   return [{ id: photo.id, tier: 'L', sample }];
 }
@@ -285,6 +289,7 @@ export const cinema: Template = {
   id: 'cinema',
   soundtrack: 'cinema',
   stage: { width: W, height: H },
+  partialFrames: n => motion.cuts[n],
   frames: () => TOTAL,
   durationFor: () => TOTAL / FPS,
   assetsAt: requests,

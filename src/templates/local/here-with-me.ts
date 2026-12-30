@@ -47,6 +47,7 @@ function draw(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
 
 export const template: Template = {
   id: 'here-with-me', soundtrack: 'here-with-me', stage: { width: W, height: H },
+  partialFrames: n => n <= CUTS.length ? Math.round(CUTS[n - 1]! * FPS) : undefined,
   frames: () => TOTAL, durationFor: () => TOTAL / FPS,
   assetsAt: (frame, scene): AssetReq[] => beatAssets(scene, plan(scene), frame, 8),
   draw,

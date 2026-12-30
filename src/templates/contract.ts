@@ -65,6 +65,7 @@ export interface Template {
   /** A full-screen brand card already shows the domain in place of the corner watermark. */
   brandCardAt?: number;
   frames(n: number): number;
+  partialFrames?(n: number): number | undefined;
   durationFor(n: number): number;
   assetsAt(frame: number, scene: Scene): AssetReq[];
   draw(ctx: Ctx2D, frame: number, scene: Scene, assets: AssetLookup): void;

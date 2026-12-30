@@ -30,8 +30,8 @@ function planFor(count: number, mode: SmilingLengthMode, scene: Scene): Plan {
     total = (mode === '30' ? 30 : 45) * FPS;
     slots = available ? (mode === '30' ? 11 : 18) : 0;
   } else if (mode === 'original') {
-    total = NATIVE_FRAMES;
-    slots = available ? 8 : 0;
+    slots = Math.min(available, 8);
+    total = slots ? FIRST_CUTS[slots]! : NATIVE_FRAMES;
   } else {
     slots = available ? clamp(available, 8, FOLLOW_CAP) : 0;
     total = slots <= 8

@@ -52,9 +52,11 @@ function drawFull(ctx: Ctx2D, f: number, scene: Scene, get: AssetLookup) {
   ctx.fillRect(0, 0, W, H);
 }
 
+const cutFrames = (count: number) => count > 0 && count < GRID_ORDER.length ? 7 + count * 12 : TOTAL;
+
 export const template: Template = {
   id: 'dtmf-grid', soundtrack: 'dtmf-grid', stage: { width: W, height: H },
-  frames: () => TOTAL, durationFor: () => TOTAL / 30,
+  frames: cutFrames, durationFor: count => cutFrames(count) / 30,
   assetsAt(frame, scene): AssetReq[] {
     if (frame < gridEnd(scene)) return uniqueRequests(Array.from({ length: visibleCells(frame) }, (_, i) => photoRequest(scene, i, frame, TOTAL, 'S')));
     return [photoRequest(scene, 12 + fullSegment(frame) - (gridEnd(scene) === 275 ? 8 : 0), frame, TOTAL)];
