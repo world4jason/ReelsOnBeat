@@ -12,7 +12,7 @@ import type { TimelineAudio } from '../media/timeline-audio';
 import { BitmapCache } from '../media/bitmap-cache';
 import { EncoderError, exportVideo, probeExport } from '../media/exporter';
 import { DEFAULT_EXPORT_QUALITY, FALLBACK_EXPORT_QUALITY, type ExportQuality } from '../core/export-size';
-import { blobOfTier, ingestFiles } from '../media/photo-pipeline';
+import { blobOfTier, ingestFiles, warmPhotoImport } from '../media/photo-pipeline';
 import { keepScreenAwake } from '../platform/wake-lock';
 import { editorScene } from './editor-scene';
 import { isRecap } from '../templates/adjustments';
@@ -87,6 +87,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const input = useRef<HTMLInputElement>(null);
   const replacement = useRef<number | 'all' | null>(null);
   const reading = useRef<AbortController | null>(null);
+  const cleanupReading = useRef<(() => void) | null>(null);
   const exporting = useRef<AbortController | null>(null);
   const lastQuality = useRef<ExportQuality>(DEFAULT_EXPORT_QUALITY);
   /** Counts the wishes to open something, so that a record read too late is dropped. */
@@ -166,6 +167,9 @@ export default function AppShell({ locale }: { locale: Locale }) {
     return () => {
       window.removeEventListener('hashchange', readHash);
       reading.current?.abort();
+      reading.current = null;
+      cleanupReading.current?.();
+      cleanupReading.current = null;
       exporting.current?.abort();
     };
   }, []);
@@ -293,6 +297,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     replacement.current = null;
     if (input.current) input.current.multiple = true;
     input.current?.click();
+    warmPhotoImport();
   }
   function openPicker(templateId?: TemplateId) {
     requestNewProject(() => launchPicker(templateId));
@@ -346,19 +351,59 @@ export default function AppShell({ locale }: { locale: Locale }) {
     if (state.photos.length === 0) setExportQuality(DEFAULT_EXPORT_QUALITY);
     let hasReadableAsset = false;
     let hasReadableClip = false;
+    const pendingPhotos: Photo[] = [];
+    const thumbUrls = new Set<string>();
+    let pendingDone = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let deliveredFirstProgress = false;
+    let progressClosed = false;
+    const clearProgressTimer = () => {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    };
+    const flushProgress = () => {
+      clearProgressTimer();
+      if (pendingDone === 0 || progressClosed) return;
+      const done = pendingDone;
+      pendingDone = 0;
+      const photos = pendingPhotos.splice(0);
+      dispatch({ type: 'photosRead', done, photos });
+    };
+    const discardProgress = () => {
+      if (progressClosed) return;
+      progressClosed = true;
+      clearProgressTimer();
+      pendingPhotos.length = 0;
+      for (const thumb of thumbUrls) URL.revokeObjectURL(thumb);
+      thumbUrls.clear();
+    };
+    cleanupReading.current = discardProgress;
     dispatch({ type: 'ingestStarted', total, seed: seed! });
     try {
       const { failed, truncated, duplicates } = await ingestFiles(files, {
         limit, existingCount, distinct: selected === 'timeline',
         signal: controller.signal,
         onProgress: (done, _total, asset) => {
+          if (progressClosed) return;
           if (asset) hasReadableAsset = true;
           if (asset?.videoSamples || asset?.motion?.length) hasReadableClip = true;
           const photo = asset && { ...asset, thumb: URL.createObjectURL(asset.small), caption: '' };
-          if (photo && replacing) updates.set(typeof target === 'number' ? target : done - 1, photo);
-          dispatch({ type: 'photoRead', done, photo });
+          if (photo) {
+            thumbUrls.add(photo.thumb);
+            pendingPhotos.push(photo);
+            if (replacing) updates.set(typeof target === 'number' ? target : done - 1, photo);
+          }
+          pendingDone = done;
+          if (!deliveredFirstProgress) {
+            deliveredFirstProgress = true;
+            flushProgress();
+          } else if (timer === null) {
+            timer = setTimeout(flushProgress, 90);
+          }
         },
       });
+      // Completion is committed in the same turn as the final progress batch.
+      flushProgress();
       const templateId = !replacing && hasReadableAsset
         ? hasReadableClip && selected !== 'timeline' && !isRecap(selected) && !templates[selected].soundtrack
           ? 'portal'
@@ -369,8 +414,17 @@ export default function AppShell({ locale }: { locale: Locale }) {
         const before = state.photos[index];
         if (before) URL.revokeObjectURL(before.thumb);
       }
+      progressClosed = true;
+      clearProgressTimer();
+      thumbUrls.clear();
+      if (cleanupReading.current === discardProgress) cleanupReading.current = null;
     } catch (error) {
-      if (!controller.signal.aborted) throw error;
+      discardProgress();
+      if (cleanupReading.current === discardProgress) cleanupReading.current = null;
+      if (!controller.signal.aborted) {
+        dispatch({ type: 'ingestCancelled' });
+        throw error;
+      }
     } finally {
       if (reading.current === controller) reading.current = null;
     }
@@ -379,7 +433,9 @@ export default function AppShell({ locale }: { locale: Locale }) {
   function cancelReading() {
     reading.current?.abort();
     reading.current = null;
-    for (const photo of state.incoming) URL.revokeObjectURL(photo.thumb);
+    if (cleanupReading.current) cleanupReading.current();
+    else for (const photo of currentState.current.incoming) URL.revokeObjectURL(photo.thumb);
+    cleanupReading.current = null;
     dispatch({ type: 'ingestCancelled' });
   }
 

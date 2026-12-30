@@ -66,11 +66,24 @@ export type IngestResult = { failed: PhotoDecodeError[]; truncated: number; dupl
 
 type Decoded = { source: CanvasImageSource; width: number; height: number; release: () => void };
 
-async function decode(file: Blob): Promise<Decoded> {
+async function decode(file: Blob, resize?: { width: number; height: number; maxEdge: number }, signal?: AbortSignal): Promise<Decoded> {
   try {
-    const bitmap = await createImageBitmap(file);
+    const resizeOptions = resize && Math.max(resize.width, resize.height) > resize.maxEdge
+      ? resize.width >= resize.height
+        ? { resizeWidth: resize.maxEdge, resizeQuality: 'high' as const }
+        : { resizeHeight: resize.maxEdge, resizeQuality: 'high' as const }
+      : undefined;
+    const bitmap = await createImageBitmap(file, {
+      imageOrientation: 'from-image',
+      ...resizeOptions,
+    });
+    if (signal?.aborted) {
+      bitmap.close();
+      signal.throwIfAborted();
+    }
     return { source: bitmap, width: bitmap.width, height: bitmap.height, release: () => bitmap.close() };
   } catch {
+    signal?.throwIfAborted();
     // Some formats open in <img> only.
     const url = URL.createObjectURL(file);
     const image = new Image();
@@ -112,10 +125,10 @@ const encode = (canvas: HTMLCanvasElement, type: 'image/jpeg' | 'image/png') =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(`cannot write ${type}`))), type, JPEG_QUALITY);
   });
 
-type SafeStillHeader = { width: number; height: number };
+type StillHeader = { width: number; height: number; metadataFree: boolean; orientation?: number };
 
-/** Plain JPEGs and simple lossy WebPs without metadata can be retained without re-encoding. */
-async function inspectSafeStillHeader(file: File): Promise<SafeStillHeader | null> {
+/** Read dimensions even when a JPEG has metadata, so large images can be decoded at tier size. */
+async function inspectStillHeader(file: File): Promise<StillHeader | null> {
   if (file.type === 'image/webp' || /\.webp$/iu.test(file.name)) {
     const bytes = new Uint8Array(await file.slice(0, 32).arrayBuffer());
     if (bytes.length < 20 || String.fromCharCode(...bytes.subarray(0, 4)) !== 'RIFF' ||
@@ -127,19 +140,29 @@ async function inspectSafeStillHeader(file: File): Promise<SafeStillHeader | nul
       bytes[23] !== 0x9d || bytes[24] !== 0x01 || bytes[25] !== 0x2a) return null;
     const width = (bytes[26]! | (bytes[27]! << 8)) & 0x3fff;
     const height = (bytes[28]! | (bytes[29]! << 8)) & 0x3fff;
-    return width && height ? { width, height } : null;
+    return width && height ? { width, height, metadataFree: true } : null;
   }
   if (file.type !== 'image/jpeg' && !/\.jpe?g$/iu.test(file.name)) return null;
   const bytes = new Uint8Array(await file.slice(0, 64 * 1024).arrayBuffer());
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
   let width = 0;
   let height = 0;
+  let metadataFree = true;
+  let orientation = 1;
   let offset = 2;
   while (offset + 3 < bytes.length) {
     if (bytes[offset] !== 0xff) return null;
     while (bytes[offset] === 0xff) offset++;
     const marker = bytes[offset++]!;
-    if (marker === 0xda) return width && height ? { width, height } : null;
+    if (marker === 0xda) {
+      const rotated = orientation >= 5 && orientation <= 8;
+      return width && height ? {
+        width: rotated ? height : width,
+        height: rotated ? width : height,
+        metadataFree,
+        orientation,
+      } : null;
+    }
     if (marker === 0xd9 || marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
     if (offset + 1 >= bytes.length) return null;
     const length = (bytes[offset]! << 8) | bytes[offset + 1]!;
@@ -147,10 +170,26 @@ async function inspectSafeStillHeader(file: File): Promise<SafeStillHeader | nul
     if (marker === 0xe0) {
       // Allow only JFIF density data without an embedded thumbnail.
       const payload = offset + 2;
-      if (length < 16 || String.fromCharCode(...bytes.subarray(payload, payload + 5)) !== 'JFIF\0' || bytes[payload + 12] !== 0 || bytes[payload + 13] !== 0) return null;
+      if (length < 16 || String.fromCharCode(...bytes.subarray(payload, payload + 5)) !== 'JFIF\0' || bytes[payload + 12] !== 0 || bytes[payload + 13] !== 0) metadataFree = false;
     } else if ((marker >= 0xe0 && marker <= 0xef) || marker === 0xfe) {
       // EXIF, XMP, ICC, IPTC, comments, and unknown application metadata are stripped by re-encoding.
-      return null;
+      metadataFree = false;
+      if (marker === 0xe1 && length >= 16 && String.fromCharCode(...bytes.subarray(offset + 2, offset + 8)) === 'Exif\0\0') {
+        const tiff = offset + 8;
+        const little = bytes[tiff] === 0x49 && bytes[tiff + 1] === 0x49;
+        const big = bytes[tiff] === 0x4d && bytes[tiff + 1] === 0x4d;
+        if ((little || big) && read16(bytes, tiff + 2, little) === 42) {
+          const ifd = tiff + read32(bytes, tiff + 4, little);
+          const count = read16(bytes, ifd, little);
+          for (let entry = ifd + 2; entry + 12 <= Math.min(offset + length, bytes.length); entry += 12) {
+            if (entry >= ifd + 2 + count * 12) break;
+            if (read16(bytes, entry, little) === 0x0112 && read16(bytes, entry + 2, little) === 3 && read32(bytes, entry + 4, little) === 1) {
+              orientation = read16(bytes, entry + 8, little);
+              break;
+            }
+          }
+        }
+      }
     }
     if ([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf].includes(marker)) {
       if (length < 8) return null;
@@ -160,6 +199,18 @@ async function inspectSafeStillHeader(file: File): Promise<SafeStillHeader | nul
     offset += length;
   }
   return null;
+}
+
+function read16(bytes: Uint8Array, offset: number, little: boolean) {
+  if (offset < 0 || offset + 1 >= bytes.length) return 0;
+  return little ? bytes[offset]! | (bytes[offset + 1]! << 8) : (bytes[offset]! << 8) | bytes[offset + 1]!;
+}
+
+function read32(bytes: Uint8Array, offset: number, little: boolean) {
+  if (offset < 0 || offset + 3 >= bytes.length) return 0;
+  return little
+    ? (bytes[offset]! | (bytes[offset + 1]! << 8) | (bytes[offset + 2]! << 16) | (bytes[offset + 3]! << 24)) >>> 0
+    : ((bytes[offset]! << 24) | (bytes[offset + 1]! << 16) | (bytes[offset + 2]! << 8) | bytes[offset + 3]!) >>> 0;
 }
 
 /** Whether enough of the picture is see-through. Read from a small copy: the answer does not need more. */
@@ -191,11 +242,133 @@ function compositionOf(source: HTMLCanvasElement) {
 
 export const isVideo = (file: File) => file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(file.name);
 
+type StillWorkerResult = { large: Blob; small: Blob; width: number; height: number; detail: Uint8Array; cutout?: Blob };
+
+type StillWorkerSlot = { worker: Worker; busy: boolean; idleTimer?: ReturnType<typeof setTimeout> };
+const stillWorkerPool: StillWorkerSlot[] = [];
+const stillWorkerWaiters = new Set<() => void>();
+
+function stillWorkerLimit() {
+  if (typeof navigator === 'undefined') return 1;
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  // Keep mobile devices at one or two scaled decodes when RAM is unknown.
+  if (nav.hardwareConcurrency >= 12 && (nav.deviceMemory ?? 0) >= 16) return 6;
+  if (nav.hardwareConcurrency >= 8 && (nav.deviceMemory ?? 0) >= 8) return 4;
+  return nav.hardwareConcurrency >= 4 ? 2 : 1;
+}
+
+async function acquireStillWorker(signal: AbortSignal) {
+  for (;;) {
+    signal.throwIfAborted();
+    const idle = stillWorkerPool.find((slot) => !slot.busy);
+    if (idle) {
+      clearTimeout(idle.idleTimer);
+      idle.busy = true;
+      return idle;
+    }
+    if (stillWorkerPool.length < stillWorkerLimit()) {
+      const slot = { worker: new Worker(new URL('./photo-worker.ts', import.meta.url), { type: 'module' }), busy: true };
+      // An idle preload can fail before a job attaches its own error handler.
+      slot.worker.addEventListener('error', () => {
+        if (!slot.busy) releaseStillWorker(slot, true);
+      });
+      stillWorkerPool.push(slot);
+      return slot;
+    }
+    await new Promise<void>((resolve, reject) => {
+      const wake = () => {
+        signal.removeEventListener('abort', abort);
+        stillWorkerWaiters.delete(wake);
+        resolve();
+      };
+      const abort = () => {
+        stillWorkerWaiters.delete(wake);
+        reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+      };
+      stillWorkerWaiters.add(wake);
+      signal.addEventListener('abort', abort, { once: true });
+    });
+  }
+}
+
+function releaseStillWorker(slot: StillWorkerSlot, terminate = false) {
+  if (terminate) {
+    clearTimeout(slot.idleTimer);
+    slot.worker.terminate();
+    const index = stillWorkerPool.indexOf(slot);
+    if (index >= 0) stillWorkerPool.splice(index, 1);
+  } else {
+    slot.busy = false;
+    // Drop the decoder heap before long playback and export on memory-limited devices.
+    slot.idleTimer = setTimeout(() => releaseStillWorker(slot, true), 1500);
+  }
+  for (const wake of stillWorkerWaiters) wake();
+}
+
+/** Load the worker bundle while the native picker is open, without reading any files. */
+export function warmPhotoImport() {
+  if (stillWorkerPool.length || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return;
+  void acquireStillWorker(new AbortController().signal).then((slot) => {
+    releaseStillWorker(slot);
+  }).catch(() => { /* A browser without module workers uses the main-thread path. */ });
+}
+
+async function processStillInWorker(
+  file: File,
+  header: StillHeader | null,
+  reuseLarge: boolean,
+  checkCutout: boolean,
+  signal: AbortSignal,
+) {
+  const slot = await acquireStillWorker(signal);
+  const worker = slot.worker;
+  return new Promise<StillWorkerResult>((resolve, reject) => {
+    const cleanup = () => {
+      signal.removeEventListener('abort', abort);
+      worker.removeEventListener('message', message);
+      worker.removeEventListener('error', error);
+    };
+    const abort = () => {
+      cleanup();
+      releaseStillWorker(slot, true);
+      reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+    };
+    const error = (event: ErrorEvent) => {
+      cleanup();
+      releaseStillWorker(slot, true);
+      reject(new Error(event.message || 'still worker failed'));
+    };
+    const message = (event: MessageEvent<{ type: 'done' | 'error'; result?: StillWorkerResult; error?: string }>) => {
+      const data = event.data;
+      if (data.type === 'done' && data.result) {
+        cleanup();
+        releaseStillWorker(slot);
+        resolve(data.result);
+      } else if (data.type === 'error') {
+        cleanup();
+        releaseStillWorker(slot);
+        reject(new Error(data.error ?? 'still worker failed'));
+      }
+    };
+    if (signal.aborted) return abort();
+    signal.addEventListener('abort', abort, { once: true });
+    worker.addEventListener('message', message);
+    worker.addEventListener('error', error);
+    try {
+      worker.postMessage({ file, ...(header && { width: header.width, height: header.height }), orientation: header?.orientation, reuseLarge, checkCutout });
+    } catch (error) {
+      cleanup();
+      releaseStillWorker(slot, true);
+      reject(error);
+    }
+  });
+}
+
 export async function toAsset(
   file: File,
   _background: boolean,
   signal: AbortSignal,
-  safeStillHeader?: SafeStillHeader | null,
+  safeStillHeader?: StillHeader | null,
   onStillDecodeReleased?: () => void,
 ): Promise<PhotoAsset> {
   const clip = isVideo(file) ? await readClip(file, signal) : undefined;
@@ -214,16 +387,48 @@ export async function toAsset(
     };
   }
 
-  const metadataFreeStill = (safeStillHeader === undefined
-    ? await inspectSafeStillHeader(file)
-    : safeStillHeader) !== null;
+  const header = safeStillHeader === undefined ? await inspectStillHeader(file) : safeStillHeader;
+  const metadataFreeStill = header?.metadataFree === true;
   signal.throwIfAborted();
-  const full = await decode(file);
+  const maxEdgeHint = header ? Math.max(header.width, header.height) : Infinity;
+  const reuseLargeHint = metadataFreeStill && maxEdgeHint <= LARGE_EDGE;
+
+  if (!(reuseLargeHint && maxEdgeHint <= SMALL_EDGE) && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined') {
+    try {
+      const processed = await processStillInWorker(
+        file,
+        header,
+        reuseLargeHint,
+        !metadataFreeStill && file.type !== 'image/jpeg' && !/\.jpe?g$/iu.test(file.name),
+        signal,
+      );
+      signal.throwIfAborted();
+      originalStillByLargeTier.set(processed.large, file);
+      return {
+        id: crypto.randomUUID(),
+        name: file.name,
+        width: processed.width,
+        height: processed.height,
+        detail: processed.detail,
+        large: processed.large,
+        small: processed.small,
+        ...(processed.cutout && { cutout: processed.cutout }),
+      };
+    } catch (error) {
+      signal.throwIfAborted();
+      // Older browsers may support module workers but not OffscreenCanvas encoding.
+      // The fallback still asks the image decoder for a tier-sized bitmap.
+      void error;
+    }
+  }
+
+  const full = await decode(file, header ? { width: header.width, height: header.height, maxEdge: LARGE_EDGE } : undefined, signal);
   const width = full.width;
   const height = full.height;
-  const maxEdge = Math.max(width, height);
-  const reuseLarge = metadataFreeStill && maxEdge <= LARGE_EDGE;
-  const reuseSmall = reuseLarge && maxEdge <= SMALL_EDGE;
+  // Reuse decisions must be based on original dimensions; the decoder may already
+  // have resized this bitmap to the large tier.
+  const reuseLarge = reuseLargeHint;
+  const reuseSmall = metadataFreeStill && maxEdgeHint <= SMALL_EDGE;
   let large: HTMLCanvasElement | undefined;
   let small: HTMLCanvasElement | undefined;
   let clear: HTMLCanvasElement | null = null;
@@ -311,8 +516,8 @@ export async function ingestFiles(
 
   type Outcome = { asset: PhotoAsset | null; error?: PhotoDecodeError; duplicate?: boolean };
   const outcomes: (Outcome | undefined)[] = Array.from({ length: batch.length });
-  const kinds: ('video' | 'small' | 'full' | 'skip')[] = Array.from({ length: batch.length }, () => 'skip');
-  const headers: (SafeStillHeader | null)[] = Array.from({ length: batch.length }, () => null);
+  const kinds: ('video' | 'small' | 'scaled' | 'full' | 'skip')[] = Array.from({ length: batch.length }, () => 'skip');
+  const headers: (StillHeader | null)[] = Array.from({ length: batch.length }, () => null);
   const pending: number[] = [];
   let nextToReport = 0;
   let reported = 0;
@@ -354,8 +559,7 @@ export async function ingestFiles(
     }
   }
 
-  // Header reads are small and let the scheduler distinguish safe, low-pixel
-  // stills from unknown or full-resolution decodes before opening image codecs.
+  // Header reads are small and let the worker decoder select a scaled decode for large stills.
   await Promise.all(batch.map(async (file, index) => {
     if (outcomes[index]) return;
     signal.throwIfAborted();
@@ -364,10 +568,13 @@ export async function ingestFiles(
       return;
     }
     try {
-      const header = await inspectSafeStillHeader(file);
+      const header = await inspectStillHeader(file);
       headers[index] = header;
       const pixels = header ? header.width * header.height : Infinity;
-      kinds[index] = header && pixels <= MAX_PARALLEL_STILL_PIXELS ? 'small' : 'full';
+      const jpeg = file.type === 'image/jpeg' || /\.jpe?g$/iu.test(file.name);
+      const scalable = header && jpeg && pixels <= 16_777_216 && file.size <= 16_777_216 &&
+        typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined';
+      kinds[index] = pixels <= MAX_PARALLEL_STILL_PIXELS ? 'small' : scalable ? 'scaled' : 'full';
     } catch (error) {
       outcomes[index] = { asset: null, error: new PhotoDecodeError(file.name, error) };
     }
@@ -397,42 +604,57 @@ export async function ingestFiles(
     flushInOrder();
   };
 
-  // Two jobs total means two clip posters or two known-small images can proceed
-  // together. Full still decodes stay exclusive while their tier encodes can overlap.
-  let activeFullStillDecode: Promise<void> | null = null;
+  // Reuse a small worker pool for stills, while limiting simultaneous clip reads to two.
+  let activeVideos = 0;
+  let activeFullStillDecode = false;
+  const waitingWorkers = new Set<() => void>();
+  const wakeWorkers = () => {
+    for (const wake of waitingWorkers) wake();
+  };
   const worker = async () => {
     for (;;) {
       signal.throwIfAborted();
-      const position = pending.findIndex((index) => kinds[index] !== 'full' || activeFullStillDecode === null);
+      const position = pending.findIndex((index) =>
+        (kinds[index] !== 'video' || activeVideos < 2) &&
+        (kinds[index] !== 'full' || !activeFullStillDecode));
       if (position < 0) {
         if (pending.length === 0) return;
-        const waiting = activeFullStillDecode;
-        if (waiting) await waiting;
+        await new Promise<void>((resolve) => {
+          const wake = () => {
+            waitingWorkers.delete(wake);
+            resolve();
+          };
+          waitingWorkers.add(wake);
+        });
         continue;
       }
       const index = pending.splice(position, 1)[0]!;
-      if (kinds[index] !== 'full') {
-        await process(index);
-        continue;
-      }
-      let finish!: () => void;
-      const done = new Promise<void>((resolve) => { finish = resolve; });
-      activeFullStillDecode = done;
+      const video = kinds[index] === 'video';
+      const full = kinds[index] === 'full';
+      if (video) activeVideos++;
+      if (full) activeFullStillDecode = true;
       let released = false;
-      const releaseDecodeSlot = () => {
-        if (released) return;
+      const releaseFull = () => {
+        if (!full || released) return;
         released = true;
-        if (activeFullStillDecode === done) activeFullStillDecode = null;
-        finish();
+        activeFullStillDecode = false;
+        wakeWorkers();
       };
       try {
-        await process(index, releaseDecodeSlot);
+        await process(index, full ? releaseFull : undefined);
       } finally {
-        releaseDecodeSlot();
+        if (video) {
+          activeVideos--;
+          wakeWorkers();
+        }
+        releaseFull();
       }
     }
   };
-  await Promise.all([worker(), worker()]);
+  const workerCount = typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined'
+    ? stillWorkerLimit()
+    : Math.min(2, Math.max(1, typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 1 : 1));
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
   flushInOrder();
   return result;
 }

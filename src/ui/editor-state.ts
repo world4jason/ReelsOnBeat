@@ -80,7 +80,7 @@ export type Action =
   | { type: 'adjusted'; value: Adjustment }
   | { type: 'musicDisabledSet'; disabled: boolean }
   | { type: 'templateSet'; templateId: TemplateId }
-  | { type: 'photoRead'; done: number; photo: Photo | null }
+  | { type: 'photosRead'; done: number; photos: readonly Photo[] }
   | { type: 'ingestFinished'; failed: number; truncated: number; duplicates: number; templateId?: TemplateId; samplePreview?: boolean; updates?: ReadonlyMap<number, Photo> }
   | { type: 'ingestCancelled' }
   | { type: 'removed'; id: string }
@@ -252,10 +252,10 @@ export function reducer(state: EditorState, action: Action): EditorState {
       return { ...state, musicDisabled: action.disabled };
     case 'templateSet':
       return switchCopy(state, action.templateId);
-    case 'photoRead':
+    case 'photosRead':
       return {
         ...state,
-        incoming: action.photo ? [...state.incoming, action.photo] : state.incoming,
+        incoming: action.photos.length ? [...state.incoming, ...action.photos] : state.incoming,
         progress: { ...state.progress, done: action.done },
       };
     case 'ingestFinished': {

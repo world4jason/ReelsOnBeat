@@ -39,11 +39,15 @@ export async function readClip(file: File, signal: AbortSignal): Promise<ClipPre
   try {
     signal.throwIfAborted();
     const track = await input.getPrimaryVideoTrack();
-    if (!track || !(await track.canDecode())) throw new Error('Unsupported video track');
-    const width = await track.getDisplayWidth();
-    const height = await track.getDisplayHeight();
-    const start = await track.getFirstTimestamp();
-    const end = await track.computeDuration();
+    if (!track) throw new Error('Unsupported video track');
+    // CanvasSink checks decoder support when it creates its decoder, so a separate
+    // canDecode() here would run VideoDecoder.isConfigSupported twice.
+    const [width, height, start, end] = await Promise.all([
+      track.getDisplayWidth(),
+      track.getDisplayHeight(),
+      track.getFirstTimestamp(),
+      track.computeDuration(),
+    ]);
     const durationSeconds = Math.min(MAX_CLIP_SECONDS, Math.max(0, end - start));
     if (!durationSeconds) throw new Error('Video has no duration');
     const sampleCount = Math.max(1, Math.ceil(durationSeconds * FPS));
