@@ -5,9 +5,9 @@ import { VideoFrameReader } from './video-frames';
 /** Decoded large photos and cut-outs kept at once: up to 4 in one frame and 4 prefetched. */
 const LARGE_LIMIT = 8;
 /** Decoded video frames share one global budget across every uploaded clip. */
-const VIDEO_BITMAP_LIMIT = 8;
-/** At most four idle video demuxers/decoders are retained between frames. */
-const VIDEO_READER_LIMIT = 4;
+const VIDEO_BITMAP_LIMIT = 2;
+/** At most two idle video demuxers/decoders are retained between frames. */
+const VIDEO_READER_LIMIT = 2;
 
 type SourceVideo = { videoOriginal?: Blob; videoSamples?: number; videoSeconds?: number };
 
@@ -22,6 +22,8 @@ export class BitmapCache implements AssetProvider {
   /** A Map iterates in insertion order, so re-inserting on use makes it the LRU list. */
   private entries = new Map<string, Promise<ImageBitmap>>();
   private readers = new Map<PhotoId, { source: Blob; samples: number; seconds: number; reader: VideoFrameReader }>();
+  private currentKeys?: ReadonlySet<string>;
+  private currentIds?: ReadonlySet<PhotoId>;
   private obsoleteReaders = new Set<PhotoId>();
 
   constructor(
@@ -125,6 +127,10 @@ export class BitmapCache implements AssetProvider {
     const found = new Map<string, ImageBitmap>();
     const protectedKeys = new Set(reqs.map(({ id, tier, sample }) => keyOf(id, tier, sample)));
     const protectedIds = new Set(reqs.filter(({ id, sample }) => sample !== undefined && !!this.sourceOf?.(id)?.videoOriginal).map(({ id }) => id));
+    if (this.quality === undefined) {
+      this.currentKeys = protectedKeys;
+      this.currentIds = protectedIds;
+    }
     const all = Promise.all(reqs.map(async (req) => {
       const bitmap = await this.load(req, protectedKeys, protectedIds, signal);
       found.set(keyOf(req.id, req.tier, req.sample), bitmap);
@@ -156,6 +162,22 @@ export class BitmapCache implements AssetProvider {
     // A failure surfaces when `ensure` asks for the same photo.
     const protectedKeys = new Set(reqs.map(({ id, tier, sample }) => keyOf(id, tier, sample)));
     const protectedIds = new Set(reqs.map(({ id }) => id));
+    // Preview calls prefetch after drawing. Keep the current and upcoming
+    // layers, including simultaneous collage samples. Release idle codecs as soon
+    // as a clip leaves that window instead of holding native buffers on stills.
+    if (this.quality === undefined && this.readers.size) {
+      this.currentKeys?.forEach(key => { if (key.startsWith('V')) protectedKeys.add(key); });
+      this.currentIds?.forEach(id => protectedIds.add(id));
+      for (const key of this.entries.keys()) {
+        if (key.startsWith('V') && !protectedKeys.has(key)) this.drop(key);
+      }
+      for (const [id, item] of this.readers) {
+        if (protectedIds.has(id) || item.reader.busy) continue;
+        item.reader.close();
+        this.readers.delete(id);
+        this.obsoleteReaders.delete(id);
+      }
+    }
     for (const req of reqs) void this.load(req, protectedKeys, protectedIds)
       .finally(() => this.evictReaders(protectedIds)).catch(() => {});
   }
@@ -170,6 +192,7 @@ export class BitmapCache implements AssetProvider {
   clear() {
     for (const key of this.entries.keys()) this.drop(key);
     for (const item of this.readers.values()) item.reader.close();
+    this.currentKeys = this.currentIds = undefined;
     this.readers.clear();
     this.obsoleteReaders.clear();
   }

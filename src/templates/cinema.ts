@@ -323,7 +323,12 @@ function requests(f: number, scene: Scene): AssetReq[] {
   if (f < PROFILES) return [];
   if (f < LOADING) return scene.photos.slice(0, 4).map(p => ({ id: p.id, tier: 'S' }));
   if (f < DETAIL) return [{ id: cinemaPhoto(scene, cinemaProfileIndex(scene.title)).id, tier: 'S' }];
-  if (f < FULL) return [{ id: cinemaPhoto(scene, f < PLAYER ? cinemaProfileIndex(scene.title) : 0).id, tier: 'L' }];
+  if (f < FULL) {
+    // These are still covers, but an enlarged video cover needs the source frame,
+    // not the small poster used for the four profile thumbnails.
+    const photo = cinemaPhoto(scene, f < PLAYER ? cinemaProfileIndex(scene.title) : 0);
+    return [{ id: photo.id, tier: 'L', sample: photo.samples ? 0 : undefined }];
+  }
   const { photo, sample } = montageAt(f, scene);
   return [{ id: photo.id, tier: 'L', sample }];
 }

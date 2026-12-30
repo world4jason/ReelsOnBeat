@@ -1,3 +1,5 @@
+import { FPS } from '../core/timeline';
+
 /** Sequential, bounded-memory decoding of one source video. */
 export class VideoFrameReader {
   private input?: import('mediabunny').Input;
@@ -5,9 +7,12 @@ export class VideoFrameReader {
   private firstTimestamp = 0;
   private duration = 0;
   private iterator?: AsyncGenerator<import('mediabunny').WrappedCanvas, void, unknown>;
+  private sparseIterator?: AsyncGenerator<import('mediabunny').WrappedCanvas | null, void, unknown>;
+  private sparseSampleIndex = -1;
   private current?: import('mediabunny').WrappedCanvas;
   private pending?: import('mediabunny').WrappedCanvas;
   private lastTime = -Infinity;
+  private highRatePreview = false;
   private queue: Promise<void> = Promise.resolve();
   private active = 0;
   private closed = false;
@@ -47,13 +52,20 @@ export class VideoFrameReader {
       if (!(this.duration > 0)) throw new Error('Video has no duration');
       const width = await track.getDisplayWidth();
       const height = await track.getDisplayHeight();
+      // High-rate preview clips need only the sampled 30 fps frames. Mediabunny's
+      // sparse timestamp iterator skips Canvas conversion for the intervening frames.
+      if (this.maxShortEdge === undefined) {
+        const metrics = await track.computeFrameRateMetrics({ targetPacketCount: 32 }).catch(() => undefined);
+        this.highRatePreview = !!metrics && metrics.bestGuessFrameRate > FPS;
+      }
       this.check(signal);
       // Export crops can rotate a landscape source into a portrait canvas. Keeping only
       // 1920x1080 pixels for a 1080x1920 export throws away the source height needed by
       // that crop. Decode exports at up to a 1920 short edge (2160 for 4K), while keeping
-      // the decoder surface within a 4K pixel budget. Preview stays lightweight.
+      // the decoder surface within a 4K pixel budget. Portrait preview matches its
+      // 540x960 canvas; landscape preview retains its smaller 480-pixel short edge.
       const shortEdge = this.maxShortEdge === undefined
-        ? 480
+        ? (width < height ? 540 : 480)
         : Math.min(2160, Math.max(1920, this.maxShortEdge));
       const scale = Math.min(
         1,
@@ -107,12 +119,60 @@ export class VideoFrameReader {
     return false;
   }
 
+  private *sampleTimestamps(startSample: number): Iterable<number> {
+    for (let sample = startSample; sample < this.samples; sample++) {
+      yield this.firstTimestamp + Math.min(
+        this.duration - 0.00001,
+        sample * this.duration / this.samples,
+      );
+    }
+  }
+
+  private resetSparse(startSample: number) {
+    const prior = this.sparseIterator;
+    this.sparseIterator = this.sink!.canvasesAtTimestamps(this.sampleTimestamps(startSample));
+    this.sparseSampleIndex = startSample - 1;
+    this.current = undefined;
+    this.lastTime = -Infinity;
+    if (prior) void prior.return().catch(() => {});
+  }
+
+  private async readSparseFrame(sample: number, time: number, signal?: AbortSignal): Promise<ImageBitmap> {
+    if (
+      !this.sparseIterator
+      || sample < this.sparseSampleIndex
+      || time - this.lastTime > 1
+    ) {
+      this.resetSparse(sample);
+    }
+
+    while (this.sparseSampleIndex < sample) {
+      this.check(signal);
+      const item = await this.sparseIterator!.next();
+      // A seek can cancel a pending draw after the cursor already advanced.
+      // Commit its position before honouring cancellation so the next read stays aligned.
+      if (item.done || !item.value) {
+        this.check(signal);
+        this.resetSparse(sample);
+        throw new Error('Cannot decode video frame');
+      }
+      this.current = item.value;
+      this.sparseSampleIndex++;
+      this.check(signal);
+    }
+
+    this.lastTime = time;
+    if (!this.current) throw new Error('Cannot decode video frame');
+    return createImageBitmap(this.current.canvas);
+  }
+
   private async readFrame(sample: number, signal?: AbortSignal): Promise<ImageBitmap> {
     this.check(signal);
     await this.open(signal);
     this.check(signal);
     const bounded = Math.max(0, Math.min(this.samples - 1, Math.floor(sample)));
     const time = this.firstTimestamp + Math.min(this.duration - 0.00001, bounded * this.duration / this.samples);
+    if (this.highRatePreview) return this.readSparseFrame(bounded, time, signal);
     const firstFrame = bounded === 0 && Math.abs(time - this.firstTimestamp) <= 0.0001;
     const initializedAtFirstFrame = !this.current && firstFrame;
     const exactInitialFrame = initializedAtFirstFrame && await this.reset(time, signal, true);
@@ -153,6 +213,9 @@ export class VideoFrameReader {
     const iterator = this.iterator;
     this.iterator = undefined;
     if (iterator) void iterator.return().catch(() => {});
+    const sparseIterator = this.sparseIterator;
+    this.sparseIterator = undefined;
+    if (sparseIterator) void sparseIterator.return().catch(() => {});
     this.input?.dispose();
     this.input = undefined;
     this.sink = undefined;
