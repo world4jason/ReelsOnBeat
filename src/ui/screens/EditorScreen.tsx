@@ -33,6 +33,9 @@ import { ExportBar, ExportOverlay } from './ExportScreen';
 import PreviewCanvas from './PreviewCanvas';
 import TemplatePicker from './TemplatePicker';
 import { frameTimecode, renderedTimeline } from './timeline-model';
+import { closestCenter, DndContext, type DragEndEvent, DragOverlay } from '@dnd-kit/core';
+import { horizontalListSortingStrategy, SortableContext, useSortable } from '@dnd-kit/sortable';
+import { usePhotoDrag } from './use-photo-drag';
 
 /** An icon alone: a word under it would reach the template's heading. The hit area is 44 px. */
 function Tool({ label, onClick, children }: { label: string; onClick: (button: HTMLElement) => void; children: ReactNode }) {
@@ -102,8 +105,38 @@ function AddMediaTile({ count, minimum, appended, disabled, onAdd }: {
   </>;
 }
 
-function MobileReplaceStrip({ addTile, photos, used, included, minimum, disabled, onReplace, onReorder, onRemove }: { addTile: ReactNode; photos: readonly Photo[]; used: number; included: ReadonlySet<number>; minimum: number; disabled: boolean; onReplace: (index?: number) => void; onReorder: (from: string, to: string) => void; onRemove: (id: string) => void }) {
-  const dragged = useRef<string | null>(null);
+function MobileReplaceTile({ photo, photos, index, included, minimum, disabled, onReplace, onReorder, onRemove }: {
+  photo: Photo; photos: readonly Photo[]; index: number; included: ReadonlySet<number>; minimum: number; disabled: boolean;
+  onReplace: (index?: number) => void; onReorder: (from: string, to: string) => void; onRemove: (id: string) => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: photo.id });
+  return (
+    <div ref={setNodeRef} className={`${css.mobileClip}${isDragging ? ` ${css.mobileClipDragging}` : ''}`}
+      style={{ transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined, transition }}>
+      <button type="button" {...attributes} {...listeners} className={css.mobileClipReplace}
+        data-omitted={!included.has(index) || undefined} disabled={disabled} onClick={() => onReplace(index)}
+        onContextMenu={event => event.preventDefault()} aria-label={`替換第 ${index + 1} 張照片，長按可拖曳排序`} title="長按拖曳排序">
+        {/* oxlint-disable-next-line nextjs/no-img-element -- the shell owns these local blob thumbnails. */}
+        <img draggable={false} src={photo.thumb} alt="" />
+        <span>{index + 1}{!included.has(index) && ' 未排入'}</span>
+        <svg className={css.mobileDragHandle} width="13" height="13" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+          <circle cx="3" cy="2" r="1" /><circle cx="9" cy="2" r="1" /><circle cx="3" cy="6" r="1" /><circle cx="9" cy="6" r="1" /><circle cx="3" cy="10" r="1" /><circle cx="9" cy="10" r="1" />
+        </svg>
+      </button>
+      {index >= minimum && <button type="button" disabled={disabled} className={css.slotDelete} aria-label={`刪除第 ${index + 1} 個素材`} title="刪除此素材" onClick={() => onRemove(photo.id)}><Icon name="cross" className="size-4" /></button>}
+      <MovePhotoButtons photos={photos} index={index} disabled={disabled} onReorder={onReorder} />
+    </div>
+  );
+}
+
+function MobileReplaceStrip({ t, addTile, photos, used, included, minimum, disabled, onReplace, onReorder, onRemove }: { t: Dictionary; addTile: ReactNode; photos: readonly Photo[]; used: number; included: ReadonlySet<number>; minimum: number; disabled: boolean; onReplace: (index?: number) => void; onReorder: (from: string, to: string) => void; onRemove: (id: string) => void }) {
+  const [dragging, setDragging] = useState<string | null>(null);
+  const { grid, sensors, accessibility } = usePhotoDrag<HTMLDivElement>(t, photos.map(photo => photo.id));
+  const held = photos.find(photo => photo.id === dragging);
+  function drop({ active, over }: DragEndEvent) {
+    setDragging(null);
+    if (over && active.id !== over.id) onReorder(String(active.id), String(over.id));
+  }
   return (
     <section className={css.mobileReplace} aria-label="替換素材">
       <div className={css.mobileReplaceHead}>
@@ -112,23 +145,24 @@ function MobileReplaceStrip({ addTile, photos, used, included, minimum, disabled
           <Icon name="squares" />批次替換
         </button>
       </div>
-      <div className={css.mobileReplaceList}>
-        {photos.map((photo, index) => (
-          <div key={photo.id} className={css.mobileClip}
-            onDragOver={event => event.preventDefault()}
-            onDrop={event => { event.preventDefault(); const from = event.dataTransfer.getData('text/plain') || dragged.current; if (from && from !== photo.id) onReorder(from, photo.id); dragged.current = null; }}>
-            <button type="button" className={css.mobileClipReplace} data-omitted={!included.has(index) || undefined} draggable={!disabled} disabled={disabled} onClick={() => onReplace(index)}
-              onDragStart={event => { dragged.current = photo.id; event.dataTransfer.setData('text/plain', photo.id); event.dataTransfer.effectAllowed = 'move'; }}
-              aria-label={`替換第 ${index + 1} 張照片`}>
-              {/* oxlint-disable-next-line nextjs/no-img-element -- the shell owns these local blob thumbnails. */}
-              <img draggable={false} src={photo.thumb} alt="" /><span>{index + 1}{!included.has(index) && ' 未排入'}</span>
-            </button>
-            {index >= minimum && <button type="button" disabled={disabled} className={css.slotDelete} aria-label={`刪除第 ${index + 1} 個素材`} title="刪除此素材" onClick={() => onRemove(photo.id)}><Icon name="cross" className="size-4" /></button>}
-            <MovePhotoButtons photos={photos} index={index} disabled={disabled} onReorder={onReorder} />
-          </div>
-        ))}
+      <DndContext id="mobile-replace" sensors={sensors} collisionDetection={closestCenter} autoScroll={{ threshold: { x: 0.06, y: 0 } }}
+        onDragStart={({ active }) => setDragging(String(active.id))} onDragEnd={drop}
+        onDragCancel={() => setDragging(null)} accessibility={accessibility}>
+        <div ref={grid} className={css.mobileReplaceList}>
+          <SortableContext items={photos.map(photo => photo.id)} strategy={horizontalListSortingStrategy}>
+            {photos.map((photo, index) => <MobileReplaceTile key={photo.id} photo={photo} photos={photos} index={index}
+              included={included} minimum={minimum} disabled={disabled} onReplace={onReplace} onReorder={onReorder} onRemove={onRemove} />)}
+          </SortableContext>
           {addTile}
-      </div>
+        </div>
+        <DragOverlay>
+          {held && <div className={css.mobileClipOverlay} data-testid="mobile-lifted">
+            {/* oxlint-disable-next-line nextjs/no-img-element -- the shell owns these local blob thumbnails. */}
+            <img src={held.thumb} alt="" draggable={false} />
+            <span>{photos.indexOf(held) + 1}</span>
+          </div>}
+        </DragOverlay>
+      </DndContext>
     </section>
   );
 }
@@ -679,7 +713,7 @@ export default function EditorScreen({
             </div>
           </div>
           <div className={css.dockContent} data-settings={settingsOpen}>
-          <MobileReplaceStrip addTile={addTile} photos={photos} used={used} included={included} minimum={deletionMinimum} disabled={exporting} onReplace={onReplace} onReorder={onReorder} onRemove={onRemove} />
+          <MobileReplaceStrip t={t} addTile={addTile} photos={photos} used={used} included={included} minimum={deletionMinimum} disabled={exporting} onReplace={onReplace} onReorder={onReorder} onRemove={onRemove} />
           <div className={css.mobileSettings}>
           <TemplatePicker adjustments={adjustments} locale={locale} t={t} scene={scene} photos={photos} disabled={exporting} onSelect={onTemplate} />
           {id === 'year-finale' && (

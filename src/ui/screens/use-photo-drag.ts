@@ -3,7 +3,7 @@ import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { useLayoutEffect, useRef } from 'react';
 import { type Dictionary, fill } from '../../i18n';
 
-export function usePhotoDrag(t: Dictionary, ids: readonly string[]) {
+export function usePhotoDrag<T extends HTMLElement = HTMLOListElement>(t: Dictionary, ids: readonly string[]) {
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     // A delay, so a swipe still scrolls the grid.
@@ -14,7 +14,7 @@ export function usePhotoDrag(t: Dictionary, ids: readonly string[]) {
       keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] },
     }),
   );
-  const grid = useRef<HTMLOListElement>(null);
+  const grid = useRef<T>(null);
   // The drag sensors measure tile positions at pointer-down. Only enable the
   // grid once its sheet has stopped moving, immediately with reduced motion.
   useLayoutEffect(() => {
