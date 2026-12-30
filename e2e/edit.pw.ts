@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { localNames } from '../src/core/local-names';
 import { expect, type Page, test } from '@playwright/test';
 import { cutShort } from './fixtures/errors';
@@ -318,6 +319,96 @@ async function openExitEditor(page: Page, count = 7) {
   await (await picker).setFiles(await makeMany(page, count));
   await expect(canvas(page)).toBeVisible();
 }
+
+function previewWave(seconds = 20) {
+  const sampleRate = 8000;
+  const samples = sampleRate * seconds;
+  const wave = Buffer.alloc(44 + samples * 2);
+  wave.write('RIFF', 0);
+  wave.writeUInt32LE(wave.length - 8, 4);
+  wave.write('WAVEfmt ', 8);
+  wave.writeUInt32LE(16, 16);
+  wave.writeUInt16LE(1, 20);
+  wave.writeUInt16LE(1, 22);
+  wave.writeUInt32LE(sampleRate, 24);
+  wave.writeUInt32LE(sampleRate * 2, 28);
+  wave.writeUInt16LE(2, 32);
+  wave.writeUInt16LE(16, 34);
+  wave.write('data', 36);
+  wave.writeUInt32LE(samples * 2, 40);
+  for (let index = 0; index < samples; index++) {
+    wave.writeInt16LE(Math.round(Math.sin(2 * Math.PI * 440 * index / sampleRate) * 5000), 44 + index * 2);
+  }
+  return wave;
+}
+
+async function usePreviewWave(page: Page) {
+  await page.route('**/audio/vlog-one-60.m4a', (route) =>
+    route.fulfill({ body: previewWave(), contentType: 'audio/wav' }),
+  );
+}
+
+test('the editor preview and soundtrack stop together at the end and replay from zero', async ({ page }) => {
+  await usePreviewWave(page);
+  await openExitEditor(page);
+  const progress = page.getByRole('slider', { name: '預覽定位' });
+  const last = Number(await progress.getAttribute('max'));
+  const audio = page.locator('audio');
+  const sound = page.getByRole('button', { name: '播放聲音' });
+  test.skip(!existsSync(new URL('../out/audio/vlog-one-60.m4a', import.meta.url)), 'This code-only build does not include the local preview soundtrack.');
+  await expect(sound).toBeEnabled({ timeout: 10_000 });
+  await page.getByRole('button', { name: '播放/暫停' }).click();
+  await progress.fill(String(Math.max(0, last - 24)));
+  await sound.click();
+
+  await expect.poll(() => drawnFrame(page), { timeout: 5000 }).toBe(last);
+  await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.paused)).toBe(true);
+  const stoppedAt = await audio.evaluate((element: HTMLAudioElement) => element.currentTime);
+  await page.waitForTimeout(300);
+  expect(await drawnFrame(page)).toBe(last);
+  expect(await audio.evaluate((element: HTMLAudioElement) => element.currentTime)).toBe(stoppedAt);
+
+  await page.getByRole('button', { name: '播放/暫停' }).click();
+  await expect.poll(() => drawnFrame(page), { timeout: 1500 }).toBeGreaterThan(0);
+  await expect.poll(() => drawnFrame(page)).toBeLessThan(24);
+  await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.currentTime)).toBeLessThan(1);
+});
+
+test('a silent editor preview stops at the end and replays from zero', async ({ page }) => {
+  await openExitEditor(page);
+  const progress = page.getByRole('slider', { name: '預覽定位' });
+  const last = Number(await progress.getAttribute('max'));
+  await page.getByRole('button', { name: '播放/暫停' }).click();
+  await progress.fill(String(Math.max(0, last - 12)));
+  await page.getByRole('button', { name: '播放/暫停' }).click();
+  await expect.poll(() => drawnFrame(page), { timeout: 3000 }).toBe(last);
+  await page.waitForTimeout(250);
+  expect(await drawnFrame(page)).toBe(last);
+
+  await page.getByRole('button', { name: '播放/暫停' }).click();
+  await expect.poll(() => drawnFrame(page), { timeout: 1500 }).toBeGreaterThan(0);
+  await expect.poll(() => drawnFrame(page)).toBeLessThan(12);
+});
+
+test('the soundtrack still stops if preview animation frames are suspended', async ({ page }) => {
+  await usePreviewWave(page);
+  await openExitEditor(page);
+  const progress = page.getByRole('slider', { name: '預覽定位' });
+  const last = Number(await progress.getAttribute('max'));
+  const sound = page.getByRole('button', { name: '播放聲音' });
+  test.skip(!existsSync(new URL('../out/audio/vlog-one-60.m4a', import.meta.url)), 'This code-only build does not include the local preview soundtrack.');
+  await expect(sound).toBeEnabled({ timeout: 10_000 });
+  await page.getByRole('button', { name: '播放/暫停' }).click();
+  await progress.fill(String(Math.max(0, last - 24)));
+
+  const audio = page.locator('audio');
+  await sound.click();
+  const start = Math.max(0, last - 24) / 30;
+  await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.currentTime)).toBeGreaterThan(start + 0.1);
+  await page.evaluate(() => { window.requestAnimationFrame = () => 0; });
+  await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.paused), { timeout: 5000 }).toBe(true);
+  await expect.poll(() => drawnFrame(page)).toBe(last);
+});
 
 test('asks before going home from the editor in discard, save, continue order', async ({ page }) => {
   await openExitEditor(page);

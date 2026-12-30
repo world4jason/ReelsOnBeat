@@ -9,7 +9,6 @@ import { AudioFrameClock } from '../../render/audio-frame-clock';
 import { type Scene, stageFor, type Template } from '../../templates/contract';
 import { isRecap, representativeFrame } from '../../templates/adjustments';
 import { cinemaProfileIndex, cinemaYears } from '../../templates/cinema';
-import { minimumMedia } from '../../templates/media-requirements';
 import Icon from '../Icon';
 import css from './editor.module.css';
 
@@ -99,11 +98,6 @@ export default function PreviewCanvas({
     if (touch?.comparing) onCompare?.(false);
   };
   const total = tpl.frames(photos.length);
-  const underMinimum = photos.length < minimumMedia(
-    tpl.id,
-    scene.adjustment?.cameraPace,
-    scene.adjustment?.variant,
-  );
   const stage = stageFor(tpl);
 
   // Effects run in this order, so the player exists before it gets its first scene.
@@ -163,10 +157,12 @@ export default function PreviewCanvas({
         ? previous.frame : Math.round(previous.frame * (total - 1) / (previous.total - 1));
     previous.speed = speed;
     previous.audioSpeed = audioSpeed;
-    player.current!.setLooping(!underMinimum);
+    // The editor preview ends with the edit. The player and soundtrack both stop
+    // there, and pressing play from the last frame starts a fresh preview.
+    player.current!.setLooping(false);
     player.current!.setScene(scene, tpl);
     if (target !== undefined) player.current!.seek(target);
-  }, [scene, tpl, photos, speed, audioSpeed, total, reduced, underMinimum]);
+  }, [scene, tpl, photos, speed, audioSpeed, total, reduced]);
   useEffect(() => player.current!.setPlaying(playing), [playing]);
   useEffect(() => {
     onPlayingChange?.(playing);
@@ -213,6 +209,22 @@ export default function PreviewCanvas({
       return;
     }
     if (ready && audible && playing && hold === 'none') {
+      let finished = false;
+      const stopAudioAtEnd = () => {
+        if (finished) return false;
+        finished = true;
+        audio.currentTime = trackPosition(audio, playback.current.total * audioSpeed / FPS);
+        audio.pause();
+        return true;
+      };
+      const stopWhenAudioReachesEnd = () => {
+        if (audio.paused) return;
+        const frame = audioClock.current.read(audio.currentTime, audio.duration);
+        if (frame !== undefined && frame >= playback.current.total && stopAudioAtEnd()) {
+          player.current?.seek(playback.current.total - 1);
+          setPlaying(false);
+        }
+      };
       audio.preservesPitch = true;
       audio.playbackRate = audioSpeed;
       if (audio.volume !== 1) audio.volume = 1;
@@ -225,15 +237,14 @@ export default function PreviewCanvas({
       void audio.play().then(() => {
         if (!active) return;
         audioClock.current.reset(startFrame, startTime, audio.duration, audioSpeed);
+        audio.addEventListener('timeupdate', stopWhenAudioReachesEnd);
         player.current?.setFrameClock(() => {
           if (audio.paused || audio.seeking) return;
           const frame = audioClock.current.read(audio.currentTime, audio.duration);
           if (frame === undefined) return;
           if (frame >= playback.current.total) {
-            if (underMinimum) return frame;
-            audio.currentTime = trackPosition(audio, 0);
-            audioClock.current.reset(0, audio.currentTime, audio.duration, audioSpeed);
-            return 0;
+            stopAudioAtEnd();
+            return playback.current.total;
           }
           return frame;
         });
@@ -245,12 +256,13 @@ export default function PreviewCanvas({
       });
       return () => {
         active = false;
+        audio.removeEventListener('timeupdate', stopWhenAudioReachesEnd);
         player.current?.setFrameClock(null);
         audio.pause();
       };
     }
     return () => audio.pause();
-  }, [ready, audible, playing, hold, tpl.id, trackName, audioSpeed, total, profileSeek, underMinimum]);
+  }, [ready, audible, playing, hold, tpl.id, trackName, audioSpeed, total, profileSeek]);
 
   return (
     <>
