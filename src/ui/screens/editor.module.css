@@ -197,34 +197,17 @@
   min-height: 0; flex-shrink: 1; overflow-y: auto; overscroll-behavior: contain; padding-top: 8px;
 }
 
-.mobileReplace { display: block; padding: 0 12px 5px; }
-.mobileReplaceHead { display: flex; align-items: center; gap: 7px; min-height: 27px; font-size: 12px; color: var(--color-kit-text-2); }
-.mobileReplaceHead strong { color: var(--color-kit-text); font-size: 13px; }
-.mobileReplaceHead > span { flex: 1; }
-.mobileReplaceList { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 1px 0 3px; }
-.mobileReplaceList::-webkit-scrollbar { display: none; }
-.mobileClip { display: flex; flex: none; flex-direction: column; align-items: center; gap: 1px; width: 50px; }
-.mobileClipReplace { position: relative; display: grid; justify-items: center; gap: 1px; width: 46px; min-width: 0 !important; min-height: 0 !important; font-size: 10px; line-height: 12px; touch-action: pan-x pan-y; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-.mobileClipReplace img { display: block; width: 42px; height: 42px; object-fit: cover; border-radius: 6px; background: var(--color-kit-surface); pointer-events: none; -webkit-touch-callout: none; }
-.mobileClipReplace span { color: var(--color-kit-text-2); }
-.mobileDragHandle { position: absolute; top: 3px; left: 3px; width: 17px; height: 17px; padding: 2px; border-radius: 5px; background: #101216bd; color: white; pointer-events: none; }
-.mobileClipDragging { opacity: .32; }
-.mobileClipOverlay { position: relative; width: 50px; height: 50px; filter: drop-shadow(0 4px 7px #0008); pointer-events: none; }
-.mobileClipOverlay img { display: block; width: 50px; height: 50px; border: 2px solid white; border-radius: 7px; object-fit: cover; }
-.mobileClipOverlay span { position: absolute; left: 3px; bottom: 3px; border-radius: 3px; background: #000b; color: white; padding: 0 4px; font-size: 10px; line-height: 15px; }
-.clipOrder { display: flex; justify-content: center; gap: 1px; }
-.clipOrder button { display: grid; place-items: center; min-width: 24px !important; min-height: 26px !important; padding: 0 3px; border-radius: 4px; background: #eef0f2; color: #34383c; font-size: 12px; line-height: 1; }
 .batchReplace { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 10px; min-height: 32px !important; border-radius: 7px; background: #202124; color: white; font-size: 12px; font-weight: 650; white-space: nowrap; }
 .batchReplace svg { width: 15px; height: 15px; }
 .textInspector { display: none; }
-.desktopTimeline, .desktopTopbar { display: none; }
+.desktopTopbar { display: none; }
 
 @media (min-width: 951px) {
   .editor { padding: 12px 16px; background: #e9edf0; color: #17191c; }
   .frame {
     width: 100%; height: 100%; padding-top: 0; margin: 0; overflow: hidden;
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
-    grid-template-rows: 48px minmax(0, 1fr) 222px;
+    grid-template-rows: 48px minmax(0, 1fr) clamp(162px, 30dvh, 294px);
     grid-template-areas: "top top" "preview inspector" "timeline timeline";
     gap: 10px;
   }
@@ -298,35 +281,11 @@
   .exportSummary dt { color: #666e75; }
   .exportSummary dd { font-weight: 550; }
   .desktopInspector .minimum { color: #6d7276; }
-  .mobileReplace { display: none; }
-  .desktopTimeline {
-    grid-area: timeline; display: flex; min-width: 0; min-height: 0; flex-direction: column; gap: 8px;
-    padding: 10px 14px; overflow: hidden; border: 1px solid #e3e6e9; border-radius: 10px; background: white;
-  }
-  .timelineHead { display: flex; align-items: center; gap: 15px; min-height: 34px; }
-  .timelineCount { display: flex; min-width: 130px; flex-direction: column; gap: 1px; line-height: 15px; }
-  .timelineCount strong { font-size: 12px; font-weight: 650; }
-  .timelineCount span { color: #74797e; font-size: 10px; }
-  .timelineTransport { display: flex; align-items: center; gap: 8px; margin: 0 auto; color: #53585d; font-size: 11px; font-variant-numeric: tabular-nums; }
-  .timelineTransport button { display: grid; min-width: 32px !important; min-height: 32px !important; place-items: center; border-radius: 50%; background: #eff1f3; color: #212427; }
+}
   .timelineDivider { color: #a2a6aa; }
   .pauseGlyph { width: 10px; height: 12px; border-right: 3px solid currentColor; border-left: 3px solid currentColor; }
   .timelineScroll { min-width: 0; min-height: 0; flex: 1; overflow: auto; scrollbar-width: thin; }
-  .timelineOrder {
-    display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 8px;
-    min-width: 0; min-height: 52px;
-  }
-  .timelineOrder > strong, .actualTimeline > strong { color: #60666b; font-size: 10px; font-weight: 650; }
-  .timelineOrderScroll { display: flex; min-width: 0; align-items: center; gap: 5px; overflow: auto hidden; scrollbar-width: thin; }
-  .timelineOrderItem { display: flex; flex: 0 0 76px; flex-direction: column; align-items: center; gap: 1px; }
-  .timelineOrderReplace {
-    position: relative; display: block; width: 72px; height: 34px; min-width: 0 !important; min-height: 0 !important;
-    padding: 0; overflow: hidden; border-radius: 4px; cursor: grab;
-  }
-  .timelineOrderReplace img { width: 100%; height: 100%; object-fit: cover; }
-  .timelineOrderReplace span { position: absolute; left: 2px; bottom: 2px; padding: 0 3px; border-radius: 3px; background: #101216bd; color: white; font-size: 9px; line-height: 13px; }
-  .timelineOrderItem .clipOrder { gap: 0; }
-  .timelineOrderItem .clipOrder button { width: 24px; min-width: 24px !important; min-height: 20px !important; height: 20px; padding: 0; background: transparent; color: #54595e; font-size: 10px; }
+  .actualTimeline > strong { color: #aaa; font-size: 11px; }
   .actualTimeline { display: flex; min-width: 0; min-height: 0; flex: 1; flex-direction: column; gap: 2px; }
   .actualTimelineContent { display: flex; min-height: 0; flex-direction: column; gap: 2px; }
   .timelineRuler { display: flex; width: 100%; align-items: center; justify-content: space-between; min-height: 15px; color: #7b8085; font-size: 9px; }
@@ -362,7 +321,6 @@
   }
   .timelineAudio span { min-width: 85px; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .audioWave { height: 9px; min-width: 110px; flex: 1; border-radius: 2px; background: repeating-linear-gradient(90deg, #72b982 0 2px, transparent 2px 5px); opacity: .58; }
-}
 
 .mobileTabs { display: none; }
 .dockContent, .mobileSettings { display: contents; }
@@ -370,8 +328,10 @@
   .desktopInspector { display: contents; }
   .dock { padding: 5px 0 8px; }
   .stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
-  /* Put the full editor toolbar above small previews so every action stays reachable. */
+  .stage:has(.header) .movie[data-landscape] { width: min(100cqw, calc((100cqh - 56px) * 16 / 9)); }
+  /* Keep the preview and its hit targets at the same aspect ratio below the toolbar. */
   @container (max-height: 400px) {
+    .stage:has(.header) .movie:not([data-landscape]) { width: min(100cqw, calc((100cqh - 56px) * 9 / 16)); }
     .stage .header {
       position: relative; inset: auto; left: auto; transform: none; order: -1; flex: none;
       width: 100%; padding: 4px 3px; border-radius: 0; background: none;
@@ -382,20 +342,8 @@
   .mobileTabs button[aria-pressed=true] { color: white; font-weight: 650; box-shadow: inset 0 -2px white; }
   .mobileTabs span { margin-left: auto; font-size: 12px; color: #d6d7db; }
   .dockContent { display: block; max-height: 40dvh; overflow-y: auto; overscroll-behavior: contain; }
-  .dockContent[data-settings=true] .mobileReplace,
   .dockContent[data-settings=false] .mobileSettings { display: none; }
   .mobileSettings { display: block; padding-top: 8px; }
-  .mobileReplace { padding-bottom: 0; }
-  .mobileReplaceHead { min-height: 44px; font-size: 12px; }
-  .mobileReplaceList { gap: 8px; }
-  .mobileClip { width: 136px; gap: 4px; }
-  .mobileClipReplace { width: 100%; }
-  .mobileClipReplace img { width: 100%; height: 56px; }
-  .mobileClipReplace span { position: absolute; left: 4px; bottom: 4px; background: #000a; color: white; padding: 2px 5px; border-radius: 4px; }
-  .mobileClip .clipOrder { gap: 2px; }
-  .mobileClip .clipOrder button { min-width: 44px !important; min-height: 44px !important; background: #242529; color: white; font-size: 20px; }
-  .mobileClipOverlay { width: 136px; height: 60px; margin-inline: auto; }
-  .mobileClipOverlay img { width: 100%; height: 100%; }
   .bottom { margin-top: 5px; }
 }
 
@@ -420,28 +368,21 @@
 
 @media (min-width: 951px) {
   .editor { background: #171717; color: #f5f5f5; }
-  .desktopTopbar, .textInspector, .desktopInspector .dock, .desktopTimeline { background: #222; border-color: #363636; color: #f5f5f5; }
+  .desktopTopbar, .textInspector, .desktopInspector .dock { background: #222; border-color: #363636; color: #f5f5f5; }
   .desktopTopbar > button:first-child, .desktopPhotoButton, .desktopAddButton, .desktopTextTool,
-  .desktopInspector .tools button, .quality select, .timelineTransport button { background: #303030; color: #f5f5f5; }
+  .desktopInspector .tools button, .quality select { background: #303030; color: #f5f5f5; }
   .desktopInspector .tools button[aria-pressed=true] { background: #163b31; color: #c8f4e4; box-shadow: inset 0 0 0 2px #10a67b; }
   .stage { background: #111; border-color: #363636; }
-  .desktopProjectName span, .textField label, .textField button, .quality, .timelineTransport,
-  .timelineOrder > strong, .actualTimeline > strong, .timelineCount span, .desktopInspector .minimum, .exportSummary dt { color: #aaa; }
+  .desktopProjectName span, .textField label, .textField button, .quality, .desktopInspector .minimum, .exportSummary dt { color: #aaa; }
   .textField input { background: #303030; border-color: #414141; color: #f5f5f5; }
   .textField input:focus-visible { border-color: #8b9ca8; box-shadow: 0 0 0 2px #8b9ca830; }
   .textField button:hover:not(:disabled) { background: #383838; }
-  .desktopInspector .tools button:hover:not(:disabled), .desktopTopbar > button:hover:not(:disabled), .timelineTransport button:hover:not(:disabled) { background: #3a3a3a; }
+  .desktopInspector .tools button:hover:not(:disabled), .desktopTopbar > button:hover:not(:disabled) { background: #3a3a3a; }
   .desktopExport { background: #f5f5f5; color: #171717; }
   .desktopExport:hover:not(:disabled) { background: #dedede; }
   .cinemaYears button { background: #303030; color: #ccc; }
   .cinemaYears button[aria-pressed=true] { background: #163b31; color: #c8f4e4; box-shadow: inset 0 0 0 2px #10a67b; }
   .exportSummary { border-color: #363636; }
-  .timelineRuler { color: #aaa; }
-  .timelineLanes { background-color: #191919; border-color: #414141; background-image: linear-gradient(to right, #333 1px, transparent 1px); }
-  .timelineSegment { background: #3c4b55; border-color: #71818b; color: #f2f5f7; }
-  .timelinePlayhead, .timelinePlayhead::before { background: #f5f5f5; }
-  .timelineAudio { background: #193822; color: #c8f0d0; }
-  .audioWave { background-image: repeating-linear-gradient(90deg, #6eb67c 0 2px, transparent 2px 5px); }
   .durationChoice { background: #1d302d; color: #dcf8ee; }
   .durationChoice button { background: #293c38; color: #e6fff5; border-color: #45665e; }
   .durationChoice[data-short=true] { background: #332918; color: #ffdfab; }
@@ -463,12 +404,6 @@
   .frame[data-panel] .choices button:hover:not([aria-pressed=true]), .frame[data-panel] .sheetFoot button:hover:not(:disabled) { background: #303030; }
   .frame[data-panel] .sheetFoot { border-color: #3b3b3b; }
   .frame[data-panel] .sheet input[type=range] { --rest: #555; }
-  .timelineOrder { min-height: 64px; }
-  .timelineOrderItem { flex-basis: 84px; }
-  .timelineOrderItem .clipOrder button { color: #c5c8cb; }
-  .timelineOrderItem .clipOrder button:first-child,
-  .timelineOrderItem .clipOrder button:last-child { width: 28px; min-width: 28px !important; min-height: 28px !important; height: 28px; font-size: 13px; }
-  .timelineOrderItem .clipOrder button:hover:not(:disabled) { background: #383838; color: #fff; }
   .stage .movie .transport { top: 8px; bottom: auto; }
 }
 
@@ -479,53 +414,42 @@
   background: #202124; color: white; box-shadow: 0 8px 32px #0007; font-size: 14px;
 }
 .removalOffer button { min-width: 44px; min-height: 44px; padding: 0 10px; color: #82c6ff; font-weight: 650; }
-.addMediaTile {
-  position: sticky; right: 0; z-index: 2; flex: 0 0 76px; align-self: flex-start;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  min-height: 58px; border-radius: 7px; border: 1px dashed #67c9b5;
-  color: #a7f2de; background: #17312c; font-size: 11px; line-height: 15px;
-  box-shadow: 0 0 0 3px #1c1c1e; cursor: pointer;
+  .timelineRuler { color: #aaa; }
+  .timelineLanes { background-color: #191919; border-color: #414141; background-image: linear-gradient(to right, #333 1px, transparent 1px); }
+  .timelineSegment { background: #3c4b55; border-color: #71818b; color: #f2f5f7; }
+  .timelinePlayhead, .timelinePlayhead::before { background: #f5f5f5; }
+  .timelineAudio { background: #193822; color: #c8f0d0; }
+  .audioWave { background-image: repeating-linear-gradient(90deg, #6eb67c 0 2px, transparent 2px 5px); }
+.mediaDock {
+  grid-area: timeline; display: flex; flex-direction: column; min-height: 0; min-width: 0;
+  border: 1px solid #363636; border-radius: 12px; background: #1c1c1e; color: #f5f5f5;
+  overflow: hidden; padding: 0 14px 10px;
 }
-.addMediaTile:hover, .addMediaTile:focus-visible { background: #21483f; color: white; }
-@media(max-width: 950px) {
-  .addMediaTile { flex-basis: 64px; min-height: 56px; }
-}
-.mobileClip, .timelineOrderItem { position: relative; }
-.slotDelete {
-  position: absolute; z-index: 1; top: 0; right: 0; display: grid; place-items: center;
-  width: 26px; height: 26px; min-width: 26px !important; min-height: 26px !important;
-  color: white; cursor: pointer;
-}
-.slotDelete::before {
-  content: ''; position: absolute; inset: 3px; border: 1px solid #ffffff9c;
-  border-radius: 50%; background: #17191ddd; box-shadow: 0 1px 4px #0006;
-}
-.slotDelete svg { position: relative; width: 13px; height: 13px; }
-.slotDelete:hover::before, .slotDelete:focus-visible::before { background: #9d3434; }
+.mediaBar { display: grid; align-items: center; grid-template-columns: 1fr minmax(320px, 40%) 1fr; gap: 12px; border-bottom: 1px solid #ffffff13; margin-bottom: 9px; min-height: 50px; }
+.mediaTools, .playBar, .modeToggle { display: flex; align-items: center; gap: 10px; font-size: 12px; white-space: nowrap; }
+.mediaTools, .playBar { color: #b8b8be; }
+.mediaTools span { white-space: normal; }
+.mediaBar button { cursor: pointer; background: #313134; border-radius: 8px; min-height: 34px; }
+.mediaBar button:hover { background: #414144; }
+.modeToggle { justify-self: end; padding: 0 12px; gap: 6px; }
+.modeToggle[aria-expanded=true] { background: #193f36; color: #9ae9d4; }
+.playBar button { display: grid; place-items: center; min-width: 34px; border-radius: 50%; color: white; }
+.playBar span:first-of-type { color: white; }
+.playBar input { --knob: 12px; --track: 3px; --filled: #81e1cd; --rest: #515156; appearance: none; cursor: pointer; min-width: 0; flex: 1; background: transparent; height: 38px; accent-color: #81e1cd; }
+.gridScroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; flex: 1; padding: 3px; }
 @media (max-width: 950px) {
-  .mobileClip .slotDelete { width: 40px; height: 40px; min-width: 40px !important; min-height: 40px !important; }
-  .mobileClip .slotDelete::before { inset: 6px; }
-  .mobileClip .slotDelete svg { width: 16px; height: 16px; }
+  .frame .dock:not([hidden]) { display: contents; }
+  .bottom { order: 2; flex: none; margin-bottom: 6px; }
+  .mediaDock { flex: none; height: clamp(185px, 34dvh, 340px); padding: 0 10px 4px; border-radius: 0; border: none; }
+  .frame:is([data-settings=true], [data-panel]) .mediaDock { display: none; }
+  .frame[data-settings=false] :is(.durationChoice, .dockContent) { display: none; }
+  .mediaBar { grid-template-columns: 1fr auto; gap: 0 6px; min-height: 85px; margin-bottom: 5px; }
+  .playBar { grid-column: 1 / -1; grid-row: 1; gap: 7px; font-size: 11px; }
+  .mediaTools { gap: 7px; font-size: 11px; }
+  .modeToggle, .mediaTools button { padding: 0 7px; }
+  .movie .segments, .movie .transport > :not(audio + button) { display: none !important; }
+  .stage .movie .transport { inset: auto 6px 6px auto; width: auto; padding: 0; background: none; }
+  .movie .transport audio + button { background: #10121688; border-radius: 50%; }
+  .mobileTabs { flex: none; }
+  .mobileTabs button[aria-pressed=true] { color: #98ebd5; box-shadow: inset 0 -2px #7adcc3; }
 }
-
-/* Surplus media stays in the project and can be dragged into the cut. */
-.timelineOrderReplace[data-omitted] img,
-.mobileClipReplace[data-omitted] img { opacity: .42; }
-.timelineOrderReplace[data-omitted] span,
-.mobileClipReplace[data-omitted] span {
-  color: #ffda97;
-  background: #251c0af5;
-  white-space: nowrap;
-  font-size: 9px;
-  padding: 0 2px;
-}
-
-.addMediaTile[data-empty-slot] { position: static; box-shadow: none; }
-.emptySlot {
-  flex: 0 0 62px; align-self: flex-start; min-height: 58px; border-radius: 7px;
-  border: 1px dashed #687079; color: #b4bdc7; font-size: 13px; font-variant-numeric: tabular-nums;
-  background-color: #262b31; background-size: 14px 14px;
-  background-image: linear-gradient(#ffffff09 1px, transparent 1px), linear-gradient(90deg, #ffffff09 1px, transparent 1px);
-}
-.emptySlot:hover, .emptySlot:focus-visible { color: white; border-color: #67c9b5; cursor: pointer; }
-@media (max-width: 950px) { .emptySlot { flex-basis: 52px; min-height: 56px; } }

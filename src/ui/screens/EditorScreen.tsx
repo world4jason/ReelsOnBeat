@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext } from 'react';
+import { useCallback, useLayoutEffect } from 'react';
 import FramingDialog from './FramingDialog';
 import { minimumHint } from './media-hint';
 import { requiredMedia, minimumMedia } from '../../templates/media-requirements';
@@ -33,9 +33,7 @@ import { ExportBar, ExportOverlay } from './ExportScreen';
 import PreviewCanvas from './PreviewCanvas';
 import TemplatePicker from './TemplatePicker';
 import { frameTimecode, renderedTimeline } from './timeline-model';
-import { closestCenter, DndContext, type DragEndEvent, DragOverlay } from '@dnd-kit/core';
-import { horizontalListSortingStrategy, SortableContext, useSortable } from '@dnd-kit/sortable';
-import { usePhotoDrag } from './use-photo-drag';
+import PhotoGrid from './PhotoGrid';
 
 /** An icon alone: a word under it would reach the template's heading. The hit area is 44 px. */
 function Tool({ label, onClick, children }: { label: string; onClick: (button: HTMLElement) => void; children: ReactNode }) {
@@ -50,123 +48,6 @@ function Tool({ label, onClick, children }: { label: string; onClick: (button: H
     </button>
   );
 }
-
-const FramePhoto = createContext<(id: string) => void>(() => {});
-
-function MovePhotoButtons({ photos, index, disabled, onReorder }: {
-  photos: readonly Photo[];
-  index: number;
-  disabled: boolean;
-  onReorder: (from: string, to: string) => void;
-}) {
-  const photo = photos[index]!;
-  const openFraming = useContext(FramePhoto);
-  return (
-    <div className={css.clipOrder} aria-label={`調整第 ${index + 1} 張順序與構圖`}>
-      <button type="button" disabled={disabled || index === 0} aria-label={`第 ${index + 1} 張往前移`} onClick={() => onReorder(photo.id, photos[index - 1]!.id)}>←</button>
-      <button type="button" disabled={disabled} title="調整構圖"
-        aria-label={`調整第 ${index + 1} 張構圖`} onClick={() => openFraming(photo.id)}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14M10 14l4-4" />
-        </svg>
-      </button>
-      <button type="button" disabled={disabled || index === photos.length - 1} aria-label={`第 ${index + 1} 張往後移`} onClick={() => onReorder(photo.id, photos[index + 1]!.id)}>→</button>
-    </div>
-  );
-}
-
-function AddMediaTile({ count, minimum, appended, disabled, onAdd }: {
-  count: number; minimum: number; appended: boolean; disabled: boolean; onAdd: () => void;
-}) {
-  const tile = useRef<HTMLButtonElement>(null);
-  const needed = Math.max(0, minimum - count);
-  useEffect(() => {
-    const row = tile.current?.parentElement;
-    if (!appended || !row) return;
-    if (!needed) row.scrollLeft = row.scrollWidth;
-    else if (tile.current) {
-      const delta = tile.current.getBoundingClientRect().right - row.getBoundingClientRect().right;
-      if (delta > 0) row.scrollLeft += delta;
-    }
-  }, [appended, count, needed]);
-  return <>
-    <button type="button" ref={tile} className={css.addMediaTile} disabled={disabled} onClick={onAdd}
-      data-empty-slot={needed ? count + 1 : undefined}
-      aria-label={`從第 ${count + 1} 張開始新增素材，可多選`} title="新增照片或短片，可多選">
-      <Icon name="plus" className="size-5" />
-      <span>{needed ? `補第 ${count + 1} 格` : '可再加'}</span>
-    </button>
-    {Array.from({ length: Math.max(0, needed - 1) }, (_, i) => (
-      <button key={count + i + 2} type="button" className={css.emptySlot} disabled={disabled}
-        data-empty-slot={count + i + 2} onClick={onAdd}
-        aria-label={`第 ${count + i + 2} 格待補，從第 ${count + 1} 格依序填入，可多選`}
-        title="可多選，從第一個空格依序填入">{count + i + 2}</button>
-    ))}
-  </>;
-}
-
-function MobileReplaceTile({ photo, photos, index, included, minimum, disabled, onReplace, onReorder, onRemove }: {
-  photo: Photo; photos: readonly Photo[]; index: number; included: ReadonlySet<number>; minimum: number; disabled: boolean;
-  onReplace: (index?: number) => void; onReorder: (from: string, to: string) => void; onRemove: (id: string) => void;
-}) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: photo.id });
-  return (
-    <div ref={setNodeRef} className={`${css.mobileClip}${isDragging ? ` ${css.mobileClipDragging}` : ''}`}
-      style={{ transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined, transition }}>
-      <button type="button" {...attributes} {...listeners} className={css.mobileClipReplace}
-        data-omitted={!included.has(index) || undefined} disabled={disabled} onClick={() => onReplace(index)}
-        onContextMenu={event => event.preventDefault()} aria-label={`替換第 ${index + 1} 張照片，長按可拖曳排序`} title="長按拖曳排序">
-        {/* oxlint-disable-next-line nextjs/no-img-element -- the shell owns these local blob thumbnails. */}
-        <img draggable={false} src={photo.thumb} alt="" />
-        <span>{index + 1}{!included.has(index) && ' 未排入'}</span>
-        <svg className={css.mobileDragHandle} width="13" height="13" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
-          <circle cx="3" cy="2" r="1" /><circle cx="9" cy="2" r="1" /><circle cx="3" cy="6" r="1" /><circle cx="9" cy="6" r="1" /><circle cx="3" cy="10" r="1" /><circle cx="9" cy="10" r="1" />
-        </svg>
-      </button>
-      {index >= minimum && <button type="button" disabled={disabled} className={css.slotDelete} aria-label={`刪除第 ${index + 1} 個素材`} title="刪除此素材" onClick={() => onRemove(photo.id)}><Icon name="cross" className="size-4" /></button>}
-      <MovePhotoButtons photos={photos} index={index} disabled={disabled} onReorder={onReorder} />
-    </div>
-  );
-}
-
-function MobileReplaceStrip({ t, addTile, photos, used, included, minimum, disabled, onReplace, onReorder, onRemove }: { t: Dictionary; addTile: ReactNode; photos: readonly Photo[]; used: number; included: ReadonlySet<number>; minimum: number; disabled: boolean; onReplace: (index?: number) => void; onReorder: (from: string, to: string) => void; onRemove: (id: string) => void }) {
-  const [dragging, setDragging] = useState<string | null>(null);
-  const { grid, sensors, accessibility } = usePhotoDrag<HTMLDivElement>(t, photos.map(photo => photo.id));
-  const held = photos.find(photo => photo.id === dragging);
-  function drop({ active, over }: DragEndEvent) {
-    setDragging(null);
-    if (over && active.id !== over.id) onReorder(String(active.id), String(over.id));
-  }
-  return (
-    <section className={css.mobileReplace} aria-label="替換素材">
-      <div className={css.mobileReplaceHead}>
-        <span aria-live="polite">{photos.length < minimum ? `已有 ${photos.length}／${minimum} · 還缺 ${minimum - photos.length} 格` : `已排入 ${used}／${photos.length} 個素材`}{used < photos.length && <b> · 另保留 {photos.length - used} 個</b>}</span>
-        <button type="button" disabled={disabled} onClick={() => onReplace()} aria-label="批次替換" className={css.batchReplace}>
-          <Icon name="squares" />批次替換
-        </button>
-      </div>
-      <DndContext id="mobile-replace" sensors={sensors} collisionDetection={closestCenter} autoScroll={{ threshold: { x: 0.06, y: 0 } }}
-        onDragStart={({ active }) => setDragging(String(active.id))} onDragEnd={drop}
-        onDragCancel={() => setDragging(null)} accessibility={accessibility}>
-        <div ref={grid} className={css.mobileReplaceList}>
-          <SortableContext items={photos.map(photo => photo.id)} strategy={horizontalListSortingStrategy}>
-            {photos.map((photo, index) => <MobileReplaceTile key={photo.id} photo={photo} photos={photos} index={index}
-              included={included} minimum={minimum} disabled={disabled} onReplace={onReplace} onReorder={onReorder} onRemove={onRemove} />)}
-          </SortableContext>
-          {addTile}
-        </div>
-        <DragOverlay>
-          {held && <div className={css.mobileClipOverlay} data-testid="mobile-lifted">
-            {/* oxlint-disable-next-line nextjs/no-img-element -- the shell owns these local blob thumbnails. */}
-            <img src={held.thumb} alt="" draggable={false} />
-            <span>{photos.indexOf(held) + 1}</span>
-          </div>}
-        </DragOverlay>
-      </DndContext>
-    </section>
-  );
-}
-
 
 function RemovalOffer({ t, onUndo, onExpire }: { t: Dictionary; onUndo: () => void; onExpire: () => void }) {
   useEffect(() => {
@@ -244,14 +125,20 @@ function InspectorTextField({ label, value, disabled, onCommit }: {
 }
 
 type TimelinePlaybackUI = {
+  seek: HTMLInputElement | null;
   time: HTMLSpanElement | null;
   marker: HTMLDivElement | null;
   scrubber: HTMLInputElement | null;
 };
 type TimelinePlaybackElement = keyof TimelinePlaybackUI;
 
-function DesktopTimeline({ addTile, photos, spans, used, included, minimum, total, frame, playing, track, disabled, setPlaybackElement, onReplace, onReorder, onRemove, onSeek, onToggle }: {
-  addTile: ReactNode; photos: readonly Photo[];
+function MediaDock({ t, photos, spans, used, included, minimum, total, frame, playing, track, disabled, setPlaybackElement, onReplace, onReorder, onRemove, onSeek, onToggle, onAdd, canAdd, onFrame, appended }: {
+  t: Dictionary;
+  photos: readonly Photo[];
+  onAdd: () => void;
+  canAdd: boolean;
+  onFrame: (id: string) => void;
+  appended: boolean;
   spans: ReturnType<typeof renderedTimeline>;
   used: number;
   included: ReadonlySet<number>;
@@ -268,7 +155,14 @@ function DesktopTimeline({ addTile, photos, spans, used, included, minimum, tota
   onSeek: (frame: number) => void;
   onToggle: () => void;
 }) {
-  const dragged = useRef<string | null>(null);
+  const [detailed, setDetailed] = useState(false);
+  const grid = useRef<HTMLDivElement>(null);
+  const previousCount = useRef(photos.length);
+  useLayoutEffect(() => {
+    const added = appended && previousCount.current < photos.length;
+    previousCount.current = photos.length;
+    if (added) grid.current?.querySelector('[data-photo-index="' + (photos.length - 1) + '"]')?.scrollIntoView({ block: 'nearest' });
+  }, [appended, photos.length]);
   const safeTotal = Math.max(total, 1);
   const progress = Math.max(0, Math.min(100, frame / Math.max(1, safeTotal - 1) * 100));
   const photoById = useMemo(() => new Map(photos.map((photo, index) => [photo.id, { photo, index }])), [photos]);
@@ -279,48 +173,39 @@ function DesktopTimeline({ addTile, photos, spans, used, included, minimum, tota
   const timelineWidth = Math.max(900, safeTotal / FPS * 48);
   const pixelPerSecond = timelineWidth / (safeTotal / FPS);
   return (
-    <section className={css.desktopTimeline} aria-label="時間軸">
-      <div className={css.timelineHead}>
-        <div className={css.timelineCount}>
-          <strong aria-live="polite">{photos.length < minimum
+    <section className={css.mediaDock} aria-label="替換素材">
+      <div className={css.mediaBar}>
+        <div className={css.mediaTools}>
+          <button type="button" disabled={disabled} onClick={() => onReplace()} aria-label="批次替換" className={css.batchReplace}>
+            <Icon name="squares" />批次替換
+          </button>
+          <span aria-live="polite">{photos.length < minimum
             ? `已有 ${photos.length}／${minimum} · 還缺 ${minimum - photos.length} 格`
-            : used < photos.length
-            ? <span style={{ color: '#ffd28a' }}>已排入 {used}／{photos.length} · 另保留 {photos.length - used} 個</span>
-            : `已排入 ${used}／${photos.length} 個素材`}</strong>
-          <span>{frameTimecode(safeTotal)}</span>
+            : used < photos.length ? `已排入 ${used}／${photos.length} · 另保留 ${photos.length - used} 個`
+            : `${photos.length} 個素材`}</span>
         </div>
-        <div className={css.timelineTransport}>
-          <button type="button" aria-label="播放/暫停" disabled={disabled} onClick={onToggle}>
+        <div className={css.playBar}>
+          <button type="button" aria-label="播放/暫停" disabled={disabled || !total} onClick={onToggle}>
             {playing ? <span aria-hidden="true" className={css.pauseGlyph} /> : <Icon name="play" filled className="size-4" />}
           </button>
+          <input type="range" aria-label="預覽定位" disabled={disabled || !total} min={0} max={safeTotal - 1}
+            ref={node => setPlaybackElement('seek', node)} defaultValue={frame}
+            onChange={event => onSeek(Number(event.currentTarget.value))}
+            style={{ '--played': progress + '%' } as CSSProperties} />
           <span ref={node => setPlaybackElement('time', node)}>{frameTimecode(frame)}</span>
           <span className={css.timelineDivider}>/</span>
           <span>{frameTimecode(safeTotal)}</span>
         </div>
-        <button type="button" disabled={disabled} onClick={() => onReplace()} aria-label="批次替換" className={css.batchReplace}>
-          <Icon name="squares" />批次替換
+        <button type="button" className={css.modeToggle} aria-expanded={detailed}
+          onClick={() => { setHover(undefined); setDetailed(!detailed); }}>
+          {detailed ? <Icon name="squares" className="size-4" /> : <svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M2 5h14M2 9h7m3 0h4M2 13h14M6 2v14" /></svg>}
+          {detailed ? '收起時間軸' : '時間軸'}
         </button>
       </div>
-      <div className={css.timelineOrder}>
-        <strong>素材順序</strong>
-        <div className={css.timelineOrderScroll}>
-          {photos.map((photo, index) => (
-            <div key={photo.id} className={css.timelineOrderItem}
-              onDragOver={event => event.preventDefault()}
-              onDrop={event => { event.preventDefault(); const from = event.dataTransfer.getData('text/plain') || dragged.current; if (from && from !== photo.id) onReorder(from, photo.id); dragged.current = null; }}>
-              <button type="button" className={css.timelineOrderReplace} data-omitted={!included.has(index) || undefined} draggable={!disabled} disabled={disabled} onClick={() => onReplace(index)}
-                onDragStart={event => { dragged.current = photo.id; event.dataTransfer.setData('text/plain', photo.id); event.dataTransfer.effectAllowed = 'move'; }}
-                aria-label={'替換第 ' + (index + 1) + ' 張照片'}>
-                {/* oxlint-disable-next-line nextjs/no-img-element -- the shell owns these local blob thumbnails. */}
-                <img draggable={false} src={photo.thumb} alt="" /><span>{index + 1}{!included.has(index) && ' 未排入'}</span>
-              </button>
-              {index >= minimum && <button type="button" disabled={disabled} className={css.slotDelete} aria-label={`刪除第 ${index + 1} 個素材`} title="刪除此素材" onClick={() => onRemove(photo.id)}><Icon name="cross" className="size-4" /></button>}
-              <MovePhotoButtons photos={photos} index={index} disabled={disabled} onReorder={onReorder} />
-            </div>
-          ))}
-          {addTile}
-        </div>
+      <div ref={grid} hidden={detailed} className={css.gridScroll}>
+        <PhotoGrid {...{ t, photos, spans, minimum, included, disabled, onReplace, onRemove, onReorder, onFrame, onAdd, canAdd }} />
       </div>
+      {detailed && (
       <div className={css.actualTimeline}>
         <strong>實際剪輯時間軸</strong>
         <div className={css.timelineScroll} onScroll={() => setHover(undefined)}>
@@ -378,6 +263,7 @@ function DesktopTimeline({ addTile, photos, spans, used, included, minimum, tota
           </div>
         </div>
       </div>
+      )}
     </section>
   );
 }
@@ -516,9 +402,6 @@ export default function EditorScreen({
   const photoLimit = mediaCapacity(id, value);
   const maxSeconds = id === 'year-dump' ? templates[id].durationFor(photoLimit) : 60;
   const minimum = minimumMedia(id, value?.cameraPace, value?.variant);
-  const addTile = photos.length < photoLimit
-    ? <AddMediaTile minimum={minimum} count={photos.length} appended={appended} onAdd={onAdd} disabled={exporting} />
-    : null;
   const spans = useMemo(() => missing ? [] : renderedTimeline(tpl, preview), [missing, tpl, preview]);
   const { used, reused, repeats, indices } = useMemo(() => mediaUsage(tpl, preview, spans), [tpl, preview, spans]);
   const included = useMemo(() => new Set(indices), [indices]);
@@ -578,8 +461,9 @@ export default function EditorScreen({
   const landscape = tpl.stage && tpl.stage.width > tpl.stage.height;
   const outputSize = exportDimensions(stageFor(tpl), quality);
   const videoCount = indices.filter(index => photos[index]?.motion).length;
+  const editorFrame = useRef<HTMLDivElement>(null);
   const playheadFrame = useRef(0);
-  const playbackUI = useRef<TimelinePlaybackUI>({ time: null, marker: null, scrubber: null });
+  const playbackUI = useRef<TimelinePlaybackUI>({ seek: null, time: null, marker: null, scrubber: null });
   const setPlaybackElement = useCallback((key: TimelinePlaybackElement, element: TimelinePlaybackUI[TimelinePlaybackElement]) => {
     playbackUI.current[key] = element as never;
   }, []);
@@ -594,11 +478,35 @@ export default function EditorScreen({
     playheadFrame.current = Math.min(playheadFrame.current, totalFrames - 1);
   }, [totalFrames]);
 
+  // Only touch the thumbnail DOM when the visible set changes, not on every animation frame.
+  const highlight = useMemo(() => {
+    const indices = new Map(photos.map((photo, index) => [photo.id, index]));
+    let last = '';
+    return (frame: number) => {
+      const active = spans.filter(span => span.start <= frame && frame < span.end).map(span => indices.get(span.id));
+      const key = active.join(',');
+      const root = editorFrame.current;
+      if (!root || key === last) return;
+      last = key;
+      root.querySelectorAll('[data-photo-index][data-active]').forEach(node => node.removeAttribute('data-active'));
+      for (const index of active) root.querySelector('[data-photo-index="' + index + '"]')?.setAttribute('data-active', 'true');
+    };
+  }, [spans, photos]);
+  useLayoutEffect(() => {
+    editorFrame.current?.querySelectorAll('[data-photo-index][data-active]').forEach(node => node.removeAttribute('data-active'));
+    highlight(playheadFrame.current);
+  }, [highlight]);
+
   function syncTimelineFrame(frame: number, total: number) {
     const safeTotal = Math.max(total, 1);
     const safeFrame = Math.min(Math.max(frame, 0), safeTotal - 1);
     const progress = Math.max(0, Math.min(100, safeFrame / Math.max(1, safeTotal - 1) * 100));
     const ui = playbackUI.current;
+    highlight(safeFrame);
+    if (ui.seek) {
+      ui.seek.value = String(safeFrame);
+      ui.seek.style.setProperty('--played', progress + '%');
+    }
     if (ui.time) ui.time.textContent = frameTimecode(safeFrame);
     if (ui.marker) ui.marker.style.left = progress + '%';
     if (ui.scrubber) {
@@ -655,9 +563,9 @@ export default function EditorScreen({
   );
 
   return (
-    <FramePhoto.Provider value={setFramingId}>
+    <>
     <div inert={obscured} aria-hidden={obscured || undefined} className={css.editor}>
-      <div className={css.frame} data-panel={panel?.mode} data-original={original || undefined}>
+      <div className={css.frame} ref={editorFrame} data-settings={settingsOpen} data-panel={panel?.mode} data-original={original || undefined}>
         <div className={css.stage}>
           <div className={css.movie} data-landscape={tpl.stage && tpl.stage.width > tpl.stage.height || undefined}>
             {missing > 0 ? tooFew : (
@@ -684,7 +592,6 @@ export default function EditorScreen({
                 <strong>{templateName(locale, t, id)}</strong>
                 <span>{count}</span>
               </button>
-              {showTitleTool && <Tool label={t.titleTool} onClick={onEditTitle}><span className="text-xl">Aa</span></Tool>}
               <Tool label={t.photos} onClick={onOpenPhotos}><Icon name="squares" className="size-5" /></Tool>
               {photos.length < photoLimit && (
                 <Tool label={t.addPhotos} onClick={onAdd}><Icon name="plus" /></Tool>
@@ -701,7 +608,8 @@ export default function EditorScreen({
           )}
         <div className={css.dock} hidden={!!panel}>
           <div className={css.mobileTabs}>
-            <button type="button" aria-pressed={!settingsOpen} onClick={() => setSettingsOpen(false)}>素材排序</button>
+            <button type="button" aria-pressed={!settingsOpen} onClick={() => setSettingsOpen(false)}>照片網格</button>
+            {showTitleTool && <button type="button" disabled={exporting} onClick={onEditTitle}>文字</button>}
             <button type="button" aria-pressed={settingsOpen} onClick={() => setSettingsOpen(true)}>模板與配樂</button>
           </div>
           <div className={css.durationChoice} data-short={shortfall > 0 || !!usageNotice}>
@@ -713,7 +621,6 @@ export default function EditorScreen({
             </div>
           </div>
           <div className={css.dockContent} data-settings={settingsOpen}>
-          <MobileReplaceStrip t={t} addTile={addTile} photos={photos} used={used} included={included} minimum={deletionMinimum} disabled={exporting} onReplace={onReplace} onReorder={onReorder} onRemove={onRemove} />
           <div className={css.mobileSettings}>
           <TemplatePicker adjustments={adjustments} locale={locale} t={t} scene={scene} photos={photos} disabled={exporting} onSelect={onTemplate} />
           {id === 'year-finale' && (
@@ -829,8 +736,8 @@ export default function EditorScreen({
           </div>
         </div>
         </aside>
-        <DesktopTimeline
-          addTile={addTile}
+        <MediaDock
+          t={t} appended={appended} onAdd={onAdd} onFrame={setFramingId} canAdd={photos.length < photoLimit}
           used={used}
           included={included}
           photos={photos}
@@ -888,6 +795,6 @@ export default function EditorScreen({
     {framingPhoto && <FramingDialog photo={framingPhoto} stage={stageFor(tpl)}
       onClose={() => setFramingId(null)}
       onSet={framing => { onFramePhoto(framingPhoto.id, framing); setFramingId(null); }} />}
-    </FramePhoto.Provider>
+    </>
   );
 }

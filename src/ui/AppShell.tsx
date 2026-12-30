@@ -666,7 +666,11 @@ export default function AppShell({ locale }: { locale: Locale }) {
               }} />
             ) : creditsDefault !== undefined ? (
               <CreditsMode t={t} defaultYear={defaultYear} initialYear={scene.title} initialCredits={scene.credits ?? creditsDefault} originalCredits={creditsDefault}
-                onDone={(year, nextCredits) => {
+                initialSubtitle={templateId === 'year-finale' ? scene.subtitle : undefined}
+                onDone={(year, nextCredits, nextSubtitle) => {
+                  if (nextSubtitle !== undefined && nextSubtitle !== scene.subtitle) {
+                    dispatch({ type: 'textSet', title: year, subtitle: nextSubtitle });
+                  }
                   if (year !== scene.title || nextCredits !== (scene.credits ?? creditsDefault)) {
                     dispatch({ type: 'creditsSet', title: year, credits: nextCredits });
                   }

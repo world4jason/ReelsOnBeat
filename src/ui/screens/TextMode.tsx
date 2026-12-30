@@ -123,19 +123,21 @@ export function TitleMode({
   );
 }
 
-export function CreditsMode({ t, defaultYear, initialYear, initialCredits, originalCredits, onDone, inline = false }: {
+export function CreditsMode({ t, defaultYear, initialYear, initialSubtitle, initialCredits, originalCredits, onDone, inline = false }: {
   inline?: boolean;
   t: Dictionary;
   initialYear: string;
   defaultYear: string;
+  initialSubtitle?: string;
   initialCredits: string;
   originalCredits: string;
-  onDone: (year: string, credits: string) => void;
+  onDone: (year: string, credits: string, subtitle?: string) => void;
 }) {
+  const [subtitle, setSubtitle] = useState(initialSubtitle);
   const [year, setYear] = useState(initialYear);
   const [credits, setCredits] = useState(initialCredits);
   const [name, setName] = useState('');
-  const done = () => onDone(year, credits);
+  const done = () => onDone(year, credits, subtitle);
   const applyName = () => {
     const replacement = name.trim();
     if (!replacement) return;
@@ -157,6 +159,8 @@ export function CreditsMode({ t, defaultYear, initialYear, initialCredits, origi
           value={year} onChange={(event) => setYear(sanitizeDraft(event.target.value, LIMITS.title))}
           className="block min-h-11 w-full rounded-lg bg-kit-surface-2 px-3 py-3 text-base leading-5 text-kit-text caret-kit-blue" />
       </div>}
+      {!inline && subtitle !== undefined && <Field autoFocus={false} label={t.subtitleLabel}
+        value={subtitle} max={LIMITS.subtitle} onChange={setSubtitle} onDone={done} />}
       {/@Your ?Name/.test(originalCredits) && <div className="mt-4 w-full rounded-lg bg-kit-surface-2 p-3">
         <label htmlFor="credits-name" className="mb-2 block font-semibold">{t.creditsNameLabel}</label>
         <div className="flex gap-2">

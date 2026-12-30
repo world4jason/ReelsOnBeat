@@ -1,0 +1,297 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+  align-content: start;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 2px;
+  list-style: none;
+  color: #f5f7f8;
+}
+
+.sortableItem {
+  min-width: 0;
+}
+
+.tile {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  isolation: isolate;
+}
+
+.tile[data-active='true'] {
+  outline: 2px solid #73e2c3;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgb(115 226 195 / 16%);
+}
+
+.tileDragging {
+  opacity: .28;
+}
+
+.replace {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid #ffffff20;
+  border-radius: 12px;
+  background: #15171b;
+  color: white;
+  text-align: left;
+  cursor: pointer;
+  touch-action: pan-x pan-y;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.replace:focus-visible,
+.frame:focus-visible,
+.remove:focus-visible,
+.vacancy:focus-visible,
+.addTile:focus-visible {
+  outline: 2px solid #9bf1d8;
+  outline-offset: 2px;
+}
+
+.tile[data-omitted] .thumbnail,
+.liftedTile[data-omitted] > img {
+  opacity: .42;
+  filter: saturate(.65);
+}
+
+.thumbnail {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  -webkit-touch-callout: none;
+}
+
+.metadata {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  border-radius: 5px;
+  background: rgb(9 11 14 / 75%);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0;
+  min-width: 0;
+  pointer-events: none;
+}
+
+.dragHandle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: #fff;
+  pointer-events: none;
+}
+
+.number,
+.duration,
+.omitted {
+  display: block;
+  overflow: hidden;
+  border-radius: 5px;
+  background: rgb(9 11 14 / 82%);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.number {
+  flex: none;
+  padding: 0 4px 0 0;
+  background: transparent;
+  text-align: center;
+}
+
+.duration,
+.omitted {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  padding: 0 3px;
+  font-size: 10px;
+  pointer-events: none;
+}
+
+.omitted {
+  color: #ffdf9f;
+}
+
+.frame,
+.remove {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: 9px;
+  background: rgb(13 15 18 / 84%);
+  color: #fff;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 35%);
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.frame {
+  right: 5px;
+  bottom: 5px;
+  width: 30px;
+  height: 30px;
+  color: #d9fff3;
+}
+
+.remove {
+  top: 5px;
+  right: 5px;
+  width: 30px;
+  height: 30px;
+}
+
+.frame svg { width: 17px; height: 17px; }
+.frame::before, .remove::before { content: ""; position: absolute; inset: -4px; }
+
+.remove:hover,
+.remove:focus-visible {
+  background: #8f2d38;
+}
+
+.vacancy,
+.addTile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  aspect-ratio: 1;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 6px;
+  border-radius: 12px;
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.vacancy {
+  border: 1px dashed #65717b;
+  background-color: #1d2228;
+  background-image:
+    linear-gradient(rgb(255 255 255 / 3%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 3%) 1px, transparent 1px);
+  background-size: 14px 14px;
+  color: #c6cdd3;
+}
+
+.vacancy:enabled:hover {
+  border-color: #7ce3c4;
+  color: white;
+}
+
+.vacancy:disabled {
+  opacity: .62;
+  cursor: default;
+}
+
+.vacancyNumber {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: #080a0c99;
+  color: #e2e8eb;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.vacancyIcon {
+  width: 22px;
+  height: 22px;
+  color: #8e9ca5;
+}
+
+.addTile {
+  border: 1px dashed #67c9b5;
+  background: #17312c;
+  color: #a7f2de;
+  font-weight: 650;
+}
+
+.addTile:enabled:hover {
+  background: #21483f;
+  color: white;
+}
+
+.addTile > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.addIcon {
+  width: 24px;
+  height: 24px;
+}
+
+.liftedTile {
+  position: relative;
+  width: min(110px, 22vw);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 2px solid #d8fff4;
+  border-radius: 12px;
+  background: #15171b;
+  box-shadow: 0 10px 26px rgb(0 0 0 / 42%);
+  pointer-events: none;
+}
+
+.liftedTile > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 359px) {
+  .grid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 7px; }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile { transition: none !important; }
+}

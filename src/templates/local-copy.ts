@@ -25,9 +25,15 @@ export const localCopy: Partial<Record<TemplateId, { title?: string; subtitle?: 
   'credits': { title:'2026' },
 };
 
-// Empty entries have no personal text. Credit rolls use their dedicated editor.
+// Empty entries have no personal text. Credit rolls and cinema use their dedicated editors.
 export const editableCopy: Partial<Record<TemplateId, {title?: string; subtitle?: string}>> = {
-  'camera-roll': {title:'標題'},
+  calling: { title: '年份 / 標題', subtitle: '副標題' },
+
+  nest: {},
+  pile: {},
+  mosaic: {},
+
+  'camera-roll': { title: '標題', subtitle: '副標題' },
   'love-film': {title:'片名或姓名',subtitle:'副標題'},
   'here-with-me': {title:'輪播文字',subtitle:'副標題'},
   'wild-travel': {title:'目的地 / 標題',subtitle:'標籤'},
@@ -40,8 +46,8 @@ export const editableCopy: Partial<Record<TemplateId, {title?: string; subtitle?
   'travel-record': {title:'主標題',subtitle:'副標題'},
   'film-trip': {title:'目的地 / 標題',subtitle:'影片署名'},
   'travel-2025': {title:'影片署名',subtitle:'旅行日期'},
-  'season-end': {title:'年份',subtitle:'結尾文字'}, 'year-dump': {title:'年份'},
-  'month-book': {title:'年份'}, 'thank-year': {title:'年份',subtitle:'結尾文字'},
+  'season-end': {title:'年份',subtitle:'結尾文字'}, 'year-dump': {title:'年份',subtitle:'副標題'},
+  'month-book': {title:'年份', subtitle:'副標題'}, 'thank-year': {title:'年份',subtitle:'結尾文字'},
   'cinema-memories': {title:'片名', subtitle:'副標題'},
   'cinema-2026': {title:'年份', subtitle:'副標題'},
 };
