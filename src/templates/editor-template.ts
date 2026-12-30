@@ -1,0 +1,224 @@
+import { smilingCut } from './local/keep-smiling';
+import { FPS } from '../core/timeline';
+import { availableMatchedMusic } from '../media/matched-music';
+import { atSpeed } from './adjustments';
+import { matchedCameraRollPhotoCapacity } from './camera-roll-pace';
+import { callingOnBeat, callingPhotoCapacity } from './calling';
+import type { Scene, ScenePhoto, Template, TemplateId } from './contract';
+import { layoutCapacity, layoutOnBeat, songPulse } from './layout-beats';
+import { cameraRollOnBeat } from './local/camera-roll';
+import { monthBookOnBeat, monthBookPhotoCapacity } from './local/month-book';
+import { yearDumpOnBeat, yearDumpPhotoCapacity } from './local/year-dump';
+import { sceneAtPhotoOffset, scoreSourceFrameAt, scoreTimingFor } from './score-timing';
+
+const LIMIT = 60 * FPS;
+// Native frames before the full-screen sequence. Grid reveals, captions and
+// interactive opening scenes have their own clocks and do not consume a clip.
+const openings: Partial<Record<TemplateId, number>> = {
+  cinema: 446, credits: 151, 'love-film': 267, 'wild-travel': 198, 'dtmf-grid': 275,
+  'travel-record': 148, 'photo-dump': 204, 'film-trip': 162, 'pop-grid': 147,
+  'travel-2025': 120, 'plane-window': 310, 'city-recap': 155, 'year-finale': 116,
+  'season-end': 170, 'thank-year': 164, 'retro-play': 228,
+};
+const heroOpener = new Set(['credits', 'year-finale', 'retro-play', 'thank-year']);
+const originalScore = new Set(['photo-dump', 'year-dump', 'thank-year', 'city-moments', 'pop-grid', 'year-finale', 'wild-travel']);
+const credits = new Set(['credits', 'year-finale', 'end-roll']);
+
+// Pulse measured on the actual edited tracks. Original photo cues can skip
+// several beats; a video can still end on a beat inside one of those holds.
+const pulses: Record<string,number> = {
+  cinema:131.7, credits:128, 'love-film':106.87, 'here-with-me':68.8, 'wild-travel':112,
+  'dtmf-grid':111.9, 'travel-record':122.28, 'photo-dump':114, 'pop-grid':103.4,
+  'pop-grid:carefree':96, 'travel-2025':105.6, 'plane-window':98.93, 'city-recap':126.48,
+  'city-moments':115, 'year-finale:0':70.2, 'year-finale:1':78.2, 'season-end':118.68,
+  'end-roll':132.6, 'thank-year':71.6, 'retro-play':117.38,
+};
+
+function playableFrames(photo: ScenePhoto) {
+  return photo.samples ? Math.ceil((photo.videoSeconds ?? photo.samples / FPS) * FPS - 1e-6) : 0;
+}
+
+type Shot = { start: number; end: number; index: number; source: number; stop: number; transition: number; view: Scene };
+
+// Follow mode always uses the track's own cue sheet. Adding pictures must
+// leave the timing of every preceding picture unchanged.
+function montageTiming(id: TemplateId, key: string, alternateBpm?: number) {
+  const map = scoreTimingFor(key);
+  if (!map) return undefined;
+  const sourceIntro = key === 'year-finale:1' ? 112 : openings[id] ?? 0;
+  // Grid reveals have their own music cues before the first full-screen shot.
+  const gridIntro = !alternateBpm && ['dtmf-grid', 'pop-grid', 'photo-dump'].includes(id);
+  const intro = gridIntro ? map.find(([,src]) => src === sourceIntro)?.[0] ?? sourceIntro : sourceIntro;
+  const cues = map.filter(([out, src]) => src > sourceIntro && out > intro + 4).map(([out]) => out);
+  if (id === 'photo-dump') {
+    // The opening collage cuts to the title shot before the rapid montage.
+    cues.splice(0, cues.findIndex(value => value >= 285));
+  }
+  if (alternateBpm) {
+    const beat = FPS * 60 / alternateBpm;
+    const steps = Math.max(1, Math.round(((cues[0] ?? intro + beat) - intro) / beat));
+    cues.length = 0;
+    for (let i = Math.round(intro / beat) + steps; i * beat < LIMIT; i += steps) cues.push(Math.round(i * beat));
+    if (Math.round((cues.at(-1) ?? intro) + steps * beat) === LIMIT) cues.push(LIMIT);
+  }
+  return { map, sourceIntro, intro, gridIntro, cues, bpm: alternateBpm ?? pulses[key] };
+}
+
+function trackFor(id: TemplateId, a: NonNullable<Scene['adjustment']>) {
+  const key = id === 'year-finale' ? id + ':' + (a.variant ?? 0)
+    : id === 'pop-grid' && a.music === 'carefree' ? 'pop-grid:carefree' : id;
+  const matched = !a.music && !!availableMatchedMusic(id,a);
+  const native = originalScore.has(id) && (!a.music || a.music === 'original');
+  const bpm = a.music && songPulse(a.music, id);
+  if (matched || native || key === 'pop-grid:carefree') return {key, matched, native, bpm: undefined};
+  if (bpm) return {key, matched, native, bpm};
+}
+
+/** Still-image limit for the currently selected music, including any hero shot. */
+export function photoCapacity(base: Template, scene: Scene): number | undefined {
+  const a = scene.adjustment;
+  if (!a || scene.localAudio || !(a.lengthMode === 'minute' || (!a.lengthMode && a.option === 3))) return undefined;
+  if (base.id === 'keep-smiling') return 24;
+  const track = trackFor(base.id,a);
+  if (!track) return undefined;
+  if (track.matched && base.id === 'calling') return callingPhotoCapacity();
+  if (track.matched && base.id === 'camera-roll') return matchedCameraRollPhotoCapacity(a.cameraPace);
+  if (track.matched && base.id === 'month-book') return monthBookPhotoCapacity();
+  if (track.native && base.id === 'year-dump') return yearDumpPhotoCapacity();
+  const capacity = layoutCapacity(base,scene);
+  if (capacity !== undefined) return capacity;
+  const timing = montageTiming(base.id,track.key,track.bpm);
+  return timing && timing.cues.length + Number(heroOpener.has(base.id));
+}
+
+function montage(base: Template, scene: Scene, key: string, alternateBpm?: number): Template | undefined {
+  const {photos, templateId:id} = scene;
+  const timing = montageTiming(id,key,alternateBpm);
+  if (!timing) return undefined;
+  const {map, sourceIntro, intro, gridIntro, cues, bpm} = timing;
+  const first = heroOpener.has(id) && !photos[0]?.samples ? 1 : 0;
+
+  const shots: Shot[] = [];
+  let time = intro;
+  let clipped = false;
+  for (let index = first; index < photos.length && time < LIMIT; index++) {
+    const length = playableFrames(photos[index]!);
+    // Use the next original music cue. Long shots may have a sparse cue list,
+    // so avoid padding a finished clip for multiple seconds.
+    // A clip can finish just before the next authored cue. Skip that cue
+    // if it would flash the following still for less than half a beat.
+    const afterVideo = index > first && playableFrames(photos[index - 1]!) > 0;
+    const minHold = !length && afterVideo && bpm ? Math.round(FPS * 30 / bpm) : 1;
+    if (time + minHold > LIMIT || (!length && time >= (cues.at(-1) ?? 0))) break;
+    let end = cues.find(t => t >= time + Math.max(minHold, length)) ?? LIMIT;
+    if (length && bpm) {
+      const period = FPS * 60 / bpm;
+      const previousCue = cues.findLast(cue => cue <= time + length) ?? intro;
+      const nextBeat = previousCue + Math.ceil((time + length - previousCue) / period) * period;
+      end = Math.min(end, Math.round(nextBeat));
+    } else if (length && end - time - length > FPS) {
+      end = Math.min(time + length, LIMIT);
+    }
+    clipped = time + length > LIMIT;
+    shots.push({start:time, end, index, source:0, stop:0, transition:0, view:scene});
+    time = end;
+  }
+  if (!shots.length) return undefined;
+  // Extra photos remain editable but must never leak into an opening or
+  // a crossfade as the previous image from a wrapped native shot.
+  const used = first + shots.length;
+  const montageScene = { ...scene, fixedCadence: true, photos: photos.slice(0,used) };
+  const openingScene = used >= 6 ? montageScene : { ...scene, fixedCadence: true };
+  const nativeEnd = base.frames(used);
+  // Read the renderer's actual slots, including any count-dependent splits.
+  // Choose a whole native shot per asset so intro/outro and camera paths survive.
+  const slots: {start:number; index:number}[] = [];
+  const byId = new Map(photos.map((photo,i) => [photo.id,i]));
+  for (let f = sourceIntro; f < nativeEnd; f++) {
+    const request = base.assetsAt(f, montageScene)[0];
+    const index = request && byId.get(request.id);
+    if (index !== undefined && index !== slots.at(-1)?.index) slots.push({start:f,index});
+  }
+  if (!slots.length) return undefined;
+  shots.forEach((shot,i) => {
+    const slot = shots.length === 1 ? slots.length - 1 : Math.round(i * (slots.length - 1) / (shots.length - 1));
+    const native = slots[slot]!;
+    shot.source = native.start;
+    shot.stop = slots[slot+1]?.start ?? nativeEnd;
+    shot.view = sceneAtPhotoOffset(montageScene, shot.index - native.index);
+    const previousId = photos[(shot.index + used - 1) % used]!.id;
+    const currentId = photos[shot.index]!.id;
+    const startsWithCut = (frame: number) => {
+      const requests = base.assetsAt(frame, shot.view);
+      return requests.length === 2
+        && requests.some(request => request.id === currentId)
+        && requests.some(request => request.id === previousId);
+    };
+    if (startsWithCut(shot.source)) {
+      while (shot.source + shot.transition < shot.stop && startsWithCut(shot.source + shot.transition)) {
+        shot.transition++;
+      }
+    }
+  });
+  const total = time;
+  function position(frame: number) {
+    if (frame < intro) {
+      const native = gridIntro ? scoreSourceFrameAt(map, frame, sourceIntro - 1) ?? frame : frame;
+      return { native, view:openingScene, sample: (_id:string) => undefined };
+    }
+    const shot = shots.find(s => frame < s.end) ?? shots.at(-1)!;
+    const elapsed = frame - shot.start;
+    const outputSpan = shot.end - shot.start;
+    const sourceSpan = shot.stop - shot.source;
+    const fadeSource = Math.min(shot.transition, sourceSpan);
+    const fadeOutput = Math.min(fadeSource, outputSpan);
+    const sourceOffset = fadeOutput > 0 && outputSpan > fadeOutput
+      ? elapsed < fadeOutput
+        ? elapsed * fadeSource / fadeOutput
+        : fadeSource + (elapsed - fadeOutput) * (sourceSpan - fadeSource) / (outputSpan - fadeOutput)
+      : elapsed / outputSpan * sourceSpan;
+    const native = Math.min(shot.stop - 1, shot.source + sourceOffset);
+    const sample = (assetId:string) => {
+      const photo = photos[byId.get(assetId)!];
+      if (!photo?.samples) return undefined;
+      if (photo !== photos[shot.index]) return photo.samples - 1;
+      const local = (frame - shot.start) / Math.max(1,playableFrames(photo));
+      return Math.min(photo.samples - 1, Math.floor(local * photo.samples));
+    };
+    return {native,view:shot.view,sample};
+  }
+  return {
+    ...base, frames:()=>total, durationFor:()=>total/FPS,
+    paced:{used,clipped},
+    assetsAt(frame) {
+      const {native,view,sample} = position(frame);
+      return base.assetsAt(native,view).map(r => ({...r,sample:sample(r.id)}));
+    },
+    draw(ctx,frame,_scene,get) {
+      const {native,view,sample} = position(frame);
+      const display = credits.has(id) && frame >= intro
+        ? {...view, creditFrame:intro + (frame-intro)*(nativeEnd-1-intro)/Math.max(1,total-1-intro)}
+        : view;
+      base.draw(ctx,native,display,(assetId,tier) => get(assetId,tier,sample(assetId)));
+    },
+  };
+}
+
+/** Use exactly the same ordered material and duration for preview and export. */
+export function editorTemplate(base:Template, scene:Scene):Template {
+  const a = scene.adjustment;
+  const {id} = base;
+  if (id === 'keep-smiling') return smilingCut(scene.photos.length, a?.lengthMode ?? 'original', scene);
+  const fallback = () => atSpeed(base,a?.speed,a?.option,a?.lengthMode,a);
+  if (!a || !scene.photos.length || scene.localAudio ||
+    !(a.lengthMode === 'minute' || (!a.lengthMode && a.option === 3))) return fallback();
+  const track = trackFor(id,a);
+  if (!track) return fallback();
+  const { key, matched, native, bpm } = track;
+  if (matched && id === 'calling') return callingOnBeat(scene.photos);
+  if (matched && id === 'camera-roll') return cameraRollOnBeat(base,scene);
+  if (matched && id === 'month-book') return monthBookOnBeat(base,scene);
+  if (native && id === 'year-dump') return yearDumpOnBeat(base,scene);
+  if (bpm) return layoutOnBeat(base,scene) ?? montage(base,scene,key,bpm) ?? fallback();
+  return montage(base,scene,key) ?? fallback();
+}

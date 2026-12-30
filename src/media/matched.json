@@ -1,0 +1,173 @@
+{
+  "credits": {
+    "artist": "ABBA",
+    "name": "The Winner Takes It All",
+    "intro": 5,
+    "sourceId": "z9H16Vz50ik",
+    "sourceStart": 233.13,
+    "rate": 1,
+    "edit": ""
+  },
+  "camera-roll": {
+    "artist": "sapientdream",
+    "name": "Past Lives",
+    "intro": 3.46,
+    "sourceId": "IU1ebBrNs3c",
+    "sourceStart": 46.14,
+    "rate": 1,
+    "edit": ""
+  },
+  "love-film": {
+    "artist": "Ed Sheeran",
+    "name": "Photograph",
+    "intro": 8.88,
+    "sourceId": "SlbfAYvA_gI",
+    "sourceStart": 53.19,
+    "rate": 0.99,
+    "edit": ""
+  },
+  "here-with-me": {
+    "artist": "d4vd",
+    "name": "Here With Me",
+    "intro": 6.5,
+    "sourceId": "B7Y4LHbpXv0",
+    "sourceStart": 59.94,
+    "rate": 1.0428,
+    "edit": "原片至 9.40s → 69.75s"
+  },
+  "dtmf-grid": {
+    "artist": "Bad Bunny",
+    "name": "DtMF",
+    "intro": 3,
+    "sourceId": "TiebZllW8As",
+    "sourceStart": 100.31,
+    "rate": 0.9902,
+    "edit": ""
+  },
+  "travel-record": {
+    "artist": "輝晟",
+    "name": "Insomnia (불면증)",
+    "intro": 4.9,
+    "sourceId": "1iTT2csCtYY",
+    "sourceStart": 13.38,
+    "rate": 0.975,
+    "edit": ""
+  },
+  "film-trip": {
+    "artist": "Solstice Beats",
+    "name": "Avatar TWOW",
+    "intro": 12,
+    "sourceId": "CjVgMCaaGUc",
+    "sourceStart": 37.35,
+    "rate": 1,
+    "edit": "原片至 19.98s → 57.64s"
+  },
+  "travel-2025": {
+    "artist": "Maroon 5 feat. Wiz Khalifa",
+    "name": "Payphone",
+    "intro": 4,
+    "sourceId": "5FlQSQuv_mg",
+    "sourceStart": 15.1,
+    "rate": 0.96,
+    "edit": "原片至 6.00s → 20.88s"
+  },
+  "plane-window": {
+    "artist": "ZAYN feat. Sia",
+    "name": "Dusk Till Dawn",
+    "intro": 8.2,
+    "sourceId": "j-0kLu3O7qU",
+    "sourceStart": 55.08,
+    "rate": 1.098,
+    "edit": "原片至 7.30s → 63.09s"
+  },
+  "city-recap": {
+    "artist": "WALK THE MOON",
+    "name": "Shut Up and Dance",
+    "intro": 0,
+    "sourceId": "nbcCG7PkI18",
+    "sourceStart": 139.24,
+    "rate": 0.988,
+    "edit": ""
+  },
+  "year-finale-alt": {
+    "artist": "Jubin Nautiyal",
+    "name": "Humnava Mere",
+    "intro": 3.67,
+    "sourceId": "n9qQiuwBywU",
+    "sourceStart": 286.05,
+    "rate": 0.9901,
+    "edit": "11.60s → 166.90s"
+  },
+  "season-end": {
+    "artist": "Gracie Abrams",
+    "name": "That’s So True",
+    "intro": 5.67,
+    "sourceId": "AOz9V0NhJe8",
+    "sourceStart": 100.37,
+    "rate": 1.094,
+    "edit": "原片至 7.00s → 108.04s"
+  },
+  "month-book": {
+    "artist": "American Authors",
+    "name": "Best Day of My Life",
+    "intro": 4.7,
+    "sourceId": "wutzv7JjX7k",
+    "sourceStart": 35.3,
+    "rate": 1,
+    "edit": "原片至 15.30s → 50.60s"
+  },
+  "end-roll": {
+    "artist": "Katy Perry",
+    "name": "The One That Got Away",
+    "intro": 4.0,
+    "sourceId": "Pg-Xw35y5bI",
+    "sourceStart": 186.2,
+    "rate": 0.9901,
+    "edit": "30.88s → 28.94s"
+  },
+  "cinema": {
+    "artist": "Muttonheads feat. Mathieu Bouthier",
+    "name": "Make Your Own Kind of Music (Edit)",
+    "intro": 15,
+    "sourceId": "7y5inXz9AmM",
+    "sourceStart": 106.807,
+    "rate": 1.039,
+    "edit": "原片至 18.00s → 125.51s"
+  },
+  "calling": {
+    "artist": "Katy Perry",
+    "name": "The One That Got Away",
+    "intro": 5.4,
+    "sourceId": "Pg-Xw35y5bI",
+    "sourceStart": 186.47,
+    "rate": 1,
+    "edit": "原片至 32.80s → 31.20s"
+  },
+  "retro-play": {
+    "artist": "The Police",
+    "name": "Every Breath You Take",
+    "intro": 11.8,
+    "sourceId": "-SaUrDhp034",
+    "sourceStart": 3.09,
+    "rate": 1,
+    "edit": "原片至 12.55s → 15.66s"
+  },
+  "year-finale": {
+    "artist": "Ali Azmat",
+    "name": "Yeh Jism（候選）",
+    "intro": 3.87,
+    "sourceId": "08uW8R6KuMU",
+    "sourceStart": 58.61,
+    "rate": 0.9,
+    "edit": "原片至 17.60s → 74.45s"
+  },
+  "wild-travel": {
+    "artist": "Lana Del Rey",
+    "name": "Summertime Sadness（候選）",
+    "intro": 6.8,
+    "sourceId": "fRQg_9ulGuI",
+    "sourceStart": 83.55,
+    "rate": 1,
+    "edit": "原片至 17.95s → 101.50s"
+  }
+}

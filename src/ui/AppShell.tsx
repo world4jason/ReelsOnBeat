@@ -1,0 +1,643 @@
+'use client';
+
+import { editorTemplate } from '../templates/editor-template';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { mediaLimit } from '../core/timeline';
+import { dictionaries, type Locale } from '../i18n';
+import type { TimelineAudio } from '../media/timeline-audio';
+import { BitmapCache } from '../media/bitmap-cache';
+import { calibrateColorRange } from '../media/color-range';
+import { EncoderError, exportVideo, probeExport } from '../media/exporter';
+import { DEFAULT_EXPORT_QUALITY, type ExportQuality } from '../core/export-size';
+import { blobOfTier, isVideo, ingestFiles } from '../media/photo-pipeline';
+import { keepScreenAwake } from '../platform/wake-lock';
+import { adjustedScene, isRecap } from '../templates/adjustments';
+import { requiredMedia } from '../templates/media-requirements';
+import type { TemplateId } from '../templates/contract';
+import { drawsCaption, templates } from '../templates/registry';
+import AlertDialog, { ALERT_ROW, returnTarget } from './AlertDialog';
+import { editableCopy } from '../templates/local-copy';
+import { loadSamples } from './sample-photos';
+import { type Photo, buildScene, initialState, reducer, toProject } from './editor-state';
+import DoneScreen from './screens/DoneScreen';
+import EditorScreen from './screens/EditorScreen';
+import FailedAlert from './screens/FailedAlert';
+import HomeScreenSheet from './HomeScreenSheet';
+import HistoryList from './screens/HistoryList';
+import HomeScreen from './screens/HomeScreen';
+import PairSheet from './screens/PairSheet';
+import PhotoSheet from './screens/PhotoSheet';
+import ProjectScreen from './screens/ProjectScreen';
+import PreparingScreen from './screens/PreparingScreen';
+import { QuoteFields } from './screens/QuoteFields';
+import { CaptionMode, CreditsMode, TitleMode } from './screens/TextMode';
+import filmCredits from '../templates/local/credits-default.json';
+import endCredits from '../templates/local/end-roll-default.json';
+import finaleCredits from '../templates/local/year-finale-default.json';
+import altCredits from '../templates/local/year-finale-alt-default.json';
+import UnsupportedScreen from './screens/UnsupportedScreen';
+import Toasts from './Toasts';
+import { useHistory } from './use-history';
+import { LOCAL_DRAFT_ID, deleteLocalDraft, loadLocalDraftInfo, saveLocalDraft, type Project } from '../storage/history';
+
+export default function AppShell({ locale }: { locale: Locale }) {
+  const t = dictionaries[locale];
+  const [state, dispatch] = useReducer(reducer, initialState);
+  const [ready, setReady] = useState(false);
+  const [projectPage, setProjectPage] = useState('');
+  const [swapped, setSwapped] = useState(false);
+  const [pairsOpen, setPairsOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [captionId, setCaptionId] = useState<string | null>(null);
+  const [localAudio, setLocalAudio] = useState<TimelineAudio>();
+  const [titleOpen, setTitleOpen] = useState(false);
+  const [localDraft, setLocalDraft] = useState<Project | null>(null);
+  const [draftSaving, setDraftSaving] = useState(false);
+  const [draftFailed, setDraftFailed] = useState(false);
+  const draftQueue = useRef<Promise<void>>(Promise.resolve());
+  const pendingDraftWrites = useRef(0);
+  /** The close button, while the question it asks is up. */
+  const [partialExport, setPartialExport] = useState<{
+    quality: ExportQuality; used: number; trigger: HTMLElement | null;
+  } | null>(null);
+  const [leaving, setLeaving] = useState<HTMLElement | null>(null);
+  /** The template of the card the picker was opened from. */
+  const wanted = useRef<TemplateId>(undefined);
+  const input = useRef<HTMLInputElement>(null);
+  const replacement = useRef<number | 'all' | null>(null);
+  const reading = useRef<AbortController | null>(null);
+  const exporting = useRef<AbortController | null>(null);
+  const lastQuality = useRef<ExportQuality>(DEFAULT_EXPORT_QUALITY);
+  /** Counts the wishes to open something, so that a record read too late is dropped. */
+  const opening = useRef(0);
+  const inProject = state.phase === 'home' && !!projectPage;
+  const history = useHistory(state.phase === 'home' && !inProject);
+  const url = state.result?.url;
+  const { templateId, subtitle, credits, photos, seed, pairGroups } = state;
+  const alternate = templateId === 'year-finale' && state.adjustments[templateId]?.variant === 1;
+  const defaultYear = templateId === 'year-finale' && !alternate ? '2027' : '2026';
+  const title = state.title ?? (templateId === 'year-finale' ? defaultYear : null);
+  const creditsDefault = templateId === 'year-finale' ? (alternate ? altCredits : finaleCredits)
+    : templateId === 'end-roll' ? endCredits : templateId === 'credits' ? filmCredits : undefined;
+  const videoLocale = state.videoLocale ?? locale;
+  const scene = useMemo(
+    () => ({
+      ...buildScene({ templateId, title, subtitle, credits, photos, seed, pairGroups }, videoLocale),
+      localAudio: templateId === 'timeline' ? localAudio : undefined,
+      musicDisabled: state.musicDisabled,
+    }),
+    [templateId, title, subtitle, credits, photos, seed, pairGroups, videoLocale, localAudio, state.musicDisabled],
+  );
+  const captioned = photos.findIndex((photo) => photo.id === captionId);
+  const removed = state.removed?.photo;
+  const kept = useRef(photos);
+  kept.current = photos;
+  const currentState = useRef(state);
+  currentState.current = state;
+
+  const saveDraft = useCallback((snapshot: typeof state): Promise<void> => {
+    if (snapshot.photos.length === 0) return Promise.resolve();
+    const project = { ...toProject(snapshot, LOCAL_DRAFT_ID, snapshot.videoLocale ?? locale, Date.now()), draft: true };
+    pendingDraftWrites.current++;
+    setDraftSaving(true);
+    setDraftFailed(false);
+    const write = draftQueue.current.catch(() => {}).then(() => saveLocalDraft(project, snapshot.photos));
+    draftQueue.current = write.catch(() => {});
+    void write.then(() => setLocalDraft(project), () => setDraftFailed(true)).finally(() => {
+      pendingDraftWrites.current--;
+      setDraftSaving(pendingDraftWrites.current > 0);
+    });
+    return write;
+  }, [locale]);
+
+  useEffect(() => {
+    function readHash() {
+      opening.current++;
+      setProjectPage(['#ai', '#import'].includes(location.hash) ? location.hash : '');
+    }
+    readHash();
+    window.addEventListener('hashchange', readHash);
+    setReady(true);
+    return () => {
+      window.removeEventListener('hashchange', readHash);
+      reading.current?.abort();
+      exporting.current?.abort();
+    };
+  }, []);
+  useEffect(() => {
+    if (url) return () => URL.revokeObjectURL(url);
+  }, [url]);
+  useEffect(() => {
+    let live = true;
+    void loadLocalDraftInfo().then((project) => {
+      if (live) setLocalDraft(project);
+    }).catch((error: unknown) => {
+      console.warn(error);
+      if (live) setDraftFailed(true);
+    });
+    return () => { live = false; };
+  }, []);
+  useEffect(() => {
+    if (state.phase !== 'edit' || state.photos.length === 0) return;
+    const timer = window.setTimeout(() => { void saveDraft(state).catch(() => {}); }, 900);
+    return () => window.clearTimeout(timer);
+  }, [state, saveDraft]);
+  useEffect(() => {
+    const saveWhenHidden = () => {
+      const latest = currentState.current;
+      if (document.visibilityState === 'hidden' && latest.phase === 'edit' && latest.photos.length > 0) {
+        void saveDraft(latest).catch(() => {});
+      }
+    };
+    document.addEventListener('visibilitychange', saveWhenHidden);
+    window.addEventListener('pagehide', saveWhenHidden);
+    return () => {
+      document.removeEventListener('visibilitychange', saveWhenHidden);
+      window.removeEventListener('pagehide', saveWhenHidden);
+    };
+  }, [saveDraft]);
+  // A deleted photo's thumbnail lives for as long as the photo can be put back, and no longer.
+  useEffect(() => {
+    if (removed)
+      return () => {
+        if (!kept.current.some((photo) => photo.id === removed.id)) URL.revokeObjectURL(removed.thumb);
+      };
+  }, [removed]);
+
+  // Preflight: find out before any photo is picked whether this browser can make the video.
+  useEffect(() => {
+    let live = true;
+    let stopCalibration: (() => void) | undefined;
+    void probeExport().then((probe) => {
+      if (!live) return;
+      if (probe.ok) stopCalibration = calibrateColorRange();
+      else dispatch({ type: 'unsupported', reason: probe.reason });
+    });
+    return () => {
+      live = false;
+      stopCalibration?.();
+    };
+  }, []);
+
+  function leaveProject() {
+    window.history.replaceState(window.history.state, '', location.pathname + location.search);
+    setProjectPage('');
+  }
+
+  function openPicker(templateId?: TemplateId) {
+    wanted.current = templateId;
+    replacement.current = null;
+    if (input.current) input.current.multiple = true;
+    input.current?.click();
+  }
+  const pick = () => openPicker();
+  function replace(index?: number) {
+    wanted.current = undefined;
+    replacement.current = index ?? 'all';
+    if (input.current) {
+      input.current.multiple = index === undefined;
+      input.current.click();
+    }
+  }
+
+  async function trySamples(id: TemplateId) {
+    const turn = ++opening.current;
+    const samples = await loadSamples();
+    if (turn !== opening.current || reading.current) return;
+    replacement.current = null;
+    wanted.current = id;
+    await addFiles(Array.from(samples, ([name, blob]) => new File([blob], name + '.webp', { type: blob.type })));
+  }
+  const expireToast = useCallback((id: number) => dispatch({ type: 'toastExpired', id }), []);
+  const dropRemoval = useCallback(() => dispatch({ type: 'removalDropped' }), []);
+
+  function closeSheet() {
+    setSheetOpen(false);
+    dropRemoval();
+  }
+
+  async function addFiles(files: File[]) {
+    if (files.length === 0 || reading.current) return;
+    const controller = new AbortController();
+    reading.current = controller;
+    opening.current++;
+    const target = replacement.current;
+    replacement.current = null;
+    const replacing = target !== null;
+    const updates = new Map<number, Photo>();
+    const existingCount = replacing ? 0 : state.photos.length;
+    setSheetOpen(false);
+    const [seed] = crypto.getRandomValues(new Uint32Array(1));
+    const selected = wanted.current ?? state.templateId;
+    const limit = typeof target === 'number' ? 1 : mediaLimit(selected);
+    const total = Math.min(files.length, limit - existingCount);
+    const hasClips = files.slice(0, total).some(isVideo);
+    const templateId = !replacing && hasClips && selected !== 'timeline' && !isRecap(selected) && !templates[selected].soundtrack ? 'portal' : wanted.current;
+    dispatch({ type: 'ingestStarted', total, seed: seed!, templateId });
+    try {
+      const { failed, truncated, duplicates } = await ingestFiles(files, {
+        limit, existingCount, distinct: selected === 'timeline',
+        signal: controller.signal,
+        onProgress: (done, _total, asset) => {
+          const photo = asset && { ...asset, thumb: URL.createObjectURL(asset.small), caption: '' };
+          if (photo && replacing) updates.set(typeof target === 'number' ? target : done - 1, photo);
+          dispatch({ type: 'photoRead', done, photo });
+        },
+      });
+      dispatch({ type: 'ingestFinished', failed: failed.length, truncated, duplicates, updates: replacing ? updates : undefined });
+      for (const index of updates.keys()) {
+        const before = state.photos[index];
+        if (before) URL.revokeObjectURL(before.thumb);
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) throw error;
+    } finally {
+      if (reading.current === controller) reading.current = null;
+    }
+  }
+
+  function cancelReading() {
+    reading.current?.abort();
+    reading.current = null;
+    for (const photo of state.incoming) URL.revokeObjectURL(photo.thumb);
+    dispatch({ type: 'ingestCancelled' });
+  }
+
+  async function make(quality: ExportQuality = DEFAULT_EXPORT_QUALITY, confirmed = false) {
+    // A second tap can arrive before the button is gone.
+    const value = state.adjustments[templateId];
+    const outputScene = adjustedScene(scene, value);
+    if (exporting.current || state.photos.length < requiredMedia(outputScene)) return;
+    if (templateId === 'pairs' && pairGroups?.some(group => !group.length)) {
+      setPairsOpen(true);
+      return;
+    }
+    const tpl = editorTemplate(templates[scene.templateId], outputScene);
+    if (!confirmed && tpl.paced && tpl.paced.used < photos.length) {
+      setPartialExport({ quality, used: tpl.paced.used, trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null });
+      return;
+    }
+    const controller = new AbortController();
+    lastQuality.current = quality;
+    exporting.current = controller;
+    setSheetOpen(false);
+    dispatch({ type: 'exportStarted' });
+
+    const allowSleep = keepScreenAwake();
+    let wasHidden = document.visibilityState === 'hidden';
+    const watch = () => {
+      wasHidden ||= document.visibilityState === 'hidden';
+    };
+    document.addEventListener('visibilitychange', watch);
+
+    const byId = new Map(state.photos.map((photo) => [photo.id, photo]));
+    const assets = new BitmapCache((id, tier, sample) => blobOfTier(byId.get(id)!, tier, sample, quality === 2160));
+    let tidied = false;
+    const tidy = () => {
+      if (tidied) return;
+      tidied = true;
+      assets.clear();
+      allowSleep();
+      document.removeEventListener('visibilitychange', watch);
+    };
+    // At once on cancel: a job stuck on something that never settles must not keep the screen awake.
+    controller.signal.addEventListener('abort', tidy, { once: true });
+    try {
+      const outcome = await exportVideo({
+        scene: outputScene,
+        tpl,
+        assets,
+        signal: controller.signal,
+        quality,
+        // The last 5% belongs to writing the file.
+        onProgress: (done, total) => {
+          if (!controller.signal.aborted) {
+            dispatch({ type: 'exportProgressed', percent: Math.floor((done / total) * 95) });
+          }
+        },
+      });
+      // A cancelled job has already left the screen.
+      if (controller.signal.aborted) return;
+      if (outcome.kind === 'ok') {
+        if (outcome.poster) {
+          const poster = new Image();
+          poster.src = outcome.poster;
+          try {
+            await poster.decode();
+          } catch {
+            // The video remains the authoritative preview if this browser cannot decode the poster.
+          }
+        }
+        const result = {
+          blob: outcome.blob,
+          url: URL.createObjectURL(outcome.blob),
+          seconds: outcome.durationSec,
+          quality: outcome.quality,
+          poster: outcome.poster,
+          audioIncluded: outcome.audioIncluded,
+        };
+        const projectId = state.projectId && state.projectId !== LOCAL_DRAFT_ID ? state.projectId : crypto.randomUUID();
+        dispatch({ type: 'exportSucceeded', result, projectId });
+        // Not awaited, and after the video is on screen: a full or broken store cannot cost the user the video.
+        history.save(state, projectId, videoLocale);
+        void draftQueue.current.then(() => deleteLocalDraft()).then(() => setLocalDraft(null), (error: unknown) => {
+          console.warn(error);
+          setDraftFailed(true);
+        });
+      } else if (outcome.kind === 'unsupported') {
+        if (quality > DEFAULT_EXPORT_QUALITY && outcome.reason === 'no-avc') dispatch({ type: 'exportFailed', failure: 'quality' });
+        else dispatch({ type: 'unsupported', reason: outcome.reason });
+      }
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      console.error(error);
+      const stalled = error instanceof EncoderError && error.stalled;
+      dispatch({ type: 'exportFailed', failure: !stalled ? 'error' : wasHidden ? 'restart' : 'stalled' });
+    } finally {
+      tidy();
+      if (exporting.current === controller) exporting.current = null;
+    }
+  }
+
+  /** Leaves the screen at once; the job winds down on its own, even if the encoder hangs. */
+  function cancelExport() {
+    exporting.current?.abort();
+    exporting.current = null;
+    dispatch({ type: 'exportCancelled' });
+  }
+
+  function startOver() {
+    setLocalAudio(undefined);
+    for (const photo of state.photos) URL.revokeObjectURL(photo.thumb);
+    dispatch({ type: 'startedOver' });
+  }
+
+  async function resumeDraft() {
+    const turn = ++opening.current;
+    const saved = await history.load(LOCAL_DRAFT_ID);
+    if (!saved || turn !== opening.current) return;
+    const restored = saved.photos.map((photo) => ({ ...photo, thumb: URL.createObjectURL(photo.small) }));
+    dispatch({ type: 'restored', project: saved.project, photos: restored });
+  }
+
+  async function leaveEditor(discardUnsaved = false) {
+    if (!discardUnsaved) {
+      try { await saveDraft(state); } catch (error) {
+        console.warn(error);
+        return;
+      }
+    }
+    setLeaving(null);
+    startOver();
+  }
+
+  async function reopen(id: string) {
+    const turn = ++opening.current;
+    const saved = await history.load(id);
+    // Asked before any thumbnail URL is made: a record that is not shown must leave none behind.
+    if (!saved || turn !== opening.current) return;
+    const restored = saved.photos.map((photo) => ({ ...photo, thumb: URL.createObjectURL(photo.small) }));
+    dispatch({ type: 'restored', project: saved.project, photos: restored });
+  }
+
+  // Photos being added count after the ones already there.
+  const before = state.photos.length;
+  // The first screen is there at once; only one that replaces another fades in.
+  if (!swapped && state.phase !== 'home') setSwapped(true);
+
+  return (
+    <main lang={locale} data-swapped={swapped || undefined}>
+      {ready && !inProject && (
+        <input
+          ref={input}
+          type="file"
+          accept="image/*,video/*"
+          multiple
+          tabIndex={-1}
+          aria-hidden="true"
+          className="sr-only"
+          onChange={(event) => {
+            const files = Array.from(event.target.files ?? []);
+            // Cleared, so picking the same files again still fires.
+            event.target.value = '';
+            void addFiles(files);
+          }}
+        />
+      )}
+
+      {state.unsupported ? (
+        <UnsupportedScreen t={t} reason={state.unsupported} />
+      ) : (
+        <>
+          {inProject && (
+            <ProjectScreen key={projectPage} locale={locale} importing={projectPage === '#import'}
+              onCancel={leaveProject} onDone={draft => {
+                const photos = draft.photos.map(asset => ({ ...asset, thumb: URL.createObjectURL(asset.small) }));
+                dispatch({ type: 'imported', draft, photos });
+                leaveProject();
+              }} />
+          )}
+          {state.phase === 'home' && !projectPage && (
+            <HomeScreen
+              t={t}
+              locale={locale}
+              ready={ready}
+              onPick={openPicker}
+              onSamples={trySamples}
+              draft={localDraft}
+              onResumeDraft={resumeDraft}
+              draftSaving={draftSaving}
+              draftFailed={draftFailed}
+              history={
+                history.projects.length > 0 && (
+                  <HistoryList t={t} projects={history.projects} onOpen={reopen} onDelete={history.remove} />
+                )
+              }
+              notice={
+                history.unavailable
+                  ? t.historyUnavailable
+                  : history.openFailed
+                    ? t.historyOpenFailed
+                    : history.deleteFailed
+                      ? t.historyDeleteFailed
+                      : null
+              }
+            />
+          )}
+          {state.phase === 'preparing' && (
+            <PreparingScreen
+              t={t}
+              photos={[...state.photos, ...state.incoming]}
+              done={before + state.progress.done}
+              total={before + state.progress.total}
+              onCancel={cancelReading}
+            />
+          )}
+          {(state.phase === 'edit' || state.phase === 'exporting') && (
+            <EditorScreen
+              locale={locale}
+              t={t}
+              photos={photos}
+              scene={scene}
+              onAudio={setLocalAudio}
+              adjustment={state.adjustments[scene.templateId]}
+              musicDisabled={state.musicDisabled}
+              onMusicDisabled={(disabled) => dispatch({ type: 'musicDisabledSet', disabled })}
+              onAdjust={(value) => dispatch({ type: 'adjusted', value })}
+              covered={sheetOpen || pairsOpen || titleOpen || leaving !== null || partialExport !== null || state.failure !== null}
+              percent={state.phase === 'exporting' ? state.percent : null}
+              onAdd={pick}
+              onReplace={replace}
+              onReorder={(from, to) => dispatch({ type: 'reordered', from, to })}
+              onOpenPairs={() => setPairsOpen(true)}
+              onFramePhoto={(id, framing) => dispatch({ type: 'framingSet', id, framing })}
+              onOpenPhotos={() => setSheetOpen(true)}
+              onSetText={(title, subtitle) => dispatch({ type: 'textSet', title, subtitle })}
+              onEditTitle={() => setTitleOpen(true)}
+              creditsEditor={templateId === 'keep-smiling' && !titleOpen ? (
+                <QuoteFields t={t} inline initial={scene.credits}
+                  onDone={text => dispatch({ type: 'creditsSet', title: scene.title, credits: text })} />
+              ) : creditsDefault !== undefined && !titleOpen ? (
+                <CreditsMode key={defaultYear} inline t={t} defaultYear={defaultYear} initialYear={scene.title}
+                  initialCredits={scene.credits ?? creditsDefault} originalCredits={creditsDefault}
+                  onDone={(year, nextCredits) => dispatch({ type: 'creditsSet', title: year, credits: nextCredits })} />
+              ) : undefined}
+              onSelectCinemaYear={(year) => {
+                if (year !== scene.title) dispatch({ type: 'textSet', title: year, subtitle: scene.subtitle });
+              }}
+              onTemplate={(templateId) => dispatch({ type: 'templateSet', templateId })}
+              onClose={setLeaving}
+              onMake={make}
+              onCancel={cancelExport}
+            />
+          )}
+          {state.phase === 'edit' && pairsOpen && (
+            <PairSheet t={t} photos={photos} initial={pairGroups}
+              onCancel={() => setPairsOpen(false)}
+              onDone={groups => {
+                dispatch({ type: 'pairsSet', groups });
+                setPairsOpen(false);
+              }} />
+          )}
+          {state.phase === 'edit' && sheetOpen && (
+            <PhotoSheet
+              limit={mediaLimit(templateId)}
+              t={t}
+              photos={photos}
+              covered={captioned >= 0}
+              onAdd={pick}
+              onReorder={(from, to) => dispatch({ type: 'reordered', from, to })}
+              onCaption={drawsCaption(state.templateId) ? setCaptionId : undefined}
+              onRemove={(id) => dispatch({ type: 'removed', id })}
+              offer={state.removed?.photo.id ?? null}
+              onUndo={() => dispatch({ type: 'removalUndone' })}
+              onExpire={dropRemoval}
+              onClose={closeSheet}
+            />
+          )}
+          {state.phase === 'edit' && sheetOpen && captioned >= 0 && (
+            <CaptionMode
+              t={t}
+              photo={photos[captioned]!}
+              number={captioned + 1}
+              onDone={(caption) => {
+                dispatch({ type: 'captionSet', id: photos[captioned]!.id, caption });
+                setCaptionId(null);
+              }}
+            />
+          )}
+          {state.phase === 'edit' && titleOpen && (
+            templateId === 'keep-smiling' ? (
+              <QuoteFields t={t} initial={scene.credits} onDone={text => {
+                dispatch({ type: 'creditsSet', title: scene.title, credits: text });
+                setTitleOpen(false);
+              }} />
+            ) : creditsDefault !== undefined ? (
+              <CreditsMode t={t} defaultYear={defaultYear} initialYear={scene.title} initialCredits={scene.credits ?? creditsDefault} originalCredits={creditsDefault}
+                onDone={(year, nextCredits) => {
+                  if (year !== scene.title || nextCredits !== (scene.credits ?? creditsDefault)) {
+                    dispatch({ type: 'creditsSet', title: year, credits: nextCredits });
+                  }
+                  setTitleOpen(false);
+                }} />
+            ) : (
+              <TitleMode
+                fields={editableCopy[templateId]}
+                t={t}
+                initialTitle={scene.title}
+                initialSubtitle={scene.subtitle}
+                onDone={(nextTitle, nextSubtitle) => {
+                  // Unchanged words stay the language's own.
+                  if (nextTitle !== scene.title || nextSubtitle !== scene.subtitle) {
+                    dispatch({ type: 'textSet', title: nextTitle, subtitle: nextSubtitle });
+                  }
+                  setTitleOpen(false);
+                }}
+              />
+            )
+          )}
+          {state.phase === 'done' && state.result && (
+            <DoneScreen
+              t={t}
+              result={state.result}
+              hasVideo={photos.some(photo => !!photo.motion)}
+              soundtrack={state.musicDisabled || !state.result.audioIncluded ? 'none' : scene.localAudio ? 'local' : state.adjustments[scene.templateId]?.music && state.adjustments[scene.templateId]?.music !== 'original' ? 'music' : isRecap(scene.templateId) && templates[scene.templateId].soundtrack ? 'recap' : templates[scene.templateId].soundtrack ? 'music' : undefined}
+              notice={
+                history.notSaved && (history.notSaved === 'quota' ? t.historyNotSavedFull : t.historyNotSaved)
+              }
+              onBack={() => dispatch({ type: 'resultClosed' })}
+              onStartOver={startOver}
+            />
+          )}
+          {state.failure && (
+            <FailedAlert
+              t={t}
+              failure={state.failure}
+              onRetry={() => make(state.failure === 'quality' ? DEFAULT_EXPORT_QUALITY : lastQuality.current)}
+              onClose={() => dispatch({ type: 'failureDismissed' })}
+            />
+          )}
+          {state.phase === 'edit' && partialExport && (
+            <AlertDialog
+              title={`有 ${photos.length - partialExport.used} 個素材未排入`}
+              body={`目前節奏只排入 ${partialExport.used}／${photos.length} 個素材。你可以返回調整順序或片長，原始素材都會保留。`}
+              home={() => partialExport.trigger}
+              onCancel={() => setPartialExport(null)}
+            >
+              <div className="grid">
+                <button type="button" className={ALERT_ROW} onClick={() => setPartialExport(null)}>返回調整</button>
+                <button type="button" className={ALERT_ROW} onClick={() => {
+                  setPartialExport(null);
+                  void make(partialExport.quality, true);
+                }}>只匯出已排入的 {partialExport.used} 個素材</button>
+              </div>
+            </AlertDialog>
+          )}
+          {state.phase === 'edit' && leaving && (
+            <AlertDialog
+              title={t.confirmDiscard}
+              // Cancelled, the close button. Left, the home page's pick button.
+              home={() => (leaving.isConnected ? leaving : returnTarget('pick'))}
+              onCancel={() => setLeaving(null)}
+            >
+              <div className="grid">
+                {draftFailed && <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">{t.draftSaveFailed}</p>}
+                <button type="button" disabled={draftSaving} onClick={() => setLeaving(null)} className={ALERT_ROW}>
+                  {t.cancel}
+                </button>
+                <button type="button" disabled={draftSaving} onClick={() => { void leaveEditor(); }} className={`${ALERT_ROW} font-bold`}>
+                  {draftSaving ? t.draftSaving : t.closeEditor}
+                </button>
+                {draftFailed && <button type="button" onClick={() => { void leaveEditor(true); }} className={`${ALERT_ROW} font-bold text-danger`}>
+                  {t.leaveWithoutSaving}
+                </button>}
+              </div>
+            </AlertDialog>
+          )}
+          {!inProject && <HomeScreenSheet t={t} phase={state.phase} />}
+          <Toasts t={t} toasts={state.toasts} onExpire={expireToast} />
+        </>
+      )}
+    </main>
+  );
+}

@@ -1,0 +1,244 @@
+@import 'tailwindcss';
+
+@custom-variant tall (@media (min-height: 701px));
+/* The wide page layout. */
+@custom-variant desk (@media (min-width: 1024px));
+/* Subsets of the characters the site prints, see `scripts/subset-fonts.ts`. One weight each; the wide
+   `font-weight` range stops the browser from faking a bold. */
+@font-face {
+  font-family: 'Wr Hand TC';
+  src: url('/fonts/wenkai-tc.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Wr Hand SC';
+  src: url('/fonts/wenkai-sc.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Wr Serif';
+  src: url('/fonts/instrument-serif.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Wr Serif';
+  src: url('/fonts/instrument-serif-italic.woff2') format('woff2');
+  font-style: italic;
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: -apple-system, 'SF Pro Text', 'PingFang TC', 'Noto Sans TC', 'Helvetica Neue', sans-serif;
+  --color-kit-surface: #262626;
+  --color-kit-surface-2: #121212;
+  --color-kit-line: #363636;
+  --color-kit-text: #f5f5f5;
+  --color-kit-text-2: #a8a8a8;
+  --color-kit-blue: #0095f6;
+  --color-kit-blue-hi: #1877f2;
+  --color-danger: #ed4956;
+  --font-wordmark: 'Wr Serif', 'Times New Roman', serif;
+}
+
+:lang(zh-Hans) {
+  --font-sans: -apple-system, 'SF Pro Text', 'PingFang SC', 'Noto Sans SC', 'Helvetica Neue', sans-serif;
+}
+/* No Chinese face first: it sets an English apostrophe or quote as wide as an ideograph. */
+:lang(en) {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif;
+}
+
+:lang(ja) {
+  --font-sans: -apple-system, 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', 'Noto Sans CJK JP', sans-serif;
+}
+@layer base {
+  [lang='ja'],
+  [lang='zh-Hant'],
+  [lang='zh-Hans'],
+  [lang='en'] {
+    font-family: var(--font-sans);
+  }
+  html {
+    color-scheme: dark;
+    background: black;
+  }
+  a[href],
+  button:not(:disabled),
+  input[type='range']:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* The pick button's bar covers the foot of a phone's window, so what takes the focus is scrolled clear of it. */
+@media (max-width: 1023px) {
+  html:has(.pick-bar) {
+    scroll-padding-bottom: 5rem;
+  }
+}
+
+/* Shared actions on black pages, sheets and notices. */
+@layer components {
+  .kit-button {
+    @apply inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-center text-[15px] leading-5 font-semibold wrap-anywhere transition-[opacity,background-color] duration-150 disabled:opacity-30 motion-reduce:transition-none;
+  }
+  .kit-button:not(:disabled):active { opacity: .7; }
+  .kit-primary { @apply bg-kit-blue text-white; }
+  .kit-secondary { @apply bg-kit-surface text-kit-text; }
+  @media (hover: hover) and (pointer: fine) {
+    .kit-primary:not(:disabled):hover { background: var(--color-kit-blue-hi); }
+    .kit-secondary:not(:disabled):hover { background: var(--color-kit-line); }
+  }
+}
+
+/* Two edges keep keyboard focus visible over both dark controls and light photos. */
+:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px black;
+}
+/* For what is given the focus only so that the keyboard starts there, and is no control. */
+.quiet-focus:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+/* For what sits flush inside something that clips. */
+.focus-inset:focus-visible {
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 6px black;
+}
+.kit-home {
+  --kit-card-h: clamp(300px, 100dvh - 268px, 470px);
+  --kit-gaps: calc((var(--kit-cards) - 1) * 12px);
+  max-width: calc(var(--kit-cards) * 216px + var(--kit-gaps) + 80px);
+}
+.kit-card {
+  /* The widest a card may be is what the screen's height leaves. HomeScreen narrows the cards when the row would
+     otherwise end on a card's edge. */
+  max-width: calc(var(--kit-card-h) * 9 / 16);
+  width: var(--kit-card-w, calc(var(--kit-card-h) * 9 / 16));
+  aspect-ratio: 9 / 16;
+}
+
+/* The stage and its dock share a width on desktop. The arrow targets extend past their visible circles. */
+.kit-story {
+  --kit-story-height: max(1px, 100dvh - 150px);
+  --kit-story-width: calc(var(--kit-story-height) * 9 / 16);
+}
+.kit-gallery {
+  background: #191919;
+  border: 0;
+  height: 100dvh;
+  max-height: none;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+}
+.kit-gallery-header {
+  border-bottom: 1px solid rgb(255 255 255 / 0.1);
+  background: rgb(24 24 24 / 0.9);
+}
+.kit-gallery-strip {
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+  background: #111;
+  scrollbar-color: #555 transparent;
+  scrollbar-width: thin;
+}
+.kit-gallery-strip button[aria-current="true"] {
+  box-shadow: 0 0 0 2px white;
+}
+.kit-story[data-held] .kit-story-chrome {
+  opacity: 0;
+}
+.kit-story[data-closing] {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kit-story {
+    animation: kit-story-open 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .kit-story[data-closing] {
+    animation: kit-story-close 150ms ease-out both;
+  }
+}
+@keyframes kit-story-open {
+  from { opacity: 0; scale: 0.86; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes kit-story-close {
+  from { opacity: 1; scale: 1; }
+  to { opacity: 0; scale: 0.86; }
+}
+
+.kit-story-arrow {
+  top: 50%;
+  translate: 0 -50%;
+}
+.kit-story-arrow[data-direction="-1"] { left: 12px; }
+.kit-story-arrow[data-direction="1"] { right: 12px; }
+
+@media (max-width: 1023px) {
+  .kit-story-arrow:not(:focus-visible) {
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 1023px) and (min-aspect-ratio: 51/100) {
+  .kit-story-stage {
+    position: absolute;
+    inset: 0;
+    width: auto;
+    aspect-ratio: auto;
+  }
+  .kit-story-face { border-radius: 0; }
+  .kit-story-dock {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 4;
+    padding-top: 44px;
+    background: linear-gradient(transparent, rgb(0 0 0 / 0.5));
+    pointer-events: none;
+  }
+}
+@media (min-width: 1024px) {
+  .kit-card {
+    max-width: none;
+    width: min((100% - var(--kit-gaps)) / var(--kit-cards), 216px);
+  }
+  .kit-story-stage {
+    width: var(--kit-story-width);
+    flex: 0 0 var(--kit-story-height);
+  }
+  .kit-story-dock { width: var(--kit-story-width); }
+  .kit-story-arrow[data-direction="-1"] { left: max(12px, calc(50% - var(--kit-story-width) / 2 - 62px)); }
+  .kit-story-arrow[data-direction="1"] { right: max(12px, calc(50% - var(--kit-story-width) / 2 - 62px)); }
+}
+
+/* ---------- entrances ---------- */
+
+/* Only coming in: closing is instant. Opacity and position only, so a control can be tapped from the first frame. */
+@media (prefers-reduced-motion: no-preference) {
+  /* A screen that replaces another one, see `AppShell`. */
+  main[data-swapped] .enter-screen { animation: enter-fade 180ms ease-out; }
+  .enter-sheet { animation: enter-sheet 240ms ease-out; }
+  dialog.enter-sheet::backdrop { animation: enter-fade 200ms ease-out; }
+}
+@keyframes enter-fade {
+  from { opacity: 0; }
+}
+@keyframes enter-sheet {
+  from { translate: 0 100%; }
+}
+
+@media (max-height: 750px) {
+  .kit-gallery-header { padding-block: 8px; }
+  .kit-gallery-strip { padding-block: 10px; }
+  .kit-gallery-strip button > span:first-child { width: clamp(46px, 8dvh, 64px); align-self: center; }
+}

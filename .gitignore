@@ -1,0 +1,36 @@
+node_modules/
+.next/
+out/
+test-results/
+playwright-report/
+artifacts/
+.wrangler/
+next-env.d.ts
+*.tsbuildinfo
+.DS_Store
+
+studio/
+*.log
+
+# Local media, test captures and machine-specific settings
+/work/
+/.codex/
+/.code-review-graph/
+/.env*
+/.dev.vars*
+/wrangler.private.jsonc
+*.pem
+*.key
+*.mp4
+*.mov
+*.mp3
+*.wav
+*.m4a
+# Only these bundled, redistributable soundtracks belong in the public backup.
+!/public/audio/mosaic.m4a
+!/public/audio/portal.m4a
+!/public/audio/mosaic/*.m4a
+!/public/audio/portal/*.m4a
+!/public/audio/inspired.m4a
+!/public/audio/carefree.m4a
+!/public/audio/dreams.m4a

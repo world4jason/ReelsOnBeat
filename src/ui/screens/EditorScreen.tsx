@@ -1,0 +1,727 @@
+import { createContext, useCallback, useContext } from 'react';
+import FramingDialog from './FramingDialog';
+import { sourceHint } from './media-hint';
+import { requiredMedia, sourceMediaCount } from '../../templates/media-requirements';
+import { editorTemplate, photoCapacity } from '../../templates/editor-template';
+import { type CSSProperties, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { DEFAULT_EXPORT_QUALITY, exportDimensions, type ExportQuality } from '../../core/export-size';
+import { FPS, mediaLimit, MIN_PHOTOS } from '../../core/timeline';
+import { type Dictionary, type Locale, fill } from '../../i18n';
+import { readTimelineAudio, type TimelineAudio } from '../../media/timeline-audio';
+import type { Hold } from '../../render/preview-player';
+import { stageFor, type Scene, type Template, type TemplateId } from '../../templates/contract';
+import { editableCopy } from '../../templates/local-copy';
+import { pairLabel } from '../../templates/pair-groups';
+import { offered, templates } from '../../templates/registry';
+import type { Photo } from '../editor-state';
+import { cinemaProfileIndex, cinemaYears } from '../../templates/cinema';
+import Icon from '../Icon';
+import { type Adjustment, adjustedScene, controls, isRecap, preset, reshuffle } from '../../templates/adjustments';
+import { fixedTrackLabel, LengthMusic } from './LengthMusic';
+import { selectedSoundtrackAvailable } from '../../media/audio-availability';
+import { templateName } from '../template-names';
+import AdjustmentSheet, { type Panel } from './AdjustmentSheet';
+import css from './editor.module.css';
+import { dismissSheet } from './EditorSheet';
+import { ExportBar, ExportOverlay } from './ExportScreen';
+import PreviewCanvas from './PreviewCanvas';
+import TemplatePicker from './TemplatePicker';
+import { frameTimecode, renderedTimeline } from './timeline-model';
+
+/** An icon alone: a word under it would reach the template's heading. The hit area is 44 px. */
+function Tool({ label, onClick, children }: { label: string; onClick: (button: HTMLElement) => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={(event) => onClick(event.currentTarget)}
+      className="focus-inset pointer-events-auto grid size-11 place-items-center rounded-full"
+    >
+      {children}
+    </button>
+  );
+}
+
+const FramePhoto = createContext<(id: string) => void>(() => {});
+
+function MovePhotoButtons({ photos, index, disabled, onReorder }: {
+  photos: readonly Photo[];
+  index: number;
+  disabled: boolean;
+  onReorder: (from: string, to: string) => void;
+}) {
+  const photo = photos[index]!;
+  const openFraming = useContext(FramePhoto);
+  return (
+    <div className={css.clipOrder} aria-label={`調整第 ${index + 1} 張順序與構圖`}>
+      <button type="button" disabled={disabled || index === 0} aria-label={`第 ${index + 1} 張往前移`} onClick={() => onReorder(photo.id, photos[index - 1]!.id)}>←</button>
+      <button type="button" disabled={disabled} title="調整構圖"
+        aria-label={`調整第 ${index + 1} 張構圖`} onClick={() => openFraming(photo.id)}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14M10 14l4-4" />
+        </svg>
+      </button>
+      <button type="button" disabled={disabled || index === photos.length - 1} aria-label={`第 ${index + 1} 張往後移`} onClick={() => onReorder(photo.id, photos[index + 1]!.id)}>→</button>
+    </div>
+  );
+}
+
+function MobileReplaceStrip({ photos, used, disabled, onReplace, onReorder }: { photos: readonly Photo[]; used: number; disabled: boolean; onReplace: (index?: number) => void; onReorder: (from: string, to: string) => void }) {
+  const dragged = useRef<string | null>(null);
+  return (
+    <section className={css.mobileReplace} aria-label="替換素材">
+      <div className={css.mobileReplaceHead}>
+        <span aria-live="polite">已排入 {used}／{photos.length} 個素材{used < photos.length && <b> · {photos.length - used} 個未排入</b>}</span>
+        <button type="button" disabled={disabled} onClick={() => onReplace()} aria-label="批次替換" className={css.batchReplace}>
+          <Icon name="squares" />批次替換
+        </button>
+      </div>
+      <div className={css.mobileReplaceList}>
+        {photos.map((photo, index) => (
+          <div key={photo.id} className={css.mobileClip}
+            onDragOver={event => event.preventDefault()}
+            onDrop={event => { event.preventDefault(); const from = event.dataTransfer.getData('text/plain') || dragged.current; if (from && from !== photo.id) onReorder(from, photo.id); dragged.current = null; }}>
+            <button type="button" className={css.mobileClipReplace} draggable={!disabled} disabled={disabled} onClick={() => onReplace(index)}
+              onDragStart={event => { dragged.current = photo.id; event.dataTransfer.setData('text/plain', photo.id); event.dataTransfer.effectAllowed = 'move'; }}
+              aria-label={`替換第 ${index + 1} 張照片`}>
+              {/* oxlint-disable-next-line nextjs/no-img-element -- the shell owns these local blob thumbnails. */}
+              <img draggable={false} src={photo.thumb} alt="" /><span>{index + 1}</span>
+            </button>
+            <MovePhotoButtons photos={photos} index={index} disabled={disabled} onReorder={onReorder} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function TextInspector({ t, fields, title, subtitle, disabled, onSetText, cinema, creditsEditor }: {
+  cinema: boolean;
+  creditsEditor?: ReactNode;
+  t: Dictionary;
+  fields: Partial<{ title: string; subtitle: string }>;
+  title: string;
+  subtitle: string;
+  disabled: boolean;
+  onSetText: (title: string, subtitle: string) => void;
+}) {
+  return (
+    <section className={css.textInspector} aria-label="文字">
+      <h2>文字</h2>
+      {fields.title !== undefined && <InspectorTextField
+        label={fields.title || t.titleLabel} value={title} disabled={disabled}
+        onCommit={value => onSetText(value, subtitle)} />}
+      {cinema && <p className="mt-2 text-xs text-kit-text-2">短標題會加上 RECAP，下方另有 RECAP MEMORY。</p>}
+      {fields.subtitle !== undefined && <InspectorTextField
+        label={fields.subtitle || t.subtitleLabel} value={subtitle} disabled={disabled}
+        onCommit={value => onSetText(title, value)} />}
+      {creditsEditor && <details className="mt-3 text-sm">
+        <summary className="cursor-pointer font-semibold">{t.creditsHeading}</summary>
+        {creditsEditor}
+      </details>}
+    </section>
+  );
+}
+
+function InspectorTextField({ label, value, disabled, onCommit }: {
+  label: string;
+  value: string;
+  disabled: boolean;
+  onCommit: (value: string) => void;
+}) {
+  const [draft, setDraft] = useState(value);
+  const id = useId();
+  useEffect(() => setDraft(value), [value]);
+  return (
+    <div className={css.textField}>
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        type="text"
+        aria-label={label}
+        value={draft}
+        disabled={disabled}
+        onChange={event => setDraft(event.currentTarget.value)}
+        onBlur={() => { if (draft !== value) onCommit(draft); }}
+        onKeyDown={event => {
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) event.currentTarget.blur();
+        }}
+      />
+      <button type="button" disabled={disabled || draft.length === 0} aria-label={`清除 ${label}`}
+        onClick={() => { setDraft(''); if (value) onCommit(''); }}>
+        <Icon name="cross" className="size-4" />
+      </button>
+    </div>
+  );
+}
+
+function DesktopTimeline({ photos, scene, template, used, total, frame, playing, track, disabled, onReplace, onReorder, onSeek, onToggle }: {
+  photos: readonly Photo[];
+  scene: Scene;
+  template: Template;
+  used: number;
+  total: number;
+  frame: number;
+  playing: boolean;
+  disabled: boolean;
+  track?: string;
+  onReplace: (index?: number) => void;
+  onReorder: (from: string, to: string) => void;
+  onSeek: (frame: number) => void;
+  onToggle: () => void;
+}) {
+  const dragged = useRef<string | null>(null);
+  const safeTotal = Math.max(total, 1);
+  const progress = Math.max(0, Math.min(100, frame / Math.max(1, safeTotal - 1) * 100));
+  const spans = useMemo(
+    () => photos.length >= MIN_PHOTOS ? renderedTimeline(template, scene, safeTotal) : [],
+    [photos.length, template, scene, safeTotal],
+  );
+  const photoById = useMemo(() => new Map(photos.map((photo, index) => [photo.id, { photo, index }])), [photos]);
+  const laneCount = Math.max(1, ...spans.map(span => span.lane + 1));
+  const laneHeight = 18;
+  const timelineWidth = Math.max(900, safeTotal / FPS * 48);
+  const pixelPerSecond = timelineWidth / (safeTotal / FPS);
+  return (
+    <section className={css.desktopTimeline} aria-label="時間軸">
+      <div className={css.timelineHead}>
+        <div className={css.timelineCount}>
+          <strong aria-live="polite">{used < photos.length
+            ? <span style={{ color: '#ffd28a' }}>已排入 {used}／{photos.length} · {photos.length - used} 個未排入</span>
+            : `已排入 ${used}／${photos.length} 個素材`}</strong>
+          <span>{frameTimecode(safeTotal)}</span>
+        </div>
+        <div className={css.timelineTransport}>
+          <button type="button" aria-label="播放/暫停" disabled={disabled} onClick={onToggle}>
+            {playing ? <span aria-hidden="true" className={css.pauseGlyph} /> : <Icon name="play" filled className="size-4" />}
+          </button>
+          <span>{frameTimecode(frame)}</span>
+          <span className={css.timelineDivider}>/</span>
+          <span>{frameTimecode(safeTotal)}</span>
+        </div>
+        <button type="button" disabled={disabled} onClick={() => onReplace()} aria-label="批次替換" className={css.batchReplace}>
+          <Icon name="squares" />批次替換
+        </button>
+      </div>
+      <div className={css.timelineOrder}>
+        <strong>素材順序</strong>
+        <div className={css.timelineOrderScroll}>
+          {photos.map((photo, index) => (
+            <div key={photo.id} className={css.timelineOrderItem}
+              onDragOver={event => event.preventDefault()}
+              onDrop={event => { event.preventDefault(); const from = event.dataTransfer.getData('text/plain') || dragged.current; if (from && from !== photo.id) onReorder(from, photo.id); dragged.current = null; }}>
+              <button type="button" className={css.timelineOrderReplace} draggable={!disabled} disabled={disabled} onClick={() => onReplace(index)}
+                onDragStart={event => { dragged.current = photo.id; event.dataTransfer.setData('text/plain', photo.id); event.dataTransfer.effectAllowed = 'move'; }}
+                aria-label={'替換第 ' + (index + 1) + ' 張照片'}>
+                {/* oxlint-disable-next-line nextjs/no-img-element -- the shell owns these local blob thumbnails. */}
+                <img draggable={false} src={photo.thumb} alt="" /><span>{index + 1}</span>
+              </button>
+              <MovePhotoButtons photos={photos} index={index} disabled={disabled} onReorder={onReorder} />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className={css.actualTimeline}>
+        <strong>實際剪輯時間軸</strong>
+        <div className={css.timelineScroll}>
+          <div className={css.actualTimelineContent} style={{ width: timelineWidth }}>
+            <div className={css.timelineRuler} aria-hidden="true">
+              {Array.from({ length: 9 }, (_, index) => <span key={index}>{frameTimecode(Math.round(safeTotal * index / 8))}</span>)}
+            </div>
+            <div className={css.timelineLanes} style={{ height: laneCount * laneHeight, '--second-width': pixelPerSecond + 'px' } as CSSProperties} data-testid="rendered-timeline">
+              {spans.map(span => {
+                const entry = photoById.get(span.id);
+                const label = entry ? String(entry.index + 1) : '素材';
+                return <span key={span.id + ':' + span.start} className={css.timelineSegment}
+                  data-photo-index={entry?.index}
+                  data-start-frame={span.start}
+                  data-end-frame={span.end}
+                  title={label + ' · ' + frameTimecode(span.start) + '–' + frameTimecode(span.end)}
+                  style={{ left: (span.start / safeTotal * 100) + '%', width: ((span.end - span.start) / safeTotal * 100) + '%', top: span.lane * laneHeight }}>
+                  {entry && (span.end - span.start) * timelineWidth / safeTotal >= 21 && label}
+                </span>;
+              })}
+              <div className={css.timelinePlayhead} style={{ left: progress + '%' }} aria-hidden="true" />
+              <input type="range" aria-label="時間軸定位" disabled={disabled} min={0} max={safeTotal - 1}
+                value={Math.min(frame, safeTotal - 1)} onChange={event => onSeek(Number(event.currentTarget.value))}
+                className={css.timelineScrubber} style={{ '--played': progress + '%' } as CSSProperties} />
+            </div>
+            {track && <div className={css.timelineAudio}>
+              <Icon name="music" className="size-4 shrink-0" />
+              <span>{track}</span>
+              <div aria-hidden="true" className={css.audioWave} />
+            </div>}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** The editor. It stays in place under an export, so the preview and the button do not move. */
+export default function EditorScreen({
+  locale,
+  t,
+  photos,
+  scene,
+  adjustment,
+  musicDisabled,
+  onMusicDisabled,
+  onAdjust,
+  onAudio,
+  covered,
+  percent,
+  onAdd,
+  onReplace,
+  onReorder,
+  onFramePhoto,
+  onOpenPhotos,
+  onOpenPairs,
+  onEditTitle,
+  creditsEditor,
+  onSetText,
+  onSelectCinemaYear,
+  onTemplate,
+  onClose,
+  onMake,
+  onCancel,
+}: {
+  locale: Locale;
+  t: Dictionary;
+  photos: readonly Photo[];
+  scene: Scene;
+  adjustment?: Adjustment;
+  musicDisabled: boolean;
+  onMusicDisabled: (disabled: boolean) => void;
+  onAudio: (audio?: TimelineAudio) => void;
+  onAdjust: (value: Adjustment) => void;
+  /** A sheet, a text mode or an alert is in front. */
+  covered: boolean;
+  /** `null` unless an export is running. */
+  percent: number | null;
+  onAdd: () => void;
+  onReplace: (index?: number) => void;
+  onReorder: (from: string, to: string) => void;
+  onFramePhoto: (id: string, framing: { x: number; y: number }) => void;
+  onOpenPhotos: () => void;
+  onOpenPairs: () => void;
+  onEditTitle: () => void;
+  creditsEditor?: ReactNode;
+  onSetText: (title: string, subtitle: string) => void;
+  onSelectCinemaYear: (year: string) => void;
+  onTemplate: (id: TemplateId) => void;
+  onClose: (button: HTMLElement) => void;
+  onMake: (quality: ExportQuality) => void;
+  onCancel: () => void;
+}) {
+  const exporting = percent !== null;
+  const [quality, setQuality] = useState<ExportQuality>(DEFAULT_EXPORT_QUALITY);
+  const qualityPicker = (
+    <label className={css.quality}>
+      畫質
+      <select aria-label="匯出畫質" value={quality} disabled={exporting}
+        onChange={event => setQuality(event.target.value === '2160' ? 2160 : event.target.value === '1080' ? 1080 : 720)}>
+        <option value="720">720p</option>
+        <option value="1080">1080p</option>
+        <option value="2160">4K</option>
+      </select>
+    </label>
+  );
+  const audioInput = useRef<HTMLInputElement>(null);
+  const [loadingAudio, setLoadingAudio] = useState(false);
+  const [audioError, setAudioError] = useState(false);
+  const audioRequest = useRef(0);
+  useEffect(() => () => { audioRequest.current++; }, []);
+  async function selectAudio(file: File) {
+    const request = ++audioRequest.current;
+    setLoadingAudio(true);
+    setAudioError(false);
+    try {
+      const audio = await readTimelineAudio(file);
+      if (audioRequest.current === request) onAudio(audio);
+    } catch {
+      if (audioRequest.current === request) setAudioError(true);
+    } finally {
+      if (audioRequest.current === request) setLoadingAudio(false);
+    }
+  }
+  const missing = Math.max(0, MIN_PHOTOS - photos.length);
+  const id = scene.templateId;
+  const textFields = editableCopy[id];
+  const showTitleTool = textFields === undefined ? id !== 'timeline' : Object.keys(textFields).length > 0;
+  const inspectorFields = creditsEditor
+    ? { title: t.creditsYear, ...(id === 'year-finale' ? { subtitle: t.subtitleLabel } : {}) }
+    : textFields ?? { title: t.titleLabel, subtitle: t.subtitleLabel };
+  const empty = id === 'pairs' ? scene.pairGroups?.findIndex(group => !group.length) ?? -1 : -1;
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [original, compare] = useState(false);
+  const [notice, setNotice] = useState(0);
+  const [profileSeek, setProfileSeek] = useState(0);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const sheet = useRef<HTMLElement>(null);
+  const spec = controls[id];
+  const value = panel?.value ?? adjustment;
+  const active = original ? undefined : value;
+  const preview = useMemo(() => adjustedScene(scene, active), [scene, active]);
+  const tpl = useMemo(() => editorTemplate(templates[id], preview), [id, preview]);
+  const photoLimit = mediaLimit(id);
+  const used = tpl.paced?.used ?? photos.length;
+  const required = useMemo(() => requiredMedia(preview), [preview]);
+  const sourceCount = sourceMediaCount(id, value?.variant);
+  const shortfall = Math.max(0, required - photos.length);
+  const originalSeconds = templates[id].frames(photos.length) / FPS;
+  const addLabel = sourceCount ? `＋ 補 ${shortfall} 個素材` : `＋ 補 ${shortfall} 張照片`;
+  const sourceGap = sourceCount && shortfall > 0 && !exporting;
+  const followCut = tpl.paced && (id !== 'keep-smiling' || value?.lengthMode === 'minute' || value?.lengthMode === 'auto');
+  const canCompare = !missing && !exporting && id !== 'timeline' && (followCut || value?.lengthMode === 'original');
+  const pacedCapacity = photoCapacity(templates[id], preview);
+  const count = fill(photos.some(p => p.motion) ? t.mediaCount : t.photoCount, photos.length);
+  const unavailableLabel = locale === 'en'
+    ? 'Music is not included in this build. The preview and export will be silent.'
+    : locale === 'ja'
+      ? 'このビルドには音源が含まれていません。プレビューと書き出しは無音になります。'
+      : locale === 'zh-Hans'
+        ? '此版本未附配乐，预览和导出将不会有音乐。'
+        : '此版本未附配樂，預覽與匯出將不含音樂。';
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(0), 1100);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  function open(mode: Panel['mode'], button: HTMLButtonElement) {
+    trigger.current = button;
+    setPanel({ mode, value: adjustment ?? preset(id) });
+  }
+
+  function close(save: boolean) {
+    if (!panel) return;
+    dismissSheet(sheet.current, () => {
+      if (save) onAdjust(panel.value);
+      setPanel(null);
+      requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+    });
+  }
+
+  function swipe(step: number) {
+    if (panel || exporting) return;
+    const index = offered.findIndex(item => item.id === id);
+    onTemplate(offered[(index + step + offered.length) % offered.length]!.id);
+  }
+  const seconds = Math.round(tpl.durationFor(Math.max(photos.length, MIN_PHOTOS)));
+  const [framingId, setFramingId] = useState<string | null>(null);
+  const framingPhoto = framingId ? photos.find(photo => photo.id === framingId) : undefined;
+  const obscured = covered || !!framingPhoto;
+  const hold: Hold = exporting ? 'frozen' : obscured ? 'covered' : 'none';
+  const totalFrames = tpl.frames(photos.length);
+  const landscape = tpl.stage && tpl.stage.width > tpl.stage.height;
+  const outputSize = exportDimensions(stageFor(tpl), quality);
+  const videoCount = photos.slice(0, used).filter(photo => photo.motion).length;
+  const [playhead, setPlayhead] = useState({ frame: 0, total: totalFrames });
+  const [playing, setPlaying] = useState(true);
+  const [seekRequest, setSeekRequest] = useState<{ frame: number }>();
+  const exactSeekFrame = useRef<number | null>(null);
+  const forcePausedFrame = useRef(false);
+  const handlePlayingChange = useCallback((next: boolean) => {
+    if (!next) forcePausedFrame.current = true;
+    setPlaying(next);
+  }, []);
+  const [toggleRequest, setToggleRequest] = useState(0);
+
+  useEffect(() => {
+    setPlayhead(current => ({ frame: Math.min(current.frame, totalFrames - 1), total: totalFrames }));
+  }, [totalFrames]);
+
+  useEffect(() => {
+    if (obscured || exporting) return;
+    function key(event: KeyboardEvent) {
+      if (event.key === 'Escape' && panel) close(false);
+      if (panel) return;
+      if (window.matchMedia('(min-width: 951px)').matches && event.code === 'Space') {
+        const target = event.target;
+        if (target instanceof Element && target.closest('input, textarea, select, button, [contenteditable="true"], [role="dialog"], dialog')) return;
+        event.preventDefault();
+        if (!event.repeat) setToggleRequest(value => value + 1);
+        return;
+      }
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.target instanceof HTMLTextAreaElement) return;
+      if (event.key === 'ArrowRight') swipe(1);
+      if (event.key === 'ArrowLeft') swipe(-1);
+    }
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  });
+
+  const tooFew = (
+    <>
+      <div aria-hidden="true" className="absolute inset-0 bg-black" />
+      <div aria-hidden="true" className="absolute inset-0 grid grid-cols-2 grid-rows-2 gap-0.5 opacity-30">
+        {photos.slice(0, 4).map((photo) => (
+          // oxlint-disable-next-line nextjs/no-img-element -- the photo is a local blob URL, which next/image cannot optimise
+          <img key={photo.id} src={photo.thumb} alt="" className="size-full min-h-0 object-cover" />
+        ))}
+      </div>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+        <Icon name="image" className="size-8.5 opacity-85" />
+        <p className="mt-2.5 text-base font-medium tabular-nums">{fill(t.needMoreToPreview, missing)}</p>
+        <p className="mt-1 text-[13px] text-white/80">{id === 'timeline' ? t.timelineRange : sourceHint(id, locale) ?? t.range}</p>
+        <button
+          type="button"
+          onClick={onAdd}
+          className="mt-4 flex h-11 items-center gap-1.5 rounded-full bg-white px-4 text-[15px] font-semibold text-black"
+        >
+          <Icon name="plus" className="size-4.5" />
+          {t.pickMore}
+        </button>
+      </div>
+    </>
+  );
+
+  return (
+    <FramePhoto.Provider value={setFramingId}>
+    <div inert={obscured} aria-hidden={obscured || undefined} className={css.editor}>
+      <div className={css.frame} data-panel={panel?.mode} data-original={original || undefined}>
+        <div className={css.stage}>
+          <div className={css.movie} data-landscape={tpl.stage && tpl.stage.width > tpl.stage.height || undefined}>
+            {missing > 0 ? tooFew : (
+              <PreviewCanvas t={t} scene={preview} tpl={tpl} photos={photos} hold={hold}
+                onCinemaYear={id === 'cinema' ? onSelectCinemaYear : undefined}
+                profileSeek={profileSeek}
+                onFrameChange={(frame, total) => {
+                  // The canvas ticks at video frame rate. Refresh the surrounding UI at 5 fps.
+                  const isExactSeek = exactSeekFrame.current === frame;
+                  if (isExactSeek) exactSeekFrame.current = null;
+                  if (isExactSeek || forcePausedFrame.current || !playing) {
+                    forcePausedFrame.current = false;
+                    setPlayhead(current => current.frame === frame && current.total === total ? current : { frame, total });
+                    return;
+                  }
+                  const tick = Math.floor(frame / 6);
+                  setPlayhead(current => current.total === total && Math.floor(current.frame / 6) === tick
+                    ? current : { frame, total });
+                }}
+                onPlayingChange={handlePlayingChange}
+                seekRequest={seekRequest}
+                toggleRequest={toggleRequest}
+                onCompare={compare} onSwipe={swipe} />
+            )}
+            {exporting && <ExportOverlay t={t} percent={percent} />}
+            {original && <span className={css.stamp}>{t.original}</span>}
+            {!!notice && !original && <output className={css.stamp}>{t.shuffleDone}</output>}
+          </div>
+          {!exporting && !panel && (
+            <div className={css.header}>
+              <Tool label={t.closeEditor} onClick={onClose}><Icon name="cross" /></Tool>
+              <button className={css.meta} type="button" onClick={onOpenPhotos} aria-label={count}>
+                <strong>{templateName(t, id)}</strong>
+                <span>{count}</span>
+              </button>
+              {showTitleTool && <Tool label={t.titleTool} onClick={onEditTitle}><span className="text-xl">Aa</span></Tool>}
+              <Tool label={t.photos} onClick={onOpenPhotos}><Icon name="squares" className="size-5" /></Tool>
+              {photos.length < photoLimit && (
+                <Tool label={t.addPhotos} onClick={onAdd}><Icon name="plus" /></Tool>
+              )}
+            </div>
+          )}
+        </div>
+        <aside className={css.desktopInspector}>
+          {id === 'keep-smiling' ? (
+            <section className={css.textInspector}><h2>逐張字幕</h2>{creditsEditor}</section>
+          ) : showTitleTool && (
+            <TextInspector key={id} cinema={id === 'cinema'} creditsEditor={creditsEditor} t={t} fields={inspectorFields} title={scene.title} subtitle={scene.subtitle}
+              disabled={exporting} onSetText={onSetText} />
+          )}
+        <div className={css.dock} hidden={!!panel}>
+          <div className={css.mobileTabs}>
+            <button type="button" aria-pressed={!settingsOpen} onClick={() => setSettingsOpen(false)}>素材排序</button>
+            <button type="button" aria-pressed={settingsOpen} onClick={() => setSettingsOpen(true)}>模板與配樂</button>
+            {!canCompare && !sourceGap && used === photos.length && <span>{tpl.durationFor(photos.length).toFixed(2)} 秒</span>}
+          </div>
+          {(canCompare || sourceGap || used < photos.length) && <div className={css.durationChoice} data-short={shortfall > 0 || used < photos.length}>
+            <div aria-live="polite">
+              <strong>{canCompare ? (followCut ? '跟拍' : t.original) + ' · ' : ''}{(totalFrames / FPS).toFixed(2)} 秒</strong>
+              <span>{used < photos.length ? `僅排入 ${used}／${photos.length}，另有 ${photos.length - used} 個素材未排入` : sourceGap ? `原片至少 ${sourceCount} 個素材，還差 ${shortfall} 個` : shortfall ? `跟拍至少 15 秒，還差 ${shortfall} 張照片` :
+                followCut ? '依素材數量和影片長度卡拍' : '依模板原版節奏播放'}</span>
+            </div>
+            {canCompare && <button type="button" onClick={() => {
+              const current = value ?? preset(id);
+              onAdjust({ ...current, speed: 100, lengthMode: followCut ? 'original' : 'minute',
+                option: isRecap(id) ? (followCut ? 0 : 3) : current.option });
+            }}>{followCut ? `使用原版 · ${originalSeconds.toFixed(1)} 秒` : '切換跟拍'}</button>}
+          </div>}
+          <div className={css.dockContent} data-settings={settingsOpen}>
+          <MobileReplaceStrip photos={photos} used={used} disabled={exporting} onReplace={onReplace} onReorder={onReorder} />
+          <div className={css.mobileSettings}>
+          <TemplatePicker locale={locale} t={t} scene={scene} photos={photos} disabled={exporting} onSelect={onTemplate} />
+          {id === 'year-finale' && (
+            <fieldset className={css.tools} aria-label="片頭樣式">
+              <button type="button" disabled={exporting || !!missing}
+                aria-label="片尾字幕版本" aria-pressed={(value?.variant ?? 0) === 0}
+                onClick={() => onAdjust({ ...(adjustment ?? preset(id)), variant: 0 })}>
+                片尾字幕
+              </button>
+              <button type="button" disabled={exporting || !!missing}
+                aria-label="跨年趨勢版本" aria-pressed={(value?.variant ?? 0) === 1}
+                onClick={() => onAdjust({ ...(adjustment ?? preset(id)), variant: 1 })}>
+                跨年趨勢
+              </button>
+            </fieldset>
+          )}
+          {id === 'cinema' && (
+            <fieldset className={css.cinemaYears}>
+              <legend>回顧年份</legend>
+              {cinemaYears.map((year, index) => (
+                <button key={year} type="button" disabled={exporting || !!missing}
+                  aria-label={String(year)} aria-pressed={cinemaProfileIndex(scene.title) === index}
+                  onClick={() => {
+                    onSelectCinemaYear(String(year));
+                    setProfileSeek((value) => value + 1);
+                  }}>
+                  {photos[index]?.thumb && (
+                    // oxlint-disable-next-line nextjs/no-img-element -- this is a local thumbnail blob URL.
+                    <img src={photos[index]!.thumb} alt="" aria-hidden="true" />
+                  )}
+                  <span>{year}</span>
+                </button>
+              ))}
+            </fieldset>
+          )}
+          {id !== 'timeline' && <LengthMusic id={id} count={photos.length} duration={tpl.durationFor(photos.length)} capacity={pacedCapacity} paced={followCut ? tpl.paced : undefined} value={value}
+            soundtrackIsAvailable={selectedSoundtrackAvailable(preview, tpl)} unavailableLabel={unavailableLabel}
+            musicDisabled={musicDisabled} onMusicDisabled={onMusicDisabled}
+            disabled={exporting || !!missing} t={t} hasTrack={!!tpl.soundtrack} onAdjust={onAdjust} />}
+          {spec && (
+            <div className={css.tools}>
+              <button type="button" disabled={exporting || !!missing} onClick={e => open('tune', e.currentTarget)}>
+                <Icon name="tune" />{t.adjust}
+              </button>
+              <button type="button" disabled={exporting || !!missing} onClick={e => open('speed', e.currentTarget)}
+                aria-label={t.speed + ' ' + (value?.speed ?? 100) / 100 + '×'}>
+                <Icon name="speed" />{(value?.speed ?? 100) / 100}×
+              </button>
+              {id === 'timeline' && (
+                <>
+                  <input ref={audioInput} type="file" hidden accept="audio/*,video/*" onChange={event => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = '';
+                    if (file) void selectAudio(file);
+                  }} />
+                  <button type="button" disabled={exporting || loadingAudio} onClick={() => audioInput.current?.click()}>
+                    <Icon name="music" />{loadingAudio ? '…' : t.audioFile}
+                  </button>
+                </>
+              )}
+              {id === 'pairs' && (
+                <button type="button" disabled={exporting || !!missing} onClick={onOpenPairs}>
+                  <Icon name="squares" />{t.pairGroups}
+                </button>
+              )}
+              {spec.shuffle && (
+                <button type="button" disabled={exporting || !!missing} onClick={() => {
+                  onAdjust(reshuffle(id, value ?? preset(id)));
+                  setNotice(n => n + 1);
+                }}>
+                  <Icon name="shuffle" />{t.shuffle}
+                </button>
+              )}
+            </div>
+          )}
+          {id === 'timeline' && audioError && <p role="alert" className="px-4 pt-2 text-sm">{t.audioFailed}</p>}
+          {scene.localAudio && !exporting && (
+            <div className="flex items-center gap-2 px-4 text-sm text-kit-text-2">
+              <span className="min-w-0 flex-1 truncate">{scene.localAudio.name}</span>
+              <button type="button" disabled={loadingAudio} aria-label={t.removeAudio} className="grid place-items-center"
+                onClick={() => { onAudio(undefined); setAudioError(false); }}><Icon name="cross" className="size-4" /></button>
+            </div>
+          )}
+          <section className={css.exportSummary} aria-label="影片資訊">
+            <h2>影片資訊</h2>
+            <dl>
+              <div><dt>片長</dt><dd>{(totalFrames / FPS).toFixed(2)} 秒</dd></div>
+              <div><dt>已排入</dt><dd>{used - videoCount} 張照片{videoCount > 0 && ` · ${videoCount} 段影片`}</dd></div>
+              <div><dt>畫面</dt><dd>{landscape ? '橫式 16:9' : '直式 9:16'} · {outputSize.width} × {outputSize.height}</dd></div>
+              <div><dt>格式</dt><dd>MP4 · {FPS} fps</dd></div>
+            </dl>
+          </section>
+          </div>
+          </div>
+          <div className={css.bottom}>
+            {exporting ? <ExportBar t={t} percent={percent} onCancel={onCancel} /> : (
+              <>
+                {!missing && empty < 0 && qualityPicker}
+                <span className={missing ? css.minimum : 'sr-only'} data-testid="duration">
+                  {missing ? sourceHint(id, locale) ?? t.atLeast : fill(t.length, seconds)}
+                </span>
+                {!missing && empty >= 0 ? (
+                  <button type="button" className={css.make} onClick={onOpenPairs}>
+                    {pairLabel(t.monthNames.split(' '), empty)} · {t.addPhotos}
+                  </button>
+                ) : (
+                  <button type="button" className={css.make} data-return="make" disabled={loadingAudio} onClick={() => shortfall ? onAdd() : onMake(quality)}>
+                    {shortfall ? addLabel : t.make}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+        </aside>
+        <DesktopTimeline
+          used={used}
+          photos={photos}
+          scene={preview}
+          template={tpl}
+          total={playhead.total}
+          frame={playhead.frame}
+          playing={playing}
+          disabled={exporting}
+          track={musicDisabled ? undefined : scene.localAudio?.name ?? fixedTrackLabel(id, active, !!tpl.soundtrack)}
+          onReplace={onReplace}
+          onReorder={onReorder}
+          onSeek={frame => {
+            const target = Math.max(0, Math.min(playhead.total - 1, frame));
+            exactSeekFrame.current = target;
+            setPlayhead(current => ({ ...current, frame: target }));
+            setSeekRequest({ frame: target });
+          }}
+          onToggle={() => setToggleRequest(value => value + 1)}
+        />
+        <header className={css.desktopTopbar}>
+          {!exporting && <Tool label={t.closeEditor} onClick={onClose}><Icon name="cross" /></Tool>}
+          <div className={css.desktopProjectName}>
+            <strong>{templateName(t, id)}</strong>
+            <span>{count}</span>
+          </div>
+          <button type="button" className={css.desktopPhotoButton} disabled={exporting} onClick={onOpenPhotos} aria-label={t.photos}>
+            <Icon name="squares" />
+            <span>{photos.length} 個素材</span>
+          </button>
+              {photos.length < photoLimit && (
+            <button type="button" className={css.desktopAddButton} disabled={exporting} onClick={onAdd} aria-label={t.addPhotos}>
+              <Icon name="plus" />
+            </button>
+          )}
+          <div className={css.desktopTopbarSpacer} />
+          {!exporting && empty < 0 && qualityPicker}
+          {exporting ? <ExportBar t={t} percent={percent} onCancel={onCancel} /> : empty >= 0 ? (
+            <button type="button" className={css.desktopExport} onClick={onOpenPairs}>
+              {pairLabel(t.monthNames.split(' '), empty)} · {t.addPhotos}
+            </button>
+          ) : (
+            <button type="button" className={css.desktopExport} disabled={loadingAudio} onClick={() => shortfall ? onAdd() : onMake(quality)}>
+              {shortfall ? addLabel : t.make}
+            </button>
+          )}
+        </header>
+        {panel && <AdjustmentSheet hasCues={scene.localAudio?.cues} ref={sheet} t={t} panel={panel} id={id} seconds={tpl.durationFor(photos.length)}
+          onChange={value => setPanel({ ...panel, value })} onClose={close} />}
+      </div>
+    </div>
+    {framingPhoto && <FramingDialog photo={framingPhoto} stage={stageFor(tpl)}
+      onClose={() => setFramingId(null)}
+      onSet={framing => { onFramePhoto(framingPhoto.id, framing); setFramingId(null); }} />}
+    </FramePhoto.Provider>
+  );
+}

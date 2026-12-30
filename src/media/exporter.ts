@@ -1,0 +1,180 @@
+import { untilAborted } from '../core/abort';
+import { DEFAULT_EXPORT_QUALITY, exportDimensions, EXPORT_SIZE, type ExportQuality } from '../core/export-size';
+import { FPS } from '../core/timeline';
+import { assetSchedule } from '../render/asset-schedule';
+import { renderFrame } from '../render/compositor';
+import { type AssetProvider, type Scene, stageFor, type Template } from '../templates/contract';
+import { isRecap } from '../templates/adjustments';
+import { isGeneratedMusic, selectedSoundtrack, soundtrackFile } from './soundtrack';
+import { adjustedSoundtrackAvailable, soundtrackAvailable } from './audio-availability';
+import { detectFullRange, labelColorRange } from './color-range';
+import { discardEncoder, openEncoder } from './encoder';
+
+/** `load-failed` says nothing about the browser: a part of the page did not arrive, and a reload may bring it. */
+export type UnsupportedReason = 'insecure-context' | 'no-webcodecs' | 'old-browser' | 'load-failed' | 'no-avc';
+export type Probe = { ok: true } | { ok: false; reason: UnsupportedReason };
+
+export type ExportOutcome =
+  | { kind: 'ok'; blob: Blob; durationSec: number; quality: ExportQuality; poster: string; audioIncluded: boolean }
+  | { kind: 'cancelled' }
+  | { kind: 'unsupported'; reason: UnsupportedReason };
+
+export type EncoderStage = 'setup' | 'frame' | 'finalize';
+
+/** How long one call to the encoder may take before it counts as stalled. */
+const STALL_MS: Record<EncoderStage, number> = { setup: 15_000, frame: 15_000, finalize: 30_000 };
+
+export class EncoderError extends Error {
+  constructor(
+    readonly stage: EncoderStage,
+    cause: unknown,
+    readonly stalled: boolean,
+  ) {
+    super(`video encoder ${stalled ? 'stalled' : 'failed'} at ${stage}`, { cause });
+    this.name = 'EncoderError';
+  }
+}
+
+/** What the code and its styles need beyond WebCodecs. Chrome 111 and Safari 16.4 have all of it. */
+const hasNeededFeatures = () =>
+  typeof Array.prototype.findLast === 'function' &&
+  typeof AbortSignal.prototype.throwIfAborted === 'function' &&
+  typeof CanvasRenderingContext2D.prototype.roundRect === 'function' &&
+  'inert' in HTMLElement.prototype &&
+  typeof Intl.Segmenter === 'function' &&
+  CSS.supports('color', 'color-mix(in oklab, red, blue)');
+
+/** Never rejects. */
+export async function probeExport(
+  quality: ExportQuality = DEFAULT_EXPORT_QUALITY,
+  stage: { width: number; height: number } = EXPORT_SIZE,
+): Promise<Probe> {
+  try {
+    if (!window.isSecureContext) return { ok: false, reason: 'insecure-context' };
+    if (typeof VideoEncoder === 'undefined') return { ok: false, reason: 'no-webcodecs' };
+    if (!hasNeededFeatures()) return { ok: false, reason: 'old-browser' };
+    const library = await import('mediabunny').catch((error: unknown) => void console.warn(error));
+    if (!library) return { ok: false, reason: 'load-failed' };
+    const { canEncodeVideo, Quality } = library;
+    const ok = await canEncodeVideo('avc', {
+      ...exportDimensions(stage, quality),
+      quality: new Quality('high'),
+      frameRate: FPS,
+    });
+    return ok ? { ok: true } : { ok: false, reason: 'no-avc' };
+  } catch (error) {
+    // The browser threw when asked. No video can be made here.
+    console.warn(error);
+    return { ok: false, reason: 'no-avc' };
+  }
+}
+
+const STALLED = new Error('the encoder stopped answering');
+
+/**
+ * Every wait on the encoder goes through here. A hung encoder never settles its own promise, so the wait
+ * races the cancel signal and a timeout.
+ */
+function encoderCall<T>(stage: EncoderStage, pending: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const settle = () => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', onAbort);
+    };
+    const fail = (cause: unknown) => {
+      settle();
+      reject(signal.aborted ? signal.reason : new EncoderError(stage, cause, cause === STALLED));
+    };
+    const onAbort = () => fail(signal.reason);
+    const timer = setTimeout(() => fail(STALLED), STALL_MS[stage]);
+    signal.addEventListener('abort', onAbort);
+    pending.then((value) => {
+      settle();
+      resolve(value);
+    }, fail);
+    if (signal.aborted) onAbort();
+  });
+}
+
+type ExportRequest = {
+  scene: Scene;
+  tpl: Template;
+  assets: AssetProvider;
+  signal: AbortSignal;
+  quality?: ExportQuality;
+  onProgress?: (framesDone: number, totalFrames: number) => void;
+};
+
+/** One run over every frame, with its own canvas and encoder. */
+async function encodeOnce({ scene, tpl, assets, signal, onProgress, quality = DEFAULT_EXPORT_QUALITY }: ExportRequest, fullRange: boolean | null) {
+  const canvas = document.createElement('canvas');
+  const stage = stageFor(tpl);
+  const dimensions = exportDimensions(stage, quality);
+  const scale = dimensions.width / stage.width;
+  canvas.width = dimensions.width;
+  canvas.height = dimensions.height;
+  const ctx = canvas.getContext('2d', { alpha: false })!;
+  const schedule = assetSchedule(tpl, scene, false);
+  const { total } = schedule;
+  let poster = '';
+
+  const selected = selectedSoundtrack(scene, tpl);
+  const explicitLength = scene.adjustment?.lengthMode !== undefined;
+  const outputDuration = total / FPS;
+  const selectedGenerated = typeof selected === 'string' && isGeneratedMusic(selected);
+  const audioSpeed = explicitLength || selectedGenerated ? 100 : scene.adjustment?.speed;
+  const lengthMode = scene.adjustment?.lengthMode;
+  const soundtrackOption = lengthMode === 'minute' || lengthMode === 'auto' ? 3
+    : lengthMode === '30' ? 1 : lengthMode === '45' ? 2 : lengthMode === 'original' ? 0
+      : scene.adjustment?.option ?? 0;
+  const variant = selected === tpl.soundtrack && tpl.id === 'year-finale' ? scene.adjustment?.variant ?? 0 : 0;
+  const included = selected !== undefined && soundtrackAvailable(selected, soundtrackOption, variant) && !(typeof selected === 'string' && !isGeneratedMusic(selected) && audioSpeed !== undefined && audioSpeed !== 100 && !adjustedSoundtrackAvailable(selected, audioSpeed));
+  const music = !included ? undefined : typeof selected === 'object'
+    ? selected.mix({ ...scene.adjustment, speed: audioSpeed ?? 100 })
+    : selected && !isGeneratedMusic(selected) && isRecap(tpl.id)
+      ? soundtrackFile(selected, soundtrackOption, variant).then(result => result.file)
+      : selected;
+  const opening = openEncoder(canvas, (_packet, meta) => labelColorRange(meta, fullRange), music, audioSpeed, outputDuration);
+  try {
+    const encoder = await encoderCall('setup', opening, signal);
+    for (let frame = 0; frame < total; frame++) {
+      signal.throwIfAborted();
+      const lookup = await assets.ensure(schedule.at(frame), signal);
+      renderFrame(ctx, frame, scene, tpl, lookup, scale);
+      if (frame === 0) poster = canvas.toDataURL('image/jpeg', 0.9);
+      assets.prefetch?.(schedule.upcoming(frame));
+      await encoderCall('frame', encoder.add(frame / FPS, 1 / FPS), signal);
+      onProgress?.(frame + 1, total);
+    }
+    const blob = await encoderCall('finalize', encoder.finish(), signal);
+    return { kind: 'ok' as const, blob, durationSec: total / FPS, quality, poster, audioIncluded: included };
+  } catch (error) {
+    // Also when the setup wait gave up, before the encoder arrived.
+    discardEncoder(opening);
+    throw error;
+  }
+}
+
+/** Every wait in here races the cancel signal, so a cancelled job always ends. */
+export async function exportVideo(request: ExportRequest): Promise<ExportOutcome> {
+  const { signal } = request;
+  try {
+    const probe = await untilAborted(probeExport(request.quality, stageFor(request.tpl)), signal);
+    if (!probe.ok) return { kind: 'unsupported', reason: probe.reason };
+    await untilAborted(document.fonts.load('400 120px Anton'), signal);
+
+    for (let attempt = 1; ; attempt++) {
+      try {
+        // Inside the loop: an answer the first attempt did not get is asked for again.
+        return await encodeOnce(request, await detectFullRange(signal));
+      } catch (error) {
+        // A stall gets one more try with a fresh encoder.
+        if (signal.aborted || attempt > 1 || !(error instanceof EncoderError && error.stalled)) throw error;
+        console.warn(error.message, '- retrying');
+      }
+    }
+  } catch (error) {
+    if (signal.aborted) return { kind: 'cancelled' };
+    throw error;
+  }
+}

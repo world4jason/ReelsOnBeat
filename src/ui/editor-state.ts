@@ -1,0 +1,377 @@
+import { localCopy } from '../templates/local-copy';
+import type { PairGroups } from '../templates/pair-groups';
+import { offered } from '../templates/registry';
+import { isRecap, preset, type Adjustment, type Adjustments } from '../templates/adjustments';
+import { mediaLimit } from '../core/timeline';
+import { LIMITS, sanitizeLine, sanitizeMultiline } from '../core/text';
+import { type Locale, videoStrings } from '../i18n';
+import type { UnsupportedReason } from '../media/exporter';
+import type { PhotoAsset } from '../media/photo-pipeline';
+import { matchedMusicFor } from '../media/matched-music';
+import type { Draft } from '../projects/import';
+import type { Project } from '../storage/history';
+import type { FocalPoint, Scene, TemplateId } from '../templates/contract';
+import type { ExportQuality } from '../core/export-size';
+
+/**
+ * `thumb` is an object URL of the small tier. The shell creates and revokes it.
+ * The caption lives on the photo, so it moves with it and goes when it goes.
+ */
+export type Photo = PhotoAsset & { thumb: string; caption: string };
+
+export type Toast = { id: number; kind: 'unreadable' | 'truncated' | 'duplicates'; count: number };
+
+/** `stalled` and `restart` are reported after the automatic retry stalled too. */
+export type Failure = 'error' | 'stalled' | 'restart' | 'quality';
+
+export type Result = { blob: Blob; url: string; seconds: number; quality: ExportQuality; poster: string; audioIncluded: boolean };
+
+export type EditorState = {
+  phase: 'home' | 'preparing' | 'edit' | 'exporting' | 'done';
+  /** Set when no video can be made on this page as it is. */
+  unsupported: UnsupportedReason | null;
+  percent: number;
+  result: Result | null;
+  /** Shown as an alert over the editor. */
+  failure: Failure | null;
+  /** In video order. */
+  photos: readonly Photo[];
+  /** The photo deleted last and where it was, for as long as it can be put back. */
+  removed: { photo: Photo; index: number; pairGroups?: PairGroups } | null;
+  /** Absent until manually arranged. */
+  pairGroups?: PairGroups;
+  adjustments: Adjustments;
+  /** Project-wide audio preference, retained while switching templates. */
+  musicDisabled: boolean;
+  templateId: TemplateId;
+  /** `null` until edited: the video then shows the words of its language. */
+  title: string | null;
+  subtitle: string | null;
+  credits: string | null;
+  // Keep independently edited titles and end rolls while browsing other looks.
+  copyDrafts: Record<string, {title: string | null; subtitle: string | null; credits: string | null}>;
+  /** Every random-looking choice a template makes comes from this. */
+  seed: number;
+  /** The history record this video is kept in; `null` until it is first made. */
+  projectId: string | null;
+  /** The language of the video's words when it was reopened from history; `null` means the page's. */
+  videoLocale: Locale | null;
+  /** The batch being read. It joins `photos` only when the whole batch is done. */
+  incoming: readonly Photo[];
+  progress: { done: number; total: number };
+  toasts: readonly Toast[];
+  nextToastId: number;
+};
+
+export type Action =
+  /** `templateId` is set where the picker was opened for one template; otherwise the chosen one stays. */
+  | { type: 'ingestStarted'; total: number; seed: number; templateId?: TemplateId }
+  | { type: 'reordered'; from: string; to: string }
+  | { type: 'captionSet'; id: string; caption: string }
+  | { type: 'framingSet'; id: string; framing: FocalPoint }
+  | { type: 'textSet'; title: string; subtitle: string }
+  | { type: 'creditsSet'; title: string; credits: string }
+  | { type: 'pairsSet'; groups?: PairGroups }
+  | { type: 'adjusted'; value: Adjustment }
+  | { type: 'musicDisabledSet'; disabled: boolean }
+  | { type: 'templateSet'; templateId: TemplateId }
+  | { type: 'photoRead'; done: number; photo: Photo | null }
+  | { type: 'ingestFinished'; failed: number; truncated: number; duplicates: number; updates?: ReadonlyMap<number, Photo> }
+  | { type: 'ingestCancelled' }
+  | { type: 'removed'; id: string }
+  | { type: 'removalUndone' }
+  | { type: 'removalDropped' }
+  | { type: 'unsupported'; reason: UnsupportedReason }
+  | { type: 'exportStarted' }
+  | { type: 'exportProgressed'; percent: number }
+  | { type: 'exportSucceeded'; result: Result; projectId: string }
+  | { type: 'imported'; draft: Draft; photos: Photo[] }
+  | { type: 'restored'; project: Project; photos: readonly Photo[] }
+  | { type: 'exportFailed'; failure: Failure }
+  | { type: 'exportCancelled' }
+  | { type: 'failureDismissed' }
+  | { type: 'resultClosed' }
+  | { type: 'startedOver' }
+  | { type: 'toastExpired'; id: number };
+
+// Only new projects get the one-minute cut. Restored projects retain their saved mix.
+function newMixes(): Adjustments {
+  const mixes: Adjustments = {};
+  const bundles: Partial<Record<TemplateId, Adjustment['music']>> = {
+    nest: 'inspired',
+    pairs: 'dreams',
+    pile: 'carefree',
+    rollover: 'carefree',
+    sticker: 'carefree',
+  };
+  for (const template of offered) {
+    const { id } = template;
+    const adjustment = { ...preset(id), lengthMode: 'minute' as const, option: isRecap(id) ? 3 : 0 };
+    const matched = matchedMusicFor(id, adjustment);
+    // Keep each supplied soundtrack, use only confirmed matches, and give a
+    // fixed bundled instrumental to templates that arrived without audio.
+    const music = matched ? undefined : template.soundtrack ? 'original' : bundles[id] ?? 'inspired';
+    mixes[id] = { ...adjustment, ...(music === undefined ? {} : { music }) };
+  }
+  return mixes;
+}
+
+function restoredMixes(saved: Adjustments): Adjustments {
+  const defaults = newMixes();
+  const result = { ...defaults, ...saved };
+  for (const template of offered) {
+    result[template.id] = {
+      ...defaults[template.id],
+      ...saved[template.id],
+      music: defaults[template.id]?.music,
+    } as Adjustment;
+  }
+  return result;
+}
+
+export const initialState: EditorState = {
+  phase: 'home',
+  unsupported: null,
+  percent: 0,
+  result: null,
+  failure: null,
+  photos: [],
+  removed: null,
+  adjustments: newMixes(),
+  musicDisabled: false,
+  templateId: 'nest',
+  title: null,
+  subtitle: null,
+  credits: null,
+  copyDrafts: {},
+  seed: 1,
+  projectId: null,
+  videoLocale: null,
+  incoming: [],
+  progress: { done: 0, total: 0 },
+  toasts: [],
+  nextToastId: 1,
+};
+
+function switchCopy(state: EditorState, next: TemplateId, variant = state.adjustments[next]?.variant) {
+  const key = (id: TemplateId, style?: number) => id === 'year-finale' && style === 1 ? 'year-finale-alt' : id;
+  const before = key(state.templateId, state.adjustments[state.templateId]?.variant);
+  const after = key(next, variant);
+  if (before === after) return state;
+  const { title, subtitle, credits } = state;
+  const copyDrafts = { ...state.copyDrafts, [before]: { title, subtitle, credits } };
+  return { ...state, templateId: next, copyDrafts,
+    ...(copyDrafts[after] ?? { title: null, subtitle: null, credits: null }) };
+}
+
+export function reducer(state: EditorState, action: Action): EditorState {
+  switch (action.type) {
+    case 'ingestStarted':
+      return {
+        ...state,
+        phase: 'preparing',
+        templateId: action.templateId ?? state.templateId,
+        removed: null,
+        // Kept while adding more, so the video does not reshuffle.
+        seed: state.photos.length > 0 ? state.seed : action.seed,
+        // With no photos left it is a new video, not a change to the one kept.
+        projectId: state.photos.length > 0 ? state.projectId : null,
+        videoLocale: state.photos.length > 0 ? state.videoLocale : null,
+        incoming: [],
+        progress: { done: 0, total: action.total },
+        toasts: [],
+      };
+    case 'reordered': {
+      const from = state.photos.findIndex((photo) => photo.id === action.from);
+      const to = state.photos.findIndex((photo) => photo.id === action.to);
+      if (from < 0 || to < 0 || from === to) return state;
+      const photos = [...state.photos];
+      photos.splice(to, 0, ...photos.splice(from, 1));
+      // Custom month groups keep their slot boundaries when their media move.
+      const pairGroups = state.templateId === 'pairs' && state.pairGroups
+        ? state.pairGroups.map(group => group.map(id => photos[state.photos.findIndex(p => p.id === id)]?.id ?? id))
+        : state.pairGroups;
+      return { ...state, photos, pairGroups };
+    }
+    case 'captionSet':
+      return {
+        ...state,
+        photos: state.photos.map((photo) =>
+          photo.id === action.id ? { ...photo, caption: sanitizeLine(action.caption, LIMITS.caption) } : photo,
+        ),
+      };
+    case 'framingSet': {
+      const framing = {
+        x: Math.max(0, Math.min(1, Number.isFinite(action.framing.x) ? action.framing.x : 0.5)),
+        y: Math.max(0, Math.min(1, Number.isFinite(action.framing.y) ? action.framing.y : 0.5)),
+      };
+      return { ...state, photos: state.photos.map(photo => photo.id === action.id ? { ...photo, framing } : photo) };
+    }
+    case 'textSet':
+      return {
+        ...state,
+        title: sanitizeLine(action.title, LIMITS.title),
+        subtitle: sanitizeLine(action.subtitle, LIMITS.subtitle),
+      };
+    case 'creditsSet':
+      return { ...state, title: sanitizeLine(action.title, LIMITS.title), credits: sanitizeMultiline(action.credits) };
+    case 'pairsSet':
+      return { ...state, pairGroups: action.groups };
+    case 'adjusted':
+      return { ...switchCopy(state, state.templateId, action.value.variant ?? 0), adjustments: { ...state.adjustments, [state.templateId]: action.value } };
+    case 'musicDisabledSet':
+      return { ...state, musicDisabled: action.disabled };
+    case 'templateSet':
+      return switchCopy(state, action.templateId);
+    case 'photoRead':
+      return {
+        ...state,
+        incoming: action.photo ? [...state.incoming, action.photo] : state.incoming,
+        progress: { ...state.progress, done: action.done },
+      };
+    case 'ingestFinished': {
+      let id = state.nextToastId;
+      const toasts: Toast[] = [];
+      if (action.failed > 0) toasts.push({ id: id++, kind: 'unreadable', count: action.failed });
+      if (action.duplicates) toasts.push({ id: id++, kind: 'duplicates', count: action.duplicates });
+      if (action.truncated > 0) toasts.push({ id: id++, kind: 'truncated', count: mediaLimit(state.templateId) });
+      // Only commit successfully decoded slots. A damaged input never shifts later replacements.
+      const remap = new Map<string, string>();
+      const photos = state.photos.map((old, index) => {
+        const photo = action.updates?.get(index);
+        if (!photo) return old;
+        remap.set(old.id, photo.id);
+        return { ...photo, caption: old.caption };
+      });
+      const added = action.updates
+        ? Array.from(action.updates).filter(([index]) => index >= photos.length).map(([, photo]) => photo)
+        : state.incoming;
+      return {
+        ...state,
+        phase: 'edit',
+        photos: [...photos, ...added],
+        pairGroups: state.photos.length ? state.pairGroups?.map((group, i) => {
+          const ids = group.map(id => remap.get(id) ?? id);
+          return i === 5 ? [...ids, ...added.map(photo => photo.id)] : ids;
+        }) : undefined,
+        incoming: [],
+        toasts,
+        nextToastId: id,
+      };
+    }
+    case 'ingestCancelled': {
+      if (state.photos.length > 0) return { ...state, phase: 'edit', incoming: [] };
+      // Back home, where the main button gives the default template, whichever card was tapped.
+      return { ...state, phase: 'home', templateId: initialState.templateId, incoming: [] };
+    }
+    case 'removed': {
+      const index = state.photos.findIndex((photo) => photo.id === action.id);
+      if (index < 0) return state;
+      const removed = { photo: state.photos[index]!, index, pairGroups: state.pairGroups };
+      const pairGroups = state.pairGroups?.map(group => group.filter(id => id !== action.id));
+      return { ...state, photos: state.photos.filter((photo) => photo.id !== action.id), pairGroups, removed };
+    }
+    case 'removalUndone': {
+      if (!state.removed) return state;
+      const photos = [...state.photos];
+      photos.splice(state.removed.index, 0, state.removed.photo);
+      return { ...state, photos, pairGroups: state.removed.pairGroups, removed: null };
+    }
+    case 'removalDropped':
+      return { ...state, removed: null };
+    case 'unsupported':
+      return { ...state, unsupported: action.reason };
+    case 'exportStarted':
+      return { ...state, phase: 'exporting', percent: 0, result: null, failure: null, toasts: [], removed: null };
+    case 'exportProgressed':
+      // A retry starts again from the first frame; the number shown never goes back.
+      return { ...state, percent: Math.max(state.percent, action.percent) };
+    case 'exportSucceeded':
+      return { ...state, phase: 'done', result: action.result, projectId: action.projectId };
+    case 'imported': {
+      const { templateId, seed, title, subtitle, adjustment } = action.draft;
+      return {
+        ...initialState, phase: 'edit', photos: action.photos, templateId, seed, title, subtitle,
+        adjustments: { [templateId]: {
+          ...newMixes()[templateId],
+          ...adjustment,
+          music: newMixes()[templateId]?.music,
+        } },
+      };
+    }
+    case 'restored': {
+      // Only from the home page: a slow read must not replace what was started meanwhile.
+      if (state.phase !== 'home') return state;
+      const { id, locale, templateId, title, subtitle, credits, seed } = action.project;
+      return {
+        ...initialState,
+        unsupported: state.unsupported,
+        phase: 'edit',
+        photos: action.photos,
+        templateId,
+        title,
+        subtitle,
+        credits: credits ?? null,
+        seed,
+        adjustments: restoredMixes(action.project.adjustments ?? {}),
+        pairGroups: action.project.pairGroups,
+        copyDrafts: action.project.copyDrafts ?? {},
+        musicDisabled: action.project.musicDisabled ?? false,
+        projectId: id,
+        videoLocale: locale,
+        nextToastId: state.nextToastId,
+      };
+    }
+    case 'exportFailed':
+      return { ...state, phase: 'edit', failure: action.failure };
+    case 'exportCancelled':
+      return { ...state, phase: 'edit' };
+    case 'failureDismissed':
+      return { ...state, failure: null };
+    case 'resultClosed':
+      return { ...state, phase: 'edit', result: null };
+    case 'startedOver':
+      return { ...initialState, unsupported: state.unsupported };
+    case 'toastExpired':
+      return { ...state, toasts: state.toasts.filter((toast) => toast.id !== action.id) };
+  }
+}
+
+/** The one description of the video. The preview and the export both draw from it. */
+export function buildScene(
+  state: Pick<EditorState, 'templateId' | 'title' | 'subtitle' | 'seed' | 'pairGroups'> & { credits?: string | null; photos: readonly Omit<Photo, 'thumb'>[] },
+  locale: Locale,
+): Scene {
+  const words = videoStrings(locale);
+  return {
+    templateId: state.templateId,
+    pairGroups: state.pairGroups,
+    title: state.title ?? localCopy[state.templateId]?.title ?? words.title,
+    subtitle: state.subtitle ?? localCopy[state.templateId]?.subtitle ?? words.subtitle,
+    ...(state.credits === null || state.credits === undefined ? {} : { credits: sanitizeMultiline(state.credits) }),
+    photos: state.photos.map(({ id, width, height, caption, cutout, motion, videoSeconds, detail, framing }) => ({
+      id,
+      aspect: width / height,
+      caption,
+      cutout: !!cutout,
+      samples: motion?.length,
+      videoSeconds,
+      detail,
+      framing,
+    })),
+    seed: state.seed,
+    strings: words.strings,
+    fontStack: words.fontStack,
+  };
+}
+
+/** What history keeps of the video just made. */
+export function toProject(state: EditorState, id: string, locale: Locale, updatedAt: number): Project {
+  const { templateId, title, subtitle, credits, seed, pairGroups } = state;
+  const photos = state.photos.map(({ id, name, width, height, caption, videoSeconds, framing }) => ({ id, name, width, height, caption, videoSeconds, framing }));
+  return { v: 1, id, updatedAt, locale, templateId, title, subtitle, ...(credits !== null && { credits }), seed,
+    photos, ...(pairGroups && { pairGroups }), adjustments: state.adjustments,
+    ...(Object.keys(state.copyDrafts).length && { copyDrafts: state.copyDrafts }),
+    ...(state.musicDisabled && { musicDisabled: true }),
+  };
+}

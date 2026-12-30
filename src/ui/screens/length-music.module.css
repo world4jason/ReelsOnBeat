@@ -1,0 +1,27 @@
+.panel { margin: 9px 12px 0; --fill:#303136; --active:#e8f8f3; --contrast:#12241e; }
+.panel fieldset { display:grid; grid-template-columns:repeat(3,1fr) 1.4fr 1.55fr; gap:4px; border:0; padding:0; margin:0; }
+.panel fieldset button { min-width:0; min-height:36px; font-size:13px; font-weight:600; border-radius:7px; background:var(--fill); white-space:nowrap; }
+.panel fieldset button[aria-pressed=true] {background:var(--active);color:var(--contrast)}
+.song {display:flex; align-items:baseline; gap:9px; margin-top:10px; font-size:12px; line-height:18px; padding:9px 10px; border-radius:7px; background:var(--fill)}
+.song > span {opacity:.8; flex:none}
+.song strong {flex:1; min-width:0; font-weight:600; overflow-wrap:anywhere; text-align:right}
+.song summary {cursor:pointer; font-size:12px}
+.song .musicToggle { flex:none; border:1px solid color-mix(in srgb,currentColor 20%,transparent); border-radius:6px; padding:4px 7px; font:inherit; font-size:11px; line-height:16px; cursor:pointer }
+.song .musicToggle:disabled { opacity:.5; cursor:default }
+.song:has(details[open]) { flex-wrap:wrap }
+.song details[open] { flex-basis:100%; font-size:12px }
+.song a {text-decoration:underline}
+@media(max-width:950px) {
+ .panel {--fill:#242529;--active:white;--contrast:black;margin-top:4px}
+ .song {margin-top:4px}
+ .panel fieldset button {min-height:32px}
+}
+.panel .pace { grid-template-columns: repeat(2,minmax(0,1fr)); margin-top:8px }
+.timing { display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px; margin-top:6px; font-size:12px; font-variant-numeric:tabular-nums }
+.timing span { opacity:.8 }
+.cap { margin:6px 0 0; padding:7px 9px; background:var(--fill); border-radius:6px; font-size:12px }
+
+.panel fieldset button small { display:block; font-size:10px; line-height:13px; font-weight:500 }
+.panel fieldset button:has(small) { min-height:42px; line-height:16px }
+.panel output.cap { display:block; color:#ffe0a6; background:#432e13; font-weight:600 }
+.panel .quotes { grid-template-columns:repeat(4, minmax(0, 1fr)); }

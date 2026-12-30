@@ -1,0 +1,26 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "nextjs", "jsx-a11y"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "warn",
+    // React Compiler diagnostics. The compiler is not in use.
+    "react/set-state-in-effect": "off",
+    "react/refs": "off",
+    // Advice on markup choices: reported, not failing the check.
+    "jsx-a11y/prefer-tag-over-role": "warn",
+    "jsx-a11y/no-autofocus": "warn",
+    "jsx-a11y/media-has-caption": "warn"
+  },
+  "ignorePatterns": [
+    ".next/**",
+    "out/**",
+    ".wrangler/**",
+    "artifacts/**",
+    "test-results/**",
+    "playwright-report/**",
+    "next-env.d.ts",
+    "worker/worker-configuration.d.ts"
+  ]
+}

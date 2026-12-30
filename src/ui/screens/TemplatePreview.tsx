@@ -1,0 +1,209 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { FPS } from '../../core/timeline';
+import { selectedSoundtrack, soundtrackFile } from '../../media/soundtrack';
+import { soundtrackAvailable } from '../../media/audio-availability';
+import { isRecap } from '../../templates/adjustments';
+import type { Locale } from '../../i18n';
+import { PreviewPlayer } from '../../render/preview-player';
+import { stageFor, type Template } from '../../templates/contract';
+import { loadSamples, posterFrame, sampleScene } from '../sample-photos';
+import { initialState } from '../editor-state';
+
+export default function TemplatePreview({
+  tpl, locale, mode, size, paused = false, soundEnabled = false, onAudioBlocked, onProgress, onEnd, className,
+}: {
+  tpl: Template;
+  locale: Locale;
+  mode: 'off' | 'still' | 'play';
+  size: 'card' | 'story';
+  paused?: boolean;
+  soundEnabled?: boolean;
+  onAudioBlocked?: () => void;
+  onProgress?: (frame: number, total: number) => void;
+  onEnd?: () => void;
+  className?: string;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const audio = useRef<HTMLAudioElement>(null);
+  const frameRef = useRef(0);
+  const [trackReady, setTrackReady] = useState(false);
+  const [trackUnavailable, setTrackUnavailable] = useState(false);
+  const [pageVisible, setPageVisible] = useState(true);
+  const callbacks = useRef({ onProgress, onEnd, onAudioBlocked });
+  const shouldPause = useRef(paused);
+  const syncPlaying = useRef<() => void>(null);
+  const divisor = size === 'card' ? 3 : 2;
+  const stage = stageFor(tpl);
+  const landscape = stage.width > stage.height;
+
+  useLayoutEffect(() => {
+    callbacks.current = { onProgress, onEnd, onAudioBlocked };
+  }, [onProgress, onEnd, onAudioBlocked]);
+
+  useLayoutEffect(() => {
+    shouldPause.current = paused;
+    syncPlaying.current?.();
+  }, [paused]);
+
+  useEffect(() => {
+    const update = () => setPageVisible(!document.hidden);
+    document.addEventListener('visibilitychange', update);
+    return () => document.removeEventListener('visibilitychange', update);
+  }, []);
+
+  useLayoutEffect(() => {
+    const node = canvas.current!;
+    delete node.dataset.live;
+    delete node.dataset.frame;
+    delete node.dataset.template;
+  }, [tpl, locale, size]);
+
+  useEffect(() => {
+    const element = audio.current;
+    if (!element || size !== 'story' || mode !== 'play') return;
+    const scene = { ...sampleScene(tpl.id, locale), adjustment: initialState.adjustments[tpl.id] };
+    const track = selectedSoundtrack(scene, tpl);
+    const isTemplateTrack = track === tpl.soundtrack;
+    const lengthMode = scene.adjustment?.lengthMode;
+    const trackOption = isTemplateTrack && isRecap(tpl.id)
+      ? lengthMode === 'minute' || lengthMode === 'auto' ? 3 : lengthMode === '30' ? 1 : lengthMode === '45' ? 2
+        : scene.adjustment?.option ?? 0
+      : 0;
+    const trackVariant = isTemplateTrack && tpl.id === 'year-finale' ? scene.adjustment?.variant ?? 0 : 0;
+    if (typeof track !== 'string') {
+      setTrackReady(false);
+      setTrackUnavailable(false);
+      return;
+    }
+    if (!soundtrackAvailable(track, trackOption, trackVariant)) {
+      setTrackReady(false);
+      setTrackUnavailable(true);
+      callbacks.current.onAudioBlocked?.();
+      return;
+    }
+    setTrackUnavailable(false);
+    let disposed = false;
+    setTrackReady(false);
+    void soundtrackFile(track, trackOption, trackVariant).then(({ url }) => {
+      if (disposed) return;
+      element.src = url;
+      element.loop = true;
+      element.load();
+      setTrackReady(true);
+    }).catch(() => {
+      if (!disposed) {
+        setTrackUnavailable(true);
+        callbacks.current.onAudioBlocked?.();
+      }
+    });
+    return () => {
+      disposed = true;
+      element.pause();
+      element.removeAttribute('src');
+      element.load();
+      setTrackReady(false);
+    };
+  }, [tpl, locale, mode, size]);
+
+  useEffect(() => {
+    const element = audio.current;
+    if (!element || size !== 'story' || mode !== 'play' || !trackReady || !soundEnabled || paused || !pageVisible) {
+      element?.pause();
+      return;
+    }
+    if (Number.isFinite(element.duration) && element.duration > 0)
+      element.currentTime = (frameRef.current / FPS) % element.duration;
+    void element.play().catch((error: unknown) => {
+      if (error instanceof Error && error.name === 'AbortError') return;
+      callbacks.current.onAudioBlocked?.();
+    });
+    return () => element.pause();
+  }, [tpl, mode, size, trackReady, soundEnabled, paused, pageVisible]);
+
+  useLayoutEffect(() => {
+    if (mode === 'off') return;
+    const node = canvas.current!;
+    let disposed = false;
+    let player: PreviewPlayer | undefined;
+    let started = false;
+    let ended = false;
+    let previous = -1;
+    const update = () => player?.setPlaying(mode === 'play' && started && !(ended && callbacks.current.onEnd) && !shouldPause.current && !document.hidden);
+    syncPlaying.current = update;
+    document.addEventListener('visibilitychange', update);
+
+    void loadSamples().then((blobs) => {
+      if (disposed) return;
+      const scene = sampleScene(tpl.id, locale);
+      const total = tpl.frames(scene.photos.length);
+      const poster = posterFrame(tpl);
+      player = new PreviewPlayer(node, (id) => blobs.get(id)!, () => {}, (frame) => {
+        if (mode === 'still' && frame !== poster) return;
+        node.dataset.live = '';
+        if (mode === 'still') {
+          // Let draw finish its prefetch before freeing the cache.
+          queueMicrotask(() => {
+            player?.destroy();
+            player = undefined;
+          });
+          return;
+        }
+        if (!started) {
+          started = true;
+          update();
+        }
+        frameRef.current = frame;
+        const sound = audio.current;
+        if (sound && !sound.paused && !sound.seeking && Number.isFinite(sound.duration) && sound.duration > 0) {
+          const expected = (frame / FPS) % sound.duration;
+          if (Math.abs(sound.currentTime - expected) > 0.16) sound.currentTime = expected;
+        }
+        callbacks.current.onProgress?.(frame, total);
+        if (!ended && (frame >= total - 1 || frame < previous)) {
+          ended = true;
+          if (callbacks.current.onEnd) {
+            update();
+            callbacks.current.onEnd();
+          }
+        }
+        previous = frame;
+      });
+      player.setPlaying(false);
+      player.setScene(scene, tpl);
+      frameRef.current = mode === 'still' ? poster : 0;
+      player.seek(frameRef.current);
+    }, () => {
+      if (!disposed) delete node.dataset.live;
+    });
+
+    return () => {
+      disposed = true;
+      player?.destroy();
+      document.removeEventListener('visibilitychange', update);
+      syncPlaying.current = null;
+    };
+  }, [tpl, locale, mode, size]);
+
+  return (
+    <>
+    <canvas
+      ref={canvas}
+      width={Math.round(stage.width / divisor)}
+      height={Math.round(stage.height / divisor)}
+      aria-hidden="true"
+      style={landscape ? { objectFit: 'contain', backgroundColor: 'black' } : undefined}
+      className={`pointer-events-none opacity-0 data-live:opacity-100 motion-safe:transition-opacity motion-safe:duration-200 ${className ?? ''}`}
+    />
+    {size === 'story' && mode === 'play' && (
+      // Instrumental template previews do not contain spoken dialogue.
+      // oxlint-disable-next-line jsx-a11y/media-has-caption
+      <audio ref={audio} preload="auto" aria-hidden="true" className="hidden" />
+    )}
+    {size === 'story' && mode === 'play' && trackUnavailable && (
+      <output className="pointer-events-none absolute bottom-3 left-3 z-2 rounded-full bg-black/70 px-2.5 py-1 text-xs text-white">
+        {locale === 'en' ? 'No music in this build' : locale === 'ja' ? 'このビルドに音源はありません' : locale === 'zh-Hans' ? '此版本未附配乐' : '此版本未附配樂'}
+      </output>
+    )}
+    </>
+  );
+}

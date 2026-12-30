@@ -1,0 +1,43 @@
+import type { TemplateId } from './contract';
+export const localCopy: Partial<Record<TemplateId, { title?: string; subtitle?: string }>> = {
+  'year-dump': { title: '2026', subtitle: 'RECAP' },
+  'travel-2025': { title: '', subtitle: '2026' },
+  'wild-travel': { title: 'CINEMATIC', subtitle:'#Naturetrip' },
+  'travel-record': { title: 'TRAVEL', subtitle:'RECORD' },
+  'film-trip': { title: 'TRAVEL', subtitle:'Your Name' },
+  'plane-window': { title: 'TRAVEL', subtitle:'' },
+  'city-recap': { title: 'TRAVEL', subtitle:'RECAP' },
+  'love-film': { title:'THANK YOU', subtitle:'' },
+  'camera-roll': { title:'Camera Roll', subtitle:'' },
+  'month-book': { title:'2026', subtitle:'' },
+  'season-end': { title:'2026', subtitle:'Comes to an End.' },
+  'year-finale': { title:'2027', subtitle:'A NEW BEGINNING' },
+  'end-roll': { title:'2026', subtitle:'' },
+  'thank-year': { title:'2026', subtitle:'' },
+  'pop-grid': {title:'PHOTO 1', subtitle:''},
+  'dtmf-grid': {title:'',subtitle:''},
+  'photo-dump': {title:'PHOTO DUMP',subtitle:''},
+  'city-moments': {title:'',subtitle:''},
+  'here-with-me': {title:'Here With Me',subtitle:''},
+  'retro-play': {title:'Memories',subtitle:''},
+  'credits': { title:'2026' },
+};
+
+// Empty entries have no personal text. Credit rolls use their dedicated editor.
+export const editableCopy: Partial<Record<TemplateId, {title?: string; subtitle?: string}>> = {
+  'camera-roll': {title:'標題'},
+  'love-film': {title:'片名或姓名',subtitle:'副標題'},
+  'here-with-me': {title:'輪播文字',subtitle:'副標題'},
+  'wild-travel': {title:'目的地 / 標題',subtitle:'標籤'},
+  'dtmf-grid': {}, 'pop-grid': {},
+  'plane-window': {title:'目的地 / 標題'},
+  'city-recap': {title:'標題',subtitle:'副標題'},
+  'city-moments': {title:'標題',subtitle:'副標題'},
+  'photo-dump': {title:'標題'},
+  'retro-play': {title:'片名',subtitle:'副標題'},
+  'travel-record': {title:'主標題',subtitle:'副標題'},
+  'film-trip': {title:'目的地 / 標題',subtitle:'影片署名'},
+  'travel-2025': {title:'影片署名',subtitle:'旅行日期'},
+  'season-end': {title:'年份',subtitle:'結尾文字'}, 'year-dump': {title:'年份'},
+  'month-book': {title:'年份'}, 'thank-year': {title:'年份',subtitle:'結尾文字'},
+};

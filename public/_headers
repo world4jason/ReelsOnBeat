@@ -1,0 +1,23 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  X-Frame-Options: DENY
+  # Once a browser has seen the site over HTTPS, it never asks for it over plain HTTP again.
+  Strict-Transport-Security: max-age=31536000
+
+# No content hash in these names: kept for a day, and never `immutable`.
+/fonts/*
+  Cache-Control: public, max-age=86400
+/art/*
+  Cache-Control: public, max-age=86400
+/samples/*
+  Cache-Control: public, max-age=86400
+/icons/*
+  Cache-Control: public, max-age=86400
+/og/*
+  Cache-Control: public, max-age=86400
+
+# File names carry a content hash.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
