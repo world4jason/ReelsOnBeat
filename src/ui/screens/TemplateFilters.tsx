@@ -37,6 +37,7 @@ const styleByTemplate: Record<TemplateId, TemplateStyle> = {
   'plane-window': 'cinematic', 'month-book': 'collage', 'retro-play': 'cinematic',
   'city-recap': 'cinematic', nest: 'collage', pairs: 'collage', pile: 'collage',
   'cinema-memories': 'cinematic', 'cinema-2026': 'cinematic',
+  'year-in-motion': 'quick', 'platform-diary': 'cinematic', 'year-laurels': 'cinematic',
   'osaka-neon': 'cinematic', 'flight-abc': 'cinematic', 'tokyo-flash': 'quick',
   rollover: 'collage', sticker: 'collage', portal: 'collage', mosaic: 'collage',
   flash: 'quick', polaroid: 'cinematic', film: 'cinematic', grid: 'collage',
@@ -88,6 +89,9 @@ const themeTagsByTemplate: Record<TemplateId, readonly ThemeTag[]> = {
   'moments-cinema': ['recap'],
   'osaka-neon': ['travel', 'today-vlog'],
   'flight-abc': ['travel', 'today-vlog'],
+  'year-in-motion': ['year', 'recap'],
+  'platform-diary': ['travel', 'today-vlog', 'recap'],
+  'year-laurels': ['year', 'recap', 'travel'],
   'tokyo-flash': ['travel', 'today-vlog'],
 };
 

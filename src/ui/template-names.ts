@@ -60,6 +60,9 @@ const LOCALIZED_NAMES: Record<Exclude<Locale, 'zh-Hant'>, Partial<Record<LocalId
     'osaka-neon': '大阪霓虹',
     'flight-abc': '登机字母表',
     'tokyo-flash': '东京快闪',
+    'year-in-motion': '光影开年',
+    'platform-diary': '月台日记',
+    'year-laurels': '年度桂冠',
   },
   en: {
     'shibuya-night': 'Shibuya Nights',
@@ -100,6 +103,9 @@ const LOCALIZED_NAMES: Record<Exclude<Locale, 'zh-Hant'>, Partial<Record<LocalId
     'osaka-neon': 'Osaka Neon',
     'flight-abc': 'Boarding Alphabet',
     'tokyo-flash': 'Tokyo Flash',
+    'year-in-motion': 'Year in Motion',
+    'platform-diary': 'Platform Diary',
+    'year-laurels': 'Year in Laurels',
   },
   ja: {
     'shibuya-night': '渋谷の夜',
@@ -140,6 +146,9 @@ const LOCALIZED_NAMES: Record<Exclude<Locale, 'zh-Hant'>, Partial<Record<LocalId
     'osaka-neon': '大阪ネオン',
     'flight-abc': '搭乗アルファベット',
     'tokyo-flash': '東京フラッシュ',
+    'year-in-motion': '光の年明け',
+    'platform-diary': 'ホーム日記',
+    'year-laurels': '一年の月桂冠',
   },
 };
 

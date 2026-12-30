@@ -36,6 +36,9 @@ export const localNames = {
   "osaka-neon": "大阪霓虹",
   "flight-abc": "登機字母表",
   "tokyo-flash": "東京快閃",
+  "year-in-motion": "光影開年",
+  "platform-diary": "月台日記",
+  "year-laurels": "年度桂冠",
   "year-finale": "跨年雙影",
   "wild-travel": "山野旅映"
 } as const;

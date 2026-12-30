@@ -15,6 +15,9 @@ import { slots as momentsCinemaSlots, step as momentsCinemaStep } from './local/
 import { slots as osakaNeonSlots, step as osakaNeonStep } from './local/osaka-neon';
 import { slots as flightAbcSlots, step as flightAbcStep } from './local/flight-abc';
 import { slots as tokyoFlashSlots, step as tokyoFlashStep } from './local/tokyo-flash';
+import { slots as motionSlots, step as motionStep } from './local/year-in-motion';
+import { slots as platformSlots, step as platformStep } from './local/platform-diary';
+import { slots as laurelsSlots, step as laurelsStep } from './local/year-laurels';
 
 const LIMIT = 60 * FPS;
 
@@ -32,6 +35,9 @@ export type ReferencePlan = Readonly<{
 }>;
 
 export const referenceCadences: Partial<Record<TemplateId, ReferenceCadence>> = {
+  'year-in-motion': { slots: motionSlots, step: motionStep, plainExtension: true },
+  'platform-diary': { slots: platformSlots, step: platformStep, plainExtension: true },
+  'year-laurels': { slots: laurelsSlots, step: laurelsStep, plainExtension: true },
   'shibuya-night': { slots: shibuyaSlots, step: shibuyaStep },
   'travel-journal': { slots: travelJournalSlots, step: travelJournalStep },
   'vlog-one': { slots: vlogOneSlots, step: vlogOneStep },

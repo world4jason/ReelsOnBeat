@@ -21,9 +21,9 @@ const sceneFor = (id, count, videoAt = -1) => {
   };
 };
 
-assert.equal(offered.length, 45, 'the capacity audit covers the 45 active templates');
+assert.equal(offered.length, 48, 'the capacity audit covers the 48 active templates');
 const activeFixed = offered.filter(({ id }) => fixedMusicPhotoCount(id) !== undefined).map(({ id }) => id).sort();
-assert.deepEqual(activeFixed, ['mosaic', 'portal']);
+assert.deepEqual(activeFixed, ['mosaic', 'platform-diary', 'portal', 'year-in-motion', 'year-laurels']);
 
 const popAdjustment = initialState.adjustments['pop-grid'];
 assert.equal(minimumMedia('pop-grid'), 8, 'pop-grid keeps all eight original cells as its minimum');
