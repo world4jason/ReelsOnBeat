@@ -121,17 +121,19 @@ export default function PreviewCanvas({
         const elapsed = clock(Math.floor(frame / FPS)) + ' / ' + clock(Math.round(count / FPS));
         if (time.current && time.current.textContent !== elapsed) time.current.textContent = elapsed;
         const audio = music.current;
-        if (audio) {
+        if (audio && !audio.paused) {
           const editSeconds = count / FPS;
           const trackSeconds = audio.duration / current.audioSpeed;
           const fadeSeconds = 0.8;
-          audio.volume = Math.abs(trackSeconds - editSeconds) > 0.075
+          const volume = Math.abs(trackSeconds - editSeconds) > 0.075
             ? Math.sin(Math.PI / 2 * Math.max(0, Math.min(1, (editSeconds - frame / FPS) / fadeSeconds)))
             : 1;
+          if (Math.abs(audio.volume - volume) > 0.0001) audio.volume = volume;
         }
         input.value = String(frame);
         input.style.setProperty('--played', `${(frame / (count - 1)) * 100}%`);
-        track.style.setProperty('--photos', String((frame / count) * byId.current.size));
+        // A gapless strip only needs one fill, even on a 100-photo project.
+        track.style.setProperty('--photos', String((frame / count) * track.childElementCount));
       },
     );
     player.current = created;
@@ -204,6 +206,7 @@ export default function PreviewCanvas({
     if (ready && audible && playing && hold === 'none') {
       audio.preservesPitch = true;
       audio.playbackRate = audioSpeed;
+      if (audio.volume !== 1) audio.volume = 1;
       const startFrame = playback.current.frame;
       const startTime = trackPosition(audio, startFrame * audioSpeed / FPS);
       // Keep the displayed frame steady until the browser starts the audio.
@@ -306,7 +309,7 @@ export default function PreviewCanvas({
         data-testid="segments"
         className={css.segments} style={photos.length > 30 ? { gap: 0 } : undefined}
       >
-        {photos.map((photo, i) => (
+        {(photos.length > 30 ? photos.slice(0, 1) : photos).map((photo, i) => (
           <i key={photo.id} className="h-0.5 flex-1 overflow-hidden rounded-[1px] bg-white/35">
             <i
               className="block h-full origin-left bg-white"

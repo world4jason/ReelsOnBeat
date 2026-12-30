@@ -190,7 +190,14 @@ function InspectorTextField({ label, value, disabled, onCommit }: {
   );
 }
 
-function DesktopTimeline({ addTile, photos, spans, used, included, minimum, total, frame, playing, track, disabled, onReplace, onReorder, onRemove, onSeek, onToggle }: {
+type TimelinePlaybackUI = {
+  time: HTMLSpanElement | null;
+  marker: HTMLDivElement | null;
+  scrubber: HTMLInputElement | null;
+};
+type TimelinePlaybackElement = keyof TimelinePlaybackUI;
+
+function DesktopTimeline({ addTile, photos, spans, used, included, minimum, total, frame, playing, track, disabled, setPlaybackElement, onReplace, onReorder, onRemove, onSeek, onToggle }: {
   addTile: ReactNode; photos: readonly Photo[];
   spans: ReturnType<typeof renderedTimeline>;
   used: number;
@@ -201,6 +208,7 @@ function DesktopTimeline({ addTile, photos, spans, used, included, minimum, tota
   playing: boolean;
   disabled: boolean;
   track?: string;
+  setPlaybackElement: (key: TimelinePlaybackElement, element: TimelinePlaybackUI[TimelinePlaybackElement]) => void;
   onReplace: (index?: number) => void;
   onReorder: (from: string, to: string) => void;
   onRemove: (id: string) => void;
@@ -230,7 +238,7 @@ function DesktopTimeline({ addTile, photos, spans, used, included, minimum, tota
           <button type="button" aria-label="播放/暫停" disabled={disabled} onClick={onToggle}>
             {playing ? <span aria-hidden="true" className={css.pauseGlyph} /> : <Icon name="play" filled className="size-4" />}
           </button>
-          <span>{frameTimecode(frame)}</span>
+          <span ref={node => setPlaybackElement('time', node)}>{frameTimecode(frame)}</span>
           <span className={css.timelineDivider}>/</span>
           <span>{frameTimecode(safeTotal)}</span>
         </div>
@@ -277,9 +285,13 @@ function DesktopTimeline({ addTile, photos, spans, used, included, minimum, tota
                   {entry && (span.end - span.start) * timelineWidth / safeTotal >= 21 && label}
                 </span>;
               })}
-              <div className={css.timelinePlayhead} style={{ left: progress + '%' }} aria-hidden="true" />
+              <div ref={node => setPlaybackElement('marker', node)} className={css.timelinePlayhead} style={{ left: progress + '%' }} aria-hidden="true" />
               <input type="range" aria-label="時間軸定位" disabled={disabled} min={0} max={safeTotal - 1}
-                value={Math.min(frame, safeTotal - 1)} onChange={event => onSeek(Number(event.currentTarget.value))}
+                ref={node => {
+                  setPlaybackElement('scrubber', node);
+                  if (node) node.value = String(Math.min(frame, safeTotal - 1));
+                }}
+                defaultValue={Math.min(frame, safeTotal - 1)} onChange={event => onSeek(Number(event.currentTarget.value))}
                 onPointerMove={event => {
                   if (event.pointerType === 'touch' || event.buttons) return;
                   // The range control covers every lane, including one-frame clips.
@@ -509,20 +521,35 @@ export default function EditorScreen({
   const landscape = tpl.stage && tpl.stage.width > tpl.stage.height;
   const outputSize = exportDimensions(stageFor(tpl), quality);
   const videoCount = indices.filter(index => photos[index]?.motion).length;
-  const [playhead, setPlayhead] = useState({ frame: 0, total: totalFrames });
+  const playheadFrame = useRef(0);
+  const playbackUI = useRef<TimelinePlaybackUI>({ time: null, marker: null, scrubber: null });
+  const setPlaybackElement = useCallback((key: TimelinePlaybackElement, element: TimelinePlaybackUI[TimelinePlaybackElement]) => {
+    playbackUI.current[key] = element as never;
+  }, []);
   const [playing, setPlaying] = useState(true);
   const [seekRequest, setSeekRequest] = useState<{ frame: number }>();
-  const exactSeekFrame = useRef<number | null>(null);
-  const forcePausedFrame = useRef(false);
   const handlePlayingChange = useCallback((next: boolean) => {
-    if (!next) forcePausedFrame.current = true;
     setPlaying(next);
   }, []);
   const [toggleRequest, setToggleRequest] = useState(0);
 
   useEffect(() => {
-    setPlayhead(current => ({ frame: Math.min(current.frame, totalFrames - 1), total: totalFrames }));
+    playheadFrame.current = Math.min(playheadFrame.current, totalFrames - 1);
   }, [totalFrames]);
+
+  function syncTimelineFrame(frame: number, total: number) {
+    const safeTotal = Math.max(total, 1);
+    const safeFrame = Math.min(Math.max(frame, 0), safeTotal - 1);
+    const progress = Math.max(0, Math.min(100, safeFrame / Math.max(1, safeTotal - 1) * 100));
+    const ui = playbackUI.current;
+    if (ui.time) ui.time.textContent = frameTimecode(safeFrame);
+    if (ui.marker) ui.marker.style.left = progress + '%';
+    if (ui.scrubber) {
+      ui.scrubber.max = String(safeTotal - 1);
+      ui.scrubber.value = String(safeFrame);
+      ui.scrubber.style.setProperty('--played', progress + '%');
+    }
+  }
 
   useEffect(() => {
     if (obscured || exporting) return;
@@ -581,17 +608,8 @@ export default function EditorScreen({
                 onCinemaYear={id === 'cinema' ? onSelectCinemaYear : undefined}
                 profileSeek={profileSeek}
                 onFrameChange={(frame, total) => {
-                  // The canvas ticks at video frame rate. Refresh the surrounding UI at 5 fps.
-                  const isExactSeek = exactSeekFrame.current === frame;
-                  if (isExactSeek) exactSeekFrame.current = null;
-                  if (isExactSeek || forcePausedFrame.current || !playing) {
-                    forcePausedFrame.current = false;
-                    setPlayhead(current => current.frame === frame && current.total === total ? current : { frame, total });
-                    return;
-                  }
-                  const tick = Math.floor(frame / 6);
-                  setPlayhead(current => current.total === total && Math.floor(current.frame / 6) === tick
-                    ? current : { frame, total });
+                  playheadFrame.current = frame;
+                  syncTimelineFrame(frame, total);
                 }}
                 onPlayingChange={handlePlayingChange}
                 seekRequest={seekRequest}
@@ -762,17 +780,18 @@ export default function EditorScreen({
           spans={spans}
           minimum={deletionMinimum}
           total={totalFrames}
-          frame={Math.min(playhead.frame, totalFrames - 1)}
+          frame={Math.min(playheadFrame.current, totalFrames - 1)}
           playing={playing}
           disabled={exporting}
           track={timelineTrack}
+          setPlaybackElement={setPlaybackElement}
           onReplace={onReplace}
           onReorder={onReorder}
           onRemove={onRemove}
           onSeek={frame => {
             const target = Math.max(0, Math.min(totalFrames - 1, frame));
-            exactSeekFrame.current = target;
-            setPlayhead(current => ({ ...current, frame: target }));
+            playheadFrame.current = target;
+            syncTimelineFrame(target, totalFrames);
             setSeekRequest({ frame: target });
           }}
           onToggle={() => setToggleRequest(value => value + 1)}
