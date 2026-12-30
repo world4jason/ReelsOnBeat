@@ -138,14 +138,14 @@ export default function AppShell({ locale }: { locale: Locale }) {
     return () => { live = false; };
   }, []);
   useEffect(() => {
-    if (state.phase !== 'edit' || state.photos.length === 0) return;
+    if (state.phase !== 'edit' || state.photos.length === 0 || state.samplePreview) return;
     const timer = window.setTimeout(() => { void saveDraft(state).catch(() => {}); }, 900);
     return () => window.clearTimeout(timer);
   }, [state, saveDraft]);
   useEffect(() => {
     const saveWhenHidden = () => {
       const latest = currentState.current;
-      if (document.visibilityState === 'hidden' && latest.phase === 'edit' && latest.photos.length > 0) {
+      if (document.visibilityState === 'hidden' && latest.phase === 'edit' && latest.photos.length > 0 && !latest.samplePreview) {
         void saveDraft(latest).catch(() => {});
       }
     };
@@ -206,7 +206,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     if (turn !== opening.current || reading.current) return;
     replacement.current = null;
     wanted.current = id;
-    await addFiles(Array.from(samples, ([name, blob]) => new File([blob], name + '.webp', { type: blob.type })));
+    await addFiles(Array.from(samples, ([name, blob]) => new File([blob], name + '.webp', { type: blob.type })), true);
   }
   const expireToast = useCallback((id: number) => dispatch({ type: 'toastExpired', id }), []);
   const dropRemoval = useCallback(() => dispatch({ type: 'removalDropped' }), []);
@@ -216,7 +216,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     dropRemoval();
   }
 
-  async function addFiles(files: File[]) {
+  async function addFiles(files: File[], samplePreview = false) {
     if (files.length === 0 || reading.current) return;
     const controller = new AbortController();
     reading.current = controller;
@@ -233,7 +233,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     const total = Math.min(files.length, limit - existingCount);
     const hasClips = files.slice(0, total).some(isVideo);
     const templateId = !replacing && hasClips && selected !== 'timeline' && !isRecap(selected) && !templates[selected].soundtrack ? 'portal' : wanted.current;
-    dispatch({ type: 'ingestStarted', total, seed: seed!, templateId });
+    dispatch({ type: 'ingestStarted', total, seed: seed!, templateId, samplePreview });
     try {
       const { failed, truncated, duplicates } = await ingestFiles(files, {
         limit, existingCount, distinct: selected === 'timeline',
@@ -267,7 +267,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     // A second tap can arrive before the button is gone.
     const value = state.adjustments[templateId];
     const outputScene = adjustedScene(scene, value);
-    if (exporting.current || state.photos.length < requiredMedia(outputScene)) return;
+    if (exporting.current || state.photos.length < requiredMedia(outputScene, state.samplePreview)) return;
     if (templateId === 'pairs' && pairGroups?.some(group => !group.length)) {
       setPairsOpen(true);
       return;
@@ -478,6 +478,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               locale={locale}
               t={t}
               photos={photos}
+              samplePreview={state.samplePreview}
               scene={scene}
               onAudio={setLocalAudio}
               adjustment={state.adjustments[scene.templateId]}

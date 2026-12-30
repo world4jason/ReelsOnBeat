@@ -1,51 +1,123 @@
 import { describe, expect, test } from 'bun:test';
 import siteWorker from '../worker/private.ts';
 
-function environment() {
+const password = 'example-password-for-tests';
+const sessionKey = 'example-session-signing-key-for-tests-only-123456';
+
+function environment(overrides = {}) {
   const requests = [];
   return {
     env: {
+      SITE_PASSWORD: password,
+      SITE_SESSION_KEY: sessionKey,
       ASSETS: { fetch: async request => {
         requests.push(request);
-        return new Response('asset body');
+        return new Response('asset body', { headers: { 'Cache-Control': 'public, max-age=999' } });
       } },
+      ...overrides,
     },
     requests,
   };
 }
-function request(path, authorization) {
-  const headers = authorization ? { Authorization: authorization } : {};
-  return new Request(`https://reelsonbeat.example.workers.dev${path}`, { headers });
+function request(path, options = {}) {
+  return new Request(`https://reelsonbeat.example.workers.dev${path}`, options);
+}
+async function login(env, path = `/?password=${encodeURIComponent(password)}`) {
+  const response = await siteWorker.fetch(request(path), env);
+  expect(response.status).toBe(303);
+  expect(response.headers.get('Location')).toBe('/zh-tw');
+  const cookie = response.headers.get('Set-Cookie');
+  expect(cookie).toMatch(/^__Host-reelsonbeat_session=/);
+  expect(cookie).toContain('HttpOnly');
+  expect(cookie).toContain('Secure');
+  expect(cookie).toContain('SameSite=Lax');
+  return cookie.split(';', 1)[0];
 }
 
-describe('public deployment', () => {
-  test('redirects root to the editor without requiring credentials', async () => {
+describe('password-protected deployment', () => {
+  test('fails closed when either secret is missing or the session key is weak', async () => {
+    for (const overrides of [{ SITE_PASSWORD: undefined }, { SITE_SESSION_KEY: undefined }, { SITE_SESSION_KEY: 'short' }]) {
+      const { env, requests } = environment(overrides);
+      const response = await siteWorker.fetch(request('/zh-tw'), env);
+      expect(response.status).toBe(503);
+      expect(response.headers.get('Cache-Control')).toBe('no-store');
+      expect(requests).toHaveLength(0);
+    }
+  });
+
+  test('requires a session for pages and every static asset', async () => {
     const { env, requests } = environment();
-    const response = await siteWorker.fetch(request('/'), env);
-    expect(response.status).toBe(302);
-    expect(response.headers.get('Location')).toBe('/zh-tw');
-    expect(response.headers.get('WWW-Authenticate')).toBeNull();
-    expect(response.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
+    for (const path of ['/', '/zh-tw', '/samples/10.webp', '/audio/calling-matched-60.m4a', '/_next/static/chunks/main.js']) {
+      const response = await siteWorker.fetch(request(path), env);
+      expect(response.status).toBe(401);
+      expect(response.headers.get('Cache-Control')).toBe('no-store');
+      expect(response.headers.get('Referrer-Policy')).toBe('no-referrer');
+      expect(await response.text()).toContain('輸入密碼');
+    }
     expect(requests).toHaveLength(0);
   });
 
-  for (const path of ['/zh-tw', '/samples/10.webp', '/audio/calling-matched-60.m4a', '/_next/static/chunks/main.js']) {
-    test(`serves ${path} anonymously`, async () => {
-      const { env, requests } = environment();
-      const response = await siteWorker.fetch(request(path), env);
-      expect(response.status).toBe(200);
-      expect(await response.text()).toBe('asset body');
-      expect(response.headers.get('WWW-Authenticate')).toBeNull();
-      expect(response.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
-      expect(requests).toHaveLength(1);
-    });
-  }
-
-  test('strips a cached browser Basic header before requesting assets', async () => {
+  test('GET login removes the password and ignores external redirect parameters', async () => {
     const { env, requests } = environment();
-    const response = await siteWorker.fetch(request('/audio/test.m4a', 'Basic b2xkOmNyZWRlbnRpYWw='), env);
+    const cookie = await login(env, `/?password=${encodeURIComponent(password)}&next=https://evil.example`);
+    const response = await siteWorker.fetch(request('/zh-tw', { headers: { Cookie: cookie } }), env);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('asset body');
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(requests).toHaveLength(1);
+    expect(requests[0].headers.get('Cookie')).toBeNull();
+    expect(requests[0].url).not.toContain('password=');
+  });
+
+  test('manual password form creates the same session', async () => {
+    const { env } = environment();
+    const response = await siteWorker.fetch(request('/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `password=${encodeURIComponent(password)}`,
+    }), env);
+    expect(response.status).toBe(303);
+    expect(response.headers.get('Location')).toBe('/zh-tw');
+    expect(response.headers.get('Set-Cookie')).toContain('HttpOnly');
+  });
+
+  test('rejects wrong passwords, invalid forms, and tampered sessions without forwarding', async () => {
+    const { env, requests } = environment();
+    const wrong = await siteWorker.fetch(request('/zh-tw?password=wrong'), env);
+    expect(wrong.status).toBe(401);
+    expect(wrong.headers.get('Set-Cookie')).toBeNull();
+    expect((await wrong.text())).not.toContain(password);
+    const wrongForm = await siteWorker.fetch(request('/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'password=wrong',
+    }), env);
+    expect(wrongForm.status).toBe(401);
+    const wrongType = await siteWorker.fetch(request('/auth', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }), env);
+    expect(wrongType.status).toBe(415);
+    const cookie = await login(env);
+    const tampered = cookie.slice(0, -1) + (cookie.endsWith('x') ? 'y' : 'x');
+    const response = await siteWorker.fetch(request('/audio/test.m4a', { headers: { Cookie: tampered } }), env);
+    expect(response.status).toBe(401);
+    const headWithPassword = await siteWorker.fetch(request('/audio/test.m4a?password=wrong', {
+      method: 'HEAD', headers: { Cookie: cookie },
+    }), env);
+    expect(headWithPassword.status).toBe(405);
+    expect(requests).toHaveLength(0);
+  });
+
+  test('strips credentials before forwarding authenticated media and redirects root locally', async () => {
+    const { env, requests } = environment();
+    const cookie = await login(env, `/zh-tw?password=${encodeURIComponent(password)}`);
+    const response = await siteWorker.fetch(request('/audio/test.m4a', {
+      headers: { Cookie: cookie, Authorization: 'Basic b2xkOmNyZWRlbnRpYWw=' },
+    }), env);
     expect(response.status).toBe(200);
     expect(requests[0].headers.get('Authorization')).toBeNull();
-    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(requests[0].headers.get('Cookie')).toBeNull();
+    const home = await siteWorker.fetch(request('/', { headers: { Cookie: cookie } }), env);
+    expect(home.status).toBe(302);
+    expect(home.headers.get('Location')).toBe('/zh-tw');
   });
 });

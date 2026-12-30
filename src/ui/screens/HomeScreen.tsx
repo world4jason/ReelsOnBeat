@@ -26,7 +26,7 @@ const studioCopy = {
     featured: '精選模板',
     collection: '模板庫',
     featuredNote: (minimum: number, recommended: number) => `最低 ${minimum} 張 · 約 ${recommended} 張接近原版片長`,
-    timingNote: '卡片顯示原版片長。能確認原片格數時，每張照片或短片各算一格。其餘模板跟拍至少 15 秒，短片按時長計算，節奏不變。',
+    timingNote: '照卡片上的張數選照片或短片。沒標原片格數時，跟拍至少 15 秒，短片按長度算，節奏不變。',
     noResults: '沒有符合條件的模板，請調整或清除篩選。',
     minimum: (minimum: number, recommended: number) => `最低 ${minimum} 張 · 建議約 ${recommended} 張`,
     filteredCount: (shown: number, total: number) => `顯示 ${shown}／${total} 個模板`,

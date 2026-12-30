@@ -56,6 +56,7 @@ export type EditorState = {
   projectId: string | null;
   /** The language of the video's words when it was reopened from history; `null` means the page's. */
   videoLocale: Locale | null;
+  samplePreview: boolean;
   /** The batch being read. It joins `photos` only when the whole batch is done. */
   incoming: readonly Photo[];
   progress: { done: number; total: number };
@@ -65,7 +66,7 @@ export type EditorState = {
 
 export type Action =
   /** `templateId` is set where the picker was opened for one template; otherwise the chosen one stays. */
-  | { type: 'ingestStarted'; total: number; seed: number; templateId?: TemplateId }
+  | { type: 'ingestStarted'; total: number; seed: number; templateId?: TemplateId; samplePreview?: boolean }
   | { type: 'reordered'; from: string; to: string }
   | { type: 'captionSet'; id: string; caption: string }
   | { type: 'framingSet'; id: string; framing: FocalPoint }
@@ -95,7 +96,7 @@ export type Action =
   | { type: 'toastExpired'; id: number };
 
 // Only new projects get the one-minute cut. Restored projects retain their saved mix.
-function newMixes(): Adjustments {
+function newMixes(samplePreview = false): Adjustments {
   const mixes: Adjustments = {};
   const bundles: Partial<Record<TemplateId, Adjustment['music']>> = {
     nest: 'inspired',
@@ -106,7 +107,7 @@ function newMixes(): Adjustments {
   };
   for (const template of offered) {
     const { id } = template;
-    const adjustment = { ...preset(id), lengthMode: 'minute' as const, option: isRecap(id) ? 3 : 0 };
+    const adjustment: Adjustment = { ...preset(id), lengthMode: samplePreview ? 'original' : 'minute', option: !samplePreview && isRecap(id) ? 3 : 0 };
     const matched = matchedMusicFor(id, adjustment);
     // Keep each supplied soundtrack, use only confirmed matches, and give a
     // fixed bundled instrumental to templates that arrived without audio.
@@ -147,6 +148,7 @@ export const initialState: EditorState = {
   seed: 1,
   projectId: null,
   videoLocale: null,
+  samplePreview: false,
   incoming: [],
   progress: { done: 0, total: 0 },
   toasts: [],
@@ -169,6 +171,8 @@ export function reducer(state: EditorState, action: Action): EditorState {
     case 'ingestStarted':
       return {
         ...state,
+        samplePreview: action.samplePreview ?? false,
+        adjustments: action.samplePreview ? newMixes(true) : state.adjustments,
         phase: 'preparing',
         templateId: action.templateId ?? state.templateId,
         removed: null,

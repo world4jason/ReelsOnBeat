@@ -18,15 +18,25 @@ test('old export count endpoint has no handler or analytics binding', async () =
   expect(new URL(seen[0].url).pathname).toBe('/api/count');
 });
 
-test('private asset route still strips browser credentials', async () => {
+test('password-protected asset route strips browser credentials after login', async () => {
   let credential;
+  let cookie;
+  const env = {
+    SITE_PASSWORD: 'example-password-for-tests',
+    SITE_SESSION_KEY: 'example-session-signing-key-for-tests-only-123456',
+    ASSETS: { fetch: async assetRequest => {
+      credential = assetRequest.headers.get('Authorization');
+      cookie = assetRequest.headers.get('Cookie');
+      return new Response('page', { status: 200 });
+    } },
+  };
+  const login = await privateWorker.fetch(new Request('https://example.test/?password=example-password-for-tests'), env);
+  expect(login.status).toBe(303);
   const request = new Request('https://example.test/zh-tw', {
-    headers: { Authorization: 'Basic dGVzdDp0ZXN0' },
+    headers: { Authorization: 'Basic dGVzdDp0ZXN0', Cookie: login.headers.get('Set-Cookie').split(';')[0] },
   });
-  const response = await privateWorker.fetch(request, { ASSETS: { fetch: async assetRequest => {
-    credential = assetRequest.headers.get('Authorization');
-    return new Response('page', { status: 200 });
-  } } });
+  const response = await privateWorker.fetch(request, env);
   expect(response.status).toBe(200);
   expect(credential).toBeNull();
+  expect(cookie).toBeNull();
 });

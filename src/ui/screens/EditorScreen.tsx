@@ -18,6 +18,7 @@ import { cinemaProfileIndex, cinemaYears } from '../../templates/cinema';
 import Icon from '../Icon';
 import { type Adjustment, adjustedScene, controls, isRecap, preset, reshuffle } from '../../templates/adjustments';
 import { fixedTrackLabel, LengthMusic } from './LengthMusic';
+import { selectedSoundtrack } from '../../media/soundtrack';
 import { selectedSoundtrackAvailable } from '../../media/audio-availability';
 import { templateName } from '../template-names';
 import AdjustmentSheet, { type Panel } from './AdjustmentSheet';
@@ -263,6 +264,7 @@ export default function EditorScreen({
   locale,
   t,
   photos,
+  samplePreview,
   scene,
   adjustment,
   musicDisabled,
@@ -289,6 +291,7 @@ export default function EditorScreen({
   locale: Locale;
   t: Dictionary;
   photos: readonly Photo[];
+  samplePreview: boolean;
   scene: Scene;
   adjustment?: Adjustment;
   musicDisabled: boolean;
@@ -365,9 +368,13 @@ export default function EditorScreen({
   const active = original ? undefined : value;
   const preview = useMemo(() => adjustedScene(scene, active), [scene, active]);
   const tpl = useMemo(() => editorTemplate(templates[id], preview), [id, preview]);
+  const soundtrackIsAvailable = selectedSoundtrackAvailable(preview, tpl);
+  const timelineTrack = !musicDisabled && soundtrackIsAvailable && selectedSoundtrack(preview, tpl)
+    ? preview.localAudio?.name ?? fixedTrackLabel(id, active, !!tpl.soundtrack)
+    : undefined;
   const photoLimit = mediaLimit(id);
   const used = tpl.paced?.used ?? photos.length;
-  const required = useMemo(() => requiredMedia(preview), [preview]);
+  const required = useMemo(() => requiredMedia(preview, samplePreview), [preview, samplePreview]);
   const sourceCount = sourceMediaCount(id, value?.variant);
   const shortfall = Math.max(0, required - photos.length);
   const originalSeconds = templates[id].frames(photos.length) / FPS;
@@ -589,7 +596,7 @@ export default function EditorScreen({
             </fieldset>
           )}
           {id !== 'timeline' && <LengthMusic id={id} count={photos.length} duration={tpl.durationFor(photos.length)} capacity={pacedCapacity} paced={followCut ? tpl.paced : undefined} value={value}
-            soundtrackIsAvailable={selectedSoundtrackAvailable(preview, tpl)} unavailableLabel={unavailableLabel}
+            soundtrackIsAvailable={soundtrackIsAvailable} unavailableLabel={unavailableLabel}
             musicDisabled={musicDisabled} onMusicDisabled={onMusicDisabled}
             disabled={exporting || !!missing} t={t} hasTrack={!!tpl.soundtrack} onAdjust={onAdjust} />}
           {spec && (
@@ -673,15 +680,15 @@ export default function EditorScreen({
           photos={photos}
           scene={preview}
           template={tpl}
-          total={playhead.total}
-          frame={playhead.frame}
+          total={totalFrames}
+          frame={Math.min(playhead.frame, totalFrames - 1)}
           playing={playing}
           disabled={exporting}
-          track={musicDisabled ? undefined : scene.localAudio?.name ?? fixedTrackLabel(id, active, !!tpl.soundtrack)}
+          track={timelineTrack}
           onReplace={onReplace}
           onReorder={onReorder}
           onSeek={frame => {
-            const target = Math.max(0, Math.min(playhead.total - 1, frame));
+            const target = Math.max(0, Math.min(totalFrames - 1, frame));
             exactSeekFrame.current = target;
             setPlayhead(current => ({ ...current, frame: target }));
             setSeekRequest({ frame: target });

@@ -149,7 +149,7 @@ export default function PreviewCanvas({
     // On a speed change keep the same shot, including during press-to-compare.
     let target: number | undefined;
     if (changed && reduced.matches && paused()) target = representativeFrame(tpl.id, scene.adjustment?.speed);
-    else if (changed && isRecap(tpl.id)) target = 0;
+    else if (changed) target = 0;
     else if (!changed && (previous.speed !== speed || previous.total !== total) && previous.total > 1)
       // All Cinema lengths share the first 15 seconds, including the profile picker.
       target = tpl.id === 'cinema' && previous.frame <= 15 * FPS

@@ -125,7 +125,10 @@ function durationFor(scene: Scene, photos: readonly ScenePhoto[]) {
  * extra stills are simulated after the uploaded items without changing them.
  * Fixed and original modes retain the general six-item floor.
  */
-export function requiredMedia(scene: Scene): number {
+export function requiredMedia(scene: Scene, samplePreview = false): number {
+  // The example editor intentionally loops its small synthetic image set over
+  // templates with larger source slot counts and follow schedules.
+  if (samplePreview) return MIN_PHOTOS;
   const adjustment = scene.adjustment;
   const follow = adjustment?.lengthMode === 'minute' || (!adjustment?.lengthMode && adjustment?.option === 3);
   const sourceCount = sourceMediaCount(scene.templateId, adjustment?.variant);
@@ -135,10 +138,15 @@ export function requiredMedia(scene: Scene): number {
 
   const currentDuration = durationFor(scene, scene.photos);
   if (currentDuration >= FOLLOW_SECONDS) return Math.max(MIN_PHOTOS, scene.photos.length);
-  const photos = [...scene.photos];
-  while (photos.length < MAX_PHOTOS) {
-    const id = `__minimum-still-${photos.length}`;
-    photos.push({ id, aspect: 1, caption: '', cutout: false });
+  for (let count = scene.photos.length + 1; count <= MAX_PHOTOS; count++) {
+    // Templates may cache shot plans by photo-array identity. Probe a fresh
+    // array at each count so a shorter cached layout cannot hide added stills.
+    const photos = [...scene.photos, ...Array.from({ length: count - scene.photos.length }, (_, index) => ({
+      id: `__minimum-still-${scene.photos.length + index}`,
+      aspect: 1,
+      caption: '',
+      cutout: false,
+    }))];
     if (photos.length >= MIN_PHOTOS && durationFor(scene, photos) >= FOLLOW_SECONDS) return photos.length;
   }
   return MAX_PHOTOS;

@@ -54,3 +54,7 @@ for (const tpl of offered) {
     console.log(id, min, (frames(min) / FPS).toFixed(2));
   }
 }
+
+const stickerWithTwelve = { ...sampleScene('sticker', 'zh-Hant'), adjustment: initialState.adjustments.sticker };
+assert.equal(requiredMedia(stickerWithTwelve), 24, 'sticker sample follows the advertised 24-photo minimum');
+assert.equal(requiredMedia(stickerWithTwelve, true), MIN_PHOTOS, 'synthetic sample preview stays exportable');

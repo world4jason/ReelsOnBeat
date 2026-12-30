@@ -423,7 +423,7 @@
   /* AdjustmentSheet is a direct grid child. Remove it from grid placement so
      opening effect controls cannot add a row and collapse the preview. */
   .frame[data-panel] .sheet {
-    position: fixed; z-index: 20; top: 76px; right: 28px; width: min(360px, calc(100vw - 32px));
+    position: fixed; z-index: 20; top: 70px; right: 16px; width: min(340px, calc(100vw - 32px));
     max-height: calc(100dvh - 104px); overflow-y: auto; overscroll-behavior: contain;
     margin: 0; padding: 8px 16px 16px; border: 1px solid #3d3d3d; border-radius: 14px;
     background: #222; color: #f5f5f5; box-shadow: 0 18px 64px rgb(0 0 0 / 45%);

@@ -139,7 +139,12 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
           const { id } = tpl;
           const stage = stageFor(tpl);
           return (
-            <button key={id} type="button" disabled={disabled} aria-pressed={id === selected} onClick={() => onSelect(id)}>
+            <button key={id} type="button" disabled={disabled} aria-pressed={id === selected} onClick={event => {
+              // Mouse selection should leave Space available for preview playback.
+              // Keyboard activation keeps focus on the template for navigation.
+              if (event.detail > 0 && window.matchMedia('(min-width: 951px)').matches) event.currentTarget.blur();
+              onSelect(id);
+            }}>
               <canvas aria-hidden="true" width={Math.round(stage.width * 192 / stage.height)} height={192} />
               <span>{templateName(t, id)}</span>
             </button>
