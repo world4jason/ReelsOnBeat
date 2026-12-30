@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import { extendReference, planReferenceExtension, referenceCadences, referencePhotoCapacity } from '../src/templates/reference-extension.ts';
+import { editorTemplate, photoCapacity } from '../src/templates/editor-template.ts';
+import { editorScene } from '../src/ui/editor-scene.ts';
+import { templates } from '../src/templates/registry.ts';
+import { mediaCapacity } from '../src/templates/media-capacity.ts';
+
+const photo = (id, overrides = {}) => ({ id, aspect: 1, caption: '', cutout: false, ...overrides });
+const cadence = { slots: 3, step: 60 };
+
+const atMinimum = planReferenceExtension(cadence, 300, [photo('a'), photo('b'), photo('c')]);
+assert.equal(atMinimum.frames, 300);
+assert.equal(atMinimum.used, 3);
+assert.equal(atMinimum.clipped, false);
+
+const oneExtra = planReferenceExtension(cadence, 300, [photo('a'), photo('b'), photo('c'), photo('d')]);
+assert.equal(oneExtra.frames, 360);
+assert.equal(oneExtra.used, 4);
+
+const maxCount = referencePhotoCapacity(cadence, 300);
+const atLimit = planReferenceExtension(cadence, 300,
+  Array.from({ length: maxCount + 2 }, (_, index) => photo(String(index))));
+assert.equal(atLimit.frames, 1800);
+assert.equal(atLimit.used, maxCount);
+assert.equal(atLimit.fixed, false);
+
+const fixedLong = planReferenceExtension(cadence, 2058,
+  [photo('a'), photo('b'), photo('c'), photo('d')]);
+assert.equal(fixedLong.frames, 2058);
+assert.equal(fixedLong.used, 3);
+assert.equal(fixedLong.fixed, true);
+
+const clipPlan = planReferenceExtension(cadence, 300,
+  [photo('a'), photo('b'), photo('c'), photo('clip', { samples: 120, videoSeconds: 4 })]);
+assert.equal(clipPlan.frames, 420);
+assert.equal(clipPlan.used, 4);
+
+const fakeTemplate = {
+  id: 'shibuya-night',
+  frames: () => 300,
+  durationFor: () => 10,
+  assetsAt(frame, scene) {
+    const slot = frame < 100 ? 0 : frame < 200 ? 1 : 2;
+    const item = scene.photos[slot];
+    const sample = item?.samples
+      ? Math.min(item.samples - 1, Math.floor(Math.max(0, frame - slot * 100) / 100 * item.samples))
+      : undefined;
+    return item ? [{ id: item.id, tier: 'L', ...(sample === undefined ? {} : { sample }) }] : [];
+  },
+  draw(_ctx, frame, scene, get) {
+    const slot = frame < 100 ? 0 : frame < 200 ? 1 : 2;
+    const item = scene.photos[slot];
+    if (item) get(item.id, 'L');
+  },
+};
+const wrapped = extendReference(fakeTemplate, {
+  templateId: 'shibuya-night', title: '', subtitle: '', photos: [photo('a'), photo('b'), photo('c'), photo('d')],
+  seed: 1, strings: { outro: '', months: [] }, fontStack: 'sans-serif',
+}, cadence);
+assert.equal(wrapped.frames(4), 360);
+assert.equal(wrapped.assetsAt(330, {
+  templateId: 'shibuya-night', title: '', subtitle: '', photos: [photo('a'), photo('b'), photo('c'), photo('d')],
+  seed: 1, strings: { outro: '', months: [] }, fontStack: 'sans-serif',
+})[0]?.id, 'd');
+const clipScene = {
+  templateId: 'shibuya-night', title: '', subtitle: '',
+  photos: [photo('a'), photo('b'), photo('c'), photo('clip', { samples: 120, videoSeconds: 4 })],
+  seed: 1, strings: { outro: '', months: [] }, fontStack: 'sans-serif',
+};
+const clipWrapped = extendReference(fakeTemplate, clipScene, cadence);
+assert.equal(clipWrapped.frames(4), 420);
+assert.equal(clipWrapped.assetsAt(300, clipScene)[0]?.sample, 0);
+assert.ok(clipWrapped.assetsAt(360, clipScene)[0]?.sample >= 59);
+assert.equal(clipWrapped.assetsAt(419, clipScene)[0]?.sample, 119);
+
+for (const [id, reference] of Object.entries(referenceCadences)) {
+  const base = templates[id];
+  const makeScene = count => ({
+    templateId: id,
+    title: 'Test',
+    subtitle: '',
+    photos: Array.from({ length: count }, (_, index) => photo(`${id}-${index}`)),
+    seed: 1,
+    strings: { outro: '', months: [] },
+    fontStack: 'Arial, sans-serif',
+  });
+  const exact = editorScene(makeScene(reference.slots));
+  assert.equal(exact.adjustment.lengthMode, 'original', `${id} at native slots should keep original mode`);
+  assert.equal(photoCapacity(base, exact), referencePhotoCapacity(reference, base.frames(reference.slots)));
+  assert.equal(mediaCapacity(id), referencePhotoCapacity(reference, base.frames(reference.slots)), `${id} add button cap matches the 60s schedule`);
+
+  const partial = editorScene(makeScene(reference.slots - 1));
+  const partialCut = editorTemplate(base, partial);
+  assert.ok(partialCut.frames(reference.slots - 1) < base.frames(reference.slots), `${id} partial preview ends after filled slots`);
+  const filledIds = new Set(partial.photos.map(item => item.id));
+  for (let frame = 0; frame < partialCut.frames(reference.slots - 1); frame++) {
+    assert.ok(partialCut.assetsAt(frame, partial).every(request => filledIds.has(request.id)), `${id} partial preview does not request blank slots`);
+  }
+
+  const added = editorScene(makeScene(reference.slots + 1));
+  const cut = editorTemplate(base, added);
+  if (base.frames(reference.slots) >= 1800) {
+    assert.equal(added.adjustment.lengthMode, 'original', `${id} is longer than one minute`);
+    assert.equal(cut.frames(reference.slots + 1), base.frames(reference.slots), `${id} keeps full native duration`);
+    assert.equal(cut.paced.used, reference.slots, `${id} does not add beyond its fixed capacity`);
+    assert.equal(photoCapacity(base, added), reference.slots);
+  } else {
+    assert.equal(added.adjustment.lengthMode, 'minute', `${id} should enter paced extension above native slots`);
+    assert.equal(cut.frames(reference.slots + 1), base.frames(reference.slots) + Math.round(reference.step));
+    assert.equal(cut.paced.used, reference.slots + 1);
+    assert.ok(cut.assetsAt(base.frames(reference.slots), added)
+      .some(request => request.id === added.photos[reference.slots].id), `${id} shows the added item in its appended beat`);
+  }
+}
+
+console.log('reference-extension checks passed');

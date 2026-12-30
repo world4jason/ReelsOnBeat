@@ -45,7 +45,7 @@ import altCredits from '../templates/local/year-finale-alt-default.json';
 import UnsupportedScreen from './screens/UnsupportedScreen';
 import Toasts from './Toasts';
 import { useHistory } from './use-history';
-import { LOCAL_DRAFT_ID, deleteLocalDraft, loadLocalDraftInfo, saveLocalDraft, type Project } from '../storage/history';
+import { LOCAL_DRAFT_ID, deleteLocalDraft, loadLocalDraftInfo, loadProject, saveLocalDraft, type Project, type SavedProject } from '../storage/history';
 
 export default function AppShell({ locale }: { locale: Locale }) {
   const t = dictionaries[locale];
@@ -64,17 +64,23 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const [draftCheckFailed, setDraftCheckFailed] = useState(false);
   const [draftSaving, setDraftSaving] = useState(false);
   const [draftFailed, setDraftFailed] = useState(false);
+  const [draftDiscarding, setDraftDiscarding] = useState(false);
+  const [draftDiscardFailed, setDraftDiscardFailed] = useState(false);
   const [exportQuality, setExportQuality] = useState<ExportQuality>(DEFAULT_EXPORT_QUALITY);
   const [replaceDraftAction, setReplaceDraftAction] = useState<(() => void) | null>(null);
   const [pendingDraftCheckAction, setPendingDraftCheckAction] = useState<(() => void) | null>(null);
   const draftActionTrigger = useRef<HTMLElement | null>(null);
   const draftQueue = useRef<Promise<void>>(Promise.resolve());
+  const draftBaselineLoad = useRef<Promise<SavedProject | null> | null>(null);
+  const draftWriteEpoch = useRef(0);
+  const draftWritesBlocked = useRef(false);
   const pendingDraftWrites = useRef(0);
   /** The close button, while the question it asks is up. */
   const [partialExport, setPartialExport] = useState<{
     quality: ExportQuality; used: number; trigger: HTMLElement | null;
   } | null>(null);
-  const [leaving, setLeaving] = useState<HTMLElement | null>(null);
+  const [leaving, setLeaving] = useState<{ trigger: HTMLElement | null } | null>(null);
+  const leavingRef = useRef(leaving);
   /** The template of the card the picker was opened from. */
   const [appended, setAppended] = useState(false);
   const wanted = useRef<TemplateId>(undefined);
@@ -110,20 +116,39 @@ export default function AppShell({ locale }: { locale: Locale }) {
   kept.current = photos;
   const currentState = useRef(state);
   currentState.current = state;
+  leavingRef.current = leaving;
+
+  function getDraftBaseline(): Promise<SavedProject | null> {
+    if (!draftBaselineLoad.current) {
+      draftBaselineLoad.current = loadProject(LOCAL_DRAFT_ID);
+    }
+    return draftBaselineLoad.current;
+  }
 
   const saveDraft = useCallback((snapshot: typeof state): Promise<void> => {
-    if (snapshot.photos.length === 0) return Promise.resolve();
+    if (snapshot.photos.length === 0 || draftWritesBlocked.current) return Promise.resolve();
     const project = { ...toProject(snapshot, LOCAL_DRAFT_ID, snapshot.videoLocale ?? locale, Date.now()), draft: true };
+    const epoch = draftWriteEpoch.current;
+    const baseline = getDraftBaseline();
     pendingDraftWrites.current++;
     setDraftSaving(true);
     setDraftFailed(false);
-    const write = draftQueue.current.catch(() => {}).then(() => saveLocalDraft(project, snapshot.photos));
+    setDraftDiscardFailed(false);
+    const write = draftQueue.current.catch(() => {}).then(async () => {
+      await baseline;
+      if (epoch !== draftWriteEpoch.current || draftWritesBlocked.current) return;
+      await saveLocalDraft(project, snapshot.photos);
+    });
     draftQueue.current = write.catch(() => {});
     void write.then(() => {
-      localDraftRef.current = project;
-      setLocalDraft(project);
-      setDraftCheckFailed(false);
-    }, () => setDraftFailed(true)).finally(() => {
+      if (epoch === draftWriteEpoch.current && !draftWritesBlocked.current) {
+        localDraftRef.current = project;
+        setLocalDraft(project);
+        setDraftCheckFailed(false);
+      }
+    }, () => {
+      if (epoch === draftWriteEpoch.current && !draftWritesBlocked.current) setDraftFailed(true);
+    }).finally(() => {
       pendingDraftWrites.current--;
       setDraftSaving(pendingDraftWrites.current > 0);
     });
@@ -173,7 +198,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   useEffect(() => {
     const saveWhenHidden = () => {
       const latest = currentState.current;
-      if (document.visibilityState === 'hidden' && latest.phase === 'edit' && latest.photos.length > 0 && !latest.samplePreview) {
+      if (!draftWritesBlocked.current && document.visibilityState === 'hidden' && latest.phase === 'edit' && latest.photos.length > 0 && !latest.samplePreview) {
         void saveDraft(latest).catch(() => {});
       }
     };
@@ -184,6 +209,32 @@ export default function AppShell({ locale }: { locale: Locale }) {
       window.removeEventListener('pagehide', saveWhenHidden);
     };
   }, [saveDraft]);
+
+  // A browser Back should ask the same question as the editor's back button.
+  const editorUrl = useRef<string | null>(null);
+  useEffect(() => {
+    if (state.phase === 'edit' && !state.samplePreview && editorUrl.current === null) {
+      editorUrl.current = location.href;
+      const previous = window.history.state;
+      const marker = { ...(previous && typeof previous === 'object' ? previous : {}), __recapStudioEditor: true };
+      window.history.pushState(marker, '', editorUrl.current);
+    } else if (state.phase !== 'edit' && editorUrl.current !== null) {
+      editorUrl.current = null;
+      const current = window.history.state;
+      if (current && typeof current === 'object' && '__recapStudioEditor' in current) window.history.back();
+    }
+  }, [state.phase, state.samplePreview]);
+  useEffect(() => {
+    const trapBack = () => {
+      const latest = currentState.current;
+      if (latest.phase !== 'edit' || latest.samplePreview || editorUrl.current === null) return;
+      const previous = window.history.state;
+      window.history.pushState({ ...(previous && typeof previous === 'object' ? previous : {}), __recapStudioEditor: true }, '', editorUrl.current);
+      if (!leavingRef.current) setLeaving({ trigger: null });
+    };
+    window.addEventListener('popstate', trapBack);
+    return () => window.removeEventListener('popstate', trapBack);
+  }, []);
   // A deleted photo's thumbnail lives for as long as the photo can be put back, and no longer.
   useEffect(() => {
     if (removed)
@@ -445,6 +496,11 @@ export default function AppShell({ locale }: { locale: Locale }) {
   }
 
   function startOver() {
+    draftWritesBlocked.current = false;
+    draftWriteEpoch.current++;
+    draftBaselineLoad.current = null;
+    setDraftDiscarding(false);
+    setDraftDiscardFailed(false);
     setAppended(false);
     setExportQuality(DEFAULT_EXPORT_QUALITY);
     setLocalAudio(undefined);
@@ -460,8 +516,8 @@ export default function AppShell({ locale }: { locale: Locale }) {
     dispatch({ type: 'restored', project: saved.project, photos: restored });
   }
 
-  async function leaveEditor(discardUnsaved = false) {
-    if (!discardUnsaved && !state.samplePreview) {
+  async function leaveEditor() {
+    if (!state.samplePreview) {
       try { await saveDraft(state); } catch (error) {
         console.warn(error);
         return;
@@ -469,6 +525,33 @@ export default function AppShell({ locale }: { locale: Locale }) {
     }
     setLeaving(null);
     startOver();
+  }
+
+  async function discardEditor() {
+    if (draftDiscarding) return;
+    draftWritesBlocked.current = true;
+    const epoch = ++draftWriteEpoch.current;
+    setDraftDiscarding(true);
+    setDraftDiscardFailed(false);
+    try {
+      const baselinePromise = getDraftBaseline();
+      await draftQueue.current;
+      const baseline = await baselinePromise;
+      if (baseline) await saveLocalDraft(baseline.project, baseline.photos);
+      else await deleteLocalDraft();
+      if (epoch !== draftWriteEpoch.current) return;
+      localDraftRef.current = baseline?.project ?? null;
+      setLocalDraft(localDraftRef.current);
+      setDraftFailed(false);
+      setDraftCheckFailed(false);
+      setLeaving(null);
+      startOver();
+    } catch (error) {
+      console.warn(error);
+      setDraftDiscardFailed(true);
+      draftWritesBlocked.current = false;
+      setDraftDiscarding(false);
+    }
   }
 
   async function reopenSavedProject(id: string) {
@@ -604,7 +687,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
                 if (year !== scene.title) dispatch({ type: 'textSet', title: year, subtitle: scene.subtitle });
               }}
               onTemplate={(templateId) => dispatch({ type: 'templateSet', templateId })}
-              onClose={button => state.samplePreview ? startOver() : setLeaving(button)}
+              onClose={button => state.samplePreview ? startOver() : setLeaving({ trigger: button })}
               onMake={make}
               onCancel={cancelExport}
             />
@@ -733,20 +816,21 @@ export default function AppShell({ locale }: { locale: Locale }) {
             <AlertDialog
               title={t.confirmDiscard}
               // Cancelled, the close button. Left, the home page's pick button.
-              home={() => (leaving.isConnected ? leaving : returnTarget('pick'))}
+              home={() => (leaving.trigger?.isConnected ? leaving.trigger : returnTarget('pick'))}
               onCancel={() => setLeaving(null)}
             >
               <div className="grid">
                 {draftFailed && <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">{t.draftSaveFailed}</p>}
-                <button type="button" disabled={draftSaving} onClick={() => setLeaving(null)} className={ALERT_ROW}>
-                  {t.cancel}
+                {draftDiscardFailed && <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">{t.draftDiscardFailed}</p>}
+                <button type="button" disabled={draftDiscarding} onClick={() => { void discardEditor(); }} className={`${ALERT_ROW} font-bold text-danger`}>
+                  {draftDiscarding ? t.draftDiscarding : t.leaveWithoutSaving}
                 </button>
-                <button type="button" disabled={draftSaving} onClick={() => { void leaveEditor(); }} className={`${ALERT_ROW} font-bold`}>
+                <button type="button" disabled={draftSaving || draftDiscarding} onClick={() => { void leaveEditor(); }} className={`${ALERT_ROW} font-bold`}>
                   {draftSaving ? t.draftSaving : t.saveDraftAndLeave}
                 </button>
-                {draftFailed && <button type="button" onClick={() => { void leaveEditor(true); }} className={`${ALERT_ROW} font-bold text-danger`}>
-                  {t.leaveWithoutSaving}
-                </button>}
+                <button type="button" disabled={draftDiscarding} onClick={() => setLeaving(null)} className={ALERT_ROW}>
+                  {t.continueEditing}
+                </button>
               </div>
             </AlertDialog>
           )}

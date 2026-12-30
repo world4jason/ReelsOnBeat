@@ -12,6 +12,7 @@ import { yearDumpOnBeat, yearDumpPhotoCapacity } from './local/year-dump';
 import { sceneAtPhotoOffset, scoreSourceFrameAt, scoreTimingFor } from './score-timing';
 import { sourceMediaCount } from './media-requirements';
 import { appendNativeBeats } from './native-extension';
+import { extendReference, referenceCadenceFor, referencePhotoCapacity } from './reference-extension';
 
 const LIMIT = 60 * FPS;
 // Native frames before the full-screen sequence. Grid reveals, captions and
@@ -89,10 +90,14 @@ function trackFor(id: TemplateId, a: NonNullable<Scene['adjustment']>) {
   if (bpm) return {key, matched, native, bpm};
 }
 
-/** Still-image limit for the currently selected music, including any hero shot. */
+/** Still-image limit for the current schedule, including native reference slots. */
 export function photoCapacity(base: Template, scene: Scene): number | undefined {
   const a = scene.adjustment;
-  if (!a || scene.localAudio || !(a.lengthMode === 'minute' || (!a.lengthMode && a.option === 3))) return undefined;
+  if (!a) return undefined;
+  const reference = referenceCadenceFor(base.id);
+  if (reference) return referencePhotoCapacity(reference, base.frames(reference.slots));
+  if (scene.localAudio) return undefined;
+  if (!(a.lengthMode === 'minute' || (!a.lengthMode && a.option === 3))) return undefined;
   if (base.id === 'keep-smiling') return 24;
   const sourceCount = sourceMediaCount(base.id, a.variant);
   if (sourceCount !== undefined && scene.photos.length > sourceCount
@@ -245,6 +250,8 @@ export function editorTemplate(base:Template, scene:Scene):Template {
   // the generic fixed-duration speed mapper.
   if (id === 'cinema-memories' || id === 'cinema-2026') return base;
   if (id === 'keep-smiling') return smilingCut(count, a?.lengthMode ?? 'original', scene);
+  const reference = referenceCadenceFor(id);
+  if (reference) return extendReference(base, scene, reference);
   const sourceCount = sourceMediaCount(id, a?.variant);
   if (sourceCount !== undefined && scene.photos.length > sourceCount
     && a?.lengthMode === 'minute' && !scene.localAudio) {

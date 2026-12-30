@@ -15,6 +15,17 @@ export type TemplateFilterItem = { orientation: 'portrait' | 'landscape'; durati
 export const DEFAULT_TEMPLATE_FILTERS: TemplateFiltersValue = { orientation: 'all', duration: 'all', style: 'all' };
 
 const styleByTemplate: Record<TemplateId, TemplateStyle> = {
+  'shibuya-night': 'cinematic',
+  'travel-journal': 'cinematic',
+  'vlog-three': 'collage',
+  'little-moments': 'collage',
+  'vlog-two': 'collage',
+  'vlog-one': 'cinematic',
+  'recap-moments': 'collage',
+  'minute-vlog': 'cinematic',
+  'recap-2025': 'quick',
+  'party-recap': 'collage',
+  'moments-cinema': 'cinematic',
   'keep-smiling': 'cinematic', cinema: 'cinematic', calling: 'quick', credits: 'cinematic', 'year-finale': 'cinematic',
   'wild-travel': 'cinematic', 'dtmf-grid': 'collage', 'camera-roll': 'cinematic',
   'year-dump': 'collage', 'end-roll': 'cinematic', 'travel-record': 'cinematic',

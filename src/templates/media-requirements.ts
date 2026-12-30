@@ -1,6 +1,7 @@
 import { MIN_PHOTOS } from '../core/timeline';
 import type { Scene, TemplateId } from './contract';
 import type { CameraRollPace } from './camera-roll-pace';
+import { referenceSlots } from './reference-extension';
 
 // Verified slot counts from the reference template, not scene-cut detections.
 // Keep variants separate when their source versions have different slots.
@@ -29,6 +30,7 @@ const sourceMediaCounts: Partial<Record<SourceMediaKey, number>> = {
   'end-roll': 36,
   // The template contains one replaceable image per month.
   'month-book': 12,
+  ...referenceSlots,
 };
 
 export function sourceMediaCount(id: TemplateId, variant?: 0 | 1): number | undefined {

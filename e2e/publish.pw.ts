@@ -271,8 +271,8 @@ test('cancel in the middle of an export leaves no video behind', async ({ page }
   await expect(alert(page)).toHaveCount(0);
 
   // Home and back again: the next video is the only one there is.
-  await page.getByRole('button', { name: '回首頁' }).click();
-  await alert(page).getByRole('button', { name: '回首頁' }).click();
+  await page.getByRole('button', { name: '回上一頁' }).click();
+  await alert(page).getByRole('button', { name: '捨棄' }).click();
   await page.reload();
   await pickSix(page);
   await makeVideo(page);

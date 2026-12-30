@@ -9,6 +9,7 @@ import { PreviewPlayer } from '../../render/preview-player';
 import { AudioFrameClock } from '../../render/audio-frame-clock';
 import { stageFor, type Template } from '../../templates/contract';
 import { loadSamples, posterFrame, sampleScene } from '../sample-photos';
+import { sourceMediaCount } from '../../templates/media-requirements';
 import { initialState } from '../editor-state';
 
 export default function TemplatePreview({
@@ -167,6 +168,13 @@ export default function TemplatePreview({
     void loadSamples().then((blobs) => {
       if (disposed) return;
       const scene = sampleScene(tpl.id, locale);
+      // The gallery plays the complete demo with its own stock photos.
+      // Only the editor shortens the cut when user media are missing.
+      const slots = sourceMediaCount(tpl.id);
+      if (slots && slots > scene.photos.length && tpl.partialFrames?.(scene.photos.length) !== undefined) {
+        const stock = scene.photos;
+        scene.photos = Array.from({ length: slots }, (_, i) => stock[i % stock.length]!);
+      }
       const total = tpl.frames(scene.photos.length);
       const poster = posterFrame(tpl);
       player = new PreviewPlayer(node, (id) => blobs.get(id)!, (frame) => {

@@ -44,8 +44,8 @@ async function openEditor(page: Page) {
 }
 
 async function leave(page: Page) {
-  await page.getByRole('button', { name: '回首頁' }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: '回首頁' }).click();
+  await page.getByRole('button', { name: '回上一頁' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: '捨棄' }).click();
 }
 
 test('a template card opens its story and the editor starts with that template', async ({ page }) => {
@@ -310,39 +310,89 @@ test('plays the preview, pauses, and seeks with the scrubber', async ({ page }) 
   await expect.poll(() => drawnFrame(page)).not.toBe(150);
 });
 
-test('asks before going home from the editor', async ({ page }) => {
-  await openEditor(page);
-  const question = page.getByRole('alertdialog', { name: '回首頁？草稿會保存在這台裝置。' });
-  const close = page.getByRole('button', { name: '回首頁' });
+async function openExitEditor(page: Page, count = 7) {
+  await page.goto('/zh-tw');
+  await page.locator('[data-id="vlog-one"]').getByRole('button').first().click();
+  const picker = page.waitForEvent('filechooser');
+  await page.getByRole('dialog').getByRole('button', { name: /選照片/ }).click();
+  await (await picker).setFiles(await makeMany(page, count));
+  await expect(canvas(page)).toBeVisible();
+}
+
+test('asks before going home from the editor in discard, save, continue order', async ({ page }) => {
+  await openExitEditor(page);
+  const question = page.getByRole('alertdialog', { name: '回首頁？' });
+  const close = page.getByRole('button', { name: '回上一頁' });
   await close.click();
-  await question.getByRole('button', { name: '取消' }).click();
+  await expect(question.getByRole('button')).toHaveText(['捨棄', '儲存草稿', '繼續編輯']);
+  await question.getByRole('button', { name: '繼續編輯' }).click();
   await expect(question).toHaveCount(0);
-  await expect(page.getByText('6 張照片')).toBeVisible();
+  await expect(canvas(page)).toBeVisible();
   await close.click();
-  await question.getByRole('button', { name: '回首頁' }).click();
+  await question.getByRole('button', { name: '捨棄' }).click();
   await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '繼續編輯', exact: true })).toHaveCount(0);
+});
+
+test('discard removes this edit but keeps an earlier saved draft', async ({ page }) => {
+  await openExitEditor(page);
+  const close = page.getByRole('button', { name: '回上一頁' });
+  const question = page.getByRole('alertdialog', { name: '回首頁？' });
+  const editTitle = async (value: string) => {
+    await page.getByRole('button', { name: '文字', exact: true }).click();
+    const field = page.getByRole('textbox', { name: '標題', exact: true });
+    await field.fill(value);
+    await page.getByRole('button', { name: '完成' }).click();
+  };
+
+  await editTitle('SAVED');
+  await close.click();
+  await question.getByRole('button', { name: '儲存草稿' }).click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '繼續編輯', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: '繼續編輯', exact: true }).click();
+  await editTitle('UNSAVED');
+  await close.click();
+  await question.getByRole('button', { name: '捨棄' }).click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '繼續編輯', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: '繼續編輯', exact: true }).click();
+  await page.getByRole('button', { name: '文字', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: '標題', exact: true })).toHaveValue('SAVED');
+});
+
+test('browser back opens the same exit choices and continue keeps the editor open', async ({ page }) => {
+  await openExitEditor(page);
+  await page.goBack();
+  const question = page.getByRole('alertdialog', { name: '回首頁？' });
+  await expect(question).toBeVisible();
+  await question.getByRole('button', { name: '繼續編輯' }).click();
+  await expect(question).toHaveCount(0);
+  await expect(canvas(page)).toBeVisible();
 });
 
 test('saves an edit locally and resumes it after reload', async ({ page }) => {
-  await page.goto('/zh-tw');
-  await pickPhotos(page, await makeMany(page, 30));
-  await page.getByRole('button', { name: '30 張照片', exact: true }).click();
+  await openExitEditor(page, 28);
+  await page.getByRole('button', { name: '28 張照片', exact: true }).click();
   const before = await names(page);
   await page.getByRole('button', { name: '完成' }).click();
-  await page.getByRole('button', { name: '標題' }).click();
+  await page.getByRole('button', { name: '文字', exact: true }).click();
   await page.getByRole('textbox', { name: '標題', exact: true }).fill('DRAFT99');
   await page.getByRole('button', { name: '完成' }).click();
-  await page.getByRole('button', { name: '回首頁' }).click();
-  await page.getByRole('alertdialog', { name: '回首頁？草稿會保存在這台裝置。' }).getByRole('button', { name: '回首頁' }).click();
+  await page.getByRole('button', { name: '回上一頁' }).click();
+  await page.getByRole('alertdialog', { name: '回首頁？' }).getByRole('button', { name: '儲存草稿' }).click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
   const resume = page.getByRole('button', { name: '繼續編輯', exact: true });
   await expect(resume).toBeVisible();
   await page.reload();
   await expect(resume).toBeVisible();
   await resume.click();
-  await page.getByRole('button', { name: '30 張照片', exact: true }).click();
+  await page.getByRole('button', { name: '28 張照片', exact: true }).click();
   expect(await names(page)).toEqual(before);
   await page.getByRole('button', { name: '完成' }).click();
-  await page.getByRole('button', { name: '標題' }).click();
+  await page.getByRole('button', { name: '文字', exact: true }).click();
   await expect(page.getByRole('textbox', { name: '標題', exact: true })).toHaveValue('DRAFT99');
 });
 

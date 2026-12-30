@@ -1,5 +1,16 @@
 import type { TemplateId } from './contract';
 export const localCopy: Partial<Record<TemplateId, { title?: string; subtitle?: string }>> = {
+  'shibuya-night': { title: '渋谷の夜', subtitle: '' },
+  'travel-journal': { title: 'TRAVEL', subtitle: 'recap' },
+  'vlog-three': { title: "Today's", subtitle: '' },
+  'little-moments': { title: 'Little', subtitle: 'Moments' },
+  'vlog-two': { title: "Today's", subtitle: '' },
+  'vlog-one': { title: "today's", subtitle: '' },
+  'recap-moments': { title: 'Recap', subtitle: 'Moments' },
+  'minute-vlog': { title: 'October Chapter.', subtitle: 'A Video by me' },
+  'recap-2025': { title: '2025', subtitle: 'Recap' },
+  'party-recap': { title: 'PARTY', subtitle: 'RECAP' },
+  'moments-cinema': { title: 'MOMENTS', subtitle: 'MEANINGFUL' },
   calling: { subtitle: 'IS CALLING...' },
   'year-dump': { title: '2026', subtitle: 'RECAP' },
   'travel-2025': { title: '', subtitle: '2026' },
@@ -28,6 +39,17 @@ export const localCopy: Partial<Record<TemplateId, { title?: string; subtitle?: 
 
 // Empty entries have no personal text. Credit rolls and cinema use their dedicated editors.
 export const editableCopy: Partial<Record<TemplateId, {title?: string; subtitle?: string}>> = {
+  'shibuya-night': { title: '直排標題' },
+  'travel-journal': { title: '主標題', subtitle: '副標題' },
+  'vlog-three': { title: '手寫標題' },
+  'little-moments': { title: '第一行', subtitle: '第二行' },
+  'vlog-two': { title: '標題' },
+  'vlog-one': { title: '標題' },
+  'recap-moments': { title: '第一行', subtitle: '第二行' },
+  'minute-vlog': { title: '章節標題', subtitle: '影片署名' },
+  'recap-2025': { title: '年份', subtitle: '副標題' },
+  'party-recap': { title: '主標題', subtitle: '副標題' },
+  'moments-cinema': { title: '主標題', subtitle: '副標題' },
   calling: { title: '年份 / 標題', subtitle: '副標題' },
 
   nest: {},

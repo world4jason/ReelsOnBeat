@@ -17,6 +17,17 @@ const fixedOpening: Partial<Record<TemplateId, number>> = {
 };
 
 const stills: Partial<Record<TemplateId, number>> = {
+  'shibuya-night': 171,
+  'travel-journal': 42,
+  'vlog-three': 170,
+  'little-moments': 85,
+  'vlog-two': 110,
+  'vlog-one': 38,
+  'recap-moments': 62,
+  'minute-vlog': 50,
+  'recap-2025': 80,
+  'party-recap': 55,
+  'moments-cinema': 140,
   'keep-smiling': 186, 'year-finale': 311, 'wild-travel': 53, 'dtmf-grid': 90, 'camera-roll': 48, 'year-dump': 72,
   'end-roll': 410, 'travel-record': 145, 'photo-dump': 98, 'love-film': 73, 'season-end': 85,
   'film-trip': 89, 'pop-grid': 116, 'here-with-me': 124, 'travel-2025': 73, 'city-moments': 100,
