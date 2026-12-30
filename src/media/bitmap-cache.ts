@@ -24,6 +24,8 @@ export class BitmapCache implements AssetProvider {
   private readers = new Map<PhotoId, { source: Blob; samples: number; seconds: number; reader: VideoFrameReader }>();
   private currentKeys?: ReadonlySet<string>;
   private currentIds?: ReadonlySet<PhotoId>;
+  private upcomingKeys = new Set<string>();
+  private upcomingIds = new Set<PhotoId>();
   private obsoleteReaders = new Set<PhotoId>();
 
   constructor(
@@ -125,12 +127,13 @@ export class BitmapCache implements AssetProvider {
   /** A decode may never settle, so the wait for it ends with the signal. */
   async ensure(reqs: readonly AssetReq[], signal?: AbortSignal): Promise<AssetLookup> {
     const found = new Map<string, ImageBitmap>();
-    const protectedKeys = new Set(reqs.map(({ id, tier, sample }) => keyOf(id, tier, sample)));
-    const protectedIds = new Set(reqs.filter(({ id, sample }) => sample !== undefined && !!this.sourceOf?.(id)?.videoOriginal).map(({ id }) => id));
-    if (this.quality === undefined) {
-      this.currentKeys = protectedKeys;
-      this.currentIds = protectedIds;
-    }
+    const currentKeys = new Set(reqs.map(({ id, tier, sample }) => keyOf(id, tier, sample)));
+    const currentIds = new Set(reqs.filter(({ id, sample }) => sample !== undefined && !!this.sourceOf?.(id)?.videoOriginal).map(({ id }) => id));
+    this.currentKeys = currentKeys;
+    this.currentIds = currentIds;
+    // Keep a prefetch alive until it becomes current or the next draw replaces it.
+    const protectedKeys = new Set([...currentKeys, ...this.upcomingKeys]);
+    const protectedIds = new Set([...currentIds, ...this.upcomingIds]);
     const all = Promise.all(reqs.map(async (req) => {
       const bitmap = await this.load(req, protectedKeys, protectedIds, signal);
       found.set(keyOf(req.id, req.tier, req.sample), bitmap);
@@ -160,23 +163,21 @@ export class BitmapCache implements AssetProvider {
 
   prefetch(reqs: readonly AssetReq[]) {
     // A failure surfaces when `ensure` asks for the same photo.
-    const protectedKeys = new Set(reqs.map(({ id, tier, sample }) => keyOf(id, tier, sample)));
-    const protectedIds = new Set(reqs.map(({ id }) => id));
-    // Preview calls prefetch after drawing. Keep the current and upcoming
-    // layers, including simultaneous collage samples. Release idle codecs as soon
-    // as a clip leaves that window instead of holding native buffers on stills.
-    if (this.quality === undefined && this.readers.size) {
-      this.currentKeys?.forEach(key => { if (key.startsWith('V')) protectedKeys.add(key); });
-      this.currentIds?.forEach(id => protectedIds.add(id));
-      for (const key of this.entries.keys()) {
-        if (key.startsWith('V') && !protectedKeys.has(key)) this.drop(key);
-      }
-      for (const [id, item] of this.readers) {
-        if (protectedIds.has(id) || item.reader.busy) continue;
-        item.reader.close();
-        this.readers.delete(id);
-        this.obsoleteReaders.delete(id);
-      }
+    this.upcomingKeys = new Set(reqs.map(({ id, tier, sample }) => keyOf(id, tier, sample)));
+    this.upcomingIds = new Set(reqs.map(({ id }) => id));
+    const protectedKeys = new Set([...(this.currentKeys ?? []), ...this.upcomingKeys]);
+    const protectedIds = new Set([...(this.currentIds ?? []), ...this.upcomingIds]);
+    // Called after drawing: release stale large stills and video frames, plus
+    // idle decoders outside the current and prefetched window. Keep S-tier
+    // thumbnails because they are small and reused broadly by the preview.
+    for (const key of this.entries.keys()) {
+      if (!key.startsWith('S:') && !protectedKeys.has(key)) this.drop(key);
+    }
+    for (const [id, item] of this.readers) {
+      if (protectedIds.has(id) || item.reader.busy) continue;
+      item.reader.close();
+      this.readers.delete(id);
+      this.obsoleteReaders.delete(id);
     }
     for (const req of reqs) void this.load(req, protectedKeys, protectedIds)
       .finally(() => this.evictReaders(protectedIds)).catch(() => {});
@@ -184,7 +185,12 @@ export class BitmapCache implements AssetProvider {
 
   /** Closes the bitmaps of every other photo. */
   retain(ids: ReadonlySet<PhotoId>) {
-    for (const key of this.entries.keys()) if (!ids.has(key.slice(key.indexOf(':') + 1))) this.drop(key);
+    const idInKey = (key: string) => key.slice(key.indexOf(':') + 1);
+    for (const key of this.entries.keys()) if (!ids.has(idInKey(key))) this.drop(key);
+    this.currentKeys = new Set([...(this.currentKeys ?? [])].filter((key) => ids.has(idInKey(key))));
+    this.upcomingKeys = new Set([...this.upcomingKeys].filter((key) => ids.has(idInKey(key))));
+    this.currentIds = new Set([...(this.currentIds ?? [])].filter((id) => ids.has(id)));
+    this.upcomingIds = new Set([...this.upcomingIds].filter((id) => ids.has(id)));
     for (const id of this.readers.keys()) if (!ids.has(id)) this.obsoleteReaders.add(id);
     this.evictReaders(new Set());
   }
@@ -193,6 +199,8 @@ export class BitmapCache implements AssetProvider {
     for (const key of this.entries.keys()) this.drop(key);
     for (const item of this.readers.values()) item.reader.close();
     this.currentKeys = this.currentIds = undefined;
+    this.upcomingKeys.clear();
+    this.upcomingIds.clear();
     this.readers.clear();
     this.obsoleteReaders.clear();
   }
