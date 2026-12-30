@@ -3,13 +3,15 @@ import { FPS } from '../core/timeline';
 import { availableMatchedMusic } from '../media/matched-music';
 import { atSpeed } from './adjustments';
 import { matchedCameraRollPhotoCapacity } from './camera-roll-pace';
-import { callingOnBeat, callingPhotoCapacity } from './calling';
+import { callingExtended, callingOnBeat, callingPhotoCapacity } from './calling';
 import type { Scene, ScenePhoto, Template, TemplateId } from './contract';
 import { layoutCapacity, layoutOnBeat, songPulse } from './layout-beats';
 import { cameraRollOnBeat } from './local/camera-roll';
 import { monthBookOnBeat, monthBookPhotoCapacity } from './local/month-book';
 import { yearDumpOnBeat, yearDumpPhotoCapacity } from './local/year-dump';
 import { sceneAtPhotoOffset, scoreSourceFrameAt, scoreTimingFor } from './score-timing';
+import { sourceMediaCount } from './media-requirements';
+import { appendNativeBeats } from './native-extension';
 
 const LIMIT = 60 * FPS;
 // Native frames before the full-screen sequence. Grid reveals, captions and
@@ -79,6 +81,9 @@ export function photoCapacity(base: Template, scene: Scene): number | undefined 
   const a = scene.adjustment;
   if (!a || scene.localAudio || !(a.lengthMode === 'minute' || (!a.lengthMode && a.option === 3))) return undefined;
   if (base.id === 'keep-smiling') return 24;
+  const sourceCount = sourceMediaCount(base.id, a.variant);
+  if (sourceCount !== undefined && scene.photos.length > sourceCount
+    && base.id !== 'calling' && base.id !== 'camera-roll') return undefined;
   const track = trackFor(base.id,a);
   if (!track) return undefined;
   if (track.matched && base.id === 'calling') return callingPhotoCapacity();
@@ -209,6 +214,12 @@ export function editorTemplate(base:Template, scene:Scene):Template {
   const a = scene.adjustment;
   const {id} = base;
   if (id === 'keep-smiling') return smilingCut(scene.photos.length, a?.lengthMode ?? 'original', scene);
+  const sourceCount = sourceMediaCount(id, a?.variant);
+  if (sourceCount !== undefined && scene.photos.length > sourceCount
+    && a?.lengthMode === 'minute' && !scene.localAudio) {
+    if (id === 'calling') return callingExtended(scene);
+    if (id !== 'camera-roll') return appendNativeBeats(base, scene, sourceCount);
+  }
   const fallback = () => atSpeed(base,a?.speed,a?.option,a?.lengthMode,a);
   if (!a || !scene.photos.length || scene.localAudio ||
     !(a.lengthMode === 'minute' || (!a.lengthMode && a.option === 3))) return fallback();

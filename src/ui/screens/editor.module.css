@@ -463,3 +463,39 @@
   .timelineOrderItem .clipOrder button:hover:not(:disabled) { background: #383838; color: #fff; }
   .stage .movie .transport { top: 8px; bottom: auto; }
 }
+
+.removalOffer {
+  position: fixed; z-index: 60; left: 50%; bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 12px; transform: translateX(-50%);
+  padding: 4px 8px 4px 16px; border: 1px solid #42464c; border-radius: 12px;
+  background: #202124; color: white; box-shadow: 0 8px 32px #0007; font-size: 14px;
+}
+.removalOffer button { min-width: 44px; min-height: 44px; padding: 0 10px; color: #82c6ff; font-weight: 650; }
+.addMediaTile {
+  position: sticky; right: 0; z-index: 2; flex: 0 0 76px; align-self: flex-start;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-height: 58px; border-radius: 7px; border: 1px dashed #67c9b5;
+  color: #a7f2de; background: #17312c; font-size: 11px; line-height: 15px;
+  box-shadow: 0 0 0 3px #1c1c1e; cursor: pointer;
+}
+.addMediaTile:hover, .addMediaTile:focus-visible { background: #21483f; color: white; }
+@media(max-width: 950px) {
+  .addMediaTile { flex-basis: 64px; min-height: 56px; }
+}
+.mobileClip, .timelineOrderItem { position: relative; }
+.slotDelete {
+  position: absolute; z-index: 1; top: 0; right: 0; display: grid; place-items: center;
+  width: 26px; height: 26px; min-width: 26px !important; min-height: 26px !important;
+  color: white; cursor: pointer;
+}
+.slotDelete::before {
+  content: ''; position: absolute; inset: 3px; border: 1px solid #ffffff9c;
+  border-radius: 50%; background: #17191ddd; box-shadow: 0 1px 4px #0006;
+}
+.slotDelete svg { position: relative; width: 13px; height: 13px; }
+.slotDelete:hover::before, .slotDelete:focus-visible::before { background: #9d3434; }
+@media (max-width: 950px) {
+  .mobileClip .slotDelete { width: 40px; height: 40px; min-width: 40px !important; min-height: 40px !important; }
+  .mobileClip .slotDelete::before { inset: 6px; }
+  .mobileClip .slotDelete svg { width: 16px; height: 16px; }
+}

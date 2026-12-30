@@ -28,6 +28,7 @@ export type ScenePhoto = { id: PhotoId; aspect: number; caption: string; cutout:
 
 export type Scene = {
   creditFrame?: number;
+  remainingFrames?: number;
   /** Project-wide soundtrack mute, independent of each template's assigned song. */
   musicDisabled?: boolean;
   /** A soundtrack planner already assigns each photo its own shot. */

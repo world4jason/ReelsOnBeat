@@ -235,13 +235,30 @@ export const calling: Template = {
 export type CallingBeatShot = { start: number; end: number; index: number };
 export type CallingBeatPlan = { total: number; shots: CallingBeatShot[]; used: number; clipped: boolean };
 
-/** Maximum number of stills that fit on the original 134 BPM grid. */
+// The original includes a held title shot and several multi-beat cuts.
+// Keep those cuts, then continue at one beat per additional still.
+const ORIGINAL_ITEMS = REFERENCE_CUTS.length + 2;
+const extensionBoundary = (beats: number) => TOTAL + Math.round(beats * BEAT_SECONDS * FPS);
+
 export function callingPhotoCapacity() {
-  const firstBeat = Math.round(BEAT_START_SECONDS * FPS);
-  const beatFrames = BEAT_SECONDS * FPS;
-  let count = 1;
-  while (Math.round(firstBeat + count * beatFrames) <= MAX_BEAT_FRAMES) count++;
-  return count;
+  let beats = 0;
+  while (extensionBoundary(beats + 1) <= MAX_BEAT_FRAMES) beats++;
+  return ORIGINAL_ITEMS + beats;
+}
+
+export function callingExtended(scene: Scene): Template {
+  const shots = shotPlan(scene).slice();
+  let beats = 0;
+  let clipped = false;
+  for (let index = ORIGINAL_ITEMS; index < scene.photos.length; index++) {
+    const start = extensionBoundary(beats);
+    if (extensionBoundary(beats + 1) > MAX_BEAT_FRAMES) break;
+    beats += Math.max(1, Math.ceil(clipDuration(scene.photos[index]!) / BEAT_SECONDS - 1e-7));
+    const end = Math.min(MAX_BEAT_FRAMES, extensionBoundary(beats));
+    clipped = end < extensionBoundary(beats);
+    shots.push({ start, end, index });
+  }
+  return callingOnBeat(scene.photos, { shots, used: shots.length + 1, total: shots.at(-1)!.end, clipped });
 }
 
 function clipDuration(photo: ScenePhoto) {
@@ -300,8 +317,7 @@ function beatSample(photo: ScenePhoto, shot: CallingBeatShot, frame: number) {
 }
 
 /** Build the matched, media-length-driven version for the current ordered items. */
-export function callingOnBeat(photos: readonly ScenePhoto[]): Template {
-  const plan = callingBeatPlan(photos);
+export function callingOnBeat(photos: readonly ScenePhoto[], plan = callingBeatPlan(photos)): Template {
   return {
     ...calling,
     paced: { used: plan.used, clipped: plan.clipped },

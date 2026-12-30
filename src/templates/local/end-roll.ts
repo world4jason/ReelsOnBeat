@@ -106,7 +106,7 @@ export const template: Template = {
     drawScroll(ctx, copy, scene.creditFrame ?? frame, TOTAL, {
       x: 566, width: 470, top: 76, height: 1768, size: 28, leading: 37, start: 0, align: 'center', maxLines: 100,
     });
-    const alphaOut = 1 - ease.smooth((frame - (TOTAL - 24)) / 23);
+    const alphaOut = 1 - ease.smooth((24 - (scene.remainingFrames ?? TOTAL - frame)) / 23);
     if (alphaOut < 1) {
       ctx.fillStyle = 'rgba(0,0,0,' + (1 - alphaOut) + ')';
       ctx.fillRect(0, 0, W, H);

@@ -4,7 +4,7 @@ import { BRAND } from '../../config/brand';
 import { dictionaries, fill, type Dictionary, type Locale } from '../../i18n';
 import { ProjectError } from '../../projects/format';
 import type { Draft } from '../../projects/import';
-import { adjustedScene } from '../../templates/adjustments';
+import { editorScene } from '../editor-scene';
 import { templates } from '../../templates/registry';
 import { buildScene } from '../editor-state';
 import Icon from '../Icon';
@@ -61,7 +61,7 @@ type Props = { locale: Locale; onDone: (draft: Draft) => void; onCancel: () => v
 
 function Review({ locale, draft, onDone, onCancel }: Props & { draft: Draft }) {
   const t = dictionaries[locale];
-  const scene = useMemo(() => adjustedScene(buildScene(draft, locale), draft.adjustment), [draft, locale]);
+  const scene = useMemo(() => editorScene(buildScene(draft, locale), draft.adjustment), [draft, locale]);
   const tpl = useMemo(() => editorTemplate(templates[draft.templateId], scene), [draft.templateId, scene]);
   return (
     <div className={css.editor}>

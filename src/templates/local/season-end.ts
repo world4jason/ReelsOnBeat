@@ -130,7 +130,7 @@ export const template: Template = {
     ctx.fillRect(0, 0, W, H);
     if (frame < TITLE_END) intro(ctx, frame, scene);
     else if (scene.photos.length) montage(ctx, frame, scene, get);
-    const fade = clip((frame - (TOTAL - 18)) / 18);
+    const fade = clip((18 - (scene.remainingFrames ?? TOTAL - frame)) / 18);
     if (fade > 0) {
       ctx.fillStyle = 'rgba(0,0,0,' + ease.smooth(fade) + ')';
       ctx.fillRect(0, 0, W, H);

@@ -1,7 +1,6 @@
 import { BRAND } from '../../config/brand';
 import { type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { sourceHint } from './media-hint';
-import { minimumMedia, recommendedPhotos } from '../../templates/media-requirements';
+import { minimumHint } from './media-hint';
 import { SAMPLES } from '../../config/samples';
 import type { Dictionary, Locale } from '../../i18n';
 import { stageFor, type TemplateId } from '../../templates/contract';
@@ -10,18 +9,6 @@ import TemplateArt from '../TemplateArt';
 import Icon from '../Icon';
 import { templateName } from '../template-names';
 import TemplatePreview from './TemplatePreview';
-
-function materialHint(id: TemplateId, locale: Locale) {
-  const source = sourceHint(id, locale);
-  if (source) return source;
-  const min = minimumMedia(id);
-  const suggested = recommendedPhotos(id);
-  const tip = suggested > min;
-  if (locale === 'en') return `Beat sync from ${min} photos${tip ? ` · ~${suggested} for original length` : ''}`;
-  if (locale === 'ja') return `ビート同期は${min}枚から${tip ? ` · 元の長さは約${suggested}枚` : ''}`;
-  if (locale === 'zh-Hans') return `跟拍至少 ${min} 张${tip ? ` · 接近原版约 ${suggested} 张` : ''}`;
-  return `跟拍至少 ${min} 張${tip ? ` · 接近原版約 ${suggested} 張` : ''}`;
-}
 
 type Direction = -1 | 1;
 type Drag = {
@@ -47,6 +34,7 @@ const clock = (seconds: number) => {
   const whole = Math.max(0, Math.round(seconds));
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 };
+const referenceLength = (locale: Locale) => locale === 'en' ? 'Reference' : locale === 'ja' ? '参考尺' : locale === 'zh-Hans' ? '参考片长' : '參考片長';
 
 function MobileStoryViewer({
   t, locale, start, origin, ready, onPick, onSamples, onClose,
@@ -369,8 +357,8 @@ function MobileStoryViewer({
               <div className="kit-story-chrome absolute top-5 right-0.5 left-3 z-3 flex items-center gap-2.5 transition-opacity duration-150 [text-shadow:0_1px_2px_#0005]">
                 <TemplateArt index={index} avatar />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm leading-[18px]"><b className="font-semibold">{pane.id === 'timeline' && '🔥 '}{label}</b><span className="ml-1.5 text-white/70 tabular-nums">{t.original} {length}</span></p>
-                  <p className="truncate text-xs">{materialHint(pane.id, locale)}</p>
+                  <p className="truncate text-sm leading-[18px]"><b className="font-semibold">{pane.id === 'timeline' && '🔥 '}{label}</b><span className="ml-1.5 text-white/70 tabular-nums">{referenceLength(locale)} {length}</span></p>
+                  <p className="truncate text-xs">{minimumHint(pane.id, locale)}</p>
                 </div>
                 {current && (
                   <button type="button" aria-label={soundEnabled ? t.mute : t.listen} title={soundEnabled ? t.mute : t.listen}
@@ -504,7 +492,7 @@ function DesktopTemplateGallery({
           </p>
           <h1 className="mt-1 truncate text-xl font-semibold">{name}</h1>
         </div>
-        <p className="shrink-0 text-sm tabular-nums text-white/60">{t.original} {length}</p>
+        <p className="shrink-0 text-sm tabular-nums text-white/60">{referenceLength(locale)} {length}</p>
         <button type="button" aria-label={soundEnabled ? t.mute : t.listen} title={soundEnabled ? t.mute : t.listen}
           onClick={() => setSoundEnabled(value => !value)}
           className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/20">
@@ -539,7 +527,7 @@ function DesktopTemplateGallery({
         <div className="flex w-full max-w-5xl items-center justify-between gap-5">
           <div className="min-w-0">
             <p className="text-sm font-semibold">{name}</p>
-            <p className="mt-0.5 text-xs text-white/55">{materialHint(tpl.id, locale)}</p>
+            <p className="mt-0.5 text-xs text-white/55">{minimumHint(tpl.id, locale)}</p>
           </div>
           <div className="flex shrink-0 gap-2">
             <button type="button" disabled={!ready} onClick={() => onSamples(tpl.id)}

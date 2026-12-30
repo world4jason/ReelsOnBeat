@@ -85,8 +85,8 @@ export default function AdjustmentSheet({ ref, t, locale, id, panel, seconds, on
         <Choices label={t.style} selected={selected} values={styles.map(s => t[s])}
           onChange={i => onChange({ ...value, ...preset(id, styles[i]), lengthMode: undefined, shuffle: value.shuffle })} />
       )}
-      <Slider label={t.speed} display={value.speed / 100 + '× · ' + fill(t.durationLabel, Math.round(seconds * 10) / 10)}
-        value={value.speed} limits={timeline ? timelineSpeed : SPEED} onChange={speed} />
+      {timeline && <Slider label={t.speed} display={value.speed / 100 + '× · ' + fill(t.durationLabel, Math.round(seconds * 10) / 10)}
+        value={value.speed} limits={timeline ? timelineSpeed : SPEED} onChange={speed} />}
       {mode === 'speed' ? (
         <Choices label={t.speed} values={rates.map(n => n / 100 + '×')} selected={rates.indexOf(value.speed)}
           onChange={i => speed(rates[i]!)} />

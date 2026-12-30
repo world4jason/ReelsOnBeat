@@ -1,5 +1,7 @@
 'use client';
 
+import { renderedTimeline } from './screens/timeline-model';
+import { mediaUsage } from '../templates/media-usage';
 import { editorTemplate } from '../templates/editor-template';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { mediaLimit } from '../core/timeline';
@@ -11,8 +13,9 @@ import { EncoderError, exportVideo, probeExport } from '../media/exporter';
 import { DEFAULT_EXPORT_QUALITY, type ExportQuality } from '../core/export-size';
 import { blobOfTier, ingestFiles } from '../media/photo-pipeline';
 import { keepScreenAwake } from '../platform/wake-lock';
-import { adjustedScene, isRecap } from '../templates/adjustments';
-import { requiredMedia } from '../templates/media-requirements';
+import { editorScene } from './editor-scene';
+import { isRecap } from '../templates/adjustments';
+import { minimumMedia, requiredMedia } from '../templates/media-requirements';
 import type { TemplateId } from '../templates/contract';
 import type { Draft } from '../projects/import';
 import { drawsCaption, templates } from '../templates/registry';
@@ -70,6 +73,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   } | null>(null);
   const [leaving, setLeaving] = useState<HTMLElement | null>(null);
   /** The template of the card the picker was opened from. */
+  const [appended, setAppended] = useState(false);
   const wanted = useRef<TemplateId>(undefined);
   const input = useRef<HTMLInputElement>(null);
   const replacement = useRef<number | 'all' | null>(null);
@@ -82,6 +86,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const history = useHistory(state.phase === 'home' && !inProject);
   const url = state.result?.url;
   const { templateId, subtitle, credits, photos, seed, pairGroups } = state;
+  const removalMinimum = minimumMedia(templateId, state.adjustments[templateId]?.cameraPace, state.adjustments[templateId]?.variant);
   const alternate = templateId === 'year-finale' && state.adjustments[templateId]?.variant === 1;
   const defaultYear = templateId === 'year-finale' && !alternate ? '2027' : '2026';
   const title = state.title ?? (templateId === 'year-finale' ? defaultYear : null);
@@ -278,6 +283,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     const replacing = target !== null;
     const updates = new Map<number, Photo>();
     const existingCount = replacing ? 0 : state.photos.length;
+    setAppended(existingCount > 0);
     setSheetOpen(false);
     const [seed] = crypto.getRandomValues(new Uint32Array(1));
     const selected = wanted.current ?? state.templateId;
@@ -326,16 +332,19 @@ export default function AppShell({ locale }: { locale: Locale }) {
   async function make(quality: ExportQuality = DEFAULT_EXPORT_QUALITY, confirmed = false) {
     // A second tap can arrive before the button is gone.
     const value = state.adjustments[templateId];
-    const outputScene = adjustedScene(scene, value);
+    const outputScene = editorScene(scene, value, state.samplePreview);
     if (exporting.current || state.photos.length < requiredMedia(outputScene, state.samplePreview)) return;
     if (templateId === 'pairs' && pairGroups?.some(group => !group.length)) {
       setPairsOpen(true);
       return;
     }
     const tpl = editorTemplate(templates[scene.templateId], outputScene);
-    if (!confirmed && tpl.paced && tpl.paced.used < photos.length) {
-      setPartialExport({ quality, used: tpl.paced.used, trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null });
-      return;
+    if (!confirmed) {
+      const { used } = mediaUsage(tpl, outputScene, renderedTimeline(tpl, outputScene));
+      if (used < photos.length) {
+        setPartialExport({ quality, used, trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null });
+        return;
+      }
     }
     const controller = new AbortController();
     lastQuality.current = quality;
@@ -433,6 +442,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   }
 
   function startOver() {
+    setAppended(false);
     setExportQuality(DEFAULT_EXPORT_QUALITY);
     setLocalAudio(undefined);
     for (const photo of state.photos) URL.revokeObjectURL(photo.thumb);
@@ -555,6 +565,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               photos={photos}
               quality={exportQuality}
               onQualityChange={setExportQuality}
+              appended={appended}
               samplePreview={state.samplePreview}
               scene={scene}
               onAudio={setLocalAudio}
@@ -567,6 +578,11 @@ export default function AppShell({ locale }: { locale: Locale }) {
               onAdd={pick}
               onReplace={replace}
               onReorder={(from, to) => dispatch({ type: 'reordered', from, to })}
+              deletionMinimum={removalMinimum}
+              onRemove={(id) => dispatch({ type: 'removed', id })}
+              removedId={state.removed?.photo.id ?? null}
+              onUndoRemoval={() => dispatch({ type: 'removalUndone' })}
+              onRemovalExpire={dropRemoval}
               onOpenPairs={() => setPairsOpen(true)}
               onFramePhoto={(id, framing) => dispatch({ type: 'framingSet', id, framing })}
               onOpenPhotos={() => setSheetOpen(true)}
@@ -606,6 +622,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               onAdd={pick}
               onReorder={(from, to) => dispatch({ type: 'reordered', from, to })}
               onCaption={drawsCaption(state.templateId) ? setCaptionId : undefined}
+              minimum={removalMinimum}
               onRemove={(id) => dispatch({ type: 'removed', id })}
               offer={state.removed?.photo.id ?? null}
               onUndo={() => dispatch({ type: 'removalUndone' })}
@@ -678,7 +695,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
           {state.phase === 'edit' && partialExport && (
             <AlertDialog
               title={`有 ${photos.length - partialExport.used} 個素材未排入`}
-              body={`目前節奏只排入 ${partialExport.used}／${photos.length} 個素材。你可以返回調整順序或片長，原始素材都會保留。`}
+              body={`目前片長與節奏只排入 ${partialExport.used}／${photos.length} 個素材。你可以返回調整順序或刪除素材，原始素材都會保留。`}
               home={() => partialExport.trigger}
               onCancel={() => setPartialExport(null)}
             >

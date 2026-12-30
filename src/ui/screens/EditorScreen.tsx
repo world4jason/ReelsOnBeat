@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext } from 'react';
 import FramingDialog from './FramingDialog';
-import { sourceHint } from './media-hint';
-import { requiredMedia, sourceMediaCount } from '../../templates/media-requirements';
+import { minimumHint } from './media-hint';
+import { requiredMedia, minimumMedia } from '../../templates/media-requirements';
+import { mediaUsage } from '../../templates/media-usage';
 import { editorTemplate, photoCapacity } from '../../templates/editor-template';
 import { type CSSProperties, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { exportDimensions, type ExportQuality } from '../../core/export-size';
@@ -9,14 +10,15 @@ import { FPS, mediaLimit, MIN_PHOTOS } from '../../core/timeline';
 import { type Dictionary, type Locale, fill } from '../../i18n';
 import { readTimelineAudio, type TimelineAudio } from '../../media/timeline-audio';
 import type { Hold } from '../../render/preview-player';
-import { stageFor, type Scene, type Template, type TemplateId } from '../../templates/contract';
+import { stageFor, type Scene, type TemplateId } from '../../templates/contract';
 import { editableCopy } from '../../templates/local-copy';
 import { pairLabel } from '../../templates/pair-groups';
 import { offered, templates } from '../../templates/registry';
 import type { Photo } from '../editor-state';
 import { cinemaProfileIndex, cinemaYears } from '../../templates/cinema';
 import Icon from '../Icon';
-import { type Adjustment, adjustedScene, controls, isRecap, preset, reshuffle } from '../../templates/adjustments';
+import { editorScene } from '../editor-scene';
+import { type Adjustment, controls, preset, reshuffle } from '../../templates/adjustments';
 import { fixedTrackLabel, LengthMusic } from './LengthMusic';
 import { selectedSoundtrack } from '../../media/soundtrack';
 import { selectedSoundtrackAvailable } from '../../media/audio-availability';
@@ -67,7 +69,24 @@ function MovePhotoButtons({ photos, index, disabled, onReorder }: {
   );
 }
 
-function MobileReplaceStrip({ photos, used, disabled, onReplace, onReorder }: { photos: readonly Photo[]; used: number; disabled: boolean; onReplace: (index?: number) => void; onReorder: (from: string, to: string) => void }) {
+function AddMediaTile({ count, appended, disabled, onAdd }: {
+  count: number; appended: boolean; disabled: boolean; onAdd: () => void;
+}) {
+  const tile = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const row = tile.current?.parentElement;
+    if (appended && row) row.scrollLeft = row.scrollWidth;
+  }, [appended]);
+  return (
+    <button type="button" ref={tile} className={css.addMediaTile} disabled={disabled} onClick={onAdd}
+      aria-label={`從第 ${count + 1} 張開始新增素材，可多選`} title="新增照片或短片，可多選">
+      <Icon name="plus" className="size-5" />
+      <span>第 {count + 1} 張</span>
+    </button>
+  );
+}
+
+function MobileReplaceStrip({ addTile, photos, used, minimum, disabled, onReplace, onReorder, onRemove }: { addTile: ReactNode; photos: readonly Photo[]; used: number; minimum: number; disabled: boolean; onReplace: (index?: number) => void; onReorder: (from: string, to: string) => void; onRemove: (id: string) => void }) {
   const dragged = useRef<string | null>(null);
   return (
     <section className={css.mobileReplace} aria-label="替換素材">
@@ -88,12 +107,26 @@ function MobileReplaceStrip({ photos, used, disabled, onReplace, onReorder }: { 
               {/* oxlint-disable-next-line nextjs/no-img-element -- the shell owns these local blob thumbnails. */}
               <img draggable={false} src={photo.thumb} alt="" /><span>{index + 1}</span>
             </button>
+            {index >= minimum && <button type="button" disabled={disabled} className={css.slotDelete} aria-label={`刪除第 ${index + 1} 個素材`} title="刪除此素材" onClick={() => onRemove(photo.id)}><Icon name="cross" className="size-4" /></button>}
             <MovePhotoButtons photos={photos} index={index} disabled={disabled} onReorder={onReorder} />
           </div>
         ))}
+          {addTile}
       </div>
     </section>
   );
+}
+
+
+function RemovalOffer({ t, onUndo, onExpire }: { t: Dictionary; onUndo: () => void; onExpire: () => void }) {
+  useEffect(() => {
+    const timer = window.setTimeout(onExpire, 6000);
+    return () => window.clearTimeout(timer);
+  }, [onExpire]);
+  return <div className={css.removalOffer} role="status" data-testid="editor-undo-bar">
+    <span>{t.photoRemoved}</span>
+    <button type="button" onClick={onUndo}>{t.undo}</button>
+  </div>;
 }
 
 function TextInspector({ t, fields, title, subtitle, disabled, onSetText, cinema, creditsEditor }: {
@@ -156,11 +189,11 @@ function InspectorTextField({ label, value, disabled, onCommit }: {
   );
 }
 
-function DesktopTimeline({ photos, scene, template, used, total, frame, playing, track, disabled, onReplace, onReorder, onSeek, onToggle }: {
-  photos: readonly Photo[];
-  scene: Scene;
-  template: Template;
+function DesktopTimeline({ addTile, photos, spans, used, minimum, total, frame, playing, track, disabled, onReplace, onReorder, onRemove, onSeek, onToggle }: {
+  addTile: ReactNode; photos: readonly Photo[];
+  spans: ReturnType<typeof renderedTimeline>;
   used: number;
+  minimum: number;
   total: number;
   frame: number;
   playing: boolean;
@@ -168,16 +201,13 @@ function DesktopTimeline({ photos, scene, template, used, total, frame, playing,
   track?: string;
   onReplace: (index?: number) => void;
   onReorder: (from: string, to: string) => void;
+  onRemove: (id: string) => void;
   onSeek: (frame: number) => void;
   onToggle: () => void;
 }) {
   const dragged = useRef<string | null>(null);
   const safeTotal = Math.max(total, 1);
   const progress = Math.max(0, Math.min(100, frame / Math.max(1, safeTotal - 1) * 100));
-  const spans = useMemo(
-    () => photos.length >= MIN_PHOTOS ? renderedTimeline(template, scene, safeTotal) : [],
-    [photos.length, template, scene, safeTotal],
-  );
   const photoById = useMemo(() => new Map(photos.map((photo, index) => [photo.id, { photo, index }])), [photos]);
   const [hover, setHover] = useState<{ span: typeof spans[number]; x: number; y: number }>();
   const hovered = hover && spans.includes(hover.span) ? photoById.get(hover.span.id) : undefined;
@@ -219,9 +249,11 @@ function DesktopTimeline({ photos, scene, template, used, total, frame, playing,
                 {/* oxlint-disable-next-line nextjs/no-img-element -- the shell owns these local blob thumbnails. */}
                 <img draggable={false} src={photo.thumb} alt="" /><span>{index + 1}</span>
               </button>
+              {index >= minimum && <button type="button" disabled={disabled} className={css.slotDelete} aria-label={`刪除第 ${index + 1} 個素材`} title="刪除此素材" onClick={() => onRemove(photo.id)}><Icon name="cross" className="size-4" /></button>}
               <MovePhotoButtons photos={photos} index={index} disabled={disabled} onReorder={onReorder} />
             </div>
           ))}
+          {addTile}
         </div>
       </div>
       <div className={css.actualTimeline}>
@@ -288,6 +320,7 @@ export default function EditorScreen({
   photos,
   quality,
   onQualityChange,
+  appended,
   samplePreview,
   scene,
   adjustment,
@@ -300,6 +333,11 @@ export default function EditorScreen({
   onAdd,
   onReplace,
   onReorder,
+  deletionMinimum,
+  onRemove,
+  removedId,
+  onUndoRemoval,
+  onRemovalExpire,
   onFramePhoto,
   onOpenPhotos,
   onOpenPairs,
@@ -317,6 +355,7 @@ export default function EditorScreen({
   photos: readonly Photo[];
   quality: ExportQuality;
   onQualityChange: (quality: ExportQuality) => void;
+  appended: boolean;
   samplePreview: boolean;
   scene: Scene;
   adjustment?: Adjustment;
@@ -331,6 +370,11 @@ export default function EditorScreen({
   onAdd: () => void;
   onReplace: (index?: number) => void;
   onReorder: (from: string, to: string) => void;
+  deletionMinimum: number;
+  onRemove: (id: string) => void;
+  removedId: string | null;
+  onUndoRemoval: () => void;
+  onRemovalExpire: () => void;
   onFramePhoto: (id: string, framing: { x: number; y: number }) => void;
   onOpenPhotos: () => void;
   onOpenPairs: () => void;
@@ -391,37 +435,31 @@ export default function EditorScreen({
   const spec = controls[id];
   const value = panel?.value ?? adjustment;
   const active = original ? undefined : value;
-  const preview = useMemo(() => adjustedScene(scene, active), [scene, active]);
+  const preview = useMemo(() => editorScene(scene, active, samplePreview), [scene, active, samplePreview]);
   const tpl = useMemo(() => editorTemplate(templates[id], preview), [id, preview]);
   const soundtrackIsAvailable = selectedSoundtrackAvailable(preview, tpl);
   const timelineTrack = !musicDisabled && soundtrackIsAvailable && selectedSoundtrack(preview, tpl)
     ? preview.localAudio?.name ?? fixedTrackLabel(id, active, !!tpl.soundtrack)
     : undefined;
   const photoLimit = mediaLimit(id);
-  const used = tpl.paced?.used ?? photos.length;
+  const addTile = photos.length < photoLimit
+    ? <AddMediaTile count={photos.length} appended={appended} onAdd={onAdd} disabled={exporting} />
+    : null;
+  const spans = useMemo(() => missing ? [] : renderedTimeline(tpl, preview), [missing, tpl, preview]);
+  const { used, reused, repeats, indices } = useMemo(() => mediaUsage(tpl, preview, spans), [tpl, preview, spans]);
+  const omitted = photos.length - used;
+  const usageNotice = [
+    omitted > 0 && `有 ${omitted} 個素材未排入`,
+    reused > 0 && `${reused} 個素材重複使用${repeats > reused ? `（共多用 ${repeats} 次）` : ''}`,
+  ].filter(Boolean).join(' · ');
   const required = useMemo(() => requiredMedia(preview, samplePreview), [preview, samplePreview]);
-  const sourceCount = sourceMediaCount(id, value?.variant);
+  const minimum = minimumMedia(id, value?.cameraPace, value?.variant);
   const shortfall = Math.max(0, required - photos.length);
-  const originalSeconds = templates[id].frames(photos.length) / FPS;
-  const addLabel = sourceCount ? `＋ 補 ${shortfall} 個素材` : `＋ 補 ${shortfall} 張照片`;
-  const sourceGap = sourceCount && shortfall > 0 && !exporting;
-  const followCut = tpl.paced && (id !== 'keep-smiling' || value?.lengthMode === 'minute' || value?.lengthMode === 'auto');
-  const hasVideo = photos.some(photo => photo.motion);
-  const outputRequirement = sourceCount
-    ? locale === 'en' ? `Original layout needs ${required} items to export.`
-      : locale === 'ja' ? `元の構成で書き出すには素材が${required}点必要です。`
-        : locale === 'zh-Hans' ? `原片配置需要 ${required} 个素材才能制作。`
-          : `原片配置需要 ${required} 個素材才能製作。`
-    : followCut
-      ? locale === 'en' ? `Beat sync needs at least ${required} ${hasVideo ? 'items' : 'photos'} to export.`
-        : locale === 'ja' ? `ビート同期で書き出すには素材が最低${required}点必要です。`
-          : locale === 'zh-Hans' ? `跟拍至少需要 ${required} ${hasVideo ? '个素材' : '张照片'}才能制作。`
-            : `跟拍至少需要 ${required} ${hasVideo ? '個素材' : '張照片'}才能製作。`
-      : locale === 'en' ? `At least ${required} ${hasVideo ? 'items' : 'photos'} are needed to export.`
-        : locale === 'ja' ? `書き出すには素材が最低${required}点必要です。`
-          : locale === 'zh-Hans' ? `至少需要 ${required} ${hasVideo ? '个素材' : '张照片'}才能制作。`
-            : `至少需要 ${required} ${hasVideo ? '個素材' : '張照片'}才能製作。`;
-  const canCompare = !missing && !exporting && id !== 'timeline' && (followCut || value?.lengthMode === 'original');
+  const addLabel = `＋ 補 ${shortfall} 個素材`;
+  const outputRequirement = locale === 'en' ? `At least ${required} items to export. Add ${shortfall} more.`
+    : locale === 'ja' ? `書き出しには素材が最低${required}点必要です。あと${shortfall}点追加してください。`
+      : locale === 'zh-Hans' ? `至少需要 ${required} 个素材，还差 ${shortfall} 个。`
+        : `製作至少需要 ${required} 個素材，還差 ${shortfall} 個。`;
   const pacedCapacity = photoCapacity(templates[id], preview);
   const count = fill(photos.some(p => p.motion) ? t.mediaCount : t.photoCount, photos.length);
   const unavailableLabel = locale === 'en'
@@ -465,7 +503,7 @@ export default function EditorScreen({
   const totalFrames = tpl.frames(photos.length);
   const landscape = tpl.stage && tpl.stage.width > tpl.stage.height;
   const outputSize = exportDimensions(stageFor(tpl), quality);
-  const videoCount = photos.slice(0, used).filter(photo => photo.motion).length;
+  const videoCount = indices.filter(index => photos[index]?.motion).length;
   const [playhead, setPlayhead] = useState({ frame: 0, total: totalFrames });
   const [playing, setPlaying] = useState(true);
   const [seekRequest, setSeekRequest] = useState<{ frame: number }>();
@@ -513,7 +551,7 @@ export default function EditorScreen({
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
         <Icon name="image" className="size-8.5 opacity-85" />
         <p className="mt-2.5 text-base font-medium tabular-nums">{fill(t.needMoreToPreview, missing)}</p>
-        <p className="mt-1 text-[13px] text-white/80">{id === 'timeline' ? t.timelineRange : sourceHint(id, locale) ?? t.range}</p>
+        <p className="mt-1 text-[13px] text-white/80">{id === 'timeline' ? t.timelineRange : minimumHint(id, locale) ?? t.range}</p>
         {shortfall > 0 && <p className="mt-1 max-w-[90%] text-xs text-white/65">{outputRequirement}</p>}
         <button
           type="button"
@@ -585,22 +623,17 @@ export default function EditorScreen({
           <div className={css.mobileTabs}>
             <button type="button" aria-pressed={!settingsOpen} onClick={() => setSettingsOpen(false)}>素材排序</button>
             <button type="button" aria-pressed={settingsOpen} onClick={() => setSettingsOpen(true)}>模板與配樂</button>
-            {!canCompare && !sourceGap && used === photos.length && <span>{tpl.durationFor(photos.length).toFixed(2)} 秒</span>}
           </div>
-          {(canCompare || sourceGap || used < photos.length) && <div className={css.durationChoice} data-short={shortfall > 0 || used < photos.length}>
+          <div className={css.durationChoice} data-short={shortfall > 0 || !!usageNotice}>
             <div aria-live="polite">
-              <strong>{canCompare ? (followCut ? '跟拍' : t.original) + ' · ' : ''}{(totalFrames / FPS).toFixed(2)} 秒</strong>
-              <span>{used < photos.length ? `僅排入 ${used}／${photos.length}，另有 ${photos.length - used} 個素材未排入` : sourceGap ? `原片至少 ${sourceCount} 個素材，還差 ${shortfall} 個` : shortfall ? `跟拍至少 15 秒，還差 ${shortfall} 張照片` :
-                followCut ? '依素材數量和影片長度卡拍' : '依模板原版節奏播放'}</span>
+              <strong data-testid="cut-length" data-frames={totalFrames}>{(totalFrames / FPS).toFixed(2)} 秒 · {samplePreview ? '範例試編' : `至少 ${minimum} 個素材`}</strong>
+              {shortfall > 0 && <span>{outputRequirement}</span>}
+              {usageNotice && <span data-testid="usage-notice">已排入 {used}／{photos.length} · {usageNotice}</span>}
+              {!shortfall && !usageNotice && <span>{totalFrames >= FPS * 60 ? '已達 60 秒上限' : '增加素材，依節奏延長至最多 60 秒'}</span>}
             </div>
-            {canCompare && <button type="button" onClick={() => {
-              const current = value ?? preset(id);
-              onAdjust({ ...current, speed: 100, lengthMode: followCut ? 'original' : 'minute',
-                option: isRecap(id) ? (followCut ? 0 : 3) : current.option });
-            }}>{followCut ? `使用原版 · ${originalSeconds.toFixed(1)} 秒` : '切換跟拍'}</button>}
-          </div>}
+          </div>
           <div className={css.dockContent} data-settings={settingsOpen}>
-          <MobileReplaceStrip photos={photos} used={used} disabled={exporting} onReplace={onReplace} onReorder={onReorder} />
+          <MobileReplaceStrip addTile={addTile} photos={photos} used={used} minimum={deletionMinimum} disabled={exporting} onReplace={onReplace} onReorder={onReorder} onRemove={onRemove} />
           <div className={css.mobileSettings}>
           <TemplatePicker locale={locale} t={t} scene={scene} photos={photos} disabled={exporting} onSelect={onTemplate} />
           {id === 'year-finale' && (
@@ -636,7 +669,7 @@ export default function EditorScreen({
               ))}
             </fieldset>
           )}
-          {id !== 'timeline' && <LengthMusic id={id} count={photos.length} duration={tpl.durationFor(photos.length)} capacity={pacedCapacity} paced={followCut ? tpl.paced : undefined} value={value}
+          {id !== 'timeline' && <LengthMusic id={id} count={photos.length} duration={tpl.durationFor(photos.length)} capacity={pacedCapacity} paced={tpl.paced ? { ...tpl.paced, used } : undefined} value={preview.adjustment}
             soundtrackIsAvailable={soundtrackIsAvailable} unavailableLabel={unavailableLabel}
             musicDisabled={musicDisabled} onMusicDisabled={onMusicDisabled}
             disabled={exporting || !!missing} t={t} hasTrack={!!tpl.soundtrack} onAdjust={onAdjust} />}
@@ -645,10 +678,10 @@ export default function EditorScreen({
               <button type="button" disabled={exporting || !!missing} onClick={e => open('tune', e.currentTarget)}>
                 <Icon name="tune" />{t.adjust}
               </button>
-              <button type="button" disabled={exporting || !!missing} onClick={e => open('speed', e.currentTarget)}
+              {id === 'timeline' && <button type="button" disabled={exporting || !!missing} onClick={e => open('speed', e.currentTarget)}
                 aria-label={t.speed + ' ' + (value?.speed ?? 100) / 100 + '×'}>
                 <Icon name="speed" />{(value?.speed ?? 100) / 100}×
-              </button>
+              </button>}
               {id === 'timeline' && (
                 <>
                   <input ref={audioInput} type="file" hidden accept="audio/*,video/*" onChange={event => {
@@ -700,7 +733,7 @@ export default function EditorScreen({
               <>
                 {!missing && empty < 0 && qualityPicker}
                 <span className={missing ? css.minimum : 'sr-only'} data-testid="duration">
-                  {missing ? sourceHint(id, locale) ?? t.atLeast : fill(t.length, seconds)}
+                  {missing ? minimumHint(id, locale) ?? t.atLeast : fill(t.length, seconds)}
                 </span>
                 {!missing && empty >= 0 ? (
                   <button type="button" className={css.make} onClick={onOpenPairs}>
@@ -717,10 +750,11 @@ export default function EditorScreen({
         </div>
         </aside>
         <DesktopTimeline
+          addTile={addTile}
           used={used}
           photos={photos}
-          scene={preview}
-          template={tpl}
+          spans={spans}
+          minimum={deletionMinimum}
           total={totalFrames}
           frame={Math.min(playhead.frame, totalFrames - 1)}
           playing={playing}
@@ -728,6 +762,7 @@ export default function EditorScreen({
           track={timelineTrack}
           onReplace={onReplace}
           onReorder={onReorder}
+          onRemove={onRemove}
           onSeek={frame => {
             const target = Math.max(0, Math.min(totalFrames - 1, frame));
             exactSeekFrame.current = target;
@@ -767,6 +802,7 @@ export default function EditorScreen({
           onChange={value => setPanel({ ...panel, value })} onClose={close} />}
       </div>
     </div>
+    {removedId && !covered && <RemovalOffer key={removedId} t={t} onUndo={onUndoRemoval} onExpire={onRemovalExpire} />}
     {framingPhoto && <FramingDialog photo={framingPhoto} stage={stageFor(tpl)}
       onClose={() => setFramingId(null)}
       onSet={framing => { onFramePhoto(framingPhoto.id, framing); setFramingId(null); }} />}

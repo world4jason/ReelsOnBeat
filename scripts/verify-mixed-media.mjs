@@ -57,6 +57,11 @@ try {
   }
   await page.mouse.click(range.x + 75, range.y + 5);
   await tip.waitFor({ state: 'hidden' });
+  // The 43-item project fits cinema. Calling now requires its full 61-slot layout.
+  await button('年度電影').click();
+  await page.locator('[data-testid=preview-canvas][data-template=cinema]').waitFor();
+  assert.equal(await title.inputValue(), 'MOVIE');
+  await page.getByLabel('時間軸', { exact: true }).getByText('已排入 43／43 個素材', { exact: true }).waitFor();
   if (await button('關閉配樂').isVisible()) await button('關閉配樂').click();
   const frames = Number(await slider.getAttribute('max')) + 1;
   await button('製作影片').click();

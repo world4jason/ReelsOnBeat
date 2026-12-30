@@ -40,12 +40,14 @@ function Tile({
   number,
   onCaption,
   onRemove,
+  removable,
 }: {
   t: Dictionary;
   photo: Photo;
   number: number;
   /** Absent when the template draws no caption. */
   onCaption?: () => void;
+  removable: boolean;
   /** `focused` is whether the delete button had the focus, which goes with the tile. */
   onRemove: (focused: boolean) => void;
 }) {
@@ -86,16 +88,16 @@ function Tile({
         </span>
       )}
       {/* A 44px hit area around a 22px mark. */}
-      <button
+      {removable && <button
         type="button"
         aria-label={fill(t.removePhoto, number)}
         onClick={(event) => onRemove(event.currentTarget === document.activeElement)}
-        className="absolute -top-2.5 -left-2.5 grid size-11 place-items-center rounded-full"
+        className="absolute -top-2.5 -right-2.5 grid size-11 place-items-center rounded-full"
       >
         <span className="grid size-5 place-items-center rounded-full bg-black/65 text-white">
           <Icon name="cross" className="size-3 stroke-3" />
         </span>
-      </button>
+      </button>}
     </li>
   );
 }
@@ -109,6 +111,7 @@ export default function PhotoSheet({
   onReorder,
   onCaption,
   onRemove,
+  minimum,
   offer,
   onUndo,
   onExpire,
@@ -117,6 +120,7 @@ export default function PhotoSheet({
   t: Dictionary;
   photos: readonly Photo[];
   limit: number;
+  minimum: number;
   covered: boolean;
   onAdd: () => void;
   onReorder: (from: string, to: string) => void;
@@ -194,6 +198,7 @@ export default function PhotoSheet({
                 photo={photo}
                 number={i + 1}
                 onCaption={onCaption && (() => onCaption(photo.id))}
+                removable={i >= minimum}
                 onRemove={(focused) => {
                   deletedAt.current = i;
                   if (focused) landing.current = i;

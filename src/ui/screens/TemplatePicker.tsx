@@ -9,6 +9,7 @@ import { type Scene, stageFor, type TemplateId } from '../../templates/contract'
 import { offered } from '../../templates/registry';
 import type { Photo } from '../editor-state';
 import { templateName } from '../template-names';
+import { minimumHint } from './media-hint';
 import css from './template-picker.module.css';
 
 // One still per template. Only the small local thumbnails needed for the
@@ -120,6 +121,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
     <p className={css.selectedName} aria-live="polite">
       <span>{locale === 'en' ? 'Selected template' : locale === 'ja' ? '選択中のテンプレート' : locale === 'zh-Hans' ? '当前模板' : '目前選擇'}</span>
       <strong>{templateName(locale, t, selected)}</strong>
+      <span>{minimumHint(selected, locale)}</span>
     </p>
     <TemplateFilters value={filters} onChange={setFilters} locale={locale} compact />
     <div className={css.picker}>
@@ -139,7 +141,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
           const { id } = tpl;
           const stage = stageFor(tpl);
           return (
-            <button key={id} type="button" disabled={disabled} aria-pressed={id === selected} onClick={event => {
+            <button key={id} type="button" title={minimumHint(id, locale)} disabled={disabled} aria-pressed={id === selected} onClick={event => {
               // Mouse selection should leave Space available for preview playback.
               // Keyboard activation keeps focus on the template for navigation.
               if (event.detail > 0 && window.matchMedia('(min-width: 951px)').matches) event.currentTarget.blur();

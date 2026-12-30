@@ -2,6 +2,7 @@ import { localCopy } from '../templates/local-copy';
 import type { PairGroups } from '../templates/pair-groups';
 import { offered } from '../templates/registry';
 import { isRecap, preset, type Adjustment, type Adjustments } from '../templates/adjustments';
+import { minimumMedia } from '../templates/media-requirements';
 import { mediaLimit } from '../core/timeline';
 import { LIMITS, sanitizeLine, sanitizeMultiline } from '../core/text';
 import { type Locale, videoStrings } from '../i18n';
@@ -293,7 +294,8 @@ export function reducer(state: EditorState, action: Action): EditorState {
     }
     case 'removed': {
       const index = state.photos.findIndex((photo) => photo.id === action.id);
-      if (index < 0) return state;
+      const settings = state.adjustments[state.templateId];
+      if (index < minimumMedia(state.templateId, settings?.cameraPace, settings?.variant)) return state;
       const removed = { photo: state.photos[index]!, index, pairGroups: state.pairGroups };
       const pairGroups = state.pairGroups?.map(group => group.filter(id => id !== action.id));
       return { ...state, photos: state.photos.filter((photo) => photo.id !== action.id), pairGroups, removed };
