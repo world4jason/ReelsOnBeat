@@ -1,5 +1,5 @@
 import { referenceSeconds } from './media-hint';
-import { TemplateFilters, DEFAULT_TEMPLATE_FILTERS, matchesTemplateFilters, templateStyle } from './TemplateFilters';
+import { TemplateFilters, DEFAULT_TEMPLATE_FILTERS, matchesTemplateFilters, templateStyle, templateThemeTags } from './TemplateFilters';
 import { localCopy } from '../../templates/local-copy';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { MIN_PHOTOS } from '../../core/timeline';
@@ -66,6 +66,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
       orientation: stage.width > stage.height ? 'landscape' : 'portrait',
       durationSeconds: Math.round(referenceSeconds(tpl)),
       style: templateStyle(tpl.id),
+      themeTags: templateThemeTags(tpl.id),
     });
   }), [filters]);
   const [edges, setEdges] = useState({ left: false, right: false });
@@ -116,45 +117,120 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
     };
   }, [selected, choices, syncEdges]);
 
-  // Changing only the selected template doesn't change the stills.
+  // Keep only nearby cards decoded. The horizontal margin gives a short
+  // prefetch window so a quick swipe does not reveal blank thumbnails.
   const latestScene = useEffectEvent(() => scene);
   useEffect(() => {
-    const current = latestScene();
+    const element = row.current;
+    if (!element) return;
     let cancelled = false;
-    const targets = row.current!.querySelectorAll('canvas');
-    const images = new Map<string, HTMLImageElement>();
-    async function paint() {
-      await document.fonts.load('400 120px Anton');
-      for (const [i, tpl] of choices.entries()) {
-        if (cancelled) return;
-        const canvas = targets[i]!;
-        const ctx = canvas.getContext('2d')!;
-        const f = representativeFrame(tpl.id);
+    const cards = [...element.querySelectorAll<HTMLButtonElement>(':scope > button')]
+      .map((button, index) => ({ button, canvas: button.querySelector('canvas'), tpl: choices[index] }))
+      .filter((card): card is { button: HTMLButtonElement; canvas: HTMLCanvasElement; tpl: typeof choices[number] } => !!card.canvas && !!card.tpl);
+    const nearby = new Set<HTMLCanvasElement>();
+    const generations = new Map<HTMLCanvasElement, number>();
+    const imagePromises = new Map<string, Promise<HTMLImageElement>>();
+    const fontReady = document.fonts?.load('400 120px Anton') ?? Promise.resolve([]);
+
+    const clear = (canvas: HTMLCanvasElement) => {
+      canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+    };
+
+    const imageFor = (id: string) => {
+      let pending = imagePromises.get(id);
+      if (pending) return pending;
+      const photo = photos.find(item => item.id === id);
+      if (!photo) return Promise.reject(new Error(`Missing template thumbnail asset: ${id}`));
+      const image = new Image();
+      image.src = photo.thumb;
+      pending = image.decode().then(() => image);
+      imagePromises.set(id, pending);
+      return pending;
+    };
+
+    const paint = (card: typeof cards[number]) => {
+      const { canvas, tpl } = card;
+      const generation = (generations.get(canvas) ?? 0) + 1;
+      generations.set(canvas, generation);
+      if (photos.length < MIN_PHOTOS) {
+        clear(canvas);
+        return;
+      }
+      void (async () => {
+        await fontReady;
+        const current = latestScene();
+        const frame = representativeFrame(tpl.id);
         const stillScene = tpl.id === current.templateId ? current :
           { ...current, templateId: tpl.id, credits: undefined, ...localCopy[tpl.id] };
-        if (photos.length < MIN_PHOTOS) {
+        const assetIds = [...new Set(tpl.assetsAt(frame, stillScene).map(asset => asset.id))];
+        const images = new Map<string, HTMLImageElement>();
+        try {
+          for (const id of assetIds) images.set(id, await imageFor(id));
+          if (cancelled || !nearby.has(canvas) || generations.get(canvas) !== generation) return;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
           ctx.clearRect(0, 0, canvas.width, canvas.height);
-          continue;
+          ctx.save();
+          try {
+            const stage = stageFor(tpl);
+            const scale = Math.max(canvas.width / stage.width, canvas.height / stage.height);
+            ctx.translate((canvas.width - stage.width * scale) / 2, (canvas.height - stage.height * scale) / 2);
+            ctx.scale(scale, scale);
+            tpl.draw(ctx, frame, stillScene, id => images.get(id)!);
+          } finally {
+            ctx.restore();
+          }
+        } finally {
+          for (const id of assetIds) imagePromises.delete(id);
         }
-        for (const { id } of tpl.assetsAt(f, stillScene)) {
-          if (images.has(id)) continue;
-          const img = new Image();
-          img.src = photos.find(p => p.id === id)!.thumb;
-          await img.decode();
-          if (cancelled) return;
-          images.set(id, img);
+      })().catch(() => { /* A revoked thumbnail can disappear while leaving or editing. */ });
+    };
+
+    const syncNearby = () => {
+      const bounds = element.getBoundingClientRect();
+      const margin = 192;
+      for (const card of cards) {
+        const rect = card.button.getBoundingClientRect();
+        const isNear = bounds.width > 0 && bounds.height > 0 && rect.width > 0 &&
+          rect.right >= bounds.left - margin && rect.left <= bounds.right + margin &&
+          rect.bottom >= bounds.top && rect.top <= bounds.bottom;
+        if (isNear && !nearby.has(card.canvas)) {
+          nearby.add(card.canvas);
+          paint(card);
+        } else if (!isNear && nearby.delete(card.canvas)) {
+          generations.set(card.canvas, (generations.get(card.canvas) ?? 0) + 1);
+          clear(card.canvas);
         }
-        ctx.save();
-        const stage = stageFor(tpl);
-        const scale = Math.max(canvas.width / stage.width, canvas.height / stage.height);
-        ctx.translate((canvas.width - stage.width * scale) / 2, (canvas.height - stage.height * scale) / 2);
-        ctx.scale(scale, scale);
-        tpl.draw(ctx, f, stillScene, id => images.get(id)!);
-        ctx.restore();
       }
-    }
-    void paint().catch(() => { /* A revoked thumbnail can disappear while leaving or editing. */ });
-    return () => { cancelled = true; };
+    };
+
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const card = cards.find(item => item.button === entry.target);
+        if (!card) continue;
+        if (entry.isIntersecting) {
+          if (!nearby.has(card.canvas)) {
+            nearby.add(card.canvas);
+            paint(card);
+          }
+        } else if (nearby.delete(card.canvas)) {
+          generations.set(card.canvas, (generations.get(card.canvas) ?? 0) + 1);
+          clear(card.canvas);
+        }
+      }
+    }, { root: element, rootMargin: '0px 192px', threshold: 0 });
+    for (const card of cards) observer.observe(card.button);
+
+    const resizeObserver = new ResizeObserver(syncNearby);
+    resizeObserver.observe(element);
+    syncNearby();
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+      resizeObserver.disconnect();
+      nearby.clear();
+      imagePromises.clear();
+    };
   }, [photos, choices, scene.templateId, scene.title, scene.subtitle, scene.pairGroups, scene.credits]);
   return (
     <>
@@ -165,7 +241,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
       {selectedStatus && <span className={css.status}>{selectedStatus}</span>}
       {hasClips && <span className={css.caveat}>{locale === 'en' ? 'Photo capacity varies when clips are added.' : locale === 'ja' ? '動画を加えると、写真の上限は動画の長さで変わります。' : locale === 'zh-Hans' ? '加入视频后，可容纳照片数会随视频长度变化。' : '加入影片後，可容納照片數會依影片長度變動。'}</span>}
     </p>
-    <TemplateFilters value={filters} onChange={setFilters} locale={locale} compact />
+    <TemplateFilters value={filters} onChange={setFilters} locale={locale} compact resultCount={choices.length} totalCount={offered.length} />
     <div className={css.picker}>
       <button
         className={css.arrow}

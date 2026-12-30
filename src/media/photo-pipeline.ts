@@ -9,6 +9,7 @@ import type { FocalPoint } from '../templates/contract';
 const LARGE_EDGE = 1600;
 const SMALL_EDGE = 480;
 const JPEG_QUALITY = 0.9;
+const MAX_PARALLEL_STILL_PIXELS = 1024 * 1024;
 /** Long edge of the PNG kept beside them for a photo with transparent parts. */
 const CUTOUT_EDGE = 800;
 /** Of the pixels, how many must be see-through for the photo to count as a cut-out. */
@@ -26,6 +27,10 @@ export type PhotoAsset = {
   large: Blob;
   small: Blob;
   motion?: Blob[];
+  /** Original compressed source for a newly imported video, retained for on-demand decoding. */
+  videoOriginal?: Blob;
+  /** Number of 30 fps source positions represented by the retained video duration. */
+  videoSamples?: number;
   /** Source video duration retained for beat-aware template timing. */
   videoSeconds?: number;
   detail?: Uint8Array;
@@ -37,7 +42,10 @@ export type PhotoAsset = {
 
 /** The file a template's tier stands for. A photo without a cut-out answers `C` with its small tier. */
 export const blobOfTier = (asset: PhotoAsset, tier: Tier, sample?: number, fullResolution = false): Blob => {
-  if (sample !== undefined) return asset.motion![sample]!;
+  if (sample !== undefined) {
+    if (asset.motion) return asset.motion[sample]!;
+    if (asset.videoOriginal) return tier === 'S' ? asset.small : asset.large;
+  }
   if (fullResolution && tier !== 'S') return originalStillByLargeTier.get(asset.large) ??
     (tier === 'L' ? asset.large : asset.cutout ?? asset.small);
   return tier === 'L' ? asset.large : tier === 'C' ? (asset.cutout ?? asset.small) : asset.small;
@@ -104,6 +112,56 @@ const encode = (canvas: HTMLCanvasElement, type: 'image/jpeg' | 'image/png') =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(`cannot write ${type}`))), type, JPEG_QUALITY);
   });
 
+type SafeStillHeader = { width: number; height: number };
+
+/** Plain JPEGs and simple lossy WebPs without metadata can be retained without re-encoding. */
+async function inspectSafeStillHeader(file: File): Promise<SafeStillHeader | null> {
+  if (file.type === 'image/webp' || /\.webp$/iu.test(file.name)) {
+    const bytes = new Uint8Array(await file.slice(0, 32).arrayBuffer());
+    if (bytes.length < 20 || String.fromCharCode(...bytes.subarray(0, 4)) !== 'RIFF' ||
+      String.fromCharCode(...bytes.subarray(8, 12)) !== 'WEBP' ||
+      String.fromCharCode(...bytes.subarray(12, 16)) !== 'VP8 ') return null;
+    const riffSize = bytes[4]! | (bytes[5]! << 8) | (bytes[6]! << 16) | (bytes[7]! << 24);
+    const chunkSize = bytes[16]! | (bytes[17]! << 8) | (bytes[18]! << 16) | (bytes[19]! << 24);
+    if (riffSize !== file.size - 8 || file.size !== 20 + chunkSize + (chunkSize & 1) || bytes.length < 30 ||
+      bytes[23] !== 0x9d || bytes[24] !== 0x01 || bytes[25] !== 0x2a) return null;
+    const width = (bytes[26]! | (bytes[27]! << 8)) & 0x3fff;
+    const height = (bytes[28]! | (bytes[29]! << 8)) & 0x3fff;
+    return width && height ? { width, height } : null;
+  }
+  if (file.type !== 'image/jpeg' && !/\.jpe?g$/iu.test(file.name)) return null;
+  const bytes = new Uint8Array(await file.slice(0, 64 * 1024).arrayBuffer());
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+  let width = 0;
+  let height = 0;
+  let offset = 2;
+  while (offset + 3 < bytes.length) {
+    if (bytes[offset] !== 0xff) return null;
+    while (bytes[offset] === 0xff) offset++;
+    const marker = bytes[offset++]!;
+    if (marker === 0xda) return width && height ? { width, height } : null;
+    if (marker === 0xd9 || marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    if (offset + 1 >= bytes.length) return null;
+    const length = (bytes[offset]! << 8) | bytes[offset + 1]!;
+    if (length < 2 || offset + length > bytes.length) return null;
+    if (marker === 0xe0) {
+      // Allow only JFIF density data without an embedded thumbnail.
+      const payload = offset + 2;
+      if (length < 16 || String.fromCharCode(...bytes.subarray(payload, payload + 5)) !== 'JFIF\0' || bytes[payload + 12] !== 0 || bytes[payload + 13] !== 0) return null;
+    } else if ((marker >= 0xe0 && marker <= 0xef) || marker === 0xfe) {
+      // EXIF, XMP, ICC, IPTC, comments, and unknown application metadata are stripped by re-encoding.
+      return null;
+    }
+    if ([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf].includes(marker)) {
+      if (length < 8) return null;
+      height = (bytes[offset + 3]! << 8) | bytes[offset + 4]!;
+      width = (bytes[offset + 5]! << 8) | bytes[offset + 6]!;
+    }
+    offset += length;
+  }
+  return null;
+}
+
 /** Whether enough of the picture is see-through. Read from a small copy: the answer does not need more. */
 function isCutout(source: CanvasImageSource, width: number, height: number) {
   const probe = shrink(source, width, height, 96, null);
@@ -133,40 +191,70 @@ function compositionOf(source: HTMLCanvasElement) {
 
 export const isVideo = (file: File) => file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(file.name);
 
-export async function toAsset(file: File, background: boolean, signal: AbortSignal): Promise<PhotoAsset> {
-  const clip = isVideo(file) ? await readClip(file, background, signal) : undefined;
-  const motion = clip?.frames;
-  const full = await decode(motion?.[0] ?? file);
-  let large: HTMLCanvasElement;
+export async function toAsset(
+  file: File,
+  _background: boolean,
+  signal: AbortSignal,
+  safeStillHeader?: SafeStillHeader | null,
+): Promise<PhotoAsset> {
+  const clip = isVideo(file) ? await readClip(file, signal) : undefined;
+  if (clip) {
+    return {
+      id: crypto.randomUUID(),
+      name: file.name,
+      videoOriginal: file,
+      videoSamples: clip.sampleCount,
+      videoSeconds: clip.durationSeconds,
+      width: clip.width,
+      height: clip.height,
+      detail: clip.detail,
+      large: clip.poster,
+      small: clip.poster,
+    };
+  }
+
+  const metadataFreeStill = (safeStillHeader === undefined
+    ? await inspectSafeStillHeader(file)
+    : safeStillHeader) !== null;
+  const full = await decode(file);
+  const width = full.width;
+  const height = full.height;
+  const maxEdge = Math.max(width, height);
+  const reuseLarge = metadataFreeStill && maxEdge <= LARGE_EDGE;
+  const reuseSmall = reuseLarge && maxEdge <= SMALL_EDGE;
+  let large: HTMLCanvasElement | undefined;
+  let small: HTMLCanvasElement;
   let clear: HTMLCanvasElement | null = null;
   try {
-    large = shrink(full.source, full.width, full.height, LARGE_EDGE);
-    if (isCutout(full.source, full.width, full.height)) {
-      clear = shrink(full.source, full.width, full.height, CUTOUT_EDGE, null);
+    large = reuseLarge ? undefined : shrink(full.source, width, height, LARGE_EDGE);
+    small = shrink(reuseLarge ? full.source : large!, reuseLarge ? width : large!.width, reuseLarge ? height : large!.height, SMALL_EDGE);
+    if (!metadataFreeStill && file.type !== 'image/jpeg' && !/\.jpe?g$/iu.test(file.name) && isCutout(full.source, width, height)) {
+      clear = shrink(full.source, width, height, CUTOUT_EDGE, null);
     }
   } finally {
     // The full-size decode is the biggest allocation, so it goes first.
     full.release();
   }
-  const small = shrink(large, large.width, large.height, SMALL_EDGE);
   try {
-    const largeBlob = await encode(large, 'image/jpeg');
-    if (!clip) originalStillByLargeTier.set(largeBlob, file);
+    const [largeBlob, smallBlob] = await Promise.all([
+      reuseLarge ? file : encode(large!, 'image/jpeg'),
+      reuseSmall ? file : encode(small, 'image/jpeg'),
+    ]);
+    originalStillByLargeTier.set(largeBlob, file);
     return {
       id: crypto.randomUUID(),
       name: file.name,
-      motion,
-      ...(clip && { videoSeconds: clip.durationSeconds }),
-      width: large.width,
-      height: large.height,
+      width: reuseLarge ? width : large!.width,
+      height: reuseLarge ? height : large!.height,
       detail: compositionOf(small),
       large: largeBlob,
-      small: await encode(small, 'image/jpeg'),
+      small: smallBlob,
       ...(clear && { cutout: await encode(clear, 'image/png') }),
     };
   } finally {
     // iOS counts canvas memory until the canvas is emptied.
-    large.width = large.height = small.width = small.height = 0;
+    if (large) large.width = large.height = 0;
+    small.width = small.height = 0;
     if (clear) clear.width = clear.height = 0;
   }
 }
@@ -183,10 +271,7 @@ async function identicalFiles(a: File, b: File, signal: AbortSignal) {
   return true;
 }
 
-/**
- * Reads photos one at a time, in the order picked. A file that cannot be read is reported and skipped.
- * Throws the signal's reason on abort.
- */
+/** Reads selected files with a bounded decode queue and reports results in pick order. */
 export async function ingestFiles(
   files: readonly File[],
   {
@@ -206,29 +291,125 @@ export async function ingestFiles(
   const batch = files.slice(0, Math.max(0, limit - existingCount));
   const seen = new Map<number, File[]>();
   const result: IngestResult = { duplicates: 0, failed: [], truncated: files.length - batch.length };
-  filesLoop: for (const [index, file] of batch.entries()) {
-    signal.throwIfAborted();
-    let asset: PhotoAsset | null = null;
-    try {
-      if (distinct) {
-        const matches = seen.get(file.size) ?? [];
+
+  type Outcome = { asset: PhotoAsset | null; error?: PhotoDecodeError; duplicate?: boolean };
+  const outcomes: (Outcome | undefined)[] = Array.from({ length: batch.length });
+  const kinds: ('video' | 'small' | 'full' | 'skip')[] = Array.from({ length: batch.length }, () => 'skip');
+  const headers: (SafeStillHeader | null)[] = Array.from({ length: batch.length }, () => null);
+  const pending: number[] = [];
+  let nextToReport = 0;
+  let reported = 0;
+
+  const flushInOrder = () => {
+    while (outcomes[nextToReport]) {
+      const outcome = outcomes[nextToReport]!;
+      if (outcome.error) result.failed.push(outcome.error);
+      onProgress?.(++reported, batch.length, outcome.asset);
+      nextToReport++;
+    }
+  };
+
+  // Deduplicate before dispatch so parallel decodes cannot race the seen set.
+  // This path is used for template imports that explicitly ask for distinct files.
+  if (distinct) {
+    for (const [index, file] of batch.entries()) {
+      signal.throwIfAborted();
+      const matches = seen.get(file.size) ?? [];
+      let duplicate = false;
+      try {
         for (const other of matches) {
           if (await identicalFiles(file, other, signal)) {
+            duplicate = true;
             result.duplicates++;
-            onProgress?.(index + 1, batch.length, null);
-            continue filesLoop;
+            outcomes[index] = { asset: null, duplicate: true };
+            break;
           }
         }
+      } catch (error) {
+        signal.throwIfAborted();
+        outcomes[index] = { asset: null, error: new PhotoDecodeError(file.name, error) };
+        continue;
+      }
+      if (!duplicate) {
         matches.push(file);
         seen.set(file.size, matches);
       }
-      // A decode may never settle, so cancel does not wait for it.
-      asset = await untilAborted(toAsset(file, existingCount + index === result.failed.length + result.duplicates, signal), signal);
+    }
+  }
+
+  // Header reads are small and let the scheduler distinguish safe, low-pixel
+  // stills from unknown or full-resolution decodes before opening image codecs.
+  await Promise.all(batch.map(async (file, index) => {
+    if (outcomes[index]) return;
+    signal.throwIfAborted();
+    if (isVideo(file)) {
+      kinds[index] = 'video';
+      return;
+    }
+    try {
+      const header = await inspectSafeStillHeader(file);
+      headers[index] = header;
+      const pixels = header ? header.width * header.height : Infinity;
+      kinds[index] = header && pixels <= MAX_PARALLEL_STILL_PIXELS ? 'small' : 'full';
     } catch (error) {
-      result.failed.push(new PhotoDecodeError(file.name, error));
+      outcomes[index] = { asset: null, error: new PhotoDecodeError(file.name, error) };
+    }
+  }));
+  signal.throwIfAborted();
+  for (let index = 0; index < batch.length; index++) {
+    if (kinds[index] !== 'skip') pending.push(index);
+  }
+
+  const process = async (index: number) => {
+    const file = batch[index]!;
+    signal.throwIfAborted();
+    let outcome: Outcome;
+    try {
+      const hint = isVideo(file) ? undefined : headers[index];
+      const asset = await untilAborted(
+        toAsset(file, existingCount + index === 0, signal, hint),
+        signal,
+      );
+      outcome = { asset };
+    } catch (error) {
+      signal.throwIfAborted();
+      outcome = { asset: null, error: new PhotoDecodeError(file.name, error) };
     }
     signal.throwIfAborted();
-    onProgress?.(index + 1, batch.length, asset);
-  }
+    outcomes[index] = outcome;
+    flushInOrder();
+  };
+
+  // Two jobs total means two clip posters or two known-small images can proceed
+  // together. A full or unknown still is exclusive with other full stills.
+  let activeFullStill: Promise<void> | null = null;
+  const worker = async () => {
+    for (;;) {
+      signal.throwIfAborted();
+      const position = pending.findIndex((index) => kinds[index] !== 'full' || activeFullStill === null);
+      if (position < 0) {
+        if (pending.length === 0) return;
+        const waiting = activeFullStill;
+        if (waiting) await waiting;
+        continue;
+      }
+      const index = pending.splice(position, 1)[0]!;
+      if (kinds[index] !== 'full') {
+        await process(index);
+        continue;
+      }
+      let finish!: () => void;
+      const done = new Promise<void>((resolve) => { finish = resolve; });
+      activeFullStill = done;
+      try {
+        await process(index);
+      } finally {
+        if (activeFullStill === done) activeFullStill = null;
+        finish();
+      }
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  flushInOrder();
   return result;
 }

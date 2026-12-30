@@ -4,6 +4,7 @@ import { offered } from '../templates/registry';
 import { isRecap, preset, type Adjustment, type Adjustments } from '../templates/adjustments';
 import { minimumMedia } from '../templates/media-requirements';
 import { mediaLimit } from '../core/timeline';
+import { fixedMusicPhotoCount } from '../templates/fixed-music';
 import { LIMITS, sanitizeDraft, sanitizeLine, sanitizeMultiline } from '../core/text';
 import { type Locale, videoStrings } from '../i18n';
 import type { UnsupportedReason } from '../media/exporter';
@@ -262,7 +263,11 @@ export function reducer(state: EditorState, action: Action): EditorState {
       const toasts: Toast[] = [];
       if (action.failed > 0) toasts.push({ id: id++, kind: 'unreadable', count: action.failed });
       if (action.duplicates) toasts.push({ id: id++, kind: 'duplicates', count: action.duplicates });
-      if (action.truncated > 0) toasts.push({ id: id++, kind: 'truncated', count: mediaLimit(state.templateId) });
+      if (action.truncated > 0) {
+        const selected = action.templateId ?? state.templateId;
+        const count = fixedMusicPhotoCount(selected, state.adjustments[selected]?.variant) ?? mediaLimit(selected);
+        toasts.push({ id: id++, kind: 'truncated', count });
+      }
       // Only commit successfully decoded slots. A damaged input never shifts later replacements.
       const remap = new Map<string, string>();
       const photos = state.photos.map((old, index) => {
@@ -391,12 +396,12 @@ export function buildScene(
     subtitle: state.subtitle ?? localCopy[state.templateId]?.subtitle ?? words.subtitle,
     ...(state.cinemaCopy && { cinemaCopy: state.cinemaCopy }),
     ...(state.credits === null || state.credits === undefined ? {} : { credits: sanitizeMultiline(state.credits) }),
-    photos: state.photos.map(({ id, width, height, caption, cutout, motion, videoSeconds, detail, framing }) => ({
+    photos: state.photos.map(({ id, width, height, caption, cutout, motion, videoSamples, videoSeconds, detail, framing }) => ({
       id,
       aspect: width / height,
       caption,
       cutout: !!cutout,
-      samples: motion?.length,
+      samples: videoSamples ?? motion?.length,
       videoSeconds,
       detail,
       framing,

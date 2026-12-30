@@ -1,4 +1,5 @@
-import { isRecap, recapLengths } from '../templates/adjustments';
+import { isFixedMusicTemplate } from '../templates/fixed-music';
+import { isRecap } from '../templates/adjustments';
 import type { MusicChoice } from '../templates/adjustments';
 import type { Scene, Template, TemplateId } from '../templates/contract';
 import { fadeAudioToDuration, type TimelineAudio } from './timeline-audio';
@@ -24,16 +25,19 @@ export function isGeneratedMusic(track: string): track is GeneratedMusic {
 // One URL per score for the lifetime of the page. WebKit may finish loading a
 // detached audio element after a template switch, so share one URL until unload.
 const files = new Map<string, Promise<{ file: Blob; url: string }>>();
-function fileName(track: Track, option: number, variant = 0) {
+const originalOnlyMusic = new Set<TemplateId>(['year-dump', 'travel-journal', 'minute-vlog']);
+
+export function soundtrackFileName(track: Track, _option = 0, variant = 0, _requiredDuration?: number) {
   if (isGeneratedMusic(track)) return track;
   if (track.startsWith('matched:')) return `${track.slice('matched:'.length)}-matched-60`;
-  const duration = recapLengths[option];
   const base = `${track}${variant === 1 ? '-alt' : ''}`;
-  return isRecap(track as TemplateId) && duration ? `${base}-${duration}` : base;
+  if (isFixedMusicTemplate(track as TemplateId, variant === 1 ? 1 : 0)) return base;
+  if (originalOnlyMusic.has(track as TemplateId)) return base;
+  return isRecap(track as TemplateId) ? `${base}-60` : base;
 }
 
-export function soundtrackFile(track: Track, option = 0, variant = 0) {
-  const name = fileName(track, option, variant);
+export function soundtrackFile(track: Track, option = 0, variant = 0, requiredDuration?: number) {
+  const name = soundtrackFileName(track, option, variant, requiredDuration);
   let pending = files.get(name);
   if (!pending) {
     pending = fetch(`/audio/${name}.m4a`).then(async (response) => {
@@ -50,7 +54,7 @@ export function soundtrackFile(track: Track, option = 0, variant = 0) {
 }
 
 /** The score is already AAC. Copy its packets to MP4, even on browsers without an AAC encoder. */
-export async function score(music: Track | Blob, speed = 100, duration?: number) {
+export async function score(music: Track | Blob, speed = 100, duration?: number, repeat = true) {
   // Keep the original seekable preview cached. Only fetch a pitch-preserving
   // alternate mix for a custom speed at export, never while dragging the slider.
   const file = music instanceof Blob ? music : speed === 100 || isGeneratedMusic(music) ? (await soundtrackFile(music)).file :
@@ -58,10 +62,10 @@ export async function score(music: Track | Blob, speed = 100, duration?: number)
       if (!response.ok) throw new Error('Cannot load adjusted music');
       return response.blob();
     });
-  return packetScore(file, duration);
+  return packetScore(file, duration, false, repeat);
 }
 
-async function packetScore(file: Blob, duration?: number, rendered = false) {
+async function packetScore(file: Blob, duration?: number, rendered = false, repeat = true) {
   const { Input, MP4, BufferSource, EncodedAudioPacketSource, EncodedPacketSink, EncodedPacket } = await import('mediabunny');
   const input = new Input({ formats: [MP4], source: new BufferSource(await file.arrayBuffer()) });
   try {
@@ -82,10 +86,10 @@ async function packetScore(file: Blob, duration?: number, rendered = false) {
     if (duration !== undefined && (!(duration > 0) || !(sourceDuration > 0))) throw new Error('Invalid soundtrack duration');
     // Keep packaged fixed-length mixes byte-for-byte. Dynamic edits need a
     // short fade at their actual end, so render an exact-length AAC track once.
-    if (!rendered && duration !== undefined && Math.abs(sourceDuration - duration) > 0.075) {
+    if (!rendered && duration !== undefined && (repeat || sourceDuration > duration) && Math.abs(sourceDuration - duration) > 0.075) {
       try {
-        const faded = await fadeAudioToDuration(file, duration);
-        return await packetScore(faded, duration, true);
+        const faded = await fadeAudioToDuration(file, duration, repeat);
+        return await packetScore(faded, duration, true, repeat);
       } catch {
         // Engines with AAC packet decoding but no AAC encoder can still use
         // the untouched packet-copy path below.
@@ -99,7 +103,7 @@ async function packetScore(file: Blob, duration?: number, rendered = false) {
         } else {
           let offset = 0;
           let sequence = 0;
-          while (offset < duration) {
+          while (offset < (repeat ? duration : Math.min(duration, sourceDuration))) {
             for (const packet of packets) {
               const timestamp = offset + packet.timestamp - start;
               if (timestamp >= duration) break;
@@ -109,7 +113,7 @@ async function packetScore(file: Blob, duration?: number, rendered = false) {
               );
               await source.add(copy, { decoderConfig });
             }
-            if (rendered) break;
+            if (rendered || !repeat) break;
             offset += sourceDuration;
           }
         }

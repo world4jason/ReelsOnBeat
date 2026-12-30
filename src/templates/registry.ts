@@ -1,5 +1,7 @@
 import type { Template, TemplateId } from './contract';
 import { localTemplates } from './local';
+import { template as yearFinale } from './local/year-finale';
+import { template as wildTravel } from './local/wild-travel';
 import { cinema } from './cinema';
 import { calling } from './calling';
 import { film } from './film';
@@ -19,6 +21,8 @@ import { sticker } from './sticker';
 /** Every template a saved video may have been made with. */
 export const templates: Record<TemplateId, Template> = {
   ...localTemplates,
+  'year-finale': yearFinale,
+  'wild-travel': wildTravel,
   cinema,
   calling,
   flash,

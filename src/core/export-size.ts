@@ -1,6 +1,6 @@
 /** Export resolution is the long edge of the video frame. */
 export type ExportQuality = 720 | 1080 | 2160;
-export const DEFAULT_EXPORT_QUALITY: ExportQuality = 2160;
+export const DEFAULT_EXPORT_QUALITY: ExportQuality = 1080;
 export const FALLBACK_EXPORT_QUALITY: ExportQuality = 720;
 
 /** Legacy portrait dimensions used by labels and the color-range probe. */

@@ -3,7 +3,9 @@ import { editorTemplate } from './editor-template';
 import { isRecap, preset } from './adjustments';
 import type { Adjustment, MusicChoice } from './adjustments';
 import type { Scene, TemplateId } from './contract';
+import { sourceMediaCount } from './media-requirements';
 import { templates } from './registry';
+import { fixedMusicPhotoCount } from './fixed-music';
 
 const capacities = new Map<string, number>();
 const photo = (index: number) => ({
@@ -17,7 +19,7 @@ const defaultMusic: Partial<Record<TemplateId, MusicChoice | null>> = {
   rollover: 'carefree', sticker: 'carefree', portal: 'original', mosaic: 'original',
 };
 const defaultCapacity: Partial<Record<TemplateId, number>> = {
-  nest: 118, pairs: 122, pile: 96, rollover: 96,
+  nest: 118, pairs: 164, pile: 96, rollover: 96,
   sticker: 96, portal: 107, mosaic: 113,
 };
 
@@ -35,10 +37,12 @@ function verifiedDefault(id: TemplateId, adjustment: Adjustment): number | undef
 }
 
 /**
- * Highest number of distinct stills this template can show in a minute.
+ * Highest number of distinct stills this template can show within its duration limit.
  * It probes the same minute-mode schedule used by the editor and export.
  */
 export function mediaCapacity(id: TemplateId, adjustment?: Scene['adjustment']): number {
+  const fixedCount = fixedMusicPhotoCount(id, adjustment?.variant);
+  if (fixedCount !== undefined) return fixedCount;
   const selected: Adjustment = { ...preset(id), ...adjustment, lengthMode: 'minute' };
   const key = JSON.stringify([id, selected]);
   const cached = capacities.get(key);
@@ -61,9 +65,11 @@ export function mediaCapacity(id: TemplateId, adjustment?: Scene['adjustment']):
     adjustment: selected,
   };
   const cut = editorTemplate(base, scene);
+  const originalFrames = base.frames(sourceMediaCount(id, selected.variant) ?? 6);
+  const frameLimit = Math.max(60 * FPS, originalFrames);
   let capacity = cut.paced?.used;
   if (capacity === undefined) {
-    const frameCount = Math.min(60 * FPS, Math.max(0, Math.ceil(cut.frames(scene.photos.length))));
+    const frameCount = Math.min(frameLimit, Math.max(0, Math.ceil(cut.frames(scene.photos.length))));
     const visible = new Set<string>();
     for (let frame = 0; frame < frameCount; frame++) {
       for (const request of cut.assetsAt(frame, scene)) visible.add(request.id);

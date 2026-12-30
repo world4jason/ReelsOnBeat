@@ -10,6 +10,7 @@ export async function openEncoder(
   music?: string | Promise<Blob>,
   speed = 100,
   duration?: number,
+  repeatMusic = true,
 ) {
   const { BufferTarget, CanvasSource, Mp4OutputFormat, Output, Quality } = await import('mediabunny');
   const output = new Output({ format: new Mp4OutputFormat(), target: new BufferTarget() });
@@ -17,7 +18,7 @@ export async function openEncoder(
   // `onPacket` runs before the muxer reads `meta`.
   const source = new CanvasSource(canvas, { codec: 'avc', quality: new Quality('high'), onEncodedPacket: onPacket });
   output.addVideoTrack(source, { frameRate: FPS });
-  const audio = music ? await score(await music, speed, duration) : null;
+  const audio = music ? await score(await music, speed, duration, repeatMusic) : null;
   if (audio) output.addAudioTrack(audio.source);
   await output.start();
   if (audio) await audio.write();

@@ -218,7 +218,7 @@ test('shows rising progress, keeps the screen awake, and ends on the done sheet'
 
   await expect(page.getByRole('progressbar')).toBeVisible();
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
-  await expect(page.getByText('2160p · 10 秒')).toBeVisible();
+  await expect(page.getByText('1080p · 10 秒')).toBeVisible();
   const percents = await page.evaluate(() => (window as unknown as { __percents: number[] }).__percents);
   expect(percents).toEqual([...percents].sort((a, b) => a - b));
   expect(new Set(percents).size).toBeGreaterThan(10);

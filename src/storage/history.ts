@@ -1,9 +1,6 @@
 import { type PairGroups, readPairGroups } from '../templates/pair-groups';
 import { type Adjustments, readAdjustments } from '../templates/adjustments';
-/**
- * The videos made in this browser: their settings and downscaled photos, never the MP4. One IndexedDB database
- * with two stores, and every change is one transaction over both, so a project is never half there.
- */
+/** One IndexedDB database with two stores, and every project/media change is atomic. */
 import { STORAGE_NS } from '../config/storage';
 import { TEMPLATE_IDS as TEMPLATES } from '../core/template-ids';
 import { LIMITS, sanitizeLine, sanitizeMultiline } from '../core/text';
@@ -46,14 +43,20 @@ export type Project = {
 export type ListedProject = Project & { cover: Blob };
 export type SavedProject = { project: Project; photos: (PhotoAsset & { caption: string })[] };
 
-/** Bytes, not Blobs: WebKit cannot store a Blob in a private or ephemeral session. */
+/** Legacy rows use ArrayBuffers; new source videos stay Blobs to avoid a full-file JS copy. */
+type StoredBytes = ArrayBuffer | Blob;
+
 type PhotoRow = {
   projectId: string;
   photoId: string;
-  large: ArrayBuffer;
-  small: ArrayBuffer;
-  cutout?: ArrayBuffer;
-  motion?: ArrayBuffer[];
+  large: StoredBytes;
+  small: StoredBytes;
+  cutout?: StoredBytes;
+  motion?: StoredBytes[];
+  /** Original video file, retained as a Blob except on WebKit's unsupported-Blob fallback. */
+  videoOriginal?: StoredBytes;
+  videoOriginalType?: string;
+  videoSamples?: number;
   videoSeconds?: number;
   detail?: Uint8Array;
 };
@@ -174,10 +177,53 @@ function sortRecords(records: unknown[], photoKeys: IDBValidKey[]) {
 }
 
 const photosOf = (projectId: string) => IDBKeyRange.bound([projectId], [projectId, []]);
-const jpeg = (bytes: ArrayBuffer) => new Blob([bytes], { type: 'image/jpeg' });
+const storedBlob = (bytes: StoredBytes, type: string) => bytes instanceof Blob ? bytes : new Blob([bytes], { type });
+const isStoredBytes = (value: unknown): value is StoredBytes => value instanceof Blob || value instanceof ArrayBuffer;
+
+function photoIdsFor(projectId: string): Promise<Set<string>> {
+  return transact('readonly', (_projects, photos) => {
+    const request = photos.getAllKeys(photosOf(projectId));
+    return () => new Set(request.result.flatMap(key => Array.isArray(key) && typeof key[1] === 'string' ? [key[1]] : []));
+  });
+}
+
+async function rowFor(projectId: string, asset: PhotoAsset): Promise<PhotoRow> {
+  const { id, large, small, cutout, motion, videoOriginal, videoSamples, videoSeconds, detail } = asset;
+  return {
+    projectId,
+    photoId: id,
+    detail,
+    ...(videoSeconds !== undefined && { videoSeconds }),
+    ...(videoSamples !== undefined && { videoSamples }),
+    large: await large.arrayBuffer(),
+    small: await small.arrayBuffer(),
+    ...(motion && { motion: await Promise.all(motion.map(frame => frame.arrayBuffer())) }),
+    ...(videoOriginal && { videoOriginal }),
+    ...(cutout && { cutout: await cutout.arrayBuffer() }),
+  };
+}
 
 const failure = (error: unknown) =>
   new StorageError((error as DOMException | null)?.name === 'QuotaExceededError' ? 'quota' : 'failed', error);
+
+const blobStorageUnsupported = (error: unknown) => error instanceof StorageError && error.reason === 'failed' &&
+  ['UnknownError', 'NotSupportedError', 'DataCloneError'].includes((error.cause as DOMException | null)?.name ?? '');
+
+// WebKit private storage can stall an entire batch when a Blob write fails
+// between other requests. Test one tiny value in isolation before the first clip.
+let videoBlobSupport: Promise<boolean> | undefined;
+function canStoreVideoBlob() {
+  return videoBlobSupport ??= transact('readwrite', (_, photos) => {
+    const key = crypto.randomUUID();
+    const probe = photos.put({ projectId: key, photoId: key, probe: new Blob(['1']) });
+    probe.onsuccess = () => { photos.delete([key, key]); };
+    return () => true;
+  }).catch(error => {
+    if (blobStorageUnsupported(error)) return false;
+    videoBlobSupport = undefined;
+    throw error;
+  });
+}
 
 function open() {
   return new Promise<IDBDatabase>((resolve, reject) => {
@@ -232,7 +278,7 @@ export function listProjects(): Promise<ListedProject[]> {
         const cover = photos.get([project.id, project.photos[0]!.id]);
         cover.onsuccess = () => {
           const row = cover.result as PhotoRow | undefined;
-          if (row?.small instanceof ArrayBuffer) listed.push({ ...project, cover: jpeg(row.small) });
+          if (row && isStoredBytes(row.small)) listed.push({ ...project, cover: storedBlob(row.small, 'image/jpeg') });
         };
       }
     };
@@ -252,18 +298,23 @@ export function loadProject(id: string): Promise<SavedProject | null> {
       const assets: SavedProject['photos'] = [];
       for (const photo of project.photos) {
         const row = byId.get(photo.id);
-        if (!(row?.large instanceof ArrayBuffer && row.small instanceof ArrayBuffer)) return null;
+        if (!(row && isStoredBytes(row.large) && isStoredBytes(row.small))) return null;
         const videoSeconds = isSize(photo.videoSeconds) ? photo.videoSeconds
           : isSize(row.videoSeconds) ? row.videoSeconds
-            : Array.isArray(row.motion) && row.motion.length ? row.motion.length / FPS : undefined;
+            : isSize(row.videoSamples) ? row.videoSamples / FPS
+              : Array.isArray(row.motion) && row.motion.length ? row.motion.length / FPS : undefined;
         assets.push({
           ...photo,
-          large: jpeg(row.large),
-          small: jpeg(row.small),
-          ...(Array.isArray(row.motion) && { motion: row.motion.map(jpeg) }),
+          large: storedBlob(row.large, 'image/jpeg'),
+          small: storedBlob(row.small, 'image/jpeg'),
+          ...(Array.isArray(row.motion) && { motion: row.motion.map(frame => storedBlob(frame, 'image/jpeg')) }),
+          ...(isStoredBytes(row.videoOriginal) && {
+            videoOriginal: storedBlob(row.videoOriginal, row.videoOriginalType || 'video/mp4'),
+          }),
+          ...(isSize(row.videoSamples) && { videoSamples: Math.max(1, Math.floor(row.videoSamples)) }),
           ...(videoSeconds !== undefined && { videoSeconds: Math.min(60, videoSeconds) }),
           ...(row.detail instanceof Uint8Array && { detail: row.detail }),
-          ...(row.cutout instanceof ArrayBuffer && { cutout: new Blob([row.cutout], { type: 'image/png' }) }),
+          ...(isStoredBytes(row.cutout) && { cutout: storedBlob(row.cutout, 'image/png') }),
         });
       }
       return { project, photos: assets };
@@ -276,40 +327,94 @@ export function loadProject(id: string): Promise<SavedProject | null> {
  * record with a photo gone, so their photos are freed. Resolves to true when it is the only one kept.
  */
 export async function saveProject(project: Project, assets: readonly PhotoAsset[]): Promise<boolean> {
-  // Read before the transaction opens: it would commit while waiting for these.
-  const rows: PhotoRow[] = await Promise.all(
-    assets.map(async ({ id, large, small, cutout, motion, videoSeconds, detail }) => ({
-      projectId: project.id,
-      photoId: id,
-      detail,
-      ...(videoSeconds !== undefined && { videoSeconds }),
-      large: await large.arrayBuffer(),
-      small: await small.arrayBuffer(),
-      ...(motion && { motion: await Promise.all(motion.map((frame) => frame.arrayBuffer())) }),
-      ...(cutout && { cutout: await cutout.arrayBuffer() }),
-    })),
-  );
-  return transact('readwrite', (projects, photos) => {
+  // IDs identify immutable source media. Find existing rows before converting image bytes,
+  // so a text edit or reorder neither rereads nor recopies any media. Store source video as
+  // a Blob to avoid materializing the entire original file in a JS ArrayBuffer.
+  const existingIds = await photoIdsFor(project.id);
+  const newAssets = assets.filter(asset => !existingIds.has(asset.id));
+  const rows: PhotoRow[] = await Promise.all(newAssets.map(asset => rowFor(project.id, asset)));
+  let writeFailure: StorageError | undefined;
+  const commit = (records: PhotoRow[]) => transact('readwrite', (projects, photos) => {
     projects.put(project);
-    // Photos taken out since the last save go too.
-    photos.delete(photosOf(project.id));
-    for (const row of rows) photos.put(row);
-    const all = projects.getAll();
-    const keys = photos.getAllKeys();
     let gone = 0;
-    keys.onsuccess = () => {
-      const { whole, broken } = sortRecords(all.result, keys.result);
-      // Broken records take no place in the cap.
-      const others = whole.filter((other) => !other.draft && other.id !== project.id).sort((a, b) => b.updatedAt - a.updatedAt);
-      // The one just saved always stays, whatever the device clock says.
-      for (const old of [...broken.filter(item => !item.draft), ...others.slice(project.draft ? HISTORY_CAP : HISTORY_CAP - 1)]) {
-        projects.delete(old.id);
-        photos.delete(photosOf(old.id));
-        gone++;
+    let retainedNonDraftCount = 0;
+    const existing = photos.getAllKeys(photosOf(project.id));
+    existing.onerror = () => { try { existing.transaction?.abort(); } catch { /* already complete */ } };
+    existing.onsuccess = () => {
+      try {
+        const wanted = new Set(assets.map(asset => asset.id));
+        const present = new Set<string>();
+        for (const key of existing.result) {
+          const photoId = Array.isArray(key) ? key[1] : undefined;
+          if (typeof photoId !== 'string') continue;
+          present.add(photoId);
+          // Remove media only when its owning project no longer references it.
+          if (!wanted.has(photoId)) photos.delete(key);
+        }
+        // A second tab may have removed media since the initial key read.
+        // Fail atomically instead of committing a draft with missing clips.
+        for (const id of wanted) {
+          if (existingIds.has(id) && !present.has(id)) {
+            existing.transaction?.abort();
+            return;
+          }
+        }
+        for (const row of records) if (!present.has(row.photoId)) photos.put(row);
+
+        // Queue these after inserts/deletes so history pruning sees the committed shape.
+        const all = projects.getAll();
+        const keys = photos.getAllKeys();
+        let pruned = false;
+        let allReady = false;
+        let keysReady = false;
+        const prune = () => {
+          if (pruned || !allReady || !keysReady) return;
+          pruned = true;
+          const { whole, broken } = sortRecords(all.result, keys.result);
+          // Broken records take no place in the cap.
+          const others = whole.filter((other) => !other.draft && other.id !== project.id).sort((a, b) => b.updatedAt - a.updatedAt);
+          // The one just saved always stays, whatever the device clock says.
+          for (const old of [...broken.filter(item => !item.draft), ...others.slice(project.draft ? HISTORY_CAP : HISTORY_CAP - 1)]) {
+            projects.delete(old.id);
+            photos.delete(photosOf(old.id));
+            gone++;
+          }
+          retainedNonDraftCount = all.result.filter((item: Project) => !item.draft).length - gone;
+        };
+        all.onsuccess = () => { allReady = true; prune(); };
+        keys.onsuccess = () => { keysReady = true; prune(); };
+      } catch (error) {
+        // Explicit abort loses the synchronous put() error on some browsers.
+        writeFailure = failure(error);
+        try { existing.transaction?.abort(); } catch { /* already complete */ }
       }
     };
-    return () => !project.draft && all.result.filter((item: Project) => !item.draft).length - gone === 1;
+    return () => !project.draft && retainedNonDraftCount === 1;
   });
+  if (!rows.some(row => row.videoOriginal instanceof Blob)) return commit(rows);
+  if (await canStoreVideoBlob()) {
+    try {
+      return await commit(rows);
+    } catch (error) {
+      if (!blobStorageUnsupported(writeFailure ?? error)) throw writeFailure ?? error;
+      videoBlobSupport = Promise.resolve(false);
+    }
+  }
+  {
+    const fallbackRows: PhotoRow[] = [];
+    for (const row of rows) {
+      if (!(row.videoOriginal instanceof Blob)) {
+        fallbackRows.push(row);
+        continue;
+      }
+      fallbackRows.push({
+        ...row,
+        videoOriginalType: row.videoOriginal.type,
+        videoOriginal: await row.videoOriginal.arrayBuffer(),
+      });
+    }
+    return commit(fallbackRows);
+  }
 }
 
 export function deleteProject(id: string): Promise<void> {

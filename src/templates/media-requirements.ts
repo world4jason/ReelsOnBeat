@@ -2,6 +2,7 @@ import { MIN_PHOTOS } from '../core/timeline';
 import type { Scene, TemplateId } from './contract';
 import type { CameraRollPace } from './camera-roll-pace';
 import { referenceSlots } from './reference-extension';
+import { fixedMusicPhotoCount } from './fixed-music';
 
 // Verified slot counts from the reference template, not scene-cut detections.
 // Keep variants separate when their source versions have different slots.
@@ -26,6 +27,9 @@ const sourceMediaCounts: Partial<Record<SourceMediaKey, number>> = {
   'season-end': 35,
   // Eight separately labelled frames appear in the grid reference.
   'pop-grid': 8,
+  // The original six-pair composition has 38 source positions before extras
+  // continue its final photo slot on the Dreams beat grid.
+  pairs: 38,
   // The source labels its scroll sequence Clip 1 through Clip 36.
   'end-roll': 36,
   // The template contains one replaceable image per month.
@@ -69,6 +73,8 @@ const followMinimum: Partial<Record<TemplateId, number>> = {
 
 /** The verified reference slot count takes precedence over the follow floor. */
 export function minimumMedia(id: TemplateId, pace?: CameraRollPace, variant?: 0 | 1): number {
+  const fixedCount = fixedMusicPhotoCount(id, variant);
+  if (fixedCount !== undefined) return Math.max(MIN_PHOTOS, fixedCount);
   const sourceCount = sourceMediaCount(id, variant);
   if (sourceCount !== undefined) return Math.max(MIN_PHOTOS, sourceCount);
   if (id === 'camera-roll') return pace === 2 ? 12 : 7;

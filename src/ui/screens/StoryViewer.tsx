@@ -520,6 +520,7 @@ function DesktopTemplateGallery({
             paused={paused}
             soundEnabled={soundEnabled}
             onAudioBlocked={() => setSoundEnabled(false)}
+            onEnd={() => setPaused(true)}
             className="absolute inset-0 size-full object-cover"
           />
         </div>

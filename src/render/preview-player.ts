@@ -38,9 +38,10 @@ export class PreviewPlayer {
     private onFrame: (frame: number, total: number) => void,
     private onDrawn?: (frame: number) => void,
     private onEnded?: () => void,
+    videoOf?: ConstructorParameters<typeof BitmapCache>[1],
   ) {
     this.ctx = canvas.getContext('2d', { alpha: false })!;
-    this.cache = new BitmapCache(blobOf);
+    this.cache = new BitmapCache(blobOf, videoOf);
   }
 
   private get total() {

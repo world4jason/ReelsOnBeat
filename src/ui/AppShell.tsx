@@ -6,10 +6,10 @@ import { editorTemplate } from '../templates/editor-template';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { mediaCapacity } from '../templates/media-capacity';
 import { mediaLimit } from '../core/timeline';
+import { fixedMusicPhotoCount } from '../templates/fixed-music';
 import { dictionaries, type Locale } from '../i18n';
 import type { TimelineAudio } from '../media/timeline-audio';
 import { BitmapCache } from '../media/bitmap-cache';
-import { calibrateColorRange } from '../media/color-range';
 import { EncoderError, exportVideo, probeExport } from '../media/exporter';
 import { DEFAULT_EXPORT_QUALITY, FALLBACK_EXPORT_QUALITY, type ExportQuality } from '../core/export-size';
 import { blobOfTier, ingestFiles } from '../media/photo-pipeline';
@@ -246,15 +246,14 @@ export default function AppShell({ locale }: { locale: Locale }) {
   // Preflight: find out before any photo is picked whether this browser can make the video.
   useEffect(() => {
     let live = true;
-    let stopCalibration: (() => void) | undefined;
+    // Keep the three-frame colour encode/decode out of import and playback.
+    // exportVideo runs detectFullRange before the first real encode.
     void probeExport().then((probe) => {
       if (!live) return;
-      if (probe.ok) stopCalibration = calibrateColorRange();
-      else dispatch({ type: 'unsupported', reason: probe.reason });
+      if (!probe.ok) dispatch({ type: 'unsupported', reason: probe.reason });
     });
     return () => {
       live = false;
-      stopCalibration?.();
     };
   }, []);
 
@@ -341,8 +340,9 @@ export default function AppShell({ locale }: { locale: Locale }) {
     setSheetOpen(false);
     const [seed] = crypto.getRandomValues(new Uint32Array(1));
     const selected = wanted.current ?? state.templateId;
-    const limit = typeof target === 'number' ? 1 : mediaLimit(selected);
-    const total = Math.min(files.length, limit - existingCount);
+    const fixedCount = fixedMusicPhotoCount(selected, state.adjustments[selected]?.variant);
+    const limit = typeof target === 'number' ? 1 : Math.min(mediaLimit(selected), fixedCount ?? mediaLimit(selected));
+    const total = Math.max(0, Math.min(files.length, limit - existingCount));
     if (state.photos.length === 0) setExportQuality(DEFAULT_EXPORT_QUALITY);
     let hasReadableAsset = false;
     let hasReadableClip = false;
@@ -353,7 +353,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
         signal: controller.signal,
         onProgress: (done, _total, asset) => {
           if (asset) hasReadableAsset = true;
-          if (asset?.motion?.length) hasReadableClip = true;
+          if (asset?.videoSamples || asset?.motion?.length) hasReadableClip = true;
           const photo = asset && { ...asset, thumb: URL.createObjectURL(asset.small), caption: '' };
           if (photo && replacing) updates.set(typeof target === 'number' ? target : done - 1, photo);
           dispatch({ type: 'photoRead', done, photo });
@@ -414,7 +414,11 @@ export default function AppShell({ locale }: { locale: Locale }) {
     document.addEventListener('visibilitychange', watch);
 
     const byId = new Map(state.photos.map((photo) => [photo.id, photo]));
-    const assets = new BitmapCache((id, tier, sample) => blobOfTier(byId.get(id)!, tier, sample, quality === 2160));
+    const assets = new BitmapCache(
+      (id, tier, sample) => blobOfTier(byId.get(id)!, tier, sample, quality === 2160),
+      (id) => byId.get(id),
+      quality,
+    );
     let tidied = false;
     const tidy = () => {
       if (tidied) return;
@@ -750,6 +754,14 @@ export default function AppShell({ locale }: { locale: Locale }) {
             ) : creditsDefault !== undefined ? (
               <CreditsMode t={t} defaultYear={defaultYear} initialYear={scene.title} initialCredits={scene.credits ?? creditsDefault} originalCredits={creditsDefault}
                 initialSubtitle={templateId === 'year-finale' ? scene.subtitle : undefined}
+                onUpdate={(year, nextCredits, nextSubtitle) => {
+                  if (nextSubtitle !== undefined && nextSubtitle !== scene.subtitle) {
+                    dispatch({ type: 'textSet', title: year, subtitle: nextSubtitle });
+                  }
+                  if (year !== scene.title || nextCredits !== (scene.credits ?? creditsDefault)) {
+                    dispatch({ type: 'creditsSet', title: year, credits: nextCredits });
+                  }
+                }}
                 onDone={(year, nextCredits, nextSubtitle) => {
                   if (nextSubtitle !== undefined && nextSubtitle !== scene.subtitle) {
                     dispatch({ type: 'textSet', title: year, subtitle: nextSubtitle });
@@ -779,7 +791,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
             <DoneScreen
               t={t}
               result={state.result}
-              hasVideo={photos.some(photo => !!photo.motion)}
+              hasVideo={photos.some(photo => !!(photo.videoOriginal || photo.motion))}
               soundtrack={state.musicDisabled || !state.result.audioIncluded ? 'none' : scene.localAudio ? 'local' : state.adjustments[scene.templateId]?.music && state.adjustments[scene.templateId]?.music !== 'original' ? 'music' : isRecap(scene.templateId) && templates[scene.templateId].soundtrack ? 'recap' : templates[scene.templateId].soundtrack ? 'music' : undefined}
               notice={
                 history.notSaved && (history.notSaved === 'quota' ? t.historyNotSavedFull : t.historyNotSaved)

@@ -12,7 +12,7 @@ import LanguageSwitch from '../LanguageSwitch';
 import { templateName } from '../template-names';
 import StoryViewer from './StoryViewer';
 import TemplatePreview from './TemplatePreview';
-import { DEFAULT_TEMPLATE_FILTERS, hasTemplateFilters, matchesTemplateFilters, templateStyle, TemplateFilters, type TemplateFiltersValue } from './TemplateFilters';
+import { DEFAULT_TEMPLATE_FILTERS, hasTemplateFilters, matchesTemplateFilters, templateStyle, templateThemeTags, TemplateFilters, type TemplateFiltersValue } from './TemplateFilters';
 import css from './studio-home.module.css';
 
 const FEATURED_IDS: readonly TemplateId[] = ['cinema', 'calling'];
@@ -23,7 +23,7 @@ const studioCopy = {
     title: '選一個模板，剪出你的回憶。',
     featured: '精選模板',
     collection: '模板庫',
-    timingNote: '加照片或短片就能照原節奏延長。一般最長 60 秒，年度拼貼保留原片 63.7 秒。',
+    timingNote: '可延長的模板最長 60 秒，原片更長時保留原片長度。固定格數的模板可逐格替換照片或短片。',
     noResults: '沒有符合條件的模板，請調整或清除篩選。',
     filteredCount: (shown: number, total: number) => `顯示 ${shown}／${total} 個模板`,
     maxLength: '加入素材可延長 · 最長 60 秒',
@@ -44,7 +44,7 @@ const studioCopy = {
     title: '选一个模板，剪出你的回忆。',
     featured: '精选模板', collection: '模板库',
     maxLength: '添加素材可延长 · 最长 60 秒', original: '参考片长', aspectFilm: '电影横版 · 16:9', aspectPortrait: '竖版短片 · 9:16',
-    timingNote: '添加照片或短片即可按原节奏延长。一般最长 60 秒，年度拼贴保留原片 63.7 秒。',
+    timingNote: '可延长的模板最长 60 秒，原片更长时保留原片长度。固定格数的模板可逐格替换照片或短片。',
     noResults: '没有符合条件的模板，请调整或清除筛选。',
     filteredCount: (shown: number, total: number) => `显示 ${shown}／${total} 个模板`,
     local: '照片只在这台设备处理', start: '选照片开始', saved: '我的作品', draftHeading: '继续编辑草稿', resumeDraft: '继续编辑', draftSaved: '草稿只保存在这台设备', draftError: '草稿保存失败，请确认设备有足够空间。', templateCount: (n: number) => `${n} 个模板`,
@@ -53,7 +53,7 @@ const studioCopy = {
     eyebrow: 'Your personal video studio',
     title: 'Choose a template and cut your memories.',
     featured: 'Featured templates', collection: 'Template library',
-    timingNote: 'Add photos or clips to extend the cut up to 60 seconds. Year in Photos keeps its full 63.7 seconds.',
+    timingNote: 'Extend up to 60 seconds or the original duration if longer. Fixed templates let you replace each photo or clip.',
     noResults: 'No templates match these filters. Adjust or clear your filters.',
     filteredCount: (shown: number, total: number) => `Showing ${shown} of ${total} templates`,
     maxLength: 'Add media to extend · Up to 60 sec', original: 'Reference', aspectFilm: 'Widescreen film · 16:9', aspectPortrait: 'Vertical short · 9:16',
@@ -63,7 +63,7 @@ const studioCopy = {
     eyebrow: '自分だけの動画スタジオ',
     title: 'テンプレートを選んで、思い出を映像に。',
     featured: 'おすすめテンプレート', collection: 'テンプレート',
-    timingNote: '写真や動画を追加すると、元のリズムで最長60秒まで延長できます。「1年のコラージュ」は最長63.7秒です。',
+    timingNote: '最長60秒、元の動画が長い場合はその長さまで延長できます。枚数固定のテンプレートは各素材を差し替えられます。',
     noResults: '条件に合うテンプレートがありません。条件を変更するかクリアしてください。',
     filteredCount: (shown: number, total: number) => `${total} 個中 ${shown} 個を表示`,
     maxLength: '素材を追加して延長 · 最長60秒', original: '参考尺', aspectFilm: 'ワイド映画 · 16:9', aspectPortrait: '縦型ショート · 9:16',
@@ -187,6 +187,7 @@ export default function HomeScreen({
     return matchesTemplateFilters(filters, {
       orientation: stage.width > stage.height ? 'landscape' : 'portrait', durationSeconds: seconds,
       style: templateStyle(tpl.id),
+      themeTags: templateThemeTags(tpl.id),
     });
   });
 
@@ -223,7 +224,7 @@ export default function HomeScreen({
       viewport.disconnect();
       motion.removeEventListener('change', updateMotion);
     };
-  }, [filters.orientation, filters.duration, filters.style]);
+  }, [filters.orientation, filters.duration, filters.style, filters.themeTags]);
 
   useLayoutEffect(() => {
     if (story || restore.current === null) return;

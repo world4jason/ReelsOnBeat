@@ -1,7 +1,5 @@
 {
   "credits": "年度片尾字幕",
-  "year-finale": "跨年雙影",
-  "wild-travel": "山野旅映",
   "dtmf-grid": "九宮回憶",
   "camera-roll": "打開相機膠卷",
   "year-dump": "年度拼貼",
@@ -33,5 +31,8 @@
   "minute-vlog": "一分鐘日記",
   "recap-2025": "年末回放",
   "party-recap": "派對回顧",
-  "moments-cinema": "片刻電影"
+  "moments-cinema": "片刻電影",
+  "osaka-neon": "大阪霓虹",
+  "flight-abc": "登機字母表",
+  "tokyo-flash": "東京快閃"
 }

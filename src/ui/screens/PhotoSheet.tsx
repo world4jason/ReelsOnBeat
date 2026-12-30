@@ -74,7 +74,7 @@ function Tile({
         <img src={photo.thumb} alt="" draggable={false} className={IMAGE} />
       </button>
       <PhotoNumber number={number} />
-      {photo.motion && (
+      {(photo.videoOriginal || photo.motion) && (
         <span className="pointer-events-none absolute bottom-1 left-1 rounded-full bg-black/60 p-1 text-white">
           <Icon name="play" filled className="size-3" />
         </span>

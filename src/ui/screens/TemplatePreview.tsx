@@ -31,6 +31,8 @@ export default function TemplatePreview({
   const playerRef = useRef<PreviewPlayer | null>(null);
   const audioClock = useRef(new AudioFrameClock());
   const frameRef = useRef(0);
+  const audioEnded = useRef(false);
+  const previewEnded = useRef(false);
   const [trackReady, setTrackReady] = useState(false);
   const [trackUnavailable, setTrackUnavailable] = useState(false);
   const [pageVisible, setPageVisible] = useState(true);
@@ -47,6 +49,12 @@ export default function TemplatePreview({
 
   useLayoutEffect(() => {
     shouldPause.current = paused;
+    if (!paused && (previewEnded.current || audioEnded.current || audio.current?.ended)) {
+      previewEnded.current = false;
+      audioEnded.current = false;
+      frameRef.current = 0;
+      if (audio.current) audio.current.currentTime = 0;
+    }
     syncPlaying.current?.();
   }, [paused]);
 
@@ -68,6 +76,7 @@ export default function TemplatePreview({
     if (!element || size !== 'story' || mode !== 'play') return;
     const scene = { ...sampleScene(tpl.id, locale), adjustment: initialState.adjustments[tpl.id] };
     const track = selectedSoundtrack(scene, tpl);
+    const duration = tpl.frames(SAMPLES.length) / FPS;
     const isTemplateTrack = track === tpl.soundtrack;
     const lengthMode = scene.adjustment?.lengthMode;
     const trackOption = isTemplateTrack && isRecap(tpl.id)
@@ -76,11 +85,12 @@ export default function TemplatePreview({
       : 0;
     const trackVariant = isTemplateTrack && tpl.id === 'year-finale' ? scene.adjustment?.variant ?? 0 : 0;
     if (typeof track !== 'string') {
+      audioEnded.current = false;
       setTrackReady(false);
       setTrackUnavailable(false);
       return;
     }
-    if (!soundtrackAvailable(track, trackOption, trackVariant)) {
+    if (!soundtrackAvailable(track, trackOption, trackVariant, duration)) {
       setTrackReady(false);
       setTrackUnavailable(true);
       callbacks.current.onAudioBlocked?.();
@@ -88,11 +98,12 @@ export default function TemplatePreview({
     }
     setTrackUnavailable(false);
     let disposed = false;
+    audioEnded.current = false;
     setTrackReady(false);
-    void soundtrackFile(track, trackOption, trackVariant).then(({ url }) => {
+    void soundtrackFile(track, trackOption, trackVariant, duration).then(({ url }) => {
       if (disposed) return;
       element.src = url;
-      element.loop = true;
+      element.loop = false;
       element.load();
       setTrackReady(true);
     }).catch(() => {
@@ -116,9 +127,25 @@ export default function TemplatePreview({
       element?.pause();
       return;
     }
+    if (audioEnded.current || element.ended) {
+      audioEnded.current = true;
+      element.pause();
+      playerRef.current?.setFrameClock(null);
+      return;
+    }
     const total = tpl.frames(SAMPLES.length);
     const startFrame = frameRef.current;
-    const startTime = element.duration > 0 ? (startFrame / FPS) % element.duration : startFrame / FPS;
+    const repeatAudio = element.loop;
+    const requestedTime = startFrame / FPS;
+    const startTime = element.duration > 0
+      ? repeatAudio ? requestedTime % element.duration : Math.min(requestedTime, element.duration)
+      : requestedTime;
+    if (!repeatAudio && element.duration > 0 && requestedTime >= element.duration) {
+      element.pause();
+      element.currentTime = element.duration;
+      playerRef.current?.setFrameClock(null);
+      return () => playerRef.current?.setFrameClock(null);
+    }
     playerRef.current?.setFrameClock(() => startFrame);
     element.currentTime = startTime;
     let active = true;
@@ -134,9 +161,9 @@ export default function TemplatePreview({
         const frame = audioClock.current.read(element.currentTime, element.duration);
         if (frame === undefined) return;
         if (frame >= total) {
-          element.currentTime = 0;
-          audioClock.current.reset(0, 0, element.duration);
-          return 0;
+          audioEnded.current = true;
+          element.pause();
+          return total;
         }
         return frame;
       });
@@ -159,9 +186,9 @@ export default function TemplatePreview({
     let disposed = false;
     let player: PreviewPlayer | undefined;
     let started = false;
-    let ended = false;
     let previous = -1;
-    const update = () => player?.setPlaying(mode === 'play' && started && !(ended && callbacks.current.onEnd) && !shouldPause.current && !document.hidden);
+    previewEnded.current = false;
+    const update = () => player?.setPlaying(mode === 'play' && started && !(previewEnded.current && callbacks.current.onEnd) && !shouldPause.current && !document.hidden);
     syncPlaying.current = update;
     document.addEventListener('visibilitychange', update);
 
@@ -180,6 +207,7 @@ export default function TemplatePreview({
       player = new PreviewPlayer(node, (id) => blobs.get(id)!, (frame) => {
         frameRef.current = frame;
       }, (frame) => {
+        if (frame !== frameRef.current) return;
         if (mode === 'still' && frame !== poster) return;
         node.dataset.live = '';
         if (mode === 'still') {
@@ -195,8 +223,14 @@ export default function TemplatePreview({
           update();
         }
         callbacks.current.onProgress?.(frame, total);
-        if (!ended && (frame >= total - 1 || previous - frame > total / 2)) {
-          ended = true;
+        const reachedEnd = frame >= total - 1;
+        const wrappedCard = size === 'card' && previous - frame > total / 2;
+        if (!previewEnded.current && (reachedEnd || wrappedCard)) {
+          previewEnded.current = true;
+          if (size === 'story' && reachedEnd) {
+            audioEnded.current = true;
+            audio.current?.pause();
+          }
           if (callbacks.current.onEnd) {
             update();
             callbacks.current.onEnd();
@@ -204,6 +238,7 @@ export default function TemplatePreview({
         }
         previous = frame;
       });
+      player.setLooping(size !== 'story');
       playerRef.current = player;
       player.setPlaying(false);
       player.setScene(scene, tpl);

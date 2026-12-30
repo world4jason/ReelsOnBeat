@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { FPS } from '../src/core/timeline.ts';
+import { editorTemplate } from '../src/templates/editor-template.ts';
+import { fixedMusicPhotoCount } from '../src/templates/fixed-music.ts';
+import { mediaCapacity } from '../src/templates/media-capacity.ts';
+import { minimumMedia } from '../src/templates/media-requirements.ts';
+import { templates, offered } from '../src/templates/registry.ts';
+import { sampleScene } from '../src/ui/sample-photos.ts';
+import { editorScene } from '../src/ui/editor-scene.ts';
+import { initialState } from '../src/ui/editor-state.ts';
+
+const sceneFor = (id, count, videoAt = -1) => {
+  const sample = sampleScene(id, 'zh-Hant');
+  return {
+    ...sample,
+    photos: Array.from({ length: count }, (_, index) => ({
+      ...sample.photos[index % sample.photos.length],
+      id: `${id}-${index}`,
+      ...(index === videoAt ? { samples: 600, videoSeconds: 20 } : {}),
+    })),
+  };
+};
+
+assert.equal(offered.length, 45, 'the capacity audit covers the 45 active templates');
+const activeFixed = offered.filter(({ id }) => fixedMusicPhotoCount(id) !== undefined).map(({ id }) => id).sort();
+assert.deepEqual(activeFixed, ['mosaic', 'portal']);
+
+const popAdjustment = initialState.adjustments['pop-grid'];
+assert.equal(minimumMedia('pop-grid'), 8, 'pop-grid keeps all eight original cells as its minimum');
+const popCapacity = mediaCapacity('pop-grid', popAdjustment);
+assert.ok(popCapacity > 8, 'pop-grid can append to its eight authored slots');
+const popOriginal = editorScene(sceneFor('pop-grid', 8), popAdjustment);
+const pop = editorScene(sceneFor('pop-grid', popCapacity), popAdjustment);
+const popCut = editorTemplate(templates['pop-grid'], pop);
+assert.equal(popCut.paced?.used, popCapacity);
+assert.equal(popCut.frames(popCapacity), 60 * FPS);
+for (let frame = 0; frame < templates['pop-grid'].frames(8); frame++) {
+  assert.deepEqual(popCut.assetsAt(frame, pop), templates['pop-grid'].assetsAt(frame, popOriginal),
+    'pop-grid keeps all original source cuts before adding beats');
+}
+assert.ok(popCut.assetsAt(templates['pop-grid'].frames(8), pop).some(({ id }) => id === pop.photos[8]?.id),
+  'pop-grid shows the first extra on its first appended beat');
+const popWithVideo = editorScene(sceneFor('pop-grid', popCapacity, 8), popAdjustment);
+const popVideoCut = editorTemplate(templates['pop-grid'], popWithVideo);
+assert.ok(popVideoCut.frames(popCapacity) <= 60 * FPS, 'pop-grid clips added video only at the 60s ceiling');
+assert.ok(popVideoCut.assetsAt(templates['pop-grid'].frames(8), popWithVideo).some(({ id }) => id === popWithVideo.photos[8]?.id),
+  'pop-grid previews an added video in the first appended beat');
+
+const recapAdjustment = initialState.adjustments['recap-moments'];
+assert.equal(minimumMedia('recap-moments'), 28, 'recap-moments keeps its 28 source cells as the minimum');
+const recapCapacity = mediaCapacity('recap-moments', recapAdjustment);
+assert.equal(recapCapacity, 89, 'recap-moments appends every source beat that fits before 60s');
+assert.equal(editorScene(sceneFor('recap-moments', 28), recapAdjustment).adjustment.lengthMode, 'original');
+const recap = editorScene(sceneFor('recap-moments', recapCapacity), recapAdjustment);
+const recapCut = editorTemplate(templates['recap-moments'], recap);
+assert.equal(recapCut.paced?.used, recapCapacity);
+assert.equal(recapCut.frames(recapCapacity), 60 * FPS);
+const recapWithVideo = editorScene(sceneFor('recap-moments', recapCapacity, 28), recapAdjustment);
+const recapVideoCut = editorTemplate(templates['recap-moments'], recapWithVideo);
+assert.ok(recapVideoCut.frames(recapCapacity) <= 60 * FPS, 'recap-moments never stretches beyond the minute ceiling');
+assert.ok(recapVideoCut.assetsAt(563, recapWithVideo).some(({ id }) => id === recapWithVideo.photos[28]?.id),
+  'recap-moments previews a video in the first appended beat');
+
+const pairsAdjustment = initialState.adjustments.pairs;
+const pairsCapacity = mediaCapacity('pairs', pairsAdjustment);
+assert.equal(pairsCapacity, 164, 'pairs keep 38 native photos and append 126 one-beat photos');
+const pairs = editorScene(sceneFor('pairs', pairsCapacity), pairsAdjustment);
+const pairsCut = editorTemplate(templates.pairs, pairs);
+assert.equal(pairsCut.paced?.used, pairsCapacity);
+assert.ok(pairsCut.frames(pairsCapacity) <= 60 * FPS);
+assert.ok(pairsCut.frames(pairsCapacity) >= 60 * FPS - 12, 'pairs leave at most one beat unused');
+
+const hereAdjustment = initialState.adjustments['here-with-me'];
+const hereCapacity = mediaCapacity('here-with-me', hereAdjustment);
+assert.equal(hereCapacity, 16, 'the last still can use a remaining sub-beat window');
+const here = editorScene(sceneFor('here-with-me', hereCapacity), hereAdjustment);
+const hereCut = editorTemplate(templates['here-with-me'], here);
+assert.equal(hereCut.paced?.used, hereCapacity);
+assert.equal(hereCut.frames(hereCapacity), 60 * FPS);
+
+for (const id of activeFixed) {
+  const count = fixedMusicPhotoCount(id);
+  assert.equal(mediaCapacity(id), count, `${id} is capped to its original slots`);
+  const adjustment = initialState.adjustments[id];
+  const exact = editorScene(sceneFor(id, count), adjustment);
+  const extraWithVideo = editorScene(sceneFor(id, count + 1, count), adjustment);
+  assert.equal(extraWithVideo.photos.length, count, `${id} drops extra stills and clips`);
+  assert.equal(editorTemplate(templates[id], extraWithVideo).frames(count), editorTemplate(templates[id], exact).frames(count),
+    `${id} keeps its original runtime when extra media is present`);
+}
+
+console.log('music capacity checks passed');

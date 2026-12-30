@@ -88,9 +88,11 @@ export function beatAssets(scene: Scene, beats: readonly Beat[], frame: number, 
 
 export function paintBeat(ctx: Ctx2D, scene: Scene, beats: readonly Beat[], frame: number,
   imageFor: (photo: ScenePhoto, sample?: number) => CanvasImageSource,
-  width: number, height: number, options: { crossfade?: number; zoom?: number; pan?: number } = {}) {
+  width: number, height: number, options: { crossfade?: number; zoom?: number; pan?: number; overscan?: number } = {}) {
   if (!scene.photos.length) return;
   const { beat, previous, fadeStart, fadeFrames } = transitionAt(beats, frame, options.crossfade ?? 0);
+  const overscan = options.overscan ?? 12;
+  const crossfadeOverscan = options.overscan ?? 0;
   const photo = scene.photos[beat.photo % scene.photos.length]!;
   const sample = sampleFor(photo, beat, frame);
   const p = clamp((frame - beat.start) / Math.max(1, beat.end - beat.start - 1));
@@ -101,7 +103,7 @@ export function paintBeat(ctx: Ctx2D, scene: Scene, beats: readonly Beat[], fram
     ctx.save();
     ctx.globalAlpha = ease.smooth((frame - fadeStart) / fadeFrames);
     const dx = Math.sin(p * Math.PI) * (options.pan ?? 0.02) * width;
-    coverPhoto(ctx, imageFor(photo, sample), photo, dx, 0, width, height, (options.zoom ?? 1.04) + 0.035 * p);
+    coverPhoto(ctx, imageFor(photo, sample), photo, dx - crossfadeOverscan, -crossfadeOverscan, width + crossfadeOverscan * 2, height + crossfadeOverscan * 2, (options.zoom ?? 1.04) + 0.035 * p);
     ctx.restore();
     return;
   }
@@ -110,7 +112,7 @@ export function paintBeat(ctx: Ctx2D, scene: Scene, beats: readonly Beat[], fram
   const dy = Math.sin(p * Math.PI) * (beat.photo % 3 - 1) * height * 0.012;
   ctx.save();
   ctx.translate(dx, dy);
-  coverPhoto(ctx, imageFor(photo, sample), photo, -12, -12, width + 24, height + 24,
+  coverPhoto(ctx, imageFor(photo, sample), photo, -overscan, -overscan, width + overscan * 2, height + overscan * 2,
     (options.zoom ?? 1.045) + 0.04 * ease.inOutCubic(p));
   ctx.restore();
 }

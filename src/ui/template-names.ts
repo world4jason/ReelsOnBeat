@@ -57,6 +57,9 @@ const LOCALIZED_NAMES: Record<Exclude<Locale, 'zh-Hant'>, Partial<Record<LocalId
     'keep-smiling': '永远微笑',
     'cinema-memories': '回忆影集',
     'cinema-2026': '年度精选',
+    'osaka-neon': '大阪霓虹',
+    'flight-abc': '登机字母表',
+    'tokyo-flash': '东京快闪',
   },
   en: {
     'shibuya-night': 'Shibuya Nights',
@@ -94,6 +97,9 @@ const LOCALIZED_NAMES: Record<Exclude<Locale, 'zh-Hant'>, Partial<Record<LocalId
     'keep-smiling': 'Keep Smiling',
     'cinema-memories': 'Memory Collection',
     'cinema-2026': '2026 Highlights',
+    'osaka-neon': 'Osaka Neon',
+    'flight-abc': 'Boarding Alphabet',
+    'tokyo-flash': 'Tokyo Flash',
   },
   ja: {
     'shibuya-night': '渋谷の夜',
@@ -131,6 +137,9 @@ const LOCALIZED_NAMES: Record<Exclude<Locale, 'zh-Hant'>, Partial<Record<LocalId
     'keep-smiling': '笑顔のままで',
     'cinema-memories': '思い出コレクション',
     'cinema-2026': '2026年のハイライト',
+    'osaka-neon': '大阪ネオン',
+    'flight-abc': '搭乗アルファベット',
+    'tokyo-flash': '東京フラッシュ',
   },
 };
 

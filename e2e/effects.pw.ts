@@ -442,13 +442,14 @@ test('年度片尾字幕 preserves line breaks, replaces all names and restores 
   expect(source).toContain('SPECIAL THANKS');
   expect(source).toContain('All Rights Reserved.');
   await sheet.locator('#credits-name').fill('@旅人');
-  await sheet.getByRole('button', { name: /套用/ }).click();
-  await expect(text).toHaveValue(source.replace(/@Your ?Name/g, '@旅人'));
+  await expect(text).toHaveValue(source.replace(/@Your[\s._-]*Name/giu, '@旅人'));
+  await sheet.locator('details > summary').click();
   const custom = '旅途紀錄\n\n攝影\n小林\n\n謝謝一路同行的你';
   await text.fill(custom);
   await sheet.locator('#credits-year').fill('2028');
   await sheet.getByRole('button', { name: '完成' }).click();
   await edit.click();
+  await page.getByRole('dialog').locator('details > summary').click();
   await expect(text).toHaveValue(custom);
   await expect(sheet.locator('#credits-year')).toHaveValue('2028');
   await sheet.getByRole('button', { name: /恢復|還原|重設/ }).click();

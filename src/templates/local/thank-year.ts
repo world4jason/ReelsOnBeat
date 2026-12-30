@@ -46,7 +46,8 @@ function draw(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
     ctx.fillStyle = '#d5bb98'; ctx.fillRect(0, 0, W, H);
     ctx.save(); ctx.translate(Math.sin(p * Math.PI) * 16, 0);
     const image = get(photo.id, 'L', sample);
-    coverPhoto(ctx, image, photo, 0, 0, W, H, 1.04 + p * 0.025);
+    // Keep the clip beyond the stage while this shot drifts 16 px horizontally.
+    coverPhoto(ctx, image, photo, -20, -20, W + 40, H + 40, 1.04 + p * 0.025);
     ctx.restore();
     // Warm sunrise wash carries the handwritten thank-you into the montage.
     const light = ctx.createLinearGradient(W, 0, 0, H);
@@ -58,7 +59,7 @@ function draw(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
     return;
   }
   paintBeat(ctx, scene, beats, frame, (photo, sample) => get(photo.id, 'L', sample), W, H,
-    { crossfade: 7, zoom: 1.04, pan: 0.014 });
+    { crossfade: 7, zoom: 1.04, pan: 0.014, overscan: 28 });
   const p = ease.smooth((frame - TITLE_END) / 24);
   if (p < 1) {
     const flash = (1 - p) * 0.63;

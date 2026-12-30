@@ -41,6 +41,35 @@
 }
 .filters > button:disabled { opacity: .42; cursor: default; }
 .filters > button:focus-visible { outline: 2px solid #a1f1ce; outline-offset: 2px; }
+.themeGroup {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.themes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.themeLabel { margin: 0 0 5px; padding: 0; color: #999da5; font-size: 11px; }
+.themeTag {
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 999px;
+  background: #111216;
+  color: #c4c7cd;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.themeTag[aria-pressed="true"] { border-color: #77dcb3; background: rgb(119 220 179 / 13%); color: #a9f1d2; }
+.themeTag:focus-visible { outline: 2px solid #a1f1ce; outline-offset: 2px; }
+.count { align-self: center; color: #999da5; font-size: 11px; }
 .compact {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -50,6 +79,11 @@
 .compact label { width: 100%; min-width: 0; min-height: 32px; padding-inline: 7px; gap: 4px; }
 .compact select { min-height: 30px; max-width: 104px; font-size: 11px; }
 .compact > button { width: 100%; min-width: 0; min-height: 32px; padding-inline: 8px; font-size: 10px; }
+.compact .themeGroup { grid-column: 1 / -1; }
+.compact .themes { flex-wrap: nowrap; gap: 5px; overflow-x: auto; scrollbar-width: none; }
+.compact .themes::-webkit-scrollbar { display: none; }
+.compact .themeTag { flex: 0 0 auto; min-height: 29px; padding-inline: 9px; font-size: 10px; }
+.compact .count { grid-column: 1 / -1; }
 @media (max-width: 560px) {
   .filters { gap: 6px; }
   .compact { margin-inline: 12px; }
@@ -59,6 +93,8 @@
   .compact label { width: 100%; min-width: 0; }
   .compact select { min-width: 0; max-width: 90px; flex: 1 1 auto; }
   .compact > button { width: 100%; min-width: 0; }
+  .themes { gap: 5px; }
+  .themeTag { flex: 1 1 auto; min-height: 30px; padding-inline: 8px; }
 }
 @media (min-width: 951px) {
   .compact { margin: 0 12px 8px; }

@@ -53,7 +53,7 @@ async function encode(input: AudioBuffer, speed: number, outputFrames = FRAMES) 
 }
 
 /** Rebuild the music only when its packaged length differs from the edit. */
-export async function fadeAudioToDuration(file: Blob, duration: number) {
+export async function fadeAudioToDuration(file: Blob, duration: number, repeat = false) {
   if (!(duration > 0)) throw new Error('Invalid soundtrack duration');
   const decoder = new OfflineAudioContext(2, 1, RATE);
   const decoded = await decoder.decodeAudioData(await file.arrayBuffer());
@@ -69,7 +69,7 @@ export async function fadeAudioToDuration(file: Blob, duration: number) {
     for (let frame = 0; frame < length; frame++) {
       const progress = fadeFrames > 1 ? Math.max(0, (frame - fadeStart) / (fadeFrames - 1)) : 1;
       const gain = frame < fadeStart ? 1 : Math.cos(progress * Math.PI / 2);
-      samples[frame] = source[frame % source.length]! * gain;
+      samples[frame] = (source[repeat ? frame % source.length : frame] ?? 0) * gain;
     }
   }
   return encode(input, 100, frames);

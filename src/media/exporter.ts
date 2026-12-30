@@ -122,19 +122,20 @@ async function encodeOnce({ scene, tpl, assets, signal, onProgress, quality = DE
   const explicitLength = scene.adjustment?.lengthMode !== undefined;
   const outputDuration = total / FPS;
   const selectedGenerated = typeof selected === 'string' && isGeneratedMusic(selected);
+  const repeatMusic = typeof selected === 'object';
   const audioSpeed = explicitLength || selectedGenerated ? 100 : scene.adjustment?.speed;
   const lengthMode = scene.adjustment?.lengthMode;
   const soundtrackOption = lengthMode === 'minute' || lengthMode === 'auto' ? 3
     : lengthMode === '30' ? 1 : lengthMode === '45' ? 2 : lengthMode === 'original' ? 0
       : scene.adjustment?.option ?? 0;
   const variant = selected === tpl.soundtrack && tpl.id === 'year-finale' ? scene.adjustment?.variant ?? 0 : 0;
-  const included = selected !== undefined && soundtrackAvailable(selected, soundtrackOption, variant) && !(typeof selected === 'string' && !isGeneratedMusic(selected) && audioSpeed !== undefined && audioSpeed !== 100 && !adjustedSoundtrackAvailable(selected, audioSpeed));
+  const included = selected !== undefined && soundtrackAvailable(selected, soundtrackOption, variant, outputDuration) && !(typeof selected === 'string' && !isGeneratedMusic(selected) && audioSpeed !== undefined && audioSpeed !== 100 && !adjustedSoundtrackAvailable(selected, audioSpeed));
   const music = !included ? undefined : typeof selected === 'object'
     ? selected.mix({ ...scene.adjustment, speed: audioSpeed ?? 100 })
     : selected && !isGeneratedMusic(selected) && isRecap(tpl.id)
-      ? soundtrackFile(selected, soundtrackOption, variant).then(result => result.file)
+    ? soundtrackFile(selected, soundtrackOption, variant, outputDuration).then(result => result.file)
       : selected;
-  const opening = openEncoder(canvas, (_packet, meta) => labelColorRange(meta, fullRange), music, audioSpeed, outputDuration);
+  const opening = openEncoder(canvas, (_packet, meta) => labelColorRange(meta, fullRange), music, audioSpeed, outputDuration, repeatMusic);
   try {
     const encoder = await encoderCall('setup', opening, signal);
     for (let frame = 0; frame < total; frame++) {

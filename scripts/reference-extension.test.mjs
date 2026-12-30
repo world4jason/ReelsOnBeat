@@ -4,6 +4,7 @@ import { editorTemplate, photoCapacity } from '../src/templates/editor-template.
 import { editorScene } from '../src/ui/editor-scene.ts';
 import { templates } from '../src/templates/registry.ts';
 import { mediaCapacity } from '../src/templates/media-capacity.ts';
+import { fixedMusicPhotoCount } from '../src/templates/fixed-music.ts';
 
 const photo = (id, overrides = {}) => ({ id, aspect: 1, caption: '', cutout: false, ...overrides });
 const cadence = { slots: 3, step: 60 };
@@ -86,6 +87,16 @@ for (const [id, reference] of Object.entries(referenceCadences)) {
   });
   const exact = editorScene(makeScene(reference.slots));
   assert.equal(exact.adjustment.lengthMode, 'original', `${id} at native slots should keep original mode`);
+  const fixedCount = fixedMusicPhotoCount(id, exact.adjustment.variant);
+  if (fixedCount !== undefined) {
+    assert.equal(fixedCount, reference.slots, `${id} keeps its fixed source count`);
+    assert.equal(mediaCapacity(id), fixedCount, `${id} add button cap stays fixed to the source count`);
+    const extra = editorScene(makeScene(fixedCount + 1));
+    const fixedCut = editorTemplate(base, extra);
+    assert.equal(extra.photos.length, fixedCount, `${id} drops additions beyond its fixed source count`);
+    assert.equal(fixedCut.frames(fixedCount + 1), base.frames(fixedCount), `${id} does not stretch past its original runtime`);
+    continue;
+  }
   assert.equal(photoCapacity(base, exact), referencePhotoCapacity(reference, base.frames(reference.slots)));
   assert.equal(mediaCapacity(id), referencePhotoCapacity(reference, base.frames(reference.slots)), `${id} add button cap matches the 60s schedule`);
 
@@ -110,6 +121,47 @@ for (const [id, reference] of Object.entries(referenceCadences)) {
     assert.equal(cut.paced.used, reference.slots + 1);
     assert.ok(cut.assetsAt(base.frames(reference.slots), added)
       .some(request => request.id === added.photos[reference.slots].id), `${id} shows the added item in its appended beat`);
+  }
+}
+
+// New source-recipe templates keep the authored timing for their minimum and
+// land on the shared 60-second export ceiling after their final added beat.
+for (const id of ['osaka-neon', 'flight-abc', 'tokyo-flash']) {
+  const base = templates[id];
+  const reference = referenceCadences[id];
+  assert.ok(base && reference, `${id} is registered with a native cadence`);
+  const maximum = mediaCapacity(id);
+  const scene = editorScene({
+    templateId: id,
+    title: 'Test',
+    subtitle: '',
+    photos: Array.from({ length: maximum + 1 }, (_, index) => photo(`${id}-${index}`)),
+    seed: 1,
+    strings: { outro: '', months: [] },
+    fontStack: 'Arial, sans-serif',
+  });
+  const cut = editorTemplate(base, scene);
+  assert.equal(maximum, referencePhotoCapacity(reference, base.frames(reference.slots)));
+  assert.equal(cut.frames(scene.photos.length), 1800, `${id} holds the final beat to exactly 60s`);
+  assert.equal(cut.paced.used, maximum, `${id} does not count clipped photos as scheduled`);
+
+  const shortScene = editorScene({
+    templateId: id,
+    title: 'Test',
+    subtitle: '',
+    photos: Array.from({ length: reference.slots - 1 }, (_, index) => photo(`${id}-short-${index}`)),
+    seed: 1,
+    strings: { outro: '', months: [] },
+    fontStack: 'Arial, sans-serif',
+  });
+  const minutePreview = editorTemplate(base, {
+    ...shortScene,
+    adjustment: { ...shortScene.adjustment, lengthMode: 'minute' },
+  });
+  const availableIds = new Set(shortScene.photos.map(item => item.id));
+  for (let frame = 0; frame < minutePreview.frames(shortScene.photos.length); frame++) {
+    assert.ok(minutePreview.assetsAt(frame, shortScene).every(request => availableIds.has(request.id)),
+      `${id} does not repeat or request blank slots while short in minute mode`);
   }
 }
 

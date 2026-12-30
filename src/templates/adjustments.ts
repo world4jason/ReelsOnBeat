@@ -42,9 +42,10 @@ export const representativeFrame = (id: TemplateId, speed = 100) => Math.round((
 /** Integer percentages keep saved speeds and audio filenames unambiguous. */
 export type LengthMode = 'minute' | 'auto' | 'original' | '30' | '45';
 export type MusicChoice = 'original' | 'carefree' | 'inspired' | 'dreams';
-export function durationSeconds(id: TemplateId, mode: LengthMode | undefined, count: number) {
-  if (mode === 'auto') return Math.min(60, Math.max(id === 'cinema' ? 18 : 12, 2 * count));
-  return mode === 'minute' ? 60 : mode === '30' ? 30 : mode === '45' ? 45 : 0;
+export function durationSeconds(id: TemplateId, mode: LengthMode | undefined, count: number, maxSeconds = 60) {
+  const maximum = Math.max(60, maxSeconds);
+  if (mode === 'auto') return Math.min(maximum, Math.max(id === 'cinema' ? 18 : 12, 2 * count));
+  return mode === 'minute' ? maximum : mode === '30' ? 30 : mode === '45' ? 45 : 0;
 }
 export type Adjustment = {
   lengthMode?: LengthMode;
@@ -150,7 +151,7 @@ export function atSpeed(base: Template, speed = 100, option = 0, lengthMode?: Le
     && isMatchedCameraRoll({ lengthMode, option, music: adjustment?.music });
   const frames = (n: number) => {
     if (matchedCameraRoll) return matchedCameraRollDurationFrames(n, adjustment?.cameraPace);
-    const seconds = durationSeconds(base.id, lengthMode, n) || legacy;
+    const seconds = durationSeconds(base.id, lengthMode, n, base.durationFor(n)) || legacy;
     return seconds ? seconds * FPS : Math.round(base.frames(n) * 100 / speed);
   };
   const minuteMode = lengthMode === 'minute' || (!lengthMode && isRecap(base.id) && option === 3);

@@ -13,8 +13,9 @@ import { sceneAtPhotoOffset, scoreSourceFrameAt, scoreTimingFor } from './score-
 import { sourceMediaCount } from './media-requirements';
 import { appendNativeBeats } from './native-extension';
 import { extendReference, referenceCadenceFor, referencePhotoCapacity } from './reference-extension';
+import { fixedMusicPhotoCount } from './fixed-music';
 
-const LIMIT = 60 * FPS;
+const MINUTE_LIMIT = 60 * FPS;
 // Native frames before the full-screen sequence. Grid reveals, captions and
 // interactive opening scenes have their own clocks and do not consume a clip.
 const openings: Partial<Record<TemplateId, number>> = {
@@ -56,7 +57,7 @@ type Shot = { start: number; end: number; index: number; source: number; stop: n
 
 // Follow mode always uses the track's own cue sheet. Adding pictures must
 // leave the timing of every preceding picture unchanged.
-function montageTiming(id: TemplateId, key: string, alternateBpm?: number) {
+function montageTiming(id: TemplateId, key: string, limit: number, alternateBpm?: number) {
   const map = scoreTimingFor(key);
   if (!map) return undefined;
   const sourceIntro = key === 'year-finale:1' ? 112 : openings[id] ?? 0;
@@ -74,10 +75,15 @@ function montageTiming(id: TemplateId, key: string, alternateBpm?: number) {
     const beat = FPS * 60 / alternateBpm;
     const steps = Math.max(1, Math.round(((cues[0] ?? intro + beat) - intro) / beat));
     cues.length = 0;
-    for (let i = Math.round(intro / beat) + steps; i * beat < LIMIT; i += steps) cues.push(Math.round(i * beat));
-    if (Math.round((cues.at(-1) ?? intro) + steps * beat) === LIMIT) cues.push(LIMIT);
+    for (let i = Math.round(intro / beat) + steps; i * beat < limit; i += steps) cues.push(Math.round(i * beat));
+    if (Math.round((cues.at(-1) ?? intro) + steps * beat) === limit) cues.push(limit);
   }
   return { map, sourceIntro, intro, gridIntro, cues, bpm: alternateBpm ?? pulses[key] };
+}
+
+function templateLimit(base: Template, variant?: 0 | 1) {
+  const sourceCount = sourceMediaCount(base.id, variant) ?? 6;
+  return Math.max(MINUTE_LIMIT, base.frames(sourceCount));
 }
 
 function trackFor(id: TemplateId, a: NonNullable<Scene['adjustment']>) {
@@ -99,6 +105,7 @@ export function photoCapacity(base: Template, scene: Scene): number | undefined 
   if (scene.localAudio) return undefined;
   if (!(a.lengthMode === 'minute' || (!a.lengthMode && a.option === 3))) return undefined;
   if (base.id === 'keep-smiling') return 24;
+  const limit = templateLimit(base, a.variant);
   const sourceCount = sourceMediaCount(base.id, a.variant);
   if (sourceCount !== undefined && scene.photos.length > sourceCount
     && base.id !== 'calling' && base.id !== 'camera-roll') return undefined;
@@ -110,13 +117,14 @@ export function photoCapacity(base: Template, scene: Scene): number | undefined 
   if (track.native && base.id === 'year-dump') return yearDumpPhotoCapacity();
   const capacity = layoutCapacity(base,scene);
   if (capacity !== undefined) return capacity;
-  const timing = montageTiming(base.id,track.key,track.bpm);
+  const timing = montageTiming(base.id,track.key,limit,track.bpm);
   return timing && timing.cues.length + Math.max(Number(heroOpener.has(base.id)), openingPhotos[base.id] ?? 0);
 }
 
 function montage(base: Template, scene: Scene, key: string, alternateBpm?: number): Template | undefined {
   const {photos, templateId:id} = scene;
-  const timing = montageTiming(id,key,alternateBpm);
+  const limit = templateLimit(base, scene.adjustment?.variant);
+  const timing = montageTiming(id,key,limit,alternateBpm);
   if (!timing) return undefined;
   const {map, sourceIntro, intro, gridIntro, cues, bpm} = timing;
   const first = Math.min(photos.length, Math.max(
@@ -127,7 +135,7 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
   const shots: Shot[] = [];
   let time = intro;
   let clipped = false;
-  for (let index = first; index < photos.length && time < LIMIT; index++) {
+  for (let index = first; index < photos.length && time < limit; index++) {
     const length = playableFrames(photos[index]!);
     // Use the next original music cue. Long shots may have a sparse cue list,
     // so avoid padding a finished clip for multiple seconds.
@@ -135,17 +143,17 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
     // if it would flash the following still for less than half a beat.
     const afterVideo = index > first && playableFrames(photos[index - 1]!) > 0;
     const minHold = !length && afterVideo && bpm ? Math.round(FPS * 30 / bpm) : 1;
-    if (time + minHold > LIMIT || (!length && time >= (cues.at(-1) ?? 0))) break;
-    let end = cues.find(t => t >= time + Math.max(minHold, length)) ?? LIMIT;
+    if (time + minHold > limit || (!length && time >= (cues.at(-1) ?? 0))) break;
+    let end = cues.find(t => t >= time + Math.max(minHold, length)) ?? limit;
     if (length && bpm) {
       const period = FPS * 60 / bpm;
       const previousCue = cues.findLast(cue => cue <= time + length) ?? intro;
       const nextBeat = previousCue + Math.ceil((time + length - previousCue) / period) * period;
       end = Math.min(end, Math.round(nextBeat));
     } else if (length && end - time - length > FPS) {
-      end = Math.min(time + length, LIMIT);
+      end = Math.min(time + length, limit);
     }
-    clipped = time + length > LIMIT;
+    clipped = time + length > limit;
     shots.push({start:time, end, index, source:0, stop:0, transition:0, view:scene});
     time = end;
   }
@@ -235,39 +243,69 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
   };
 }
 
+/** Hold only a sub-beat remainder so a full-capacity cut meets its native or minute ceiling. */
+function finishShortTail(base: Template, scene: Scene, cut: Template, fixedCount?: number): Template {
+  const adjustment = scene.adjustment;
+  if (fixedCount !== undefined || scene.localAudio || !adjustment ||
+      !(adjustment.lengthMode === 'minute' || (!adjustment.lengthMode && adjustment.option === 3))) return cut;
+  const limit = templateLimit(base, adjustment.variant);
+  const sourceFrames = Math.max(1, Math.ceil(cut.frames(scene.photos.length)));
+  if (sourceFrames >= limit) return cut;
+  const key = base.id === 'year-finale' ? `${base.id}:${adjustment.variant ?? 0}`
+    : base.id === 'pop-grid' && adjustment.music === 'carefree' ? 'pop-grid:carefree' : base.id;
+  const beatFrames = pulses[key] ? FPS * 60 / pulses[key]! : FPS / 2;
+  if (limit - sourceFrames > beatFrames) return cut;
+  const finalFrame = sourceFrames - 1;
+  return {
+    ...cut,
+    frames: () => limit,
+    durationFor: () => limit / FPS,
+    assetsAt: (frame, current) => cut.assetsAt(Math.min(finalFrame, frame), current),
+    draw: (ctx, frame, current, get) => cut.draw(ctx, Math.min(finalFrame, frame), current, get),
+  };
+}
+
 /** Use exactly the same ordered material and duration for preview and export. */
 export function editorTemplate(base:Template, scene:Scene):Template {
+  const fixedCount = fixedMusicPhotoCount(base.id, scene.adjustment?.variant);
+  if (fixedCount !== undefined && scene.photos.length > fixedCount) {
+    scene = { ...scene, photos: scene.photos.slice(0, fixedCount) };
+  }
   const a = scene.adjustment;
   const {id} = base;
-  // Only the editor shortens an incomplete cut. Gallery previews retain the reference runtime.
+  const reference = referenceCadenceFor(id);
+  // New local references preview only filled slots even after a duration
+  // change. Their gallery preview still keeps the full reference runtime.
   const count = scene.photos.length;
-  if (count && base.partialFrames && a?.lengthMode === 'original') {
+  if (count && base.partialFrames && (a?.lengthMode === 'original' || reference?.plainExtension)) {
     const end = base.partialFrames(count);
-    if (end !== undefined) return { ...base, frames: () => end, durationFor: () => end / FPS };
+    if (end !== undefined) return finishShortTail(base, scene, { ...base, frames: () => end, durationFor: () => end / FPS }, fixedCount);
   }
   // The two vertical cinema references own a precise count-based timeline.
   // Preserve their cut points and appended-photo cadence instead of applying
   // the generic fixed-duration speed mapper.
-  if (id === 'cinema-memories' || id === 'cinema-2026') return base;
-  if (id === 'keep-smiling') return smilingCut(count, a?.lengthMode ?? 'original', scene);
-  const reference = referenceCadenceFor(id);
-  if (reference) return extendReference(base, scene, reference);
+  if (id === 'cinema-memories' || id === 'cinema-2026') return finishShortTail(base, scene, base, fixedCount);
+  if (id === 'keep-smiling') return finishShortTail(base, scene, smilingCut(count, a?.lengthMode ?? 'original', scene), fixedCount);
+  if (reference) return finishShortTail(base, scene, extendReference(base, scene, reference), fixedCount);
   const sourceCount = sourceMediaCount(id, a?.variant);
   if (sourceCount !== undefined && scene.photos.length > sourceCount
     && a?.lengthMode === 'minute' && !scene.localAudio) {
-    if (id === 'calling') return callingExtended(scene);
-    if (id !== 'camera-roll') return appendNativeBeats(base, scene, sourceCount);
+    if (id === 'calling') return finishShortTail(base, scene, callingExtended(scene), fixedCount);
+    const popGridUsesOriginal = id !== 'pop-grid' || a.music === undefined || a.music === 'original';
+    if (id !== 'camera-roll' && popGridUsesOriginal) {
+      return finishShortTail(base, scene, appendNativeBeats(base, scene, sourceCount), fixedCount);
+    }
   }
   const fallback = () => atSpeed(base,a?.speed,a?.option,a?.lengthMode,a);
   if (!a || !scene.photos.length || scene.localAudio ||
-    !(a.lengthMode === 'minute' || (!a.lengthMode && a.option === 3))) return fallback();
+    !(a.lengthMode === 'minute' || (!a.lengthMode && a.option === 3))) return finishShortTail(base, scene, fallback(), fixedCount);
   const track = trackFor(id,a);
-  if (!track) return fallback();
+  if (!track) return finishShortTail(base, scene, fallback(), fixedCount);
   const { key, matched, native, bpm } = track;
-  if (matched && id === 'calling') return callingOnBeat(scene.photos);
-  if (matched && id === 'camera-roll') return cameraRollOnBeat(base,scene);
-  if (matched && id === 'month-book') return monthBookOnBeat(base,scene);
-  if (native && id === 'year-dump') return yearDumpOnBeat(base,scene);
-  if (bpm) return layoutOnBeat(base,scene) ?? montage(base,scene,key,bpm) ?? fallback();
-  return montage(base,scene,key) ?? fallback();
+  if (matched && id === 'calling') return finishShortTail(base, scene, callingOnBeat(scene.photos), fixedCount);
+  if (matched && id === 'camera-roll') return finishShortTail(base, scene, cameraRollOnBeat(base,scene), fixedCount);
+  if (matched && id === 'month-book') return finishShortTail(base, scene, monthBookOnBeat(base,scene), fixedCount);
+  if (native && id === 'year-dump') return finishShortTail(base, scene, yearDumpOnBeat(base,scene), fixedCount);
+  if (bpm) return finishShortTail(base, scene, layoutOnBeat(base,scene) ?? montage(base,scene,key,bpm) ?? fallback(), fixedCount);
+  return finishShortTail(base, scene, montage(base,scene,key) ?? fallback(), fixedCount);
 }

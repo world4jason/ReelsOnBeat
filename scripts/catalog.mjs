@@ -2,13 +2,15 @@ import { readFileSync, writeFileSync, renameSync, rmSync, existsSync } from 'nod
 import { fileURLToPath } from 'node:url';
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
-const [slug, label] = process.argv.slice(2);
+const [slug, label, fixedCount] = process.argv.slice(2);
 const dir = 'src/templates/local';
 const manifest = dir + '/catalog.json';
 const catalog = JSON.parse(readFileSync(manifest, 'utf8'));
+// Retired cuts are available only to reopen existing projects.
+const retired = JSON.parse(readFileSync(dir + '/retired.json', 'utf8'));
 const reserved = readFileSync('src/core/template-ids.ts','utf8');
 if (slug) {
-  if (!/^[a-z][a-z0-9-]*$/.test(slug) || !label?.trim() || Object.hasOwn(catalog, slug) || reserved.includes("'" + slug + "'"))
+  if (!/^[a-z][a-z0-9-]*$/.test(slug) || !label?.trim() || Object.hasOwn(catalog, slug) || Object.hasOwn(retired, slug) || reserved.includes("'" + slug + "'"))
     throw Error('Choose a new template ID and display name.');
   catalog[slug] = label.trim();
 }
@@ -21,9 +23,15 @@ const imports = ids.map((id,i) => "import { template as t"+i+" } from './"+id+"'
 const list = ids.map((id,i) => JSON.stringify(id) + ': t' + i);
 const updates = new Map([
   [dir + '/index.ts', header + imports.join('\n') + '\nexport const localTemplates = { ' + list.join(', ') + ' };\n'],
-  ['src/core/local-names.ts', header + 'export const localNames = ' + JSON.stringify(catalog,null,2) + ' as const;\nexport type LocalId = keyof typeof localNames;\nexport const localIds = Object.keys(localNames) as LocalId[];\n'],
+  ['src/core/local-names.ts', header + 'export const localNames = ' + JSON.stringify({ ...catalog, ...retired },null,2) + ' as const;\nexport type LocalId = keyof typeof localNames;\nexport const localIds = Object.keys(localNames) as LocalId[];\n'],
   [manifest, JSON.stringify(catalog,null,2) + '\n'],
 ]);
+if (slug && fixedCount) {
+  const shortDrafts = dir + '/short-drafts.json';
+  const slots = JSON.parse(readFileSync(shortDrafts, 'utf8'));
+  slots[slug] = Number(fixedCount);
+  updates.set(shortDrafts, JSON.stringify(slots, null, 2) + '\n');
+}
 const previous = new Map();
 const suffix = '.' + process.pid + '.tmp';
 try {

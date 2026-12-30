@@ -1,8 +1,9 @@
 import { useCallback, useLayoutEffect } from 'react';
 import FramingDialog from './FramingDialog';
-import { minimumHint } from './media-hint';
+import { minimumHint, referenceSeconds } from './media-hint';
 import { requiredMedia, minimumMedia } from '../../templates/media-requirements';
 import { mediaUsage } from '../../templates/media-usage';
+import { isFixedMusicTemplate } from '../../templates/fixed-music';
 import { mediaCapacity } from '../../templates/media-capacity';
 import { editorTemplate } from '../../templates/editor-template';
 import { type CSSProperties, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -60,10 +61,11 @@ function RemovalOffer({ t, onUndo, onExpire }: { t: Dictionary; onUndo: () => vo
   </div>;
 }
 
-function TextInspector({ t, fields, title, subtitle, disabled, onSetText, onSetCinemaCopy, cinema, cinemaCopy, creditsEditor }: {
+function TextInspector({ t, fields, title, subtitle, disabled, onSetText, onSetCinemaCopy, cinema, cinemaCopy, creditsEditor, creditsPrimary = false }: {
   cinema: boolean;
   cinemaCopy?: CinemaCopy;
   creditsEditor?: ReactNode;
+  creditsPrimary?: boolean;
   t: Dictionary;
   fields: Partial<{ title: string; subtitle: string }>;
   title: string;
@@ -84,7 +86,8 @@ function TextInspector({ t, fields, title, subtitle, disabled, onSetText, onSetC
       {cinema && <CinemaCopyFields value={cinemaCopy ?? DEFAULT_CINEMA_COPY}
         titlePlaceholder={/^\d{4}$/u.test(title.trim()) ? `${title.trim()} RECAP` : title}
         disabled={disabled} onChange={onSetCinemaCopy} />}
-      {creditsEditor && <details className="mt-3 text-sm">
+      {creditsEditor && creditsPrimary && <div className="mt-3 text-sm">{creditsEditor}</div>}
+      {creditsEditor && !creditsPrimary && <details className="mt-3 text-sm">
         <summary className="cursor-pointer font-semibold">{t.creditsHeading}</summary>
         {creditsEditor}
       </details>}
@@ -385,6 +388,7 @@ export default function EditorScreen({
   const empty = id === 'pairs' ? scene.pairGroups?.findIndex(group => !group.length) ?? -1 : -1;
   const [panel, setPanel] = useState<Panel | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [pickerMounted, setPickerMounted] = useState(false);
   const [original, compare] = useState(false);
   const [notice, setNotice] = useState(0);
   const [profileSeek, setProfileSeek] = useState(0);
@@ -400,7 +404,9 @@ export default function EditorScreen({
     ? preview.localAudio?.name ?? fixedTrackLabel(id, active, !!tpl.soundtrack)
     : undefined;
   const photoLimit = mediaCapacity(id, value);
-  const maxSeconds = id === 'year-dump' ? templates[id].durationFor(photoLimit) : 60;
+  const nativeSeconds = referenceSeconds(templates[id]);
+  const fixedMusic = isFixedMusicTemplate(id, value?.variant);
+  const maxSeconds = Number((fixedMusic ? nativeSeconds : Math.max(60, nativeSeconds)).toFixed(2));
   const minimum = minimumMedia(id, value?.cameraPace, value?.variant);
   const spans = useMemo(() => missing ? [] : renderedTimeline(tpl, preview), [missing, tpl, preview]);
   const { used, reused, repeats, indices } = useMemo(() => mediaUsage(tpl, preview, spans), [tpl, preview, spans]);
@@ -418,7 +424,7 @@ export default function EditorScreen({
       : locale === 'zh-Hans' ? `至少需要 ${required} 个素材，还差 ${shortfall} 个。`
         : `製作至少需要 ${required} 個素材，還差 ${shortfall} 個。`;
 
-  const count = fill(photos.some(p => p.motion) ? t.mediaCount : t.photoCount, photos.length);
+  const count = fill(photos.some(p => p.videoOriginal || p.motion) ? t.mediaCount : t.photoCount, photos.length);
   const unavailableLabel = locale === 'en'
     ? 'Music is not included in this build. The preview and export will be silent.'
     : locale === 'ja'
@@ -460,7 +466,7 @@ export default function EditorScreen({
   const totalFrames = tpl.frames(photos.length);
   const landscape = tpl.stage && tpl.stage.width > tpl.stage.height;
   const outputSize = exportDimensions(stageFor(tpl), quality);
-  const videoCount = indices.filter(index => photos[index]?.motion).length;
+  const videoCount = indices.filter(index => photos[index]?.videoOriginal || photos[index]?.motion).length;
   const editorFrame = useRef<HTMLDivElement>(null);
   const playheadFrame = useRef(0);
   const playbackUI = useRef<TimelinePlaybackUI>({ seek: null, time: null, marker: null, scrubber: null });
@@ -473,6 +479,16 @@ export default function EditorScreen({
     setPlaying(next);
   }, []);
   const [toggleRequest, setToggleRequest] = useState(0);
+
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 951px)');
+    const mountOnDesktop = () => {
+      if (desktop.matches) setPickerMounted(true);
+    };
+    mountOnDesktop();
+    desktop.addEventListener('change', mountOnDesktop);
+    return () => desktop.removeEventListener('change', mountOnDesktop);
+  }, []);
 
   useEffect(() => {
     playheadFrame.current = Math.min(playheadFrame.current, totalFrames - 1);
@@ -603,26 +619,27 @@ export default function EditorScreen({
           {id === 'keep-smiling' ? (
             <section className={css.textInspector}><h2>逐張字幕</h2>{creditsEditor}</section>
           ) : showTitleTool && (
-            <TextInspector key={id} cinema={id === 'cinema'} cinemaCopy={scene.cinemaCopy} creditsEditor={creditsEditor} t={t} fields={inspectorFields} title={scene.title} subtitle={scene.subtitle}
+            <TextInspector key={id} cinema={id === 'cinema'} cinemaCopy={scene.cinemaCopy} creditsEditor={creditsEditor}
+              creditsPrimary={id === 'credits' || id === 'end-roll' || id === 'year-finale'} t={t} fields={inspectorFields} title={scene.title} subtitle={scene.subtitle}
               disabled={exporting} onSetText={onSetText} onSetCinemaCopy={onSetCinemaCopy} />
           )}
         <div className={css.dock} hidden={!!panel}>
           <div className={css.mobileTabs}>
             <button type="button" aria-pressed={!settingsOpen} onClick={() => setSettingsOpen(false)}>照片網格</button>
             {showTitleTool && <button type="button" disabled={exporting} onClick={onEditTitle}>文字</button>}
-            <button type="button" aria-pressed={settingsOpen} onClick={() => setSettingsOpen(true)}>模板與配樂</button>
+            <button type="button" aria-pressed={settingsOpen} onClick={() => { setPickerMounted(true); setSettingsOpen(true); }}>模板與配樂</button>
           </div>
           <div className={css.durationChoice} data-short={shortfall > 0 || !!usageNotice}>
             <div aria-live="polite">
               <strong data-testid="cut-length" data-frames={totalFrames}>{(totalFrames / FPS).toFixed(2)} 秒 · {samplePreview ? '範例試編 · ' + photos.length + ' 個素材' : `純照片 ${minimum}–${photoLimit} 張`}</strong>
               {shortfall > 0 && <span>{outputRequirement}</span>}
               {usageNotice && <span data-testid="usage-notice">已排入 {used}／{photos.length} · {usageNotice}</span>}
-              {!shortfall && !usageNotice && <span>{photos.length >= photoLimit ? '已達此模板張數上限，可替換或調整順序' : totalFrames >= FPS * maxSeconds ? `已達 ${maxSeconds} 秒上限` : `增加素材，依節奏延長至最多 ${maxSeconds} 秒`}</span>}
+              {!shortfall && !usageNotice && <span>{fixedMusic ? `固定 ${photoLimit} 個素材，可替換或調整順序` : photos.length >= photoLimit ? '已達此模板張數上限，可替換或調整順序' : totalFrames >= FPS * maxSeconds ? `已達 ${maxSeconds} 秒上限` : `增加素材，依節奏延長至最多 ${maxSeconds} 秒`}</span>}
             </div>
           </div>
           <div className={css.dockContent} data-settings={settingsOpen}>
           <div className={css.mobileSettings}>
-          <TemplatePicker adjustments={adjustments} locale={locale} t={t} scene={scene} photos={photos} disabled={exporting} onSelect={onTemplate} />
+          {pickerMounted && <TemplatePicker adjustments={adjustments} locale={locale} t={t} scene={scene} photos={photos} disabled={exporting} onSelect={onTemplate} />}
           {id === 'year-finale' && (
             <fieldset className={css.tools} aria-label="片頭樣式">
               <button type="button" disabled={exporting || !!missing}

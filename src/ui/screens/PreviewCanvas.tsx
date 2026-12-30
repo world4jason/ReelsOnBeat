@@ -14,9 +14,10 @@ import css from './editor.module.css';
 
 const clock = (n: number) => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
 
-/** Wrap short template tracks just as the exporter does. */
-function trackPosition(audio: HTMLAudioElement, seconds: number) {
-  return audio.duration > 0 ? seconds % audio.duration : seconds;
+/** User-added tracks keep their existing loop behavior. Template music plays once. */
+function trackPosition(audio: HTMLAudioElement, seconds: number, repeat: boolean) {
+  if (!(audio.duration > 0)) return seconds;
+  return repeat ? seconds % audio.duration : Math.min(seconds, audio.duration);
 }
 
 export default function PreviewCanvas({
@@ -59,7 +60,9 @@ export default function PreviewCanvas({
     ? lengthMode === 'minute' || lengthMode === 'auto' ? 3 : lengthMode === '30' ? 1 : lengthMode === '45' ? 2
       : scene.adjustment?.option ?? 0 : 0;
   const trackVariant = isTemplateTrack && tpl.id === 'year-finale' ? scene.adjustment?.variant ?? 0 : 0;
-  const trackAvailable = soundtrackAvailable(trackName, trackOption, trackVariant);
+  const total = tpl.frames(photos.length);
+  const trackAvailable = soundtrackAvailable(trackName, trackOption, trackVariant, total / FPS);
+  const repeatAudio = typeof trackName === 'object';
   useEffect(() => {
     if (!trackName || !trackAvailable) setAudible(false);
   }, [trackName, trackAvailable]);
@@ -97,7 +100,6 @@ export default function PreviewCanvas({
     window.clearTimeout(touch?.timer);
     if (touch?.comparing) onCompare?.(false);
   };
-  const total = tpl.frames(photos.length);
   const stage = stageFor(tpl);
 
   // Effects run in this order, so the player exists before it gets its first scene.
@@ -137,6 +139,7 @@ export default function PreviewCanvas({
       },
       undefined,
       () => setPlaying(false),
+      (id) => byId.current.get(id),
     );
     player.current = created;
     return () => { created.destroy(); previousId.current = undefined; };
@@ -188,7 +191,7 @@ export default function PreviewCanvas({
     }
     let disposed = false;
     let localUrl: string | undefined;
-    const source = typeof trackName === 'string' ? soundtrackFile(trackName, trackOption, trackVariant) : trackName.mix({ speed: localSpeed, countdown, celebration });
+    const source = typeof trackName === 'string' ? soundtrackFile(trackName, trackOption, trackVariant, total / FPS) : trackName.mix({ speed: localSpeed, countdown, celebration });
     void source.then(result => {
       if (disposed) return;
       audio.src = result instanceof Blob ? (localUrl = URL.createObjectURL(result)) : result.url;
@@ -200,7 +203,7 @@ export default function PreviewCanvas({
       audio.pause();
       if (localUrl) URL.revokeObjectURL(localUrl);
     };
-  }, [trackName, trackOption, trackVariant, trackAvailable, localSpeed, countdown, celebration]);
+  }, [trackName, trackOption, trackVariant, trackAvailable, total, localSpeed, countdown, celebration]);
 
   useEffect(() => {
     const audio = music.current;
@@ -213,7 +216,7 @@ export default function PreviewCanvas({
       const stopAudioAtEnd = () => {
         if (finished) return false;
         finished = true;
-        audio.currentTime = trackPosition(audio, playback.current.total * audioSpeed / FPS);
+        audio.currentTime = trackPosition(audio, playback.current.total * audioSpeed / FPS, repeatAudio);
         audio.pause();
         return true;
       };
@@ -229,7 +232,14 @@ export default function PreviewCanvas({
       audio.playbackRate = audioSpeed;
       if (audio.volume !== 1) audio.volume = 1;
       const startFrame = playback.current.frame;
-      const startTime = trackPosition(audio, startFrame * audioSpeed / FPS);
+      const requestedTime = startFrame * audioSpeed / FPS;
+      const startTime = trackPosition(audio, requestedTime, repeatAudio);
+      if (!repeatAudio && audio.duration > 0 && requestedTime >= audio.duration) {
+        audio.pause();
+        audio.currentTime = audio.duration;
+        player.current?.setFrameClock(null);
+        return () => player.current?.setFrameClock(null);
+      }
       // Keep the displayed frame steady until the browser starts the audio.
       player.current?.setFrameClock(() => startFrame);
       audio.currentTime = startTime;
@@ -262,7 +272,7 @@ export default function PreviewCanvas({
       };
     }
     return () => audio.pause();
-  }, [ready, audible, playing, hold, tpl.id, trackName, audioSpeed, total, profileSeek]);
+  }, [ready, audible, playing, hold, tpl.id, trackName, audioSpeed, total, profileSeek, repeatAudio]);
 
   return (
     <>
@@ -369,7 +379,7 @@ export default function PreviewCanvas({
         <time ref={time} />
         {trackName && (
           <>
-            <audio ref={music} preload="auto" loop />
+            <audio ref={music} preload="auto" loop={repeatAudio} />
             <button
               type="button"
               disabled={!ready}

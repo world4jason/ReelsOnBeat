@@ -35,6 +35,9 @@ export const localCopy: Partial<Record<TemplateId, { title?: string; subtitle?: 
   'cinema-memories': {title:'Memories', subtitle:'To Remember'},
   'cinema-2026': {title:'2026', subtitle:'My memory'},
   'credits': { title:'2026' },
+  'osaka-neon': { title:'通天閣', subtitle:'新世界' },
+  'flight-abc': { title:'', subtitle:'All I want is to be free' },
+  'tokyo-flash': { title:'', subtitle:'' },
 };
 
 // Empty entries have no personal text. Credit rolls and cinema use their dedicated editors.
@@ -73,4 +76,7 @@ export const editableCopy: Partial<Record<TemplateId, {title?: string; subtitle?
   'month-book': {title:'年份', subtitle:'副標題'}, 'thank-year': {title:'年份',subtitle:'結尾文字'},
   'cinema-memories': {title:'片名', subtitle:'副標題'},
   'cinema-2026': {title:'年份', subtitle:'副標題'},
+  'osaka-neon': {title:'直排標題', subtitle:'副標題'},
+  'flight-abc': {subtitle:'結尾文字'},
+  'tokyo-flash': {},
 };

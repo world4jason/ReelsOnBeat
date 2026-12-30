@@ -44,51 +44,11 @@ async function preflight(project, slug, analyzedReference = false) {
   for (const file of files) if (await exists(file)) throw new Error(`Refusing to overwrite ${file}`);
 }
 
-function tempoFilter(ratio) {
-  const filters = [];
-  while (ratio > 2) { filters.push('atempo=2'); ratio /= 2; }
-  while (ratio < 0.5) { filters.push('atempo=0.5'); ratio /= 0.5; }
-  filters.push(`atempo=${ratio.toFixed(8)}`);
-  return filters.join(',');
-}
-
-async function encodeAudio(source, destination, sourceSeconds, targetSeconds) {
-  const intro = Math.min(5, sourceSeconds * 0.2, targetSeconds * 0.2);
-  const tail = Math.min(1.5, sourceSeconds * 0.1);
-  let filter;
-  if (Math.abs(sourceSeconds - targetSeconds) < 0.025) {
-    filter = `[0:a]atrim=duration=${targetSeconds},asetpts=PTS-STARTPTS,apad,atrim=duration=${targetSeconds}[a]`;
-  } else if (sourceSeconds > targetSeconds) {
-    const sourceBody = sourceSeconds - intro;
-    const targetBody = targetSeconds - intro;
-    filter = `[0:a]atrim=duration=${intro},asetpts=PTS-STARTPTS[i];` +
-      `[0:a]atrim=start=${intro}:end=${sourceSeconds},asetpts=PTS-STARTPTS,${tempoFilter(sourceBody / targetBody)}[m];` +
-      `[i][m]concat=n=2:v=0:a=1,apad,atrim=duration=${targetSeconds}[a]`;
-  } else {
-    // Preserve the opening and closing cue. Extend the middle at its original pitch.
-    const middleStart = Math.min(intro, sourceSeconds - tail - 0.2);
-    const middleEnd = sourceSeconds - tail;
-    const repeatSeconds = targetSeconds - sourceSeconds;
-    const middleSeconds = middleEnd - middleStart;
-    const tempo = middleSeconds / repeatSeconds;
-    if (tempo >= 0.5) {
-      filter = `[0:a]atrim=start=0:end=${middleEnd},asetpts=PTS-STARTPTS[i];` +
-        `[0:a]atrim=start=${middleStart}:end=${middleEnd},asetpts=PTS-STARTPTS,${tempoFilter(tempo)}[m];` +
-        `[0:a]atrim=start=${middleEnd}:end=${sourceSeconds},asetpts=PTS-STARTPTS[o];` +
-        `[i][m][o]concat=n=3:v=0:a=1,apad,atrim=duration=${targetSeconds}[a]`;
-    } else {
-      const sampleRate = 48000;
-      const samples = Math.max(1, Math.floor(middleSeconds * sampleRate));
-      filter = `[0:a]aresample=${sampleRate},atrim=start=0:end=${middleEnd},asetpts=PTS-STARTPTS[i];` +
-        `[0:a]aresample=${sampleRate},atrim=start=${middleStart}:end=${middleEnd},asetpts=PTS-STARTPTS,aloop=loop=-1:size=${samples}:start=0,atrim=duration=${repeatSeconds},asetpts=PTS-STARTPTS[m];` +
-        `[0:a]aresample=${sampleRate},atrim=start=${middleEnd}:end=${sourceSeconds},asetpts=PTS-STARTPTS[o];` +
-        `[i][m][o]concat=n=3:v=0:a=1,apad,atrim=duration=${targetSeconds}[a]`;
-    }
-  }
-  const fade = Math.min(0.7, targetSeconds / 10);
-  filter += `;[a]afade=t=out:st=${(targetSeconds - fade).toFixed(4)}:d=${fade.toFixed(4)}[out]`;
-  await runFile('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-i', source, '-filter_complex', filter,
-    '-map', '[out]', '-vn', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-t', String(targetSeconds), destination],
+async function encodeAudio(source, destination, seconds) {
+  const fade = Math.min(0.7, seconds / 10);
+  const filter = `atrim=duration=${seconds},asetpts=PTS-STARTPTS,afade=t=out:st=${seconds - fade}:d=${fade}`;
+  await runFile('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-i', source, '-map', '0:a:0',
+    '-af', filter, '-vn', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', destination],
   { maxBuffer: 4 * 1024 * 1024, timeout: 180_000 });
 }
 
@@ -118,11 +78,13 @@ async function add(input, rawSlug, rawName) {
     if (!Number.isFinite(rawSeconds) || rawSeconds < 1) throw new Error('A video must be at least one second long.');
     if (!['portrait', 'landscape', 'square'].includes(meta.orientation)) throw new Error('Analyzer returned an invalid orientation.');
     if (meta.slug !== slug) throw new Error('Analyzer returned a mismatched slug.');
-    const seconds = Math.round(Math.min(60, rawSeconds) * 30) / 30;
+    const seconds = Math.round(rawSeconds * 30) / 30;
     const cuts = Array.isArray(meta.sceneCutsSeconds) ? meta.sceneCutsSeconds
       .filter(n => typeof n === 'number' && Number.isFinite(n) && n > 0 && n < seconds)
       .sort((a, b) => a - b) : [];
     const hasAudio = meta.hasAudio === true;
+    const audioSeconds = Number(meta.audio?.durationSeconds ?? rawSeconds);
+    const shortScore = hasAudio && audioSeconds + 0.05 < Math.max(60, seconds);
     if (hasAudio && meta.audioFile !== 'audio.m4a') throw new Error('Analyzer did not provide its expected local audio file.');
     staging = await mkdtemp(path.join(studio, `.add-${slug}-`));
     const template = `import { makeRecipe } from '../recipe';\n\nexport const template = makeRecipe(${JSON.stringify(slug)}, ${JSON.stringify({ seconds, landscape: meta.orientation === 'landscape', cuts, music: hasAudio })});\n`;
@@ -133,9 +95,10 @@ async function add(input, rawSlug, rawName) {
       const audio = path.join(reference, 'audio.m4a');
       if (!(await stat(audio)).isFile()) throw new Error('Analyzer audio file is missing.');
       for (const name of names) {
-        const targetSeconds = name === 'base' ? seconds : Number(name);
+        const targetSeconds = name === 'base' ? seconds : name === '60' ? Math.max(60, seconds) : Number(name);
+        if (name !== 'base' && targetSeconds > audioSeconds + 0.05) continue;
         const stagedAudio = path.join(staging, `${slug}${name === 'base' ? '' : `-${name}`}.m4a`);
-        await encodeAudio(audio, stagedAudio, rawSeconds, targetSeconds);
+        await encodeAudio(audio, stagedAudio, targetSeconds);
         destinations.push([stagedAudio, path.join(root, 'public/audio', path.basename(stagedAudio))]);
       }
     }
@@ -146,8 +109,10 @@ async function add(input, rawSlug, rawName) {
       await copyFile(from, to, constants.COPYFILE_EXCL);
       created.push(to);
     }
-    await runFile(process.execPath, [path.join(root, 'scripts/catalog.mjs'), slug, displayName], { cwd: root, maxBuffer: 8 * 1024 * 1024 });
+    await runFile(process.execPath, [path.join(root, 'scripts/catalog.mjs'), slug, displayName,
+      ...(shortScore ? [String(Math.min(187, Math.max(6, new Set(cuts.map(t => Math.round(t * 30))).size + 1)))] : [])], { cwd: root, maxBuffer: 8 * 1024 * 1024 });
     registered = true;
+    if (shortScore) process.stdout.write('Short soundtrack. Fixed reference slots until a full-length track is available.\n');
     process.stdout.write(`Added ${displayName} (${slug}) from ${source}\n`);
     process.stdout.write(`Analysis: ${path.join(reference, 'report.md')}\n`);
   } finally {

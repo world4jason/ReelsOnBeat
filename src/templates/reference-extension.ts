@@ -1,5 +1,6 @@
 import { FPS } from '../core/timeline';
-import type { Scene, ScenePhoto, Template, TemplateId } from './contract';
+import { stageFor, type Scene, type ScenePhoto, type Template, type TemplateId } from './contract';
+import { coverPhoto } from './shared/draw';
 import { slots as shibuyaSlots, step as shibuyaStep } from './local/shibuya-night';
 import { slots as travelJournalSlots, step as travelJournalStep } from './local/travel-journal';
 import { slots as vlogOneSlots, step as vlogOneStep } from './local/vlog-one';
@@ -11,10 +12,17 @@ import { slots as minuteVlogSlots, step as minuteVlogStep } from './local/minute
 import { slots as recap2025Slots, step as recap2025Step } from './local/recap-2025';
 import { slots as partyRecapSlots, step as partyRecapStep } from './local/party-recap';
 import { slots as momentsCinemaSlots, step as momentsCinemaStep } from './local/moments-cinema';
+import { slots as osakaNeonSlots, step as osakaNeonStep } from './local/osaka-neon';
+import { slots as flightAbcSlots, step as flightAbcStep } from './local/flight-abc';
+import { slots as tokyoFlashSlots, step as tokyoFlashStep } from './local/tokyo-flash';
 
 const LIMIT = 60 * FPS;
 
-export type ReferenceCadence = Readonly<{ slots: number; step: number }>;
+function durationLimit(nativeFrames: number) {
+  return Math.max(LIMIT, nativeFrames);
+}
+
+export type ReferenceCadence = Readonly<{ slots: number; step: number; plainExtension?: boolean }>;
 export type ReferencePlan = Readonly<{
   frames: number;
   used: number;
@@ -35,6 +43,9 @@ export const referenceCadences: Partial<Record<TemplateId, ReferenceCadence>> = 
   'recap-2025': { slots: recap2025Slots, step: recap2025Step },
   'party-recap': { slots: partyRecapSlots, step: partyRecapStep },
   'moments-cinema': { slots: momentsCinemaSlots, step: momentsCinemaStep },
+  'osaka-neon': { slots: osakaNeonSlots, step: osakaNeonStep, plainExtension: true },
+  'flight-abc': { slots: flightAbcSlots, step: flightAbcStep, plainExtension: true },
+  'tokyo-flash': { slots: tokyoFlashSlots, step: tokyoFlashStep, plainExtension: true },
 };
 
 export const referenceSlots: Partial<Record<TemplateId, number>> = Object.fromEntries(
@@ -62,8 +73,9 @@ export function planReferenceExtension(
   photos: readonly ScenePhoto[],
 ): ReferencePlan {
   const { slots, step } = cadence;
+  const limit = durationLimit(nativeFrames);
   const fixed = nativeFrames >= LIMIT;
-  const maxBeats = fixed || !(step > 0) ? 0 : Math.max(0, Math.floor((LIMIT - nativeFrames + 1e-6) / step));
+  const maxBeats = fixed || !(step > 0) ? 0 : Math.max(0, Math.floor((limit - nativeFrames + 1e-6) / step));
   let beats = 0;
   let used = Math.min(photos.length, slots);
   let clipped = false;
@@ -74,7 +86,11 @@ export function planReferenceExtension(
       const needed = Math.max(1, Math.ceil(videoFrames(photos[photoIndex]!) / step - 1e-6));
       const allocated = Math.min(needed, maxBeats - beats);
       const start = nativeFrames + Math.round(beats * step);
-      const end = Math.min(LIMIT, nativeFrames + Math.round((beats + allocated) * step));
+      // Hold the final still (or decoded video frame) through any leftover
+      // sub-beat so a full-capacity schedule ends on the 60-second boundary.
+      const end = beats + allocated === maxBeats
+        ? limit
+        : Math.min(limit, nativeFrames + Math.round((beats + allocated) * step));
       if (end <= start) break;
       extra.push({ photoIndex, start, end, sourceFrames: videoFrames(photos[photoIndex]!) });
       used++;
@@ -91,8 +107,9 @@ export function planReferenceExtension(
 }
 
 export function referencePhotoCapacity(cadence: ReferenceCadence, nativeFrames: number): number {
-  if (nativeFrames >= LIMIT || !(cadence.step > 0)) return cadence.slots;
-  return cadence.slots + Math.max(0, Math.floor((LIMIT - nativeFrames + 1e-6) / cadence.step));
+  const limit = durationLimit(nativeFrames);
+  if (nativeFrames >= limit || !(cadence.step > 0)) return cadence.slots;
+  return cadence.slots + Math.max(0, Math.floor((limit - nativeFrames + 1e-6) / cadence.step));
 }
 
 type SlotRange = { start: number; end: number };
@@ -147,12 +164,26 @@ export function extendReference(base: Template, scene: Scene, cadence: Reference
   if (scene.photos.length <= slots) return base;
 
   const plan = planReferenceExtension(cadence, nativeFrames, scene.photos);
-  const slotRange = lastSlotRange(base, scene, slots, nativeFrames, step);
+  const slotRange = cadence.plainExtension
+    ? { start: Math.max(0, nativeFrames - Math.round(step)), end: nativeFrames }
+    : lastSlotRange(base, scene, slots, nativeFrames, step);
   const sourceScene = (current: Scene) => ({ ...current, photos: current.photos.slice(0, slots) });
+  const appendedPhoto = (frame: number, current: Scene) => {
+    const shot = plan.extra.find(item => frame < item.end) ?? plan.extra.at(-1);
+    const photo = shot && current.photos[shot.photoIndex];
+    if (!shot || !photo) return undefined;
+    const sample = photo.samples
+      ? Math.min(photo.samples - 1, Math.floor(Math.max(0, frame - shot.start) / Math.max(1, shot.sourceFrames) * photo.samples))
+      : undefined;
+    return { photo, sample };
+  };
   function position(frame: number, current: Scene) {
     const source = sourceScene(current);
     if (frame < nativeFrames || !plan.extra.length) {
       return { native: Math.min(frame, nativeFrames - 1), view: source, sampleId: undefined, sample: undefined };
+    }
+    if (cadence.plainExtension) {
+      return { native: nativeFrames - 1, view: source, sampleId: undefined, sample: undefined };
     }
     const shot = plan.extra.find(item => frame < item.end) ?? plan.extra.at(-1)!;
     const span = Math.max(1, shot.end - shot.start);
@@ -182,6 +213,10 @@ export function extendReference(base: Template, scene: Scene, cadence: Reference
     frames: () => plan.frames,
     durationFor: () => plan.frames / FPS,
     assetsAt(frame, current) {
+      if (cadence.plainExtension && frame >= nativeFrames) {
+        const appended = appendedPhoto(frame, current);
+        return appended ? [{ id: appended.photo.id, tier: 'L', ...(appended.sample === undefined ? {} : { sample: appended.sample }) }] : [];
+      }
       const { native, view, sampleId, sample } = position(frame, current);
       const requests = base.assetsAt(native, view);
       return sampleId === undefined || sample === undefined
@@ -189,6 +224,16 @@ export function extendReference(base: Template, scene: Scene, cadence: Reference
         : requests.map(request => request.id === sampleId ? { ...request, sample } : request);
     },
     draw(ctx, frame, current, get) {
+      if (cadence.plainExtension && frame >= nativeFrames) {
+        const appended = appendedPhoto(frame, current);
+        if (!appended) return;
+        const { width, height } = stageFor(base);
+        ctx.fillStyle = '#08090c';
+        ctx.fillRect(0, 0, width, height);
+        coverPhoto(ctx, get(appended.photo.id, 'L', appended.sample), appended.photo,
+          0, 0, width, height, 1.035);
+        return;
+      }
       const { native, view, sampleId, sample } = position(frame, current);
       base.draw(ctx, native, view, (id, tier, requested) =>
         get(id, tier, id === sampleId && sample !== undefined ? sample : requested));
