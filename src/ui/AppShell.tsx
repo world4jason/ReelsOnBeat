@@ -4,6 +4,7 @@ import { renderedTimeline } from './screens/timeline-model';
 import { mediaUsage } from '../templates/media-usage';
 import { editorTemplate } from '../templates/editor-template';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { mediaCapacity } from '../templates/media-capacity';
 import { mediaLimit } from '../core/timeline';
 import { dictionaries, type Locale } from '../i18n';
 import type { TimelineAudio } from '../media/timeline-audio';
@@ -569,7 +570,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               samplePreview={state.samplePreview}
               scene={scene}
               onAudio={setLocalAudio}
-              adjustment={state.adjustments[scene.templateId]}
+              adjustments={state.adjustments}
               musicDisabled={state.musicDisabled}
               onMusicDisabled={(disabled) => dispatch({ type: 'musicDisabledSet', disabled })}
               onAdjust={(value) => dispatch({ type: 'adjusted', value })}
@@ -615,7 +616,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
           )}
           {state.phase === 'edit' && sheetOpen && (
             <PhotoSheet
-              limit={mediaLimit(templateId)}
+              limit={mediaCapacity(templateId, state.adjustments[templateId])}
               t={t}
               photos={photos}
               covered={captioned >= 0}

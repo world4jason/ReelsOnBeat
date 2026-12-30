@@ -5,20 +5,60 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { MIN_PHOTOS } from '../../core/timeline';
 import type { Dictionary, Locale } from '../../i18n';
 import { representativeFrame } from '../../templates/adjustments';
+import type { Adjustments } from '../../templates/adjustments';
 import { type Scene, stageFor, type TemplateId } from '../../templates/contract';
 import { offered } from '../../templates/registry';
+import { minimumMedia } from '../../templates/media-requirements';
+import { mediaCapacity } from '../../templates/media-capacity';
 import type { Photo } from '../editor-state';
 import { templateName } from '../template-names';
-import { minimumHint } from './media-hint';
 import css from './template-picker.module.css';
+
+function rangeLabel(locale: Locale, minimum: number, maximum: number, compact = false) {
+  const range = `${minimum}–${maximum}`;
+  if (compact) return range;
+  if (locale === 'en') return `${range} photos`;
+  if (locale === 'ja') return `${range}枚`;
+  if (locale === 'zh-Hans') return `${range} 张`;
+  return `${range} 張`;
+}
+
+function rangeStatus(locale: Locale, count: number, minimum: number, maximum: number, compact = false) {
+  if (count < minimum) {
+    const missing = minimum - count;
+    if (compact) return locale === 'en' ? `Need ${missing}` : locale === 'ja' ? `あと${missing}` : `少 ${missing}`;
+    if (locale === 'en') return `${count} photos now, ${missing} more needed`;
+    if (locale === 'ja') return `現在${count}枚、あと${missing}枚必要`;
+    if (locale === 'zh-Hans') return `目前 ${count} 张，还差 ${missing} 张`;
+    return `目前 ${count} 張，還差 ${missing} 張`;
+  }
+  if (count > maximum) {
+    const excess = count - maximum;
+    if (compact) return locale === 'en' ? `${excess} over` : locale === 'ja' ? `${excess}超過` : `多 ${excess}`;
+    if (locale === 'en') return `${count} photos now, ${excess} over the limit`;
+    if (locale === 'ja') return `現在${count}枚、上限を${excess}枚超過`;
+    if (locale === 'zh-Hans') return `目前 ${count} 张，超出 ${excess} 张`;
+    return `目前 ${count} 張，超出 ${excess} 張`;
+  }
+  return '';
+}
 
 // One still per template. Only the small local thumbnails needed for the
 // chosen frames are decoded. Discard their references after painting.
-export default function TemplatePicker({ locale, t, scene, photos, disabled, onSelect }: {
+export default function TemplatePicker({ locale, t, scene, photos, disabled, onSelect, adjustments }: {
   locale: Locale; t: Dictionary; scene: Scene; photos: readonly Photo[]; disabled: boolean; onSelect: (id: TemplateId) => void;
+  adjustments?: Adjustments;
 }) {
   const row = useRef<HTMLDivElement>(null);
   const selected = scene.templateId;
+  const hasClips = photos.some(photo => photo.videoSeconds);
+  const limits = (id: TemplateId) => {
+    const adjustment = adjustments?.[id] ?? (id === selected ? scene.adjustment : undefined);
+    const minimum = minimumMedia(id, adjustment?.cameraPace, adjustment?.variant);
+    return { minimum, maximum: Math.max(minimum, mediaCapacity(id, adjustment)) };
+  };
+  const selectedLimits = limits(selected);
+  const selectedStatus = hasClips ? '' : rangeStatus(locale, photos.length, selectedLimits.minimum, selectedLimits.maximum);
   const [filters, setFilters] = useState(DEFAULT_TEMPLATE_FILTERS);
   const choices = useMemo(() => offered.filter(tpl => {
     const stage = stageFor(tpl);
@@ -121,7 +161,9 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
     <p className={css.selectedName} aria-live="polite">
       <span>{locale === 'en' ? 'Selected template' : locale === 'ja' ? '選択中のテンプレート' : locale === 'zh-Hans' ? '当前模板' : '目前選擇'}</span>
       <strong>{templateName(locale, t, selected)}</strong>
-      <span>{minimumHint(selected, locale)}</span>
+      <span className={css.limits}>{rangeLabel(locale, selectedLimits.minimum, selectedLimits.maximum)}</span>
+      {selectedStatus && <span className={css.status}>{selectedStatus}</span>}
+      {hasClips && <span className={css.caveat}>{locale === 'en' ? 'Photo capacity varies when clips are added.' : locale === 'ja' ? '動画を加えると、写真の上限は動画の長さで変わります。' : locale === 'zh-Hans' ? '加入视频后，可容纳照片数会随视频长度变化。' : '加入影片後，可容納照片數會依影片長度變動。'}</span>}
     </p>
     <TemplateFilters value={filters} onChange={setFilters} locale={locale} compact />
     <div className={css.picker}>
@@ -140,15 +182,25 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
         {choices.map(tpl => {
           const { id } = tpl;
           const stage = stageFor(tpl);
+          const itemLimits = limits(id);
+          const itemStatus = hasClips ? '' : rangeStatus(locale, photos.length, itemLimits.minimum, itemLimits.maximum);
+          const itemName = templateName(locale, t, id);
+          const description = [
+            rangeLabel(locale, itemLimits.minimum, itemLimits.maximum),
+            itemStatus,
+          ].filter(Boolean).join(' · ');
           return (
-            <button key={id} type="button" title={minimumHint(id, locale)} disabled={disabled} aria-pressed={id === selected} onClick={event => {
+            <button key={id} type="button" title={description} aria-label={itemName} aria-describedby={`template-range-${id}`} disabled={disabled} aria-pressed={id === selected} onClick={event => {
               // Mouse selection should leave Space available for preview playback.
               // Keyboard activation keeps focus on the template for navigation.
               if (event.detail > 0 && window.matchMedia('(min-width: 951px)').matches) event.currentTarget.blur();
               onSelect(id);
             }}>
               <canvas aria-hidden="true" width={Math.round(stage.width * 192 / stage.height)} height={192} />
-              <span>{templateName(locale, t, id)}</span>
+              <span className={css.name}>{itemName}</span>
+              <span className={css.cardLimits} aria-hidden="true">{rangeLabel(locale, itemLimits.minimum, itemLimits.maximum)}</span>
+              {itemStatus && <span className={css.cardStatus} aria-hidden="true">{rangeStatus(locale, photos.length, itemLimits.minimum, itemLimits.maximum, true)}</span>}
+              <span id={`template-range-${id}`} className={css.srOnly}>{description}</span>
             </button>
           );
         })}

@@ -499,3 +499,15 @@
   .mobileClip .slotDelete::before { inset: 6px; }
   .mobileClip .slotDelete svg { width: 16px; height: 16px; }
 }
+
+/* Surplus media stays in the project and can be dragged into the cut. */
+.timelineOrderReplace[data-omitted] img,
+.mobileClipReplace[data-omitted] img { opacity: .42; }
+.timelineOrderReplace[data-omitted] span,
+.mobileClipReplace[data-omitted] span {
+  color: #ffda97;
+  background: #251c0af5;
+  white-space: nowrap;
+  font-size: 9px;
+  padding: 0 2px;
+}

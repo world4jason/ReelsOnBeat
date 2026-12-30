@@ -6,6 +6,7 @@ import { offered } from '../src/templates/registry';
 import { editorScene } from '../src/ui/editor-scene';
 import { renderedTimeline } from '../src/ui/screens/timeline-model';
 import { mediaUsage } from '../src/templates/media-usage';
+import { mediaCapacity } from '../src/templates/media-capacity';
 import { initialState } from '../src/ui/editor-state';
 import { sampleScene } from '../src/ui/sample-photos';
 
@@ -41,6 +42,16 @@ for (const tpl of offered) {
     const full = cut(187);
     assert.ok(full.frames <= 60 * FPS && full.frames >= extended.frames, id + ' must respect the maximum');
     assert.ok(full.usage.used >= extended.usage.used, id + ' should retain the original material');
+    const capacity = mediaCapacity(id, sceneFor(min).adjustment);
+    assert.ok(capacity >= min, id + ' 60-second capacity must fit its minimum');
+    assert.equal(full.usage.used, capacity, id + ' 60-second schedule capacity must match actual use');
+    if (capacity < 187) {
+      const atCapacity = cut(capacity);
+      const overCapacity = cut(capacity + 1);
+      assert.equal(atCapacity.usage.used, capacity, id + ' capacity final slot is visible');
+      assert.equal(overCapacity.usage.used, capacity, id + ' capacity +1 is excluded from the 60-second schedule');
+      assert.ok(overCapacity.frames <= 60 * FPS, id + ' capacity +1 stays within 60 seconds');
+    }
     if (sourceCount === undefined) assert.ok(frames(min) >= 15 * FPS, id + ' too short');
     else assert.equal(min, sourceCount, id + ' source slot count');
     if (min > MIN_PHOTOS) {
@@ -64,7 +75,7 @@ for (const tpl of offered) {
     const withStills = { ...mixed, photos: [...mixed.photos, ...sceneFor(needed).photos.slice(MIN_PHOTOS)] };
     if (sourceCount === undefined) assert.ok(editorTemplate(tpl, withStills).frames(needed) >= 15 * FPS, id + ' mixed');
     else assert.ok(needed >= sourceCount, id + ' mixed source slots');
-    console.log(id, min, (frames(min) / FPS).toFixed(2));
+    console.log(id, { minimum: min, capacity, minimumSeconds: (frames(min) / FPS).toFixed(2) });
   }
 }
 

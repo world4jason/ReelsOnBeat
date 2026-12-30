@@ -3,10 +3,11 @@ import FramingDialog from './FramingDialog';
 import { minimumHint } from './media-hint';
 import { requiredMedia, minimumMedia } from '../../templates/media-requirements';
 import { mediaUsage } from '../../templates/media-usage';
-import { editorTemplate, photoCapacity } from '../../templates/editor-template';
+import { mediaCapacity } from '../../templates/media-capacity';
+import { editorTemplate } from '../../templates/editor-template';
 import { type CSSProperties, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { exportDimensions, type ExportQuality } from '../../core/export-size';
-import { FPS, mediaLimit, MIN_PHOTOS } from '../../core/timeline';
+import { FPS, MIN_PHOTOS } from '../../core/timeline';
 import { type Dictionary, type Locale, fill } from '../../i18n';
 import { readTimelineAudio, type TimelineAudio } from '../../media/timeline-audio';
 import type { Hold } from '../../render/preview-player';
@@ -14,7 +15,7 @@ import { stageFor, type Scene, type TemplateId } from '../../templates/contract'
 import { editableCopy } from '../../templates/local-copy';
 import { pairLabel } from '../../templates/pair-groups';
 import { offered, templates } from '../../templates/registry';
-import type { Photo } from '../editor-state';
+import type { Photo, EditorState } from '../editor-state';
 import { cinemaProfileIndex, cinemaYears } from '../../templates/cinema';
 import Icon from '../Icon';
 import { editorScene } from '../editor-scene';
@@ -86,7 +87,7 @@ function AddMediaTile({ count, appended, disabled, onAdd }: {
   );
 }
 
-function MobileReplaceStrip({ addTile, photos, used, minimum, disabled, onReplace, onReorder, onRemove }: { addTile: ReactNode; photos: readonly Photo[]; used: number; minimum: number; disabled: boolean; onReplace: (index?: number) => void; onReorder: (from: string, to: string) => void; onRemove: (id: string) => void }) {
+function MobileReplaceStrip({ addTile, photos, used, included, minimum, disabled, onReplace, onReorder, onRemove }: { addTile: ReactNode; photos: readonly Photo[]; used: number; included: ReadonlySet<number>; minimum: number; disabled: boolean; onReplace: (index?: number) => void; onReorder: (from: string, to: string) => void; onRemove: (id: string) => void }) {
   const dragged = useRef<string | null>(null);
   return (
     <section className={css.mobileReplace} aria-label="替換素材">
@@ -101,11 +102,11 @@ function MobileReplaceStrip({ addTile, photos, used, minimum, disabled, onReplac
           <div key={photo.id} className={css.mobileClip}
             onDragOver={event => event.preventDefault()}
             onDrop={event => { event.preventDefault(); const from = event.dataTransfer.getData('text/plain') || dragged.current; if (from && from !== photo.id) onReorder(from, photo.id); dragged.current = null; }}>
-            <button type="button" className={css.mobileClipReplace} draggable={!disabled} disabled={disabled} onClick={() => onReplace(index)}
+            <button type="button" className={css.mobileClipReplace} data-omitted={!included.has(index) || undefined} draggable={!disabled} disabled={disabled} onClick={() => onReplace(index)}
               onDragStart={event => { dragged.current = photo.id; event.dataTransfer.setData('text/plain', photo.id); event.dataTransfer.effectAllowed = 'move'; }}
               aria-label={`替換第 ${index + 1} 張照片`}>
               {/* oxlint-disable-next-line nextjs/no-img-element -- the shell owns these local blob thumbnails. */}
-              <img draggable={false} src={photo.thumb} alt="" /><span>{index + 1}</span>
+              <img draggable={false} src={photo.thumb} alt="" /><span>{index + 1}{!included.has(index) && ' 未排入'}</span>
             </button>
             {index >= minimum && <button type="button" disabled={disabled} className={css.slotDelete} aria-label={`刪除第 ${index + 1} 個素材`} title="刪除此素材" onClick={() => onRemove(photo.id)}><Icon name="cross" className="size-4" /></button>}
             <MovePhotoButtons photos={photos} index={index} disabled={disabled} onReorder={onReorder} />
@@ -189,10 +190,11 @@ function InspectorTextField({ label, value, disabled, onCommit }: {
   );
 }
 
-function DesktopTimeline({ addTile, photos, spans, used, minimum, total, frame, playing, track, disabled, onReplace, onReorder, onRemove, onSeek, onToggle }: {
+function DesktopTimeline({ addTile, photos, spans, used, included, minimum, total, frame, playing, track, disabled, onReplace, onReorder, onRemove, onSeek, onToggle }: {
   addTile: ReactNode; photos: readonly Photo[];
   spans: ReturnType<typeof renderedTimeline>;
   used: number;
+  included: ReadonlySet<number>;
   minimum: number;
   total: number;
   frame: number;
@@ -243,11 +245,11 @@ function DesktopTimeline({ addTile, photos, spans, used, minimum, total, frame, 
             <div key={photo.id} className={css.timelineOrderItem}
               onDragOver={event => event.preventDefault()}
               onDrop={event => { event.preventDefault(); const from = event.dataTransfer.getData('text/plain') || dragged.current; if (from && from !== photo.id) onReorder(from, photo.id); dragged.current = null; }}>
-              <button type="button" className={css.timelineOrderReplace} draggable={!disabled} disabled={disabled} onClick={() => onReplace(index)}
+              <button type="button" className={css.timelineOrderReplace} data-omitted={!included.has(index) || undefined} draggable={!disabled} disabled={disabled} onClick={() => onReplace(index)}
                 onDragStart={event => { dragged.current = photo.id; event.dataTransfer.setData('text/plain', photo.id); event.dataTransfer.effectAllowed = 'move'; }}
                 aria-label={'替換第 ' + (index + 1) + ' 張照片'}>
                 {/* oxlint-disable-next-line nextjs/no-img-element -- the shell owns these local blob thumbnails. */}
-                <img draggable={false} src={photo.thumb} alt="" /><span>{index + 1}</span>
+                <img draggable={false} src={photo.thumb} alt="" /><span>{index + 1}{!included.has(index) && ' 未排入'}</span>
               </button>
               {index >= minimum && <button type="button" disabled={disabled} className={css.slotDelete} aria-label={`刪除第 ${index + 1} 個素材`} title="刪除此素材" onClick={() => onRemove(photo.id)}><Icon name="cross" className="size-4" /></button>}
               <MovePhotoButtons photos={photos} index={index} disabled={disabled} onReorder={onReorder} />
@@ -323,7 +325,7 @@ export default function EditorScreen({
   appended,
   samplePreview,
   scene,
-  adjustment,
+  adjustments,
   musicDisabled,
   onMusicDisabled,
   onAdjust,
@@ -358,7 +360,7 @@ export default function EditorScreen({
   appended: boolean;
   samplePreview: boolean;
   scene: Scene;
-  adjustment?: Adjustment;
+  adjustments: EditorState['adjustments'];
   musicDisabled: boolean;
   onMusicDisabled: (disabled: boolean) => void;
   onAudio: (audio?: TimelineAudio) => void;
@@ -419,6 +421,7 @@ export default function EditorScreen({
   }
   const missing = Math.max(0, MIN_PHOTOS - photos.length);
   const id = scene.templateId;
+  const adjustment = adjustments[id];
   const textFields = editableCopy[id];
   const showTitleTool = textFields === undefined ? id !== 'timeline' : Object.keys(textFields).length > 0;
   const inspectorFields = creditsEditor
@@ -441,15 +444,16 @@ export default function EditorScreen({
   const timelineTrack = !musicDisabled && soundtrackIsAvailable && selectedSoundtrack(preview, tpl)
     ? preview.localAudio?.name ?? fixedTrackLabel(id, active, !!tpl.soundtrack)
     : undefined;
-  const photoLimit = mediaLimit(id);
+  const photoLimit = mediaCapacity(id, value);
   const addTile = photos.length < photoLimit
     ? <AddMediaTile count={photos.length} appended={appended} onAdd={onAdd} disabled={exporting} />
     : null;
   const spans = useMemo(() => missing ? [] : renderedTimeline(tpl, preview), [missing, tpl, preview]);
   const { used, reused, repeats, indices } = useMemo(() => mediaUsage(tpl, preview, spans), [tpl, preview, spans]);
+  const included = useMemo(() => new Set(indices), [indices]);
   const omitted = photos.length - used;
   const usageNotice = [
-    omitted > 0 && `有 ${omitted} 個素材未排入`,
+    omitted > 0 && `有 ${omitted} 個素材未排入，已保留，可拖曳調整順序`,
     reused > 0 && `${reused} 個素材重複使用${repeats > reused ? `（共多用 ${repeats} 次）` : ''}`,
   ].filter(Boolean).join(' · ');
   const required = useMemo(() => requiredMedia(preview, samplePreview), [preview, samplePreview]);
@@ -460,7 +464,7 @@ export default function EditorScreen({
     : locale === 'ja' ? `書き出しには素材が最低${required}点必要です。あと${shortfall}点追加してください。`
       : locale === 'zh-Hans' ? `至少需要 ${required} 个素材，还差 ${shortfall} 个。`
         : `製作至少需要 ${required} 個素材，還差 ${shortfall} 個。`;
-  const pacedCapacity = photoCapacity(templates[id], preview);
+
   const count = fill(photos.some(p => p.motion) ? t.mediaCount : t.photoCount, photos.length);
   const unavailableLabel = locale === 'en'
     ? 'Music is not included in this build. The preview and export will be silent.'
@@ -626,16 +630,16 @@ export default function EditorScreen({
           </div>
           <div className={css.durationChoice} data-short={shortfall > 0 || !!usageNotice}>
             <div aria-live="polite">
-              <strong data-testid="cut-length" data-frames={totalFrames}>{(totalFrames / FPS).toFixed(2)} 秒 · {samplePreview ? '範例試編' : `至少 ${minimum} 個素材`}</strong>
+              <strong data-testid="cut-length" data-frames={totalFrames}>{(totalFrames / FPS).toFixed(2)} 秒 · {samplePreview ? '範例試編' : `純照片 ${minimum}–${photoLimit} 張`}</strong>
               {shortfall > 0 && <span>{outputRequirement}</span>}
               {usageNotice && <span data-testid="usage-notice">已排入 {used}／{photos.length} · {usageNotice}</span>}
-              {!shortfall && !usageNotice && <span>{totalFrames >= FPS * 60 ? '已達 60 秒上限' : '增加素材，依節奏延長至最多 60 秒'}</span>}
+              {!shortfall && !usageNotice && <span>{photos.length >= photoLimit ? '已達此模板張數上限，可替換或調整順序' : totalFrames >= FPS * 60 ? '已達 60 秒上限' : '增加素材，依節奏延長至最多 60 秒'}</span>}
             </div>
           </div>
           <div className={css.dockContent} data-settings={settingsOpen}>
-          <MobileReplaceStrip addTile={addTile} photos={photos} used={used} minimum={deletionMinimum} disabled={exporting} onReplace={onReplace} onReorder={onReorder} onRemove={onRemove} />
+          <MobileReplaceStrip addTile={addTile} photos={photos} used={used} included={included} minimum={deletionMinimum} disabled={exporting} onReplace={onReplace} onReorder={onReorder} onRemove={onRemove} />
           <div className={css.mobileSettings}>
-          <TemplatePicker locale={locale} t={t} scene={scene} photos={photos} disabled={exporting} onSelect={onTemplate} />
+          <TemplatePicker adjustments={adjustments} locale={locale} t={t} scene={scene} photos={photos} disabled={exporting} onSelect={onTemplate} />
           {id === 'year-finale' && (
             <fieldset className={css.tools} aria-label="片頭樣式">
               <button type="button" disabled={exporting || !!missing}
@@ -669,7 +673,7 @@ export default function EditorScreen({
               ))}
             </fieldset>
           )}
-          {id !== 'timeline' && <LengthMusic id={id} count={photos.length} duration={tpl.durationFor(photos.length)} capacity={pacedCapacity} paced={tpl.paced ? { ...tpl.paced, used } : undefined} value={preview.adjustment}
+          {id !== 'timeline' && <LengthMusic id={id} count={photos.length} duration={tpl.durationFor(photos.length)} capacity={photoLimit} paced={tpl.paced ? { ...tpl.paced, used } : undefined} value={preview.adjustment}
             soundtrackIsAvailable={soundtrackIsAvailable} unavailableLabel={unavailableLabel}
             musicDisabled={musicDisabled} onMusicDisabled={onMusicDisabled}
             disabled={exporting || !!missing} t={t} hasTrack={!!tpl.soundtrack} onAdjust={onAdjust} />}
@@ -752,6 +756,7 @@ export default function EditorScreen({
         <DesktopTimeline
           addTile={addTile}
           used={used}
+          included={included}
           photos={photos}
           spans={spans}
           minimum={deletionMinimum}
