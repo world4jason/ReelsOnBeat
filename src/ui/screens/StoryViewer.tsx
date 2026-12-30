@@ -1,7 +1,6 @@
 import { BRAND } from '../../config/brand';
 import { type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { minimumHint } from './media-hint';
-import { SAMPLES } from '../../config/samples';
+import { minimumHint, referenceSeconds } from './media-hint';
 import type { Dictionary, Locale } from '../../i18n';
 import { stageFor, type TemplateId } from '../../templates/contract';
 import { offered } from '../../templates/registry';
@@ -319,7 +318,7 @@ function MobileStoryViewer({
           const pane = offered[index]!;
           const current = index === at;
           const label = templateName(locale, t, pane.id);
-          const length = clock(pane.durationFor(SAMPLES.length));
+          const length = clock(referenceSeconds(pane));
           return (
             <div
               key={pane.id}
@@ -430,7 +429,7 @@ function DesktopTemplateGallery({
   const strip = useRef<HTMLDivElement>(null);
   const tpl = offered[at]!;
   const name = templateName(locale, t, tpl.id);
-  const length = clock(tpl.durationFor(SAMPLES.length));
+  const length = clock(referenceSeconds(tpl));
   const stage = stageFor(tpl);
   const ratio = stage.width / stage.height;
   // Reserve space inside the flex panel for the actions, gap and breathing room.

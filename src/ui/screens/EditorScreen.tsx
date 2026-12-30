@@ -445,6 +445,7 @@ export default function EditorScreen({
     ? preview.localAudio?.name ?? fixedTrackLabel(id, active, !!tpl.soundtrack)
     : undefined;
   const photoLimit = mediaCapacity(id, value);
+  const maxSeconds = id === 'year-dump' ? templates[id].durationFor(photoLimit) : 60;
   const addTile = photos.length < photoLimit
     ? <AddMediaTile count={photos.length} appended={appended} onAdd={onAdd} disabled={exporting} />
     : null;
@@ -633,7 +634,7 @@ export default function EditorScreen({
               <strong data-testid="cut-length" data-frames={totalFrames}>{(totalFrames / FPS).toFixed(2)} 秒 · {samplePreview ? '範例試編' : `純照片 ${minimum}–${photoLimit} 張`}</strong>
               {shortfall > 0 && <span>{outputRequirement}</span>}
               {usageNotice && <span data-testid="usage-notice">已排入 {used}／{photos.length} · {usageNotice}</span>}
-              {!shortfall && !usageNotice && <span>{photos.length >= photoLimit ? '已達此模板張數上限，可替換或調整順序' : totalFrames >= FPS * 60 ? '已達 60 秒上限' : '增加素材，依節奏延長至最多 60 秒'}</span>}
+              {!shortfall && !usageNotice && <span>{photos.length >= photoLimit ? '已達此模板張數上限，可替換或調整順序' : totalFrames >= FPS * maxSeconds ? `已達 ${maxSeconds} 秒上限` : `增加素材，依節奏延長至最多 ${maxSeconds} 秒`}</span>}
             </div>
           </div>
           <div className={css.dockContent} data-settings={settingsOpen}>
@@ -673,7 +674,7 @@ export default function EditorScreen({
               ))}
             </fieldset>
           )}
-          {id !== 'timeline' && <LengthMusic id={id} count={photos.length} duration={tpl.durationFor(photos.length)} capacity={photoLimit} paced={tpl.paced ? { ...tpl.paced, used } : undefined} value={preview.adjustment}
+          {id !== 'timeline' && <LengthMusic id={id} count={photos.length} duration={tpl.durationFor(photos.length)} capacity={photoLimit} maxSeconds={maxSeconds} paced={tpl.paced ? { ...tpl.paced, used } : undefined} value={preview.adjustment}
             soundtrackIsAvailable={soundtrackIsAvailable} unavailableLabel={unavailableLabel}
             musicDisabled={musicDisabled} onMusicDisabled={onMusicDisabled}
             disabled={exporting || !!missing} t={t} hasTrack={!!tpl.soundtrack} onAdjust={onAdjust} />}

@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FPS } from '../../core/timeline';
+import { SAMPLES } from '../../config/samples';
 import { selectedSoundtrack, soundtrackFile } from '../../media/soundtrack';
 import { soundtrackAvailable } from '../../media/audio-availability';
 import { isRecap } from '../../templates/adjustments';
 import type { Locale } from '../../i18n';
 import { PreviewPlayer } from '../../render/preview-player';
+import { AudioFrameClock } from '../../render/audio-frame-clock';
 import { stageFor, type Template } from '../../templates/contract';
 import { loadSamples, posterFrame, sampleScene } from '../sample-photos';
 import { initialState } from '../editor-state';
@@ -25,6 +27,8 @@ export default function TemplatePreview({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
+  const playerRef = useRef<PreviewPlayer | null>(null);
+  const audioClock = useRef(new AudioFrameClock());
   const frameRef = useRef(0);
   const [trackReady, setTrackReady] = useState(false);
   const [trackUnavailable, setTrackUnavailable] = useState(false);
@@ -111,14 +115,42 @@ export default function TemplatePreview({
       element?.pause();
       return;
     }
-    if (Number.isFinite(element.duration) && element.duration > 0)
-      element.currentTime = (frameRef.current / FPS) % element.duration;
-    void element.play().catch((error: unknown) => {
+    const total = tpl.frames(SAMPLES.length);
+    const startFrame = frameRef.current;
+    const startTime = element.duration > 0 ? (startFrame / FPS) % element.duration : startFrame / FPS;
+    playerRef.current?.setFrameClock(() => startFrame);
+    element.currentTime = startTime;
+    let active = true;
+    void element.play().then(() => {
+      if (!active) return;
+      if (!Number.isFinite(element.duration) || element.duration <= 0) {
+        playerRef.current?.setFrameClock(null);
+        return;
+      }
+      audioClock.current.reset(startFrame, startTime, element.duration);
+      playerRef.current?.setFrameClock(() => {
+        if (element.paused || element.seeking) return;
+        const frame = audioClock.current.read(element.currentTime, element.duration);
+        if (frame === undefined) return;
+        if (frame >= total) {
+          element.currentTime = 0;
+          audioClock.current.reset(0, 0, element.duration);
+          return 0;
+        }
+        return frame;
+      });
+    }).catch((error: unknown) => {
+      if (!active) return;
+      playerRef.current?.setFrameClock(null);
       if (error instanceof Error && error.name === 'AbortError') return;
       callbacks.current.onAudioBlocked?.();
     });
-    return () => element.pause();
-  }, [tpl, mode, size, trackReady, soundEnabled, paused, pageVisible]);
+    return () => {
+      active = false;
+      playerRef.current?.setFrameClock(null);
+      element.pause();
+    };
+  }, [tpl, locale, mode, size, trackReady, soundEnabled, paused, pageVisible]);
 
   useLayoutEffect(() => {
     if (mode === 'off') return;
@@ -137,7 +169,9 @@ export default function TemplatePreview({
       const scene = sampleScene(tpl.id, locale);
       const total = tpl.frames(scene.photos.length);
       const poster = posterFrame(tpl);
-      player = new PreviewPlayer(node, (id) => blobs.get(id)!, () => {}, (frame) => {
+      player = new PreviewPlayer(node, (id) => blobs.get(id)!, (frame) => {
+        frameRef.current = frame;
+      }, (frame) => {
         if (mode === 'still' && frame !== poster) return;
         node.dataset.live = '';
         if (mode === 'still') {
@@ -152,14 +186,8 @@ export default function TemplatePreview({
           started = true;
           update();
         }
-        frameRef.current = frame;
-        const sound = audio.current;
-        if (sound && !sound.paused && !sound.seeking && Number.isFinite(sound.duration) && sound.duration > 0) {
-          const expected = (frame / FPS) % sound.duration;
-          if (Math.abs(sound.currentTime - expected) > 0.16) sound.currentTime = expected;
-        }
         callbacks.current.onProgress?.(frame, total);
-        if (!ended && (frame >= total - 1 || frame < previous)) {
+        if (!ended && (frame >= total - 1 || previous - frame > total / 2)) {
           ended = true;
           if (callbacks.current.onEnd) {
             update();
@@ -168,6 +196,7 @@ export default function TemplatePreview({
         }
         previous = frame;
       });
+      playerRef.current = player;
       player.setPlaying(false);
       player.setScene(scene, tpl);
       frameRef.current = mode === 'still' ? poster : 0;
@@ -179,6 +208,7 @@ export default function TemplatePreview({
     return () => {
       disposed = true;
       player?.destroy();
+      if (playerRef.current === player) playerRef.current = null;
       document.removeEventListener('visibilitychange', update);
       syncPlaying.current = null;
     };
@@ -191,7 +221,7 @@ export default function TemplatePreview({
       width={Math.round(stage.width / divisor)}
       height={Math.round(stage.height / divisor)}
       aria-hidden="true"
-      style={landscape ? { objectFit: 'contain', backgroundColor: 'black' } : undefined}
+      style={{ objectFit: 'contain', backgroundColor: landscape ? 'black' : undefined }}
       className={`pointer-events-none opacity-0 data-live:opacity-100 motion-safe:transition-opacity motion-safe:duration-200 ${className ?? ''}`}
     />
     {size === 'story' && mode === 'play' && (

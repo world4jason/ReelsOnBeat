@@ -28,11 +28,43 @@ type Shot = { start: number; end: number; index: number };
 type Plan = Shot[];
 const plans = new WeakMap<Scene, Plan>();
 
+function sourceStarts() {
+  return [MONTAGE_START, ...REFERENCE_CUTS.map((time) => MONTAGE_START + Math.round((time - 5.38) * FPS))];
+}
+
+const shortPlans = new WeakMap<readonly ScenePhoto[], CallingBeatPlan>();
+
+function shortOriginalPlan(photos: readonly ScenePhoto[]): CallingBeatPlan {
+  const existing = shortPlans.get(photos);
+  if (existing) return existing;
+  const starts = sourceStarts();
+  const count = Math.max(0, Math.min(photos.length - 1, starts.length - 1));
+  const shots = Array.from({ length: count }, (_, index) => ({
+    start: starts[index]!,
+    end: starts[index + 1]!,
+    index: index + 1,
+  }));
+  const plan = {
+    total: count > 0 ? starts[count]! : MONTAGE_START,
+    shots,
+    used: Math.min(photos.length, count + Number(photos.length > 0)),
+    clipped: false,
+  };
+  shortPlans.set(photos, plan);
+  return plan;
+}
+
+const shortOriginalTotal = (count: number) => {
+  if (count < 1 || count >= ORIGINAL_ITEMS) return TOTAL;
+  const starts = sourceStarts();
+  return starts[Math.max(0, Math.min(count - 1, starts.length - 1))]!;
+};
+
 function shotPlan(scene: Scene): Plan {
   let plan = plans.get(scene);
   if (plan) return plan;
   const n = Math.max(1, scene.photos.length);
-  const starts = [MONTAGE_START, ...REFERENCE_CUTS.map((time) => MONTAGE_START + Math.round((time - 5.38) * FPS))];
+  const starts = sourceStarts();
   const shots = starts.map((start, shotIndex) => ({
     start,
     end: starts[shotIndex + 1] ?? TOTAL,
@@ -54,15 +86,17 @@ function sampleAt(photo: ScenePhoto, shot: Shot, frame: number) {
   return Math.floor(progress * photo.samples);
 }
 
-function requestsFor(frame: number, scene: Scene): AssetReq[] {
-  if (frame < MONTAGE_START) {
+function requestsFor(frame: number, scene: Scene, plan?: CallingBeatPlan): AssetReq[] {
+  const montageStart = plan?.shots[0]?.start ?? MONTAGE_START;
+  if (frame < montageStart || (plan !== undefined && plan.shots.length === 0)) {
     const photo = scene.photos[0]!;
     const sample = photo.samples ? Math.floor(Math.max(0, frame) / INTRO_END * photo.samples) % photo.samples : undefined;
     return [{ id: photo.id, tier: 'L', sample }];
   }
-  const shot = activeShot(frame, scene);
+  const shot = plan ? activeBeatShot(plan, frame) : activeShot(frame, scene);
   const current = scene.photos[shot.index] ?? scene.photos[0]!;
-  return [{ id: current.id, tier: 'L', sample: sampleAt(current, shot, frame) }];
+  const sample = plan ? beatSample(current, shot, frame) : sampleAt(current, shot, frame);
+  return [{ id: current.id, tier: 'L', ...(sample === undefined ? {} : { sample }) }];
 }
 
 function drawIntro(ctx: Ctx2D, frame: number, scene: Scene, assets: AssetLookup, posterOnly = false) {
@@ -213,19 +247,27 @@ function drawMontage(ctx: Ctx2D, frame: number, scene: Scene, assets: AssetLooku
 export const calling: Template = {
   id: 'calling',
   soundtrack: 'calling',
-  frames: () => TOTAL,
-  durationFor: () => TOTAL / FPS,
-  assetsAt: (frame, scene) => requestsFor(frame, scene),
+  frames: (count) => shortOriginalTotal(count),
+  durationFor: (count) => shortOriginalTotal(count) / FPS,
+  assetsAt(frame, scene) {
+    const plan = scene.photos.length < ORIGINAL_ITEMS ? shortOriginalPlan(scene.photos) : undefined;
+    return requestsFor(frame, scene, plan);
+  },
   draw(ctx, frame, scene, assets) {
+    const shortPlan = scene.photos.length > 0 && scene.photos.length < ORIGINAL_ITEMS
+      ? shortOriginalPlan(scene.photos)
+      : undefined;
     if (frame < INTRO_END) {
       drawIntro(ctx, frame, scene, assets);
     } else if (frame < MONTAGE_START) {
       drawBut(ctx, frame);
     } else {
-      drawMontage(ctx, frame, scene, assets);
+      drawMontage(ctx, frame, scene, assets, shortPlan);
     }
-    if (frame >= FADE_START) {
-      const fade = ease.smooth((frame - FADE_START) / (TOTAL - FADE_START - 1));
+    const fadeStart = shortPlan ? shortPlan.total - BEAT_FADE_FRAMES : FADE_START;
+    const fadeEnd = shortPlan ? shortPlan.total - 1 : TOTAL - 1;
+    if (frame >= fadeStart) {
+      const fade = ease.smooth((frame - fadeStart) / Math.max(1, fadeEnd - fadeStart));
       ctx.fillStyle = `rgba(0,0,0,${fade})`;
       ctx.fillRect(0, 0, width, height);
     }

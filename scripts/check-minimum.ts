@@ -7,6 +7,7 @@ import { editorScene } from '../src/ui/editor-scene';
 import { renderedTimeline } from '../src/ui/screens/timeline-model';
 import { mediaUsage } from '../src/templates/media-usage';
 import { mediaCapacity } from '../src/templates/media-capacity';
+import { yearDumpPhotoCapacity } from '../src/templates/local/year-dump';
 import { initialState } from '../src/ui/editor-state';
 import { sampleScene } from '../src/ui/sample-photos';
 
@@ -40,7 +41,29 @@ for (const tpl of offered) {
     assert.equal(extended.usage.used, min + 1, id + ' must include the next item');
     assert.ok(extended.frames > originalCut.frames, id + ' must extend by adding a photo');
     const full = cut(187);
-    assert.ok(full.frames <= 60 * FPS && full.frames >= extended.frames, id + ' must respect the maximum');
+    const expectedMaxFrames = id === 'year-dump' ? 1911 : 60 * FPS;
+    assert.ok(full.frames <= expectedMaxFrames && full.frames >= extended.frames, id + ' must respect the maximum');
+    if (id === 'year-dump') {
+      assert.equal(tpl.frames(12), 1911, 'reference and sample cut keep the full original');
+      assert.equal(tpl.durationFor(12), 63.7);
+      const capacity = yearDumpPhotoCapacity();
+      assert.equal(capacity, 115, 'year-dump retains the 63.7-second source duration at the 0.503-second beat spacing');
+      assert.equal(full.frames, 1911, 'year-dump keeps the complete 63.7-second original');
+      assert.equal(full.usage.used, capacity, 'year-dump uses every distinct source within the original length');
+      assert.equal(cut(capacity).frames, 1911, 'the final partial beat ends at the original last frame');
+      assert.equal(cut(capacity + 1).usage.used, capacity, 'year-dump does not overrun its source duration');
+      assert.equal(cut(capacity + 1).frames, 1911, 'year-dump remains capped to the original duration');
+      assert.ok(cut(min).frames < 1911, 'year-dump gets shorter when fewer photos are provided');
+      const atSourceLength = sceneFor(capacity);
+      const sourceLengthTemplate = editorTemplate(tpl, editorScene(atSourceLength, atSourceLength.adjustment));
+      const sourceBeatFrames = FPS * 0.503;
+      for (const beat of [0, 1, 2, 113, 114]) {
+        const frame = Math.min(1910, Math.round(5.95 * FPS + beat * sourceBeatFrames));
+        const expectedId = atSourceLength.photos[beat]!.id;
+        assert.ok(sourceLengthTemplate.assetsAt(frame, atSourceLength).some(asset => asset.id === expectedId),
+          'year-dump uses photo ' + (beat + 1) + ' on original beat ' + beat);
+      }
+    }
     assert.ok(full.usage.used >= extended.usage.used, id + ' should retain the original material');
     const capacity = mediaCapacity(id, sceneFor(min).adjustment);
     assert.ok(capacity >= min, id + ' 60-second capacity must fit its minimum');
@@ -50,12 +73,13 @@ for (const tpl of offered) {
       const overCapacity = cut(capacity + 1);
       assert.equal(atCapacity.usage.used, capacity, id + ' capacity final slot is visible');
       assert.equal(overCapacity.usage.used, capacity, id + ' capacity +1 is excluded from the 60-second schedule');
-      assert.ok(overCapacity.frames <= 60 * FPS, id + ' capacity +1 stays within 60 seconds');
+      assert.ok(overCapacity.frames <= expectedMaxFrames, id + ' capacity +1 stays within the source-duration limit');
     }
     if (sourceCount === undefined) assert.ok(frames(min) >= 15 * FPS, id + ' too short');
     else assert.equal(min, sourceCount, id + ' source slot count');
     if (min > MIN_PHOTOS) {
-      if (sourceCount === undefined) assert.ok(frames(min - 1) < 15 * FPS, id + ' accepts fewer photos');
+      if (sourceCount === undefined && id !== 'year-dump') assert.ok(frames(min - 1) < 15 * FPS, id + ' accepts fewer photos');
+      if (id === 'year-dump') assert.ok(frames(min - 1) < frames(min), id + ' shortens when a photo is removed');
       for (const lengthMode of ['original', '30', '45', 'auto', 'minute'] as const) {
         const beforeMinimum = { ...sceneFor(min - 1), adjustment: { ...sceneFor(min - 1).adjustment, lengthMode } };
         const atMinimum = { ...sceneFor(min), adjustment: { ...sceneFor(min).adjustment, lengthMode } };

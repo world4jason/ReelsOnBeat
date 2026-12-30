@@ -29,6 +29,7 @@ export class PreviewPlayer {
   private busy = false;
   private again = false;
   private raf = 0;
+  private frameClock: (() => number | undefined) | null = null;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -56,6 +57,12 @@ export class PreviewPlayer {
 
   setPlaying(playing: boolean) {
     this.playing = playing;
+    this.run();
+  }
+
+  /** Follows a synchronized media clock while it is playing, then falls back to RAF. */
+  setFrameClock(clock: (() => number | undefined) | null) {
+    this.frameClock = clock;
     this.run();
   }
 
@@ -110,7 +117,10 @@ export class PreviewPlayer {
       previous = now;
       if (interval > 0 && interval <= 1000 / FPS + 1) refresh += (interval - refresh) * 0.25;
       const elapsed = now - startedAt + refresh / 2;
-      const next = (from + Math.floor((elapsed * FPS) / 1000)) % this.total;
+      const clockFrame = this.frameClock?.();
+      const next = clockFrame === undefined
+        ? (from + Math.floor((elapsed * FPS) / 1000)) % this.total
+        : clockFrame % this.total;
       if (next !== this.frame) this.moveTo(next);
       this.raf = requestAnimationFrame(tick);
     };

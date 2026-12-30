@@ -5,6 +5,7 @@ import { isGeneratedMusic, selectedSoundtrack, soundtrackFile } from '../../medi
 import { soundtrackAvailable } from '../../media/audio-availability';
 import { blobOfTier, type PhotoAsset } from '../../media/photo-pipeline';
 import { type Hold, PreviewPlayer } from '../../render/preview-player';
+import { AudioFrameClock } from '../../render/audio-frame-clock';
 import { type Scene, stageFor, type Template } from '../../templates/contract';
 import { isRecap, representativeFrame } from '../../templates/adjustments';
 import { cinemaProfileIndex, cinemaYears } from '../../templates/cinema';
@@ -48,6 +49,7 @@ export default function PreviewCanvas({
   const player = useRef<PreviewPlayer | null>(null);
   const byId = useRef(new Map<string, PhotoAsset>());
   const music = useRef<HTMLAudioElement>(null);
+  const audioClock = useRef(new AudioFrameClock());
   const [audible, setAudible] = useState(false);
   const [loadedTrack, setLoadedTrack] = useState<ReturnType<typeof selectedSoundtrack>>();
   const trackName = selectedSoundtrack(scene, tpl);
@@ -118,7 +120,6 @@ export default function PreviewCanvas({
         }
         const elapsed = clock(Math.floor(frame / FPS)) + ' / ' + clock(Math.round(count / FPS));
         if (time.current && time.current.textContent !== elapsed) time.current.textContent = elapsed;
-        const elapsedAudio = frame * current.audioSpeed / FPS;
         const audio = music.current;
         if (audio) {
           const editSeconds = count / FPS;
@@ -127,10 +128,6 @@ export default function PreviewCanvas({
           audio.volume = Math.abs(trackSeconds - editSeconds) > 0.075
             ? Math.sin(Math.PI / 2 * Math.max(0, Math.min(1, (editSeconds - frame / FPS) / fadeSeconds)))
             : 1;
-        }
-        if (audio && !audio.paused && !audio.seeking) {
-          const sourceTime = trackPosition(audio, elapsedAudio);
-          if (Math.abs(audio.currentTime - sourceTime) > 0.12) audio.currentTime = sourceTime;
         }
         input.value = String(frame);
         input.style.setProperty('--played', `${(frame / (count - 1)) * 100}%`);
@@ -207,13 +204,40 @@ export default function PreviewCanvas({
     if (ready && audible && playing && hold === 'none') {
       audio.preservesPitch = true;
       audio.playbackRate = audioSpeed;
-      audio.currentTime = trackPosition(audio, Number(scrubber.current!.value) * audioSpeed / FPS);
-      void audio.play().catch((error: Error) => {
-        if (error.name !== 'AbortError') setAudible(false);
+      const startFrame = playback.current.frame;
+      const startTime = trackPosition(audio, startFrame * audioSpeed / FPS);
+      // Keep the displayed frame steady until the browser starts the audio.
+      player.current?.setFrameClock(() => startFrame);
+      audio.currentTime = startTime;
+      let active = true;
+      void audio.play().then(() => {
+        if (!active) return;
+        audioClock.current.reset(startFrame, startTime, audio.duration, audioSpeed);
+        player.current?.setFrameClock(() => {
+          if (audio.paused || audio.seeking) return;
+          const frame = audioClock.current.read(audio.currentTime, audio.duration);
+          if (frame === undefined) return;
+          if (frame >= playback.current.total) {
+            audio.currentTime = trackPosition(audio, 0);
+            audioClock.current.reset(0, audio.currentTime, audio.duration, audioSpeed);
+            return 0;
+          }
+          return frame;
+        });
+      }).catch((error: Error) => {
+        if (active) {
+          player.current?.setFrameClock(null);
+          if (error.name !== 'AbortError') setAudible(false);
+        }
       });
+      return () => {
+        active = false;
+        player.current?.setFrameClock(null);
+        audio.pause();
+      };
     }
     return () => audio.pause();
-  }, [ready, audible, playing, hold, tpl.id, trackName, audioSpeed]);
+  }, [ready, audible, playing, hold, tpl.id, trackName, audioSpeed, total, profileSeek]);
 
   return (
     <>

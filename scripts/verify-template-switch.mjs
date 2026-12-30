@@ -121,9 +121,9 @@ async function verifySwitches(files) {
   assert.equal(await track.locator('button[aria-label^="刪除第 "]').count(), 0);
   const callingAtForty = await readUsage(page);
   assert.equal(await photoCount(page), 40);
-  assert.equal(callingAtForty.spans.length, 61, '來年呼喚 uses 61 positions including its opener');
+  assert.equal(callingAtForty.spans.length, 40, '來年呼喚 uses each supplied photo once while below the source minimum');
   assert.equal(callingAtForty.used, 40);
-  assert.equal(callingAtForty.repeated, 21);
+  assert.equal(callingAtForty.repeated, 0);
   assert.equal(await page.getByRole('button', { name: /補 21 個素材/ }).count(), 1,
     '40 photos must expose the action to add the 21 still required');
 

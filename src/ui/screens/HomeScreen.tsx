@@ -1,11 +1,10 @@
 import { type MouseEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BRAND, SOURCE_URL } from '../../config/brand';
-import { SAMPLES } from '../../config/samples';
 import { type Dictionary, fill, LOCALE_PATH, type Locale, videoStrings } from '../../i18n';
 import type { Project } from '../../storage/history';
 import { stageFor, type Template, type TemplateId } from '../../templates/contract';
 import { offered } from '../../templates/registry';
-import { minimumHint } from './media-hint';
+import { minimumHint, referenceSeconds } from './media-hint';
 import TemplateArt from '../TemplateArt';
 import Icon from '../Icon';
 import InAppBanner from '../InAppBanner';
@@ -24,7 +23,7 @@ const studioCopy = {
     title: '選一個模板，剪出你的回憶。',
     featured: '精選模板',
     collection: '模板庫',
-    timingNote: '先放入模板要求的最低素材數。之後可加入照片或短片，沿用原本節奏延長影片，最長 60 秒。',
+    timingNote: '加照片或短片就能照原節奏延長。一般最長 60 秒，年度拼貼保留原片 63.7 秒。',
     noResults: '沒有符合條件的模板，請調整或清除篩選。',
     filteredCount: (shown: number, total: number) => `顯示 ${shown}／${total} 個模板`,
     maxLength: '加入素材可延長 · 最長 60 秒',
@@ -45,7 +44,7 @@ const studioCopy = {
     title: '选一个模板，剪出你的回忆。',
     featured: '精选模板', collection: '模板库',
     maxLength: '添加素材可延长 · 最长 60 秒', original: '参考片长', aspectFilm: '电影横版 · 16:9', aspectPortrait: '竖版短片 · 9:16',
-    timingNote: '先放入模板要求的最低素材数。之后可添加照片或短片，沿用原本节奏延长影片，最长 60 秒。',
+    timingNote: '添加照片或短片即可按原节奏延长。一般最长 60 秒，年度拼贴保留原片 63.7 秒。',
     noResults: '没有符合条件的模板，请调整或清除筛选。',
     filteredCount: (shown: number, total: number) => `显示 ${shown}／${total} 个模板`,
     local: '照片只在这台设备处理', start: '选照片开始', saved: '我的作品', draftHeading: '继续编辑草稿', resumeDraft: '继续编辑', draftSaved: '草稿只保存在这台设备', draftError: '草稿保存失败，请确认设备有足够空间。', templateCount: (n: number) => `${n} 个模板`,
@@ -54,7 +53,7 @@ const studioCopy = {
     eyebrow: 'Your personal video studio',
     title: 'Choose a template and cut your memories.',
     featured: 'Featured templates', collection: 'Template library',
-    timingNote: 'Start with the template minimum, then add photos or clips to continue its rhythm for up to 60 seconds.',
+    timingNote: 'Add photos or clips to extend the cut up to 60 seconds. Year in Photos keeps its full 63.7 seconds.',
     noResults: 'No templates match these filters. Adjust or clear your filters.',
     filteredCount: (shown: number, total: number) => `Showing ${shown} of ${total} templates`,
     maxLength: 'Add media to extend · Up to 60 sec', original: 'Reference', aspectFilm: 'Widescreen film · 16:9', aspectPortrait: 'Vertical short · 9:16',
@@ -64,7 +63,7 @@ const studioCopy = {
     eyebrow: '自分だけの動画スタジオ',
     title: 'テンプレートを選んで、思い出を映像に。',
     featured: 'おすすめテンプレート', collection: 'テンプレート',
-    timingNote: '最低数の素材を入れて始めます。写真や動画を追加すると、元のリズムで最長60秒まで続きます。',
+    timingNote: '写真や動画を追加すると、元のリズムで最長60秒まで延長できます。「1年のコラージュ」は最長63.7秒です。',
     noResults: '条件に合うテンプレートがありません。条件を変更するかクリアしてください。',
     filteredCount: (shown: number, total: number) => `${total} 個中 ${shown} 個を表示`,
     maxLength: '素材を追加して延長 · 最長60秒', original: '参考尺', aspectFilm: 'ワイド映画 · 16:9', aspectPortrait: '縦型ショート · 9:16',
@@ -78,7 +77,7 @@ function clock(seconds: number) {
 }
 
 function durationLabel(tpl: Template) {
-  return clock(tpl.durationFor(SAMPLES.length));
+  return clock(referenceSeconds(tpl));
 }
 
 function FeatureCard({
@@ -184,7 +183,7 @@ export default function HomeScreen({
   const all = offered.map((tpl, index) => ({ tpl, index }));
   const filtered = all.filter(({ tpl }) => {
     const stage = stageFor(tpl);
-    const seconds = Math.max(0, Math.round(tpl.durationFor(SAMPLES.length)));
+    const seconds = Math.max(0, Math.round(referenceSeconds(tpl)));
     return matchesTemplateFilters(filters, {
       orientation: stage.width > stage.height ? 'landscape' : 'portrait', durationSeconds: seconds,
       style: templateStyle(tpl.id),

@@ -6,9 +6,10 @@ const width = 720, height = 1280;
 type Panel = { index: number; x: number; y: number; w: number; h: number; t: number };
 const tile = (index: number, t: number, x = 0, y = 0, w = 1, h = 1): Panel =>
   ({index, t, x: x * width, y: y * height, w: w * width, h: h * height});
-const BPM = 127.3;
-const FIRST_BEAT_FRAME = Math.round((5 + (5.95 - 5) * 55 / 58.7) * FPS);
-const MAX_FRAMES = 60 * FPS;
+const FIRST_BEAT_FRAME = Math.round(5.95 * FPS);
+const SOURCE_FRAMES = 1911;
+const BEAT_SECONDS = 0.503;
+const MAX_FRAMES = SOURCE_FRAMES;
 
 type TimedPhoto = { index: number; startBeat: number; beats: number; videoSeconds: number };
 type YearDumpBeatPlan = { items: TimedPhoto[]; beatFrames: number; total: number; used: number; clipped: boolean };
@@ -18,21 +19,21 @@ const mediaSeconds = (photo: ScenePhoto) => {
   return stored && Number.isFinite(stored) && stored > 0 ? stored : photo.samples ? photo.samples / FPS : 0;
 };
 
-/** Maximum number of stills that fit the 127.3 BPM grid before 60 seconds. */
+/** Maximum number of stills that fit the original 63.7-second source. */
 export function yearDumpPhotoCapacity() {
-  const beatFrames = FPS * 60 / BPM;
-  return Math.floor((MAX_FRAMES - FIRST_BEAT_FRAME) / beatFrames);
+  const beatFrames = FPS * BEAT_SECONDS;
+  return Math.ceil((MAX_FRAMES - FIRST_BEAT_FRAME) / beatFrames);
 }
 
 function yearDumpBeatPlan(scene: Scene): YearDumpBeatPlan {
-  const beatFrames = FPS * 60 / BPM;
-  const maxBeats = Math.max(0, Math.floor((MAX_FRAMES - FIRST_BEAT_FRAME) / beatFrames));
+  const beatFrames = FPS * BEAT_SECONDS;
+  const maxBeats = yearDumpPhotoCapacity();
   const items: TimedPhoto[] = [];
   let nextBeat = 0;
   let clipped = false;
   for (let index = 0; index < scene.photos.length; index++) {
     const duration = mediaSeconds(scene.photos[index]!);
-    const beats = duration ? Math.max(1, Math.ceil(duration / (60 / BPM))) : 1;
+    const beats = duration ? Math.max(1, Math.ceil(duration / BEAT_SECONDS)) : 1;
     if (nextBeat >= maxBeats) break;
     const available = Math.min(beats, maxBeats - nextBeat);
     items.push({ index, startBeat: nextBeat, beats: available, videoSeconds: duration });
@@ -72,12 +73,8 @@ function scheduledResolve(scene: Scene, panel: Panel, plan: YearDumpBeatPlan, ou
 /** Retain the animated collage, mapping its rhythmic layers to the supplied media in order. */
 export function yearDumpOnBeat(base: Template, scene: Scene): Template {
   const plan = yearDumpBeatPlan(scene);
-  // layout() already converts its native timeline through a 58.7 / 55 clock.
-  // Advancing its input at output speed therefore lands one layout beat every
-  // 60 / BPM seconds without a second speed adjustment.
-  const sourceFrameAt = (frame: number) => FIRST_BEAT_FRAME + (frame - FIRST_BEAT_FRAME);
-  const timedPanelsAt = (frame: number) => layout(sourceFrameAt(frame));
-  const timedAssetsAt = (frame: number, current: Scene): AssetReq[] => timedPanelsAt(frame).flatMap(panel => {
+  // The schedule and visual cut map share the source's 0.503-second beat clock.
+  const timedAssetsAt = (frame: number, current: Scene): AssetReq[] => layout(frame).flatMap(panel => {
     const resolved = scheduledResolve(current, panel, plan, frame);
     return resolved ? [{ id: resolved.photo.id, tier: 'L' as const, ...(resolved.sample === undefined ? {} : { sample: resolved.sample }) }] : [];
   });
@@ -86,7 +83,7 @@ export function yearDumpOnBeat(base: Template, scene: Scene): Template {
       base.draw(ctx, frame, current, get);
       return;
     }
-    for (const panel of timedPanelsAt(frame)) {
+    for (const panel of layout(frame)) {
       const resolved = scheduledResolve(current, panel, plan, frame);
       if (!resolved) continue;
       coverPhoto(ctx, get(resolved.photo.id, 'L', resolved.sample), resolved.photo,
@@ -105,13 +102,12 @@ export function yearDumpOnBeat(base: Template, scene: Scene): Template {
   };
 }
 
-// The supplied 63.7 second cut is compressed after its opening to match the audio.
+// These cuts follow the source's uncompressed timeline and 0.503-second beat grid.
 function layout(frame: number) {
-  const time = frame / FPS;
-  const s = time <= 5 ? time : 5 + (time - 5) * 58.7 / 55;
+  const s = frame / FPS;
   if (s < 4.14) return [tile(Math.floor(s / .52), (s % .52) / .52)];
-  const beat = Math.floor((s - 5.95) / .503);
-  const t = ((s - 5.95) / .503) - beat;
+  const beat = Math.floor((s - 5.95) / BEAT_SECONDS);
+  const t = ((s - 5.95) / BEAT_SECONDS) - beat;
   if (s < 5.95) return [tile(8 + Math.max(0, Math.floor((s - 4.14) * 7.5)), .5)];
   const base = 22 + beat;
   if ((s >= 9 && s < 12.6) || (s >= 21 && s < 22) || (s >= 25 && s < 26.6) || (s >= 28 && s < 31.1)) {
@@ -148,7 +144,7 @@ function paint(ctx: Ctx2D, panels: Panel[], scene: Scene, get: AssetLookup) {
 const masks = new WeakMap<Ctx2D, OffscreenCanvas | HTMLCanvasElement>();
 export const template: Template = {
   id: 'year-dump', soundtrack:'year-dump', stage:{width,height},
-  frames: () => 60 * FPS, durationFor: () => 60,
+  frames: () => SOURCE_FRAMES, durationFor: () => SOURCE_FRAMES / FPS,
   assetsAt(f, scene) {
     return layout(f).map(p => {
       const {photo,sample} = resolve(scene,p);

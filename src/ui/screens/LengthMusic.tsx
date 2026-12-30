@@ -21,8 +21,8 @@ export function fixedTrackLabel(id: TemplateId, current?: Adjustment, hasTrack =
   return matched ? `${matched.artist} — ${matched.name}` : hasTrack ? '模板原配樂' : '無配樂';
 }
 
-export function LengthMusic({ id, count, duration, capacity, paced, value, disabled, hasTrack, soundtrackIsAvailable, unavailableLabel, musicDisabled, onMusicDisabled, onAdjust, t }: {
-  id: TemplateId; count: number; duration: number; capacity?: number; paced?: Template['paced']; value?: Adjustment; disabled: boolean; hasTrack: boolean;
+export function LengthMusic({ id, count, duration, capacity, maxSeconds, paced, value, disabled, hasTrack, soundtrackIsAvailable, unavailableLabel, musicDisabled, onMusicDisabled, onAdjust, t }: {
+  id: TemplateId; count: number; duration: number; capacity?: number; maxSeconds: number; paced?: Template['paced']; value?: Adjustment; disabled: boolean; hasTrack: boolean;
   soundtrackIsAvailable: boolean; unavailableLabel: string;
   musicDisabled: boolean; onMusicDisabled: (disabled: boolean) => void;
   onAdjust: (next: Adjustment) => void; t: Dictionary;
@@ -58,15 +58,15 @@ export function LengthMusic({ id, count, duration, capacity, paced, value, disab
     {paced && <>
       <div className={styles.timing} aria-live="polite">
         <span>{id === 'keep-smiling' ? '126 BPM · 延長段每張約 2.38 秒' : pastLives ? '116 BPM · 開場 3.73 秒' : id === 'calling' && !!matchedMusicFor(id, current)
-          ? '134 BPM · 開場 5.36 秒' : '依素材跟拍 · 最長 60 秒'}</span>
+          ? '134 BPM · 開場 5.36 秒' : `依素材跟拍 · 最長 ${maxSeconds} 秒`}</span>
         <strong>片長 {duration.toFixed(2)} 秒</strong>
       </div>
       {id !== 'keep-smiling' && capacity !== undefined && <p className={styles.cap}>
-        依目前節奏，60 秒內純照片最多約可排 {capacity} 張；照片較少時影片會較短。
+        依目前節奏，{maxSeconds} 秒內純照片最多約可排 {capacity} 張；照片較少時影片會較短。
       </p>}
       {(paced.used < count || paced.clipped) && <output className={styles.cap}>
         {paced.used < count && `本次使用 ${paced.used}／${count} 個素材，尚有 ${count - paced.used} 個未排入。`}
-        {paced.clipped && '片長已達 60 秒上限，最後一段素材會提早結束。'}
+        {paced.clipped && `片長已達 ${maxSeconds} 秒上限，最後一段素材會提早結束。`}
         {pastLives && pace === 4 && '可選 2 拍以容納更多素材。'}
       </output>}
     </>}

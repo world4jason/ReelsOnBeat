@@ -173,9 +173,10 @@ async function verifyCallingBelowFloor(files) {
   assert.equal(await addMissing.isEnabled(), true, '40 photos should offer a direct way to add the missing 21');
   const beforeAdd = await readUsage(page);
   assert.equal(beforeAdd.used, 40, 'the preview should include all distinct 40-photo inputs');
-  assert.equal(beforeAdd.spans.length, 61, 'the fixed source cut contains 61 placements including its intro');
-  assert.equal(beforeAdd.repeated, 21, 'the 40-photo cut should report its 21 repeated inputs');
-  assert.equal(beforeAdd.extraUses, 21, 'the source cut should repeat 21 placements in total');
+  assert.equal(beforeAdd.spans.length, 40, 'the short calling cut uses the intro and each available photo once');
+  assert.equal(beforeAdd.repeated, 0, 'the short calling cut should not cycle through the supplied photos');
+  assert.equal(beforeAdd.extraUses, 0);
+  assert.ok(beforeAdd.spans.at(-1).end < 1066, 'the short calling cut ends before the full source duration');
   await assertUsageMatches(page, beforeAdd, 40);
   await samplePreviewCuts(page, 'calling', beforeAdd.spans);
   const chooser = page.waitForEvent('filechooser');
@@ -188,6 +189,27 @@ async function verifyCallingBelowFloor(files) {
   await assertUsageMatches(page, actual, 61);
   await verifyExportConfirmation(page, actual, 61, 'calling');
   console.log('calling 40 → 61 photos', { used: actual.used, repeated: actual.repeated, extraUses: actual.extraUses });
+  await context.close();
+}
+
+
+async function verifyCallingTwelvePhotoSample() {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 960 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(20000);
+  await page.goto(origin);
+  await page.locator('[data-testid="template-card"][data-id="calling"]')
+    .getByRole('button').first().click();
+  await page.getByRole('dialog').getByRole('button', { name: '用範例試編' }).click();
+  await page.locator('[data-testid="preview-canvas"][data-template="calling"]').waitFor({ timeout: 60000 });
+  const actual = await readUsage(page, 'calling');
+  assert.equal(actual.used, 12, 'the sample editor should use its twelve photos');
+  assert.equal(actual.spans.length, 12, 'the sample editor should have one opening and eleven unique montage slots');
+  assert.equal(actual.repeated, 0, 'the sample editor should not repeat its twelve photos');
+  assert.ok(actual.spans.at(-1).end < 1066, 'the sample export timeline must end before the original 35.53 seconds');
+  assert.equal(await page.getByRole('button', { name: '製作影片', exact: true }).isEnabled(), true,
+    'sample export should remain available');
+  console.log('calling sample 12 photos', { used: actual.used, frames: actual.spans.at(-1).end });
   await context.close();
 }
 
@@ -233,6 +255,7 @@ try {
 
   await verifyFortyCinema(files);
   await verifyOverCapacityWarning(files);
+  await verifyCallingTwelvePhotoSample();
   await verifyCallingBelowFloor(files);
   await verifyFloorAddRemove('cinema', 36, files);
   await verifyFloorAddRemove('calling', 61, files);

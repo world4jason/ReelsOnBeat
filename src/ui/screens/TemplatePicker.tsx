@@ -1,4 +1,4 @@
-import { SAMPLES } from '../../config/samples';
+import { referenceSeconds } from './media-hint';
 import { TemplateFilters, DEFAULT_TEMPLATE_FILTERS, matchesTemplateFilters, templateStyle } from './TemplateFilters';
 import { localCopy } from '../../templates/local-copy';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
@@ -64,7 +64,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
     const stage = stageFor(tpl);
     return matchesTemplateFilters(filters, {
       orientation: stage.width > stage.height ? 'landscape' : 'portrait',
-      durationSeconds: Math.round(tpl.durationFor(SAMPLES.length)),
+      durationSeconds: Math.round(referenceSeconds(tpl)),
       style: templateStyle(tpl.id),
     });
   }), [filters]);
