@@ -29,7 +29,14 @@ type Plan = Shot[];
 const plans = new WeakMap<Scene, Plan>();
 
 function sourceStarts() {
-  return [MONTAGE_START, ...REFERENCE_CUTS.map((time) => MONTAGE_START + Math.round((time - 5.38) * FPS))];
+  // The reference cut timestamps drift a little behind the 134 BPM soundtrack.
+  // Keep the opening frame fixed, then place each later photo cut on the nearest
+  // whole beat so both the original and extended paths share the same cadence.
+  const beatFrameAt = (time: number) => {
+    const beat = Math.max(1, Math.round((time - BEAT_START_SECONDS) / BEAT_SECONDS));
+    return Math.round((BEAT_START_SECONDS + beat * BEAT_SECONDS) * FPS);
+  };
+  return [MONTAGE_START, ...REFERENCE_CUTS.map(beatFrameAt)];
 }
 
 const shortPlans = new WeakMap<readonly ScenePhoto[], CallingBeatPlan>();

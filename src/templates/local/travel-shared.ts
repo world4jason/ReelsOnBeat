@@ -1,6 +1,7 @@
 import { ease, FPS } from '../../core/timeline';
 import type { AssetLookup, AssetReq, Ctx2D, Scene, ScenePhoto, Template, TemplateId } from '../contract';
 import { coverPhoto, fitText } from '../shared/draw';
+import { transitionAt } from './batch-motion';
 
 type Look = 'wild' | 'record' | 'film' | 'recap' | 'plane' | 'city';
 type Config = { id: TemplateId; seconds: number; cuts: number[]; look: Look };
@@ -16,7 +17,15 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 function planFor(scene: Scene, total: number, cuts: readonly number[], plans: WeakMap<Scene, Plan>): Plan {
   const found = plans.get(scene);
   if (found) return found;
-  const boundaries = [0, ...new Set(cuts.map(s => Math.round(s * FPS)).filter(n => n > 0 && n < total)), total].sort((a, b) => a - b);
+  const authored = [0, ...new Set(cuts.map(s => Math.round(s * FPS)).filter(n => n > 0 && n < total)), total].sort((a, b) => a - b);
+  let boundaries = authored;
+  if (scene.templateId === 'film-trip') {
+    // Keep the 5.4s title teaser, but give its first three photos one slot
+    // each. The original thirteen quick cuts wrapped small photo sets.
+    const teaserEnd = Math.min(total, Math.round(5.4 * FPS));
+    boundaries = [0, Math.round(teaserEnd / 3), Math.round(teaserEnd * 2 / 3),
+      ...authored.filter(frame => frame >= teaserEnd)];
+  }
   const count = Math.max(1, scene.photos.length);
   while (!scene.fixedCadence && boundaries.length - 1 < count) {
     let longest = 0;
@@ -46,8 +55,11 @@ function imageFor(get: AssetLookup, photo: ScenePhoto, frame: number, start: num
 function req(scene: Scene, config: Config, frame: number, total: number, plans: WeakMap<Scene, Plan>): AssetReq[] {
   if (!scene.photos.length) return [];
   const plan = planFor(scene, total, config.cuts, plans);
-  const { shot, previous } = active(plan, Math.max(0, frame));
-  const current = scene.photos[shot.photo]!;
+  const currentPlan = active(plan, Math.max(0, frame));
+  const useFade = config.look !== 'record' && config.look !== 'recap' && config.look !== 'plane';
+  const transition = useFade ? transitionAt(plan.shots, Math.max(0, frame), 8) : undefined;
+  const { shot } = currentPlan;
+  const currentPhoto = scene.photos[shot.photo]!;
   const result: AssetReq[] = [];
   const seen = new Set<string>();
   const add = (item: ScenePhoto, at: number, start: number, end: number) => {
@@ -59,17 +71,19 @@ function req(scene: Scene, config: Config, frame: number, total: number, plans: 
     seen.add(key);
     result.push({ id: item.id, tier: 'L', ...(sample === undefined ? {} : { sample }) });
   };
-  add(current, frame, shot.start, shot.end);
-  if (previous && frame - shot.start < 8 && config.look !== 'record' && config.look !== 'recap' && config.look !== 'plane') {
-    const old = scene.photos[previous.photo]!;
-    add(old, previous.end - 1, previous.start, previous.end);
+  add(currentPhoto, frame, shot.start, shot.end);
+  if (transition?.previous) {
+    const other = transition.beat === shot ? transition.previous : transition.beat;
+    const old = scene.photos[other.photo]!;
+    const at = Math.min(frame, other.end - 1);
+    add(old, at, other.start, other.end);
   }
   if (config.look === 'record' && frame < 148 && scene.photos.length > 1) {
     add(scene.photos[0]!, frame, 0, 148);
     add(scene.photos[1]!, frame, 0, 148);
   }
   if (config.look === 'recap' && frame < 120 && scene.photos.length > 1) {
-    for (let i = 0; i < 4; i++) add(scene.photos[i] ?? current, frame, 0, 120);
+    for (let i = 0; i < 4; i++) add(scene.photos[i] ?? currentPhoto, frame, 0, 120);
   }
   if (config.look === 'plane' && frame >= 130 && frame < 310 && scene.photos.length > 1) {
     const offset = Math.floor(frame / 24);
@@ -279,14 +293,19 @@ export function createTravelTemplate(config: Config): Template {
       ctx.fillStyle = '#080b0d'; ctx.fillRect(0, 0, W, H);
       if (!scene.photos.length) return;
       const plan = planFor(scene, total, config.cuts, plans);
-      const { shot, previous } = active(plan, frame);
+      const current = active(plan, frame);
+      const useFade = config.look !== 'record' && config.look !== 'recap' && config.look !== 'plane';
+      const transition = useFade ? transitionAt(plan.shots, frame, 8) : undefined;
+      const shot = transition?.beat ?? current.shot;
+      const previous = transition?.previous;
       const photo = scene.photos[shot.photo]!;
       const sample = photo.samples ? Math.min(photo.samples - 1, Math.floor(clamp((frame - shot.start) / Math.max(1, shot.end - shot.start)) * photo.samples)) : undefined;
       const image = get(photo.id, 'L', sample);
-      if (previous && frame - shot.start < 8 && config.look !== 'record' && config.look !== 'recap' && config.look !== 'plane') {
+      if (previous && transition) {
         const old = scene.photos[previous.photo]!;
-        const oldSample = old.samples ? Math.min(old.samples - 1, Math.floor(clamp((previous.end - 1 - previous.start) / Math.max(1, previous.end - previous.start)) * old.samples)) : undefined;
-        const alpha = smooth((frame - shot.start) / 8);
+        const oldFrame = Math.min(frame, previous.end - 1);
+        const oldSample = old.samples ? Math.min(old.samples - 1, Math.floor(clamp((oldFrame - previous.start) / Math.max(1, previous.end - previous.start)) * old.samples)) : undefined;
+        const alpha = smooth((frame - transition.fadeStart) / transition.fadeFrames);
         ctx.save(); ctx.globalAlpha = 1 - alpha; coverPhoto(ctx, get(old.id, 'L', oldSample), old, 0, 0, W, H, 1.04); ctx.restore();
         ctx.save(); ctx.globalAlpha = alpha;
       }
@@ -298,7 +317,7 @@ export function createTravelTemplate(config: Config): Template {
         case 'plane': drawPlane(ctx, frame, scene, image, photo, total, get); break;
         case 'city': drawCity(ctx, frame, scene, image, photo, total); break;
       }
-      if (previous && frame - shot.start < 8 && config.look !== 'record' && config.look !== 'recap' && config.look !== 'plane') ctx.restore();
+      if (previous && transition) ctx.restore();
     },
   };
 }

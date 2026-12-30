@@ -37,6 +37,32 @@ export function beatAt(beats: readonly Beat[], frame: number) {
   return { beat: beats[index]!, index, previous: beats[index - 1] };
 }
 
+/** Return the incoming shot and its outgoing neighbour during a centred transition. */
+export function transitionAt(beats: readonly Beat[], frame: number, frames: number) {
+  const active = beatAt(beats, frame);
+  const plain = { ...active, previous: undefined, fadeStart: active.beat.start, fadeFrames: 0 };
+  if (frames <= 0 || !beats.length) return plain;
+  const duration = (beat: Beat) => beat.end - beat.start;
+  const transition = (left: Beat, right: Beat) => Math.min(frames, duration(left), duration(right));
+  const fadeStart = (beat: Beat, length: number) => beat.start - length / 2;
+  const incoming = beats[active.index + 1];
+  if (incoming) {
+    const length = transition(active.beat, incoming);
+    const start = fadeStart(incoming, length);
+    if (length >= 2 && frame >= start && frame < start + length) {
+      return { beat: incoming, index: active.index + 1, previous: active.beat, fadeStart: start, fadeFrames: length };
+    }
+  }
+  if (active.previous) {
+    const length = transition(active.previous, active.beat);
+    const start = fadeStart(active.beat, length);
+    if (length >= 2 && frame >= start && frame < start + length) {
+      return { beat: active.beat, index: active.index, previous: active.previous, fadeStart: start, fadeFrames: length };
+    }
+  }
+  return plain;
+}
+
 export function sampleFor(photo: ScenePhoto, beat: Beat, frame: number) {
   if (!photo.samples) return undefined;
   const progress = clamp((frame - beat.start) / Math.max(1, beat.end - beat.start));
@@ -45,13 +71,17 @@ export function sampleFor(photo: ScenePhoto, beat: Beat, frame: number) {
 
 export function beatAssets(scene: Scene, beats: readonly Beat[], frame: number, crossfade: number): AssetReq[] {
   if (!scene.photos.length) return [];
-  const { beat, previous } = beatAt(beats, frame);
+  const active = beatAt(beats, frame).beat;
+  const transition = transitionAt(beats, frame, crossfade);
+  const beat = active;
   const photo = scene.photos[beat.photo % scene.photos.length]!;
   const reqs: AssetReq[] = [{ id: photo.id, tier: 'L', sample: sampleFor(photo, beat, frame) }];
-  if (previous && frame - beat.start < crossfade) {
-    const old = scene.photos[previous.photo % scene.photos.length]!;
-    const sample = sampleFor(old, previous, previous.end - 1);
-    reqs.push({ id: old.id, tier: 'L', ...(sample === undefined ? {} : { sample }) });
+  if (transition.previous) {
+    const other = transition.beat === active ? transition.previous : transition.beat;
+    const otherPhoto = scene.photos[other.photo % scene.photos.length]!;
+    const otherFrame = Math.min(frame, other.end - 1);
+    const sample = sampleFor(otherPhoto, other, otherFrame);
+    reqs.push({ id: otherPhoto.id, tier: 'L', ...(sample === undefined ? {} : { sample }) });
   }
   return reqs;
 }
@@ -60,17 +90,16 @@ export function paintBeat(ctx: Ctx2D, scene: Scene, beats: readonly Beat[], fram
   imageFor: (photo: ScenePhoto, sample?: number) => CanvasImageSource,
   width: number, height: number, options: { crossfade?: number; zoom?: number; pan?: number } = {}) {
   if (!scene.photos.length) return;
-  const { beat, previous } = beatAt(beats, frame);
+  const { beat, previous, fadeStart, fadeFrames } = transitionAt(beats, frame, options.crossfade ?? 0);
   const photo = scene.photos[beat.photo % scene.photos.length]!;
   const sample = sampleFor(photo, beat, frame);
   const p = clamp((frame - beat.start) / Math.max(1, beat.end - beat.start - 1));
-  const crossfade = options.crossfade ?? 0;
-  if (previous && frame - beat.start < crossfade) {
+  if (previous && fadeFrames > 0) {
     const oldPhoto = scene.photos[previous.photo % scene.photos.length]!;
-    const oldSample = sampleFor(oldPhoto, previous, previous.end - 1);
+    const oldSample = sampleFor(oldPhoto, previous, Math.min(frame, previous.end - 1));
     coverPhoto(ctx, imageFor(oldPhoto, oldSample), oldPhoto, 0, 0, width, height, 1.025);
     ctx.save();
-    ctx.globalAlpha = ease.smooth((frame - beat.start) / crossfade);
+    ctx.globalAlpha = ease.smooth((frame - fadeStart) / fadeFrames);
     const dx = Math.sin(p * Math.PI) * (options.pan ?? 0.02) * width;
     coverPhoto(ctx, imageFor(photo, sample), photo, dx, 0, width, height, (options.zoom ?? 1.04) + 0.035 * p);
     ctx.restore();

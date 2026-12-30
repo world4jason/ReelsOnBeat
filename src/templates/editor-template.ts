@@ -25,6 +25,17 @@ const openings: Partial<Record<TemplateId, number>> = {
 const heroOpener = new Set(['credits', 'year-finale', 'retro-play', 'thank-year']);
 const originalScore = new Set(['photo-dump', 'year-dump', 'thank-year', 'city-moments', 'pop-grid', 'year-finale', 'wild-travel']);
 const credits = new Set(['credits', 'year-finale', 'end-roll']);
+// These references use the first photos before the main paced montage begins.
+// Start the editable sequence after those opening appearances so a still is
+// not shown twice at the cut from title card to montage.
+const openingPhotos: Partial<Record<TemplateId, number>> = {
+  'city-recap': 3, 'wild-travel': 3, 'love-film': 3, 'film-trip': 3,
+};
+const skippedOpeningCues: Partial<Record<TemplateId, readonly number[]>> = {
+  'city-recap': [287, 301, 386],
+  'wild-travel': [297, 374, 447],
+  'film-trip': [231, 394, 448],
+};
 
 // Pulse measured on the actual edited tracks. Original photo cues can skip
 // several beats; a video can still end on a beat inside one of those holds.
@@ -51,7 +62,9 @@ function montageTiming(id: TemplateId, key: string, alternateBpm?: number) {
   // Grid reveals have their own music cues before the first full-screen shot.
   const gridIntro = !alternateBpm && ['dtmf-grid', 'pop-grid', 'photo-dump'].includes(id);
   const intro = gridIntro ? map.find(([,src]) => src === sourceIntro)?.[0] ?? sourceIntro : sourceIntro;
-  const cues = map.filter(([out, src]) => src > sourceIntro && out > intro + 4).map(([out]) => out);
+  const skipped = new Set(skippedOpeningCues[id] ?? []);
+  const cues = map.filter(([out, src]) => src > sourceIntro && out > intro + 4
+    && (alternateBpm !== undefined || !skipped.has(out))).map(([out]) => out);
   if (id === 'photo-dump') {
     // The opening collage cuts to the title shot before the rapid montage.
     cues.splice(0, cues.findIndex(value => value >= 285));
@@ -93,7 +106,7 @@ export function photoCapacity(base: Template, scene: Scene): number | undefined 
   const capacity = layoutCapacity(base,scene);
   if (capacity !== undefined) return capacity;
   const timing = montageTiming(base.id,track.key,track.bpm);
-  return timing && timing.cues.length + Number(heroOpener.has(base.id));
+  return timing && timing.cues.length + Math.max(Number(heroOpener.has(base.id)), openingPhotos[base.id] ?? 0);
 }
 
 function montage(base: Template, scene: Scene, key: string, alternateBpm?: number): Template | undefined {
@@ -101,7 +114,10 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
   const timing = montageTiming(id,key,alternateBpm);
   if (!timing) return undefined;
   const {map, sourceIntro, intro, gridIntro, cues, bpm} = timing;
-  const first = heroOpener.has(id) && !photos[0]?.samples ? 1 : 0;
+  const first = Math.min(photos.length, Math.max(
+    heroOpener.has(id) && !photos[0]?.samples ? 1 : 0,
+    openingPhotos[id] ?? 0,
+  ));
 
   const shots: Shot[] = [];
   let time = intro;
@@ -130,9 +146,8 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
   }
   // With a single opener there is no montage yet. Falling through would
   // repeat the opener across the entire 60-second soundtrack.
-  if (!shots.length && first === 1 && photos.length === 1) {
+  if (!shots.length && first === photos.length && first > 0)
     return { ...base, frames: () => intro, durationFor: () => intro / FPS };
-  }
   if (!shots.length) return undefined;
   // Extra photos remain editable but must never leak into an opening or
   // a crossfade as the previous image from a wrapped native shot.
@@ -156,7 +171,7 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
     shot.source = native.start;
     shot.stop = slots[slot+1]?.start ?? nativeEnd;
     shot.view = sceneAtPhotoOffset(montageScene, shot.index - native.index);
-    const previousId = photos[(shot.index + used - 1) % used]!.id;
+    const previousId = photos[Math.max(0, shot.index - 1)]!.id;
     const currentId = photos[shot.index]!.id;
     const startsWithCut = (frame: number) => {
       const requests = base.assetsAt(frame, shot.view);
@@ -191,7 +206,8 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
     const sample = (assetId:string) => {
       const photo = photos[byId.get(assetId)!];
       if (!photo?.samples) return undefined;
-      if (photo !== photos[shot.index]) return photo.samples - 1;
+      if (photo !== photos[shot.index])
+        return byId.get(assetId)! > shot.index ? 0 : photo.samples - 1;
       const local = (frame - shot.start) / Math.max(1,playableFrames(photo));
       return Math.min(photo.samples - 1, Math.floor(local * photo.samples));
     };

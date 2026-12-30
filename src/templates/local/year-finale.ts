@@ -2,6 +2,7 @@ import { ease, FPS } from '../../core/timeline';
 import type { AssetLookup, AssetReq, Ctx2D, Scene, ScenePhoto, Template } from '../contract';
 import { coverPhoto, fitText } from '../shared/draw';
 import { drawScroll } from './credits-scroll';
+import { beatAt, transitionAt } from './batch-motion';
 import mainCopy from './year-finale-default.json';
 import altCopy from './year-finale-alt-default.json';
 
@@ -27,16 +28,16 @@ function plan(scene: Scene): Shot[] {
     end: starts[i + 1]!,
     photo: i % count,
   }));
-  value.push({ start: starts.at(-1)!, end: TOTAL, photo: (value.length + 1) % count });
+  value.push({ start: starts.at(-1)!, end: TOTAL, photo: value.length % count });
   plans.set(scene, value);
   return value;
 }
 
 function active(scene: Scene, frame: number) {
   const shots = plan(scene);
-  let index = shots.findIndex((shot) => frame < shot.end);
-  if (index < 0) index = shots.length - 1;
-  return { shot: shots[index]!, previous: shots[index - 1] };
+  const transition = transitionAt(shots, frame, 8);
+  return { shot: transition.beat, previous: transition.previous,
+    fadeStart: transition.fadeStart, fadeFrames: transition.fadeFrames };
 }
 
 function sample(photo: ScenePhoto, shot: Shot, frame: number) {
@@ -46,17 +47,17 @@ function sample(photo: ScenePhoto, shot: Shot, frame: number) {
 }
 
 function background(ctx: Ctx2D, scene: Scene, frame: number, get: AssetLookup, variant: boolean) {
-  const { shot, previous } = active(scene, frame);
+  const { shot, previous, fadeStart, fadeFrames } = active(scene, frame);
   const photo = scene.photos[shot.photo];
   if (!photo) return;
   const shotSample = sample(photo, shot, frame);
   coverPhoto(ctx, get(photo.id, 'L', shotSample), photo, 0, 0, W, H, 1.04 + 0.06 * clip((frame - shot.start) / (shot.end - shot.start)));
-  if (previous && frame - shot.start < 8) {
+  if (previous) {
     const old = scene.photos[previous.photo];
     if (old) {
       ctx.save();
-      ctx.globalAlpha = 1 - ease.smooth((frame - shot.start) / 8);
-      coverPhoto(ctx, get(old.id, 'L', sample(old, previous, previous.end - 1)), old, 0, 0, W, H, 1.05);
+      ctx.globalAlpha = 1 - ease.smooth((frame - fadeStart) / fadeFrames);
+      coverPhoto(ctx, get(old.id, 'L', sample(old, previous, Math.min(frame, previous.end - 1))), old, 0, 0, W, H, 1.05);
       ctx.restore();
     }
   }
@@ -129,12 +130,17 @@ export const template: Template = {
   durationFor: () => TOTAL / FPS,
   assetsAt(frame, scene): AssetReq[] {
     if (!scene.photos.length) return [];
-    const { shot, previous } = active(scene, frame);
+    const shots = plan(scene);
+    const actual = beatAt(shots, frame);
+    const shot = actual.beat;
     const photo = scene.photos[shot.photo]!;
-    const requests: AssetReq[] = [{ id: photo.id, tier: 'L', ...(sample(photo, shot, frame) === undefined ? {} : { sample: sample(photo, shot, frame) }) }];
-    if (previous && frame - shot.start < 8) {
-      const old = scene.photos[previous.photo]!;
-      const oldSample = sample(old, previous, previous.end - 1);
+    const photoSample = sample(photo, shot, frame);
+    const requests: AssetReq[] = [{ id: photo.id, tier: 'L', ...(photoSample === undefined ? {} : { sample: photoSample }) }];
+    const transition = transitionAt(shots, frame, 8);
+    if (transition.previous) {
+      const other = transition.beat === shot ? transition.previous : transition.beat;
+      const old = scene.photos[other.photo]!;
+      const oldSample = sample(old, other, Math.min(frame, other.end - 1));
       requests.push({ id: old.id, tier: 'L', ...(oldSample === undefined ? {} : { sample: oldSample }) });
     }
     return requests;

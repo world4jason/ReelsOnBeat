@@ -4,7 +4,7 @@ import { fitText } from '../shared/draw';
 import { addVignette, beatAssets, paintBeat, planBeats } from './batch-motion';
 
 const TOTAL = 973;
-const CUTS = [2.646, 7.513, 10.213, 14.913, 17.646, 22.646, 26.213];
+const CUTS = [78, 224, 305, 446, 528, 678, 785].map(frame => frame / FPS);
 const W = STAGE.width;
 const H = STAGE.height;
 const plans = new WeakMap<Scene, ReturnType<typeof planBeats>>();
