@@ -28,6 +28,7 @@ import HomeScreenSheet from './HomeScreenSheet';
 import HistoryList from './screens/HistoryList';
 import HomeScreen from './screens/HomeScreen';
 import PairSheet from './screens/PairSheet';
+import { mediaRangeHint } from './screens/media-hint';
 import PhotoSheet from './screens/PhotoSheet';
 import ProjectScreen from './screens/ProjectScreen';
 import PreparingScreen from './screens/PreparingScreen';
@@ -388,6 +389,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
           )}
           {state.phase === 'edit' && sheetOpen && (
             <PhotoSheet
+              rangeHint={mediaRangeHint(templateId, t, state.adjustments[templateId])}
               limit={mediaCapacity(templateId, state.adjustments[templateId])}
               t={t}
               photos={photos}

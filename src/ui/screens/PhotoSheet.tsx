@@ -112,6 +112,7 @@ export default function PhotoSheet({
   t,
   photos,
   limit,
+  rangeHint,
   covered,
   onAdd,
   onReorder,
@@ -125,6 +126,7 @@ export default function PhotoSheet({
   t: Dictionary;
   photos: readonly Photo[];
   limit: number;
+  rangeHint: string;
   covered: boolean;
   onAdd: () => void;
   onReorder: (from: string, to: string) => void;
@@ -168,6 +170,7 @@ export default function PhotoSheet({
     <EditorSheet t={t} label={t.photos} covered={covered} onDone={onClose}
       title={<>{t.photos}<span className="ml-1.5 text-sm font-normal text-kit-text-2 tabular-nums">{fill(t.sheetCount, photos.length)}</span></>}>
       <p className="pt-2 text-sm text-kit-text-2">{onCaption ? t.sheetHint : t.sheetHintPlain}</p>
+      <p className="pt-1 text-sm text-kit-text-2">{rangeHint}</p>
       <DndContext
         id="photos"
         sensors={sensors}
