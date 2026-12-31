@@ -1,45 +1,40 @@
-import { type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type Dictionary, type Locale } from '../../i18n';
-import { stageFor, type Template, type TemplateId } from '../../templates/contract';
+import { type Template, type TemplateId } from '../../templates/contract';
 import { offered } from '../../templates/registry';
 import type { Photo } from '../editor-state';
 import { mediaRangeHint, referenceSeconds } from './media-hint';
 import TemplateArt from '../TemplateArt';
 import Icon from '../Icon';
-import { getTemplateLimit } from '../template-limits';
 import { templateName } from '../template-names';
 import StoryViewer from './StoryViewer';
 import TemplatePreview from './TemplatePreview';
 import {
-  DEFAULT_TEMPLATE_FILTERS,
-  hasTemplateFilters,
-  matchesTemplateFilters,
-  templateStyle,
-  templateThemeTags,
-  TemplateFilters,
-  type TemplateFiltersValue,
-} from './TemplateFilters';
+  activeAdvancedFilterCount,
+  buildCuratedShelves,
+  compactCardMediaRange,
+  DEFAULT_DISCOVERY,
+  discoveryCopy,
+  filterAndSortTemplates,
+  hasActiveDiscovery,
+  type IndexedTemplate,
+  indexTemplates,
+  type MediaBudgetFilter,
+  type MusicVibe,
+  type QuickCategory,
+  type ShelfId,
+  type SortMode,
+} from './template-discovery';
 import css from './studio-home.module.css';
-
-const FEATURED_IDS: readonly TemplateId[] = ['cinema-memories', 'cinema', 'calling'];
 
 const studioCopy = {
   'zh-Hant': {
     eyebrow: '你的私人剪輯工作台',
     title: '選一個模板，剪出你的回憶。',
-    featured: '精選模板',
-    collection: '模板庫',
     timingNote: '可延長的模板最長 60 秒，原片更長時保留原片長度。固定格數的模板可逐格替換照片或短片。',
-    noResults: '沒有符合條件的模板，請調整或清除篩選。',
-    filteredCount: (shown: number, total: number) => `顯示 ${shown}／${total} 個模板`,
-    maxLength: '加入素材可延長 · 最長 60 秒',
-    original: '參考片長',
-    aspectFilm: '電影橫式 · 16:9',
-    aspectPortrait: '直式短片 · 9:16',
-    templateCount: (n: number) => `${n} 個模板`,
     manageMedia: '整理素材庫',
     poolTitle: (n: number) => `素材庫已備妥 ${n} 個素材`,
-    poolSub: '點下方任一模板即可直接套用這批順序，或一鍵開始剪輯。',
+    poolSub: '點下方任一模板即可直接套用這批順序，或先依你的素材數篩選。',
     usePoolNow: (n: number) => `用這 ${n} 個素材開始`,
     editOrder: '調整順序',
     pickAnother: '從相簿另選',
@@ -47,19 +42,10 @@ const studioCopy = {
   'zh-Hans': {
     eyebrow: '你的私人剪辑工作台',
     title: '选一个模板，剪出你的回忆。',
-    featured: '精选模板',
-    collection: '模板库',
     timingNote: '可延长的模板最长 60 秒，原片更长时保留原片长度。固定格数的模板可逐格替换照片或短片。',
-    noResults: '没有符合条件的模板，请调整或清除筛选。',
-    filteredCount: (shown: number, total: number) => `显示 ${shown}／${total} 个模板`,
-    maxLength: '加入素材可延长 · 最长 60 秒',
-    original: '参考片长',
-    aspectFilm: '电影横式 · 16:9',
-    aspectPortrait: '竖式短片 · 9:16',
-    templateCount: (n: number) => `${n} 个模板`,
     manageMedia: '整理素材库',
     poolTitle: (n: number) => `素材库已备妥 ${n} 个素材`,
-    poolSub: '点下方任一模板即可直接套用这批顺序，或一键开始剪辑。',
+    poolSub: '点下方任一模板即可直接套用这批顺序，或先按你的素材数筛选。',
     usePoolNow: (n: number) => `用这 ${n} 个素材开始`,
     editOrder: '调整顺序',
     pickAnother: '从相册另选',
@@ -67,19 +53,10 @@ const studioCopy = {
   en: {
     eyebrow: 'Your personal video studio',
     title: 'Choose a template and cut your memories.',
-    featured: 'Featured templates',
-    collection: 'Template library',
     timingNote: 'Extend up to 60 seconds or the original duration if longer. Fixed templates let you replace each photo or clip.',
-    noResults: 'No templates match these filters. Adjust or clear your filters.',
-    filteredCount: (shown: number, total: number) => `Showing ${shown} of ${total} templates`,
-    maxLength: 'Add media to extend · Up to 60 sec',
-    original: 'Reference',
-    aspectFilm: 'Widescreen film · 16:9',
-    aspectPortrait: 'Vertical short · 9:16',
-    templateCount: (n: number) => `${n} templates`,
     manageMedia: 'Organize Media',
     poolTitle: (n: number) => `${n} items ready in Media`,
-    poolSub: 'Tap any template below to apply your order, or jump right into the editor.',
+    poolSub: 'Tap any template below to apply your order, or filter by what fits your media.',
     usePoolNow: (n: number) => `Start with ${n} items`,
     editOrder: 'Reorder',
     pickAnother: 'Pick other files',
@@ -87,16 +64,7 @@ const studioCopy = {
   ja: {
     eyebrow: '自分だけの動画スタジオ',
     title: 'テンプレートを選んで、思い出を映像に。',
-    featured: 'おすすめテンプレート',
-    collection: 'テンプレート',
     timingNote: '最長60秒、元の動画が長い場合はその長さまで延長できます。枚数固定のテンプレートは各素材を差し替えられます。',
-    noResults: '条件に合うテンプレートがありません。条件を変更するかクリアしてください。',
-    filteredCount: (shown: number, total: number) => `${total} 個中 ${shown} 個を表示`,
-    maxLength: '素材を追加して延長 · 最長60秒',
-    original: '参考尺',
-    aspectFilm: 'ワイド映画 · 16:9',
-    aspectPortrait: '縦型ショート · 9:16',
-    templateCount: (n: number) => `${n} 個のテンプレート`,
     manageMedia: '素材を整理',
     poolTitle: (n: number) => `素材ライブラリに ${n} 件準備済み`,
     poolSub: '下のテンプレートを選ぶとこの順番でそのまま編集できます。',
@@ -128,101 +96,71 @@ function minBadgeLabel(locale: Locale, min: number, fixed: boolean) {
   return `至少 ${min} 個`;
 }
 
-function FeatureCard({
-  tpl, index, t, locale, mode, poolCount, onOpen,
-}: {
-  tpl: Template;
-  index: number;
-  t: Dictionary;
-  locale: Locale;
-  mode: 'off' | 'still' | 'play';
-  poolCount: number;
-  onOpen: (event: MouseEvent<HTMLButtonElement>, index: number) => void;
-}) {
-  const copy = studioCopy[locale];
-  const name = templateName(locale, t, tpl.id);
-  const aspect = tpl.id === 'cinema' ? copy.aspectFilm : copy.aspectPortrait;
-  const { min, max } = getTemplateLimit(tpl.id);
-  const fixed = min === max;
-  const poolReady = poolCount > 0 && poolCount >= min;
-  return (
-    <li className={css.feature} data-testid="template-card" data-id={tpl.id}>
-      <button
-        type="button"
-        aria-label={`${name} ${durationLabel(tpl)}`}
-        onClick={(event) => onOpen(event, index)}
-        className={`focus-inset ${css.featureButton}`}
-        data-preview-index={index}
-      >
-        <span className={css.preview}>
-          <TemplateArt index={index} lazy={index > 1} />
-          <TemplatePreview tpl={tpl} locale={locale} size="card" mode={mode} className={css.previewCanvas} />
-          <span className={css.previewTop}>
-            <span
-              className={css.minBadge}
-              data-testid="template-min-badge"
-              data-min={min}
-              data-ready={poolReady || undefined}
-            >
-              {poolReady && <i className={css.minDot} aria-hidden="true" />}
-              {minBadgeLabel(locale, min, fixed)}
-            </span>
-            <span className={css.duration}>
-              {copy.original} · {durationLabel(tpl)}
-            </span>
-          </span>
-          <span className={css.playMark} aria-hidden="true">
-            <Icon name="play" filled className="size-5" />
-          </span>
-        </span>
-        <span className={css.featureInfo}>
-          <span className={css.featureName}>
-            {name}
-            <span className={css.format}>{aspect}</span>
-          </span>
-          <span data-testid="template-media-range" className={css.featureText} title={mediaRangeHint(tpl.id, t)}>
-            {mediaRangeHint(tpl.id, t)}
-          </span>
-          <span className={css.featureAction}>
-            {copy.maxLength}
-            <Icon name="chevronRight" className="size-4" />
-          </span>
-        </span>
-      </button>
-    </li>
-  );
-}
-
 function TemplateCard({
-  tpl, index, t, locale, mode, poolCount, onOpen,
+  item,
+  t,
+  locale,
+  mode,
+  poolCount,
+  wide,
+  listening,
+  onHover,
+  onAudioBlocked,
+  onOpen,
 }: {
-  tpl: Template;
-  index: number;
+  item: IndexedTemplate;
   t: Dictionary;
   locale: Locale;
   mode: 'off' | 'still' | 'play';
   poolCount: number;
+  wide: boolean;
+  listening: boolean;
+  onHover: (id: TemplateId | null) => void;
+  onAudioBlocked: () => void;
   onOpen: (event: MouseEvent<HTMLButtonElement>, index: number) => void;
 }) {
+  const { tpl, index, min, fixed, vibe, landscape } = item;
   const name = templateName(locale, t, tpl.id);
-  const copy = studioCopy[locale];
-  const { min, max } = getTemplateLimit(tpl.id);
-  const fixed = min === max;
+  const dCopy = discoveryCopy[locale];
   const poolReady = poolCount > 0 && poolCount >= min;
+  const fullRange = mediaRangeHint(tpl.id, t);
+  const compactRange = compactCardMediaRange(fullRange);
+
   return (
-    <li className={css.libraryCard} data-testid="template-card" data-id={tpl.id}>
+    <li
+      className={wide ? `${css.cardItem} ${css.cardItemWide}` : css.cardItem}
+      data-testid="template-card"
+      data-id={tpl.id}
+      data-vibe={vibe}
+    >
       <button
         type="button"
         aria-label={`${name} ${durationLabel(tpl)}`}
         onClick={(event) => onOpen(event, index)}
-        className={`focus-inset ${css.libraryButton}`}
+        onPointerEnter={(event) => {
+          if (event.pointerType === 'mouse') onHover(tpl.id);
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType === 'mouse') onHover(null);
+        }}
+        className={`focus-inset ${css.cardButton}`}
         data-preview-index={index}
+        data-listening={listening || undefined}
       >
-        <span className={css.libraryVisual}>
-          <TemplateArt index={index} lazy />
-          <TemplatePreview tpl={tpl} locale={locale} size="card" mode={mode} className={css.libraryCanvas} />
+        <span className={wide ? `${css.cardVisual} ${css.cardVisualWide}` : css.cardVisual} data-landscape={landscape || undefined}>
+          <TemplateArt index={index} lazy={index > 3} />
+          <TemplatePreview
+            tpl={tpl}
+            locale={locale}
+            size="card"
+            mode={mode}
+            allowCardAudio={listening}
+            soundEnabled={listening}
+            onAudioBlocked={onAudioBlocked}
+            className={landscape && !wide ? css.cardCanvasContain : css.cardCanvas}
+          />
           <span
-            className={css.libraryMinBadge}
+            className={css.minBadge}
             data-testid="template-min-badge"
             data-min={min}
             data-ready={poolReady || undefined}
@@ -230,20 +168,129 @@ function TemplateCard({
             {poolReady && <i className={css.minDot} aria-hidden="true" />}
             {minBadgeLabel(locale, min, fixed)}
           </span>
-          <span className={css.libraryTime}>
-            <Icon name="play" className="size-3.5" />
-            {copy.original} · {durationLabel(tpl)}
+          {listening && (
+            <span className={css.listeningBadge} aria-hidden="true">
+              <span className={css.eqBars}>
+                <i />
+                <i />
+                <i />
+              </span>
+              {dCopy.listeningNow}
+            </span>
+          )}
+          <span className={css.vibeBadge} data-vibe={vibe}>
+            <Icon name="music" className="size-3" />
+            {dCopy.vibes[vibe]}
+          </span>
+          <span className={css.timeBadge}>
+            <Icon name="play" filled className="size-2.5" />
+            {durationLabel(tpl)}
           </span>
         </span>
-        <span className={css.libraryName}>
-          {tpl.id === 'timeline' && '✦ '}
-          {name}
-        </span>
-        <span data-testid="template-media-range" className={css.libraryMeta} title={mediaRangeHint(tpl.id, t)}>
-          {mediaRangeHint(tpl.id, t)}
+        <span className={css.cardBody}>
+          <span className={css.cardTitleRow}>
+            <span className={css.cardName}>
+              {tpl.id === 'timeline' && '✦ '}
+              {name}
+            </span>
+            {landscape && !wide && <span className={css.ratioTag}>16:9</span>}
+          </span>
+          <span data-testid="template-media-range" className={css.cardMeta} title={fullRange}>
+            {compactRange}
+          </span>
         </span>
       </button>
     </li>
+  );
+}
+
+function ShelfRow({
+  shelfId,
+  items,
+  t,
+  locale,
+  poolCount,
+  modeFor,
+  hoveredId,
+  hoverAudio,
+  onHover,
+  onAudioBlocked,
+  onOpen,
+  onSeeAll,
+}: {
+  shelfId: ShelfId;
+  items: readonly IndexedTemplate[];
+  t: Dictionary;
+  locale: Locale;
+  poolCount: number;
+  modeFor: (index: number, id: TemplateId) => 'off' | 'still' | 'play';
+  hoveredId: TemplateId | null;
+  hoverAudio: boolean;
+  onHover: (id: TemplateId | null) => void;
+  onAudioBlocked: () => void;
+  onOpen: (event: MouseEvent<HTMLButtonElement>, index: number) => void;
+  onSeeAll: (shelfId: ShelfId) => void;
+}) {
+  const railRef = useRef<HTMLUListElement>(null);
+  const dCopy = discoveryCopy[locale];
+  const meta = dCopy.shelves[shelfId];
+  const wide = shelfId === 'widescreen';
+
+  function nudge(direction: -1 | 1) {
+    const rail = railRef.current;
+    if (!rail) return;
+    rail.scrollBy({ left: direction * Math.max(280, rail.clientWidth * 0.78), behavior: 'smooth' });
+  }
+
+  return (
+    <section className={css.shelf} aria-labelledby={`shelf-heading-${shelfId}`} data-testid="template-shelf" data-shelf={shelfId}>
+      <div className={css.shelfHead}>
+        <div className="min-w-0">
+          <span className={css.sectionEyebrow}>{meta.eyebrow}</span>
+          <h2 id={`shelf-heading-${shelfId}`} className={css.shelfTitle}>
+            {meta.title}
+          </h2>
+          <p className={css.shelfDesc}>{meta.desc}</p>
+        </div>
+        <div className={css.shelfControls}>
+          <div className={css.shelfArrows}>
+            <button type="button" aria-label={`${meta.title} · ${dCopy.scrollLeft}`} onClick={() => nudge(-1)} className={`focus-inset ${css.shelfArrow}`}>
+              <Icon name="chevronLeft" className="size-4" />
+            </button>
+            <button type="button" aria-label={`${meta.title} · ${dCopy.scrollRight}`} onClick={() => nudge(1)} className={`focus-inset ${css.shelfArrow}`}>
+              <Icon name="chevronRight" className="size-4" />
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => onSeeAll(shelfId)}
+            className={`focus-inset ${css.seeAllButton}`}
+            data-testid={`shelf-see-all-${shelfId}`}
+          >
+            {dCopy.seeAll(items.length)}
+            <Icon name="chevronRight" className="size-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <ul ref={railRef} className={wide ? `${css.shelfRail} ${css.shelfRailWide}` : css.shelfRail}>
+        {items.map((item) => (
+          <TemplateCard
+            key={item.tpl.id}
+            item={item}
+            t={t}
+            locale={locale}
+            mode={modeFor(item.index, item.tpl.id)}
+            poolCount={poolCount}
+            wide={wide}
+            listening={hoverAudio && hoveredId === item.tpl.id}
+            onHover={onHover}
+            onAudioBlocked={onAudioBlocked}
+            onOpen={onOpen}
+          />
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -276,32 +323,44 @@ export default function HomeScreen({
   const [inView, setInView] = useState<ReadonlySet<number>>(() => new Set());
   const [reduced, setReduced] = useState(true);
   const [story, setStory] = useState<{ start: number; origin: string } | null>(null);
-  const [filters, setFilters] = useState<TemplateFiltersValue>(DEFAULT_TEMPLATE_FILTERS);
+  const [discovery, setDiscovery] = useState(DEFAULT_DISCOVERY);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [hoverAudio, setHoverAudio] = useState(false);
+  const [hoverAudioHint, setHoverAudioHint] = useState(false);
+  const [hoveredId, setHoveredId] = useState<TemplateId | null>(null);
   const copy = studioCopy[locale];
+  const dCopy = discoveryCopy[locale];
+  const poolCount = libraryPhotos.length;
 
   useEffect(() => {
     onStoryOpenChange?.(Boolean(story));
+    if (story) setHoveredId(null);
     return () => onStoryOpenChange?.(false);
   }, [story, onStoryOpenChange]);
 
-  const featured = FEATURED_IDS.flatMap((id) => {
-    const index = offered.findIndex((tpl) => tpl.id === id);
-    return index < 0 ? [] : [{ tpl: offered[index]!, index }];
-  });
-  const featuredIndices = new Set(featured.map((item) => item.index));
-  const library = offered.flatMap((tpl, index) => (featuredIndices.has(index) ? [] : [{ tpl, index }]));
-  const filtering = hasTemplateFilters(filters);
-  const all = offered.map((tpl, index) => ({ tpl, index }));
-  const filtered = all.filter(({ tpl }) => {
-    const stage = stageFor(tpl);
-    const seconds = Math.max(0, Math.round(referenceSeconds(tpl)));
-    return matchesTemplateFilters(filters, {
-      orientation: stage.width > stage.height ? 'landscape' : 'portrait',
-      durationSeconds: seconds,
-      style: templateStyle(tpl.id),
-      themeTags: templateThemeTags(tpl.id),
-    });
-  });
+  const indexed = useMemo(() => indexTemplates(offered), []);
+  const shelves = useMemo(() => buildCuratedShelves(indexed), [indexed]);
+  const filtering = hasActiveDiscovery(discovery);
+  const advancedCount = activeAdvancedFilterCount(discovery);
+  const filtered = useMemo(
+    () => (filtering ? filterAndSortTemplates(indexed, discovery, poolCount) : indexed),
+    [filtering, indexed, discovery, poolCount],
+  );
+  const fitsLibraryCount = useMemo(
+    () => (poolCount > 0 ? indexed.filter((item) => item.min <= poolCount).length : 0),
+    [indexed, poolCount],
+  );
+
+  // If the user empties their media library while on the library-fit filter, step back to Curated.
+  useEffect(() => {
+    if (poolCount === 0 && (discovery.category === 'fits-library' || discovery.budget === 'fit-library')) {
+      setDiscovery((current) => ({
+        ...current,
+        category: current.category === 'fits-library' ? 'all' : current.category,
+        budget: current.budget === 'fit-library' ? 'all' : current.budget,
+      }));
+    }
+  }, [poolCount, discovery.category, discovery.budget]);
 
   useEffect(() => {
     const host = root.current;
@@ -316,7 +375,7 @@ export default function HomeScreen({
           return next.size === previous.size ? previous : next;
         });
       },
-      { rootMargin: '180px 0px' },
+      { rootMargin: '180px 260px' },
     );
     const viewport = new IntersectionObserver(
       (entries) => {
@@ -347,7 +406,7 @@ export default function HomeScreen({
       viewport.disconnect();
       motion.removeEventListener('change', updateMotion);
     };
-  }, [filters.orientation, filters.duration, filters.style, filters.themeTags]);
+  }, [filtering, discovery.category, discovery.vibe, discovery.budget, discovery.orientation, discovery.duration, discovery.sort]);
 
   useLayoutEffect(() => {
     if (story || restore.current === null) return;
@@ -357,149 +416,377 @@ export default function HomeScreen({
 
   function openStory(event: MouseEvent<HTMLButtonElement>, index: number) {
     const bounds = event.currentTarget.getBoundingClientRect();
+    setHoveredId(null);
     setStory({ start: index, origin: `${bounds.left + bounds.width / 2}px ${bounds.top + bounds.height / 2}px` });
   }
 
-  const modeFor = (index: number) => (!near.has(index) ? 'off' : !reduced && !story && inView.has(index) ? 'play' : 'still');
+  function openSwipeListen(event: MouseEvent<HTMLButtonElement>) {
+    const startItem = filtered[0] ?? shelves[0]?.items[0] ?? indexed[0];
+    if (!startItem) return;
+    openStory(event, startItem.index);
+  }
+
+  function selectCategory(category: QuickCategory) {
+    setDiscovery((current) => ({ ...current, category }));
+  }
+
+  function openShelfGrid(shelfId: ShelfId) {
+    setDiscovery((current) => ({ ...current, category: shelfId }));
+  }
+
+  const modeFor = (index: number, id: TemplateId): 'off' | 'still' | 'play' => {
+    if (story) return near.has(index) ? 'still' : 'off';
+    if (hoveredId === id) return 'play';
+    if (!near.has(index)) return 'off';
+    return !reduced && inView.has(index) ? 'play' : 'still';
+  };
+
+  const quickPills: { id: QuickCategory; label: string; count?: number; accent?: boolean }[] = [
+    { id: 'all', label: dCopy.categories.all },
+    ...(poolCount > 0
+      ? [{ id: 'fits-library' as const, label: dCopy.categories.fitsLibrary(poolCount), count: fitsLibraryCount, accent: true }]
+      : []),
+    { id: 'starter', label: dCopy.categories.starter },
+    { id: 'travel', label: dCopy.categories.travel },
+    { id: 'cinema', label: dCopy.categories.cinema },
+    { id: 'fast-beat', label: dCopy.categories.fastBeat },
+    { id: 'collage-vlog', label: dCopy.categories.collageVlog },
+    { id: 'widescreen', label: dCopy.categories.widescreen },
+  ];
+
+  const isWideGrid = discovery.category === 'widescreen' || discovery.orientation === 'landscape';
 
   return (
     <div ref={root}>
       <div inert={!!story}>
-      <section className={css.intro}>
-        <div className={css.introCopy}>
-          <p className={css.eyebrow}>
-            <span />
-            {copy.eyebrow}
-          </p>
-          <h1>{copy.title}</h1>
-          <p className={css.introMeta}>
-            {t.noSignup}
-            <i />
-            <Icon name="lock" className="size-3.5" />
-            {t.noUpload}
-          </p>
-        </div>
+        <section className={css.intro}>
+          <div className={css.introCopy}>
+            <p className={css.eyebrow}>
+              <span />
+              {copy.eyebrow}
+            </p>
+            <h1>{copy.title}</h1>
+            <p className={css.introMeta}>
+              {t.noSignup}
+              <i />
+              <Icon name="lock" className="size-3.5" />
+              {t.noUpload}
+            </p>
+          </div>
 
-        {libraryPhotos.length === 0 && (
-          <div className={css.heroActions}>
-            <div className={css.heroButtons}>
+          {poolCount === 0 && (
+            <div className={css.heroActions}>
+              <div className={css.heroButtons}>
+                <button
+                  type="button"
+                  aria-label={t.pickFromAlbum}
+                  data-return="pick"
+                  disabled={!ready}
+                  onClick={() => onPick()}
+                  className={`kit-button kit-primary ${css.heroPrimary}`}
+                >
+                  <Icon name="plus" className="size-4.5" />
+                  {t.startWithMedia}
+                </button>
+                <button
+                  type="button"
+                  onClick={openSwipeListen}
+                  className={css.heroListen}
+                  data-testid="swipe-listen-btn"
+                >
+                  <Icon name="music" className="size-4" />
+                  {dCopy.swipeListen}
+                </button>
+                <button type="button" onClick={onOpenMedia} className={css.heroSecondary}>
+                  <Icon name="squares" className="size-4" />
+                  {copy.manageMedia}
+                </button>
+              </div>
+              <p className={css.heroHint}>{t.videoPickHint}</p>
+            </div>
+          )}
+        </section>
+
+        {poolCount > 0 && (
+          <section className={css.poolBanner} aria-label={copy.poolTitle(poolCount)} data-testid="home-library-banner">
+            <div className={css.poolInfo}>
+              <div className={css.thumbStack} aria-hidden="true">
+                {libraryPhotos.slice(0, 4).map((photo) => (
+                  // oxlint-disable-next-line nextjs/no-img-element -- local object URL thumbnail
+                  <img key={photo.id} src={photo.thumb} alt="" />
+                ))}
+              </div>
+              <div className="min-w-0">
+                <p className={css.poolTitle}>{copy.poolTitle(poolCount)}</p>
+                <p className={css.poolSub}>{copy.poolSub}</p>
+              </div>
+            </div>
+            <div className={css.poolActions}>
+              <button type="button" disabled={!ready} onClick={() => onUseLibrary()} className="kit-button kit-primary">
+                <Icon name="play" filled className="size-3.5" />
+                {copy.usePoolNow(poolCount)}
+              </button>
+              <button type="button" onClick={openSwipeListen} className={css.heroListen} data-testid="swipe-listen-btn">
+                <Icon name="music" className="size-4" />
+                {dCopy.swipeListen}
+              </button>
+              <button type="button" onClick={onOpenMedia} className={css.heroSecondary}>
+                {copy.editOrder}
+              </button>
               <button
                 type="button"
                 aria-label={t.pickFromAlbum}
                 data-return="pick"
                 disabled={!ready}
                 onClick={() => onPick()}
-                className={`kit-button kit-primary ${css.heroPrimary}`}
+                className={css.heroSecondary}
               >
-                <Icon name="plus" className="size-4.5" />
-                {t.startWithMedia}
-              </button>
-              <button type="button" onClick={onOpenMedia} className={css.heroSecondary}>
-                <Icon name="squares" className="size-4" />
-                {copy.manageMedia}
+                {copy.pickAnother}
               </button>
             </div>
-            <p className={css.heroHint}>{t.videoPickHint}</p>
-          </div>
+          </section>
         )}
-      </section>
 
-      {libraryPhotos.length > 0 && (
-        <section className={css.poolBanner} aria-label={copy.poolTitle(libraryPhotos.length)} data-testid="home-library-banner">
-          <div className={css.poolInfo}>
-            <div className={css.thumbStack} aria-hidden="true">
-              {libraryPhotos.slice(0, 4).map((photo) => (
-                // oxlint-disable-next-line nextjs/no-img-element -- local object URL thumbnail
-                <img key={photo.id} src={photo.thumb} alt="" />
-              ))}
-            </div>
-            <div className="min-w-0">
-              <p className={css.poolTitle}>{copy.poolTitle(libraryPhotos.length)}</p>
-              <p className={css.poolSub}>{copy.poolSub}</p>
-            </div>
+        {notice && (
+          <p role="alert" data-testid="history-notice" className={css.notice}>
+            {notice}
+          </p>
+        )}
+
+        <div className={css.discoveryBar} data-testid="discovery-bar">
+          <div className={css.pillRail}>
+            {quickPills.map((pill) => {
+              const pressed = discovery.category === pill.id;
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  aria-pressed={pressed}
+                  data-accent={pill.accent || undefined}
+                  data-testid={`category-pill-${pill.id}`}
+                  onClick={() => selectCategory(pill.id)}
+                  className={`focus-inset ${css.categoryPill}`}
+                >
+                  <span>{pill.label}</span>
+                  {pill.count !== undefined && <span className={css.pillCount}>{pill.count}</span>}
+                </button>
+              );
+            })}
           </div>
-          <div className={css.poolActions}>
-            <button type="button" disabled={!ready} onClick={() => onUseLibrary()} className="kit-button kit-primary">
-              <Icon name="play" filled className="size-3.5" />
-              {copy.usePoolNow(libraryPhotos.length)}
-            </button>
-            <button type="button" onClick={onOpenMedia} className={css.heroSecondary}>
-              {copy.editOrder}
-            </button>
+
+          <div className={css.barTools}>
             <button
               type="button"
-              aria-label={t.pickFromAlbum}
-              data-return="pick"
-              disabled={!ready}
-              onClick={() => onPick()}
-              className={css.heroSecondary}
+              aria-pressed={hoverAudio}
+              data-testid="hover-audio-toggle"
+              onClick={() => {
+                setHoverAudioHint(false);
+                setHoverAudio((value) => !value);
+              }}
+              className={`focus-inset ${css.toolButton} ${css.hoverAudioButton}`}
             >
-              {copy.pickAnother}
+              <Icon name={hoverAudio ? 'sound' : 'muted'} className="size-4" />
+              <span>{hoverAudio ? dCopy.hoverAudioOn : dCopy.hoverAudioOff}</span>
+            </button>
+
+            <button
+              type="button"
+              aria-expanded={filtersOpen}
+              data-active={advancedCount > 0 || undefined}
+              data-testid="discovery-filter-toggle"
+              onClick={() => setFiltersOpen((value) => !value)}
+              className={`focus-inset ${css.toolButton}`}
+            >
+              <Icon name="tune" className="size-4" />
+              <span>{dCopy.filterButton}</span>
+              {advancedCount > 0 && <span className={css.filterBadge}>{advancedCount}</span>}
             </button>
           </div>
-        </section>
-      )}
+        </div>
 
-      {notice && (
-        <p role="alert" data-testid="history-notice" className={css.notice}>
-          {notice}
-        </p>
-      )}
+        {hoverAudioHint && (
+          <output className={css.audioNotice}>
+            {dCopy.hoverAudioBlocked}
+          </output>
+        )}
 
-      {!filtering && (
-        <section className={css.featuredSection} aria-labelledby="featured-heading">
-          <div className={css.sectionHead}>
-            <div>
-              <span className={css.sectionEyebrow}>START WITH A STYLE</span>
-              <h2 id="featured-heading">{copy.featured}</h2>
+        {filtersOpen && (
+          <section className={css.filterDrawer} aria-label={dCopy.filterButton} data-testid="discovery-filter-panel">
+            <div className={css.filterRow}>
+              <span className={css.filterLabel}>{dCopy.filterLabels.vibe}</span>
+              <div className={css.chipGroup}>
+                {(['all', 'chill', 'upbeat', 'high-energy', 'cinematic'] as const).map((vibe) => (
+                  <button
+                    key={vibe}
+                    type="button"
+                    aria-pressed={discovery.vibe === vibe}
+                    data-testid={`vibe-chip-${vibe}`}
+                    onClick={() => setDiscovery((current) => ({ ...current, vibe: vibe as 'all' | MusicVibe }))}
+                    className={`focus-inset ${css.filterChip}`}
+                  >
+                    {dCopy.vibes[vibe]}
+                  </button>
+                ))}
+              </div>
             </div>
-            <span>{copy.maxLength}</span>
-          </div>
-          <ul className={css.featuredGrid}>
-            {featured.map(({ tpl, index }) => (
-              <FeatureCard
-                key={tpl.id}
-                tpl={tpl}
-                index={index}
+
+            <div className={css.filterRow}>
+              <span className={css.filterLabel}>{dCopy.filterLabels.budget}</span>
+              <div className={css.chipGroup}>
+                {(
+                  [
+                    { id: 'all', label: dCopy.budgets.all },
+                    ...(poolCount > 0 ? [{ id: 'fit-library', label: dCopy.budgets.fitLibrary(poolCount) }] : []),
+                    { id: 'lte12', label: dCopy.budgets.lte12 },
+                    { id: 'lte30', label: dCopy.budgets.lte30 },
+                    { id: 'gt30', label: dCopy.budgets.gt30 },
+                  ] as { id: MediaBudgetFilter; label: string }[]
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={discovery.budget === item.id}
+                    onClick={() => setDiscovery((current) => ({ ...current, budget: item.id }))}
+                    className={`focus-inset ${css.filterChip}`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className={css.filterSelectGrid}>
+              <label className={css.selectControl}>
+                <span>{dCopy.filterLabels.orientation}</span>
+                <select
+                  aria-label={dCopy.filterLabels.orientation}
+                  value={discovery.orientation}
+                  onChange={(event) =>
+                    setDiscovery((current) => ({
+                      ...current,
+                      orientation: event.currentTarget.value as 'all' | 'portrait' | 'landscape',
+                    }))
+                  }
+                >
+                  <option value="all">{dCopy.orientations.all}</option>
+                  <option value="portrait">{dCopy.orientations.portrait}</option>
+                  <option value="landscape">{dCopy.orientations.landscape}</option>
+                </select>
+              </label>
+
+              <label className={css.selectControl}>
+                <span>{dCopy.filterLabels.duration}</span>
+                <select
+                  aria-label={dCopy.filterLabels.duration}
+                  value={discovery.duration}
+                  onChange={(event) =>
+                    setDiscovery((current) => ({
+                      ...current,
+                      duration: event.currentTarget.value as 'all' | 'short' | 'medium' | 'long',
+                    }))
+                  }
+                >
+                  <option value="all">{dCopy.durations.all}</option>
+                  <option value="short">{dCopy.durations.short}</option>
+                  <option value="medium">{dCopy.durations.medium}</option>
+                  <option value="long">{dCopy.durations.long}</option>
+                </select>
+              </label>
+
+              <label className={css.selectControl}>
+                <span>{dCopy.filterLabels.sort}</span>
+                <select
+                  aria-label={dCopy.filterLabels.sort}
+                  value={discovery.sort}
+                  onChange={(event) =>
+                    setDiscovery((current) => ({ ...current, sort: event.currentTarget.value as SortMode }))
+                  }
+                >
+                  <option value="curated">{dCopy.sorts.curated}</option>
+                  <option value="min-asc">{dCopy.sorts['min-asc']}</option>
+                  <option value="duration-asc">{dCopy.sorts['duration-asc']}</option>
+                </select>
+              </label>
+
+              <button
+                type="button"
+                disabled={!filtering}
+                onClick={() => setDiscovery(DEFAULT_DISCOVERY)}
+                className={`focus-inset ${css.resetButton}`}
+              >
+                {dCopy.clearFilters}
+              </button>
+            </div>
+          </section>
+        )}
+
+        {!filtering ? (
+          <div className={css.shelvesWrap}>
+            {shelves.map((shelf) => (
+              <ShelfRow
+                key={shelf.id}
+                shelfId={shelf.id}
+                items={shelf.items}
                 t={t}
                 locale={locale}
-                mode={modeFor(index)}
-                poolCount={libraryPhotos.length}
+                poolCount={poolCount}
+                modeFor={modeFor}
+                hoveredId={hoveredId}
+                hoverAudio={hoverAudio}
+                onHover={setHoveredId}
+                onAudioBlocked={() => setHoverAudioHint(true)}
                 onOpen={openStory}
+                onSeeAll={openShelfGrid}
               />
             ))}
-          </ul>
-        </section>
-      )}
-
-      <section className={css.librarySection} aria-labelledby="library-heading">
-        <div className={css.sectionHead}>
-          <div>
-            <span className={css.sectionEyebrow}>READY TO REMIX</span>
-            <h2 id="library-heading">{copy.collection}</h2>
+            <p className={css.timingNote}>{copy.timingNote}</p>
           </div>
-          <span aria-live={filtering ? 'polite' : undefined}>
-            {filtering ? copy.filteredCount(filtered.length, offered.length) : copy.templateCount(offered.length)}
-          </span>
-        </div>
-        <p className={css.timingNote}>{copy.timingNote}</p>
-        <TemplateFilters value={filters} onChange={setFilters} locale={locale} />
-        <ul className={css.libraryGrid}>
-          {(filtering ? filtered : library).map(({ tpl, index }) => (
-            <TemplateCard
-              key={tpl.id}
-              tpl={tpl}
-              index={index}
-              t={t}
-              locale={locale}
-              mode={modeFor(index)}
-              poolCount={libraryPhotos.length}
-              onOpen={openStory}
-            />
-          ))}
-        </ul>
-        {filtering && filtered.length === 0 && <p className={css.noResults}>{copy.noResults}</p>}
-      </section>
+        ) : (
+          <section className={css.filteredSection} aria-live="polite" data-testid="filtered-results">
+            <div className={css.filteredHead}>
+              <div className={css.filteredTitleGroup}>
+                <strong>{dCopy.resultSummary(filtered.length, indexed.length)}</strong>
+                <button
+                  type="button"
+                  onClick={() => setDiscovery(DEFAULT_DISCOVERY)}
+                  className={`focus-inset ${css.backShelvesButton}`}
+                >
+                  <Icon name="chevronLeft" className="size-3.5" />
+                  {dCopy.backToShelves}
+                </button>
+              </div>
+              <p className={css.filteredNote}>{copy.timingNote}</p>
+            </div>
+
+            {filtered.length > 0 ? (
+              <ul className={isWideGrid ? `${css.resultsGrid} ${css.resultsGridWide}` : css.resultsGrid}>
+                {filtered.map((item) => (
+                  <TemplateCard
+                    key={item.tpl.id}
+                    item={item}
+                    t={t}
+                    locale={locale}
+                    mode={modeFor(item.index, item.tpl.id)}
+                    poolCount={poolCount}
+                    wide={isWideGrid}
+                    listening={hoverAudio && hoveredId === item.tpl.id}
+                    onHover={setHoveredId}
+                    onAudioBlocked={() => setHoverAudioHint(true)}
+                    onOpen={openStory}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <div className={css.emptyState}>
+                <strong>{dCopy.noMatchTitle}</strong>
+                <p>{dCopy.noMatchBody}</p>
+                <button type="button" onClick={() => setDiscovery(DEFAULT_DISCOVERY)} className="kit-button kit-secondary">
+                  {dCopy.clearFilters}
+                </button>
+              </div>
+            )}
+          </section>
+        )}
       </div>
 
       {story && (
@@ -509,7 +796,7 @@ export default function HomeScreen({
           start={story.start}
           origin={story.origin}
           ready={ready}
-          libraryCount={libraryPhotos.length}
+          libraryCount={poolCount}
           onUseLibrary={onUseLibrary}
           onPick={onPick}
           onSamples={onSamples}

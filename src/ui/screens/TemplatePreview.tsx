@@ -13,7 +13,7 @@ import { sourceMediaCount } from '../../templates/media-requirements';
 import { initialState } from '../editor-state';
 
 export default function TemplatePreview({
-  tpl, locale, mode, size, paused = false, soundEnabled = false, onAudioBlocked, onProgress, onEnd, className,
+  tpl, locale, mode, size, paused = false, soundEnabled = false, allowCardAudio = false, onAudioBlocked, onProgress, onEnd, className,
 }: {
   tpl: Template;
   locale: Locale;
@@ -21,11 +21,14 @@ export default function TemplatePreview({
   size: 'card' | 'story';
   paused?: boolean;
   soundEnabled?: boolean;
+  /** Mounts soundtrack audio on a single hovered desktop card when hover-to-listen is enabled. */
+  allowCardAudio?: boolean;
   onAudioBlocked?: () => void;
   onProgress?: (frame: number, total: number) => void;
   onEnd?: () => void;
   className?: string;
 }) {
+  const enableAudioTrack = (size === 'story' || allowCardAudio) && mode === 'play';
   const canvas = useRef<HTMLCanvasElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const playerRef = useRef<PreviewPlayer | null>(null);
@@ -73,7 +76,7 @@ export default function TemplatePreview({
 
   useEffect(() => {
     const element = audio.current;
-    if (!element || size !== 'story' || mode !== 'play') return;
+    if (!element || !enableAudioTrack) return;
     const scene = { ...sampleScene(tpl.id, locale), adjustment: initialState.adjustments[tpl.id] };
     const track = selectedSoundtrack(scene, tpl);
     const duration = tpl.frames(SAMPLES.length) / FPS;
@@ -103,7 +106,7 @@ export default function TemplatePreview({
     void soundtrackFile(track, trackOption, trackVariant, duration).then(({ url }) => {
       if (disposed) return;
       element.src = url;
-      element.loop = false;
+      element.loop = size === 'card';
       element.load();
       setTrackReady(true);
     }).catch(() => {
@@ -119,11 +122,11 @@ export default function TemplatePreview({
       element.load();
       setTrackReady(false);
     };
-  }, [tpl, locale, mode, size]);
+  }, [tpl, locale, enableAudioTrack, size]);
 
   useEffect(() => {
     const element = audio.current;
-    if (!element || size !== 'story' || mode !== 'play' || !trackReady || !soundEnabled || paused || !pageVisible) {
+    if (!element || !enableAudioTrack || !trackReady || !soundEnabled || paused || !pageVisible) {
       element?.pause();
       return;
     }
@@ -178,7 +181,7 @@ export default function TemplatePreview({
       playerRef.current?.setFrameClock(null);
       element.pause();
     };
-  }, [tpl, locale, mode, size, trackReady, soundEnabled, paused, pageVisible]);
+  }, [tpl, locale, enableAudioTrack, trackReady, soundEnabled, paused, pageVisible]);
 
   useLayoutEffect(() => {
     if (mode === 'off') return;
@@ -267,7 +270,7 @@ export default function TemplatePreview({
       style={{ objectFit: 'contain', backgroundColor: landscape ? 'black' : undefined }}
       className={`pointer-events-none opacity-0 data-live:opacity-100 motion-safe:transition-opacity motion-safe:duration-200 ${className ?? ''}`}
     />
-    {size === 'story' && mode === 'play' && (
+    {enableAudioTrack && (
       // Instrumental template previews do not contain spoken dialogue.
       // oxlint-disable-next-line jsx-a11y/media-has-caption
       <audio ref={audio} preload="auto" aria-hidden="true" className="hidden" />

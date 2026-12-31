@@ -264,3 +264,72 @@ test('mobile StoryViewer picker works right after swipe and across saved-draft c
   });
   expect(textLayering).toBe(false);
 });
+
+test('curated shelves, category pills, music vibe filters, hover audio toggle, swipe-listen, and similar switcher work cleanly', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/zh-tw');
+
+  // 1. Default curated shelves partition every offered template with zero duplicates and a dedicated 16:9 shelf.
+  const shelves = page.getByTestId('template-shelf');
+  await expect(shelves).toHaveCount(6);
+  const widescreenShelf = page.locator('[data-testid="template-shelf"][data-shelf="widescreen"]');
+  await expect(widescreenShelf.locator('[data-testid="template-card"][data-id="cinema"]')).toBeVisible();
+  await expect(widescreenShelf.locator('[data-testid="template-card"][data-id="shibuya-night"]')).toBeVisible();
+  const cardIds = await page.getByTestId('template-card').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-id')));
+  expect(new Set(cardIds).size).toBe(cardIds.length);
+
+  // 2. Category pill switches to full filtered grid, and Back returns to curated shelves.
+  await page.getByTestId('category-pill-widescreen').click();
+  await expect(page.getByTestId('filtered-results')).toBeVisible();
+  await expect(page.getByTestId('template-shelf')).toHaveCount(0);
+  await expect(page.locator('[data-testid="template-card"][data-id="cinema"]')).toBeVisible();
+  await expect(page.locator('[data-testid="template-card"][data-id="love-film"]')).toHaveCount(0);
+  await page.getByRole('button', { name: '回到策展瀏覽' }).click();
+  await expect(page.getByTestId('template-shelf')).toHaveCount(6);
+
+  // 3. Advanced filter drawer filters by music vibe.
+  await page.getByTestId('discovery-filter-toggle').click();
+  await expect(page.getByTestId('discovery-filter-panel')).toBeVisible();
+  await page.getByTestId('vibe-chip-high-energy').click();
+  const vibes = await page.getByTestId('template-card').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-vibe')));
+  expect(vibes.length).toBeGreaterThan(0);
+  expect(vibes.every((v) => v === 'high-energy')).toBe(true);
+  await page.getByRole('button', { name: '重設' }).click();
+  await expect(page.getByTestId('template-shelf')).toHaveCount(6);
+
+  // 4. Desktop hover-listen toggle flips cleanly.
+  const hoverToggle = page.getByTestId('hover-audio-toggle');
+  await expect(hoverToggle).toHaveAttribute('aria-pressed', 'false');
+  await hoverToggle.click();
+  await expect(hoverToggle).toHaveAttribute('aria-pressed', 'true');
+
+  // 5. Swipe & listen button opens StoryViewer with Similar vibes quick-jump chips.
+  await page.getByTestId('swipe-listen-btn').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  const initialName = await dialog.getAttribute('aria-label');
+  const similarStrip = dialog.getByTestId('story-similar-strip');
+  await expect(similarStrip).toBeVisible();
+  const firstSimilar = similarStrip.getByRole('button').first();
+  await firstSimilar.click();
+  await expect(dialog).not.toHaveAttribute('aria-label', initialName!);
+  await dialog.getByRole('button', { name: '關閉' }).click();
+
+  // 6. Adding 6 items to Media Library unlocks the dynamic "Fits your 6 items" category pill.
+  await page.getByTestId('desktop-tab-media').click();
+  const photos = await makeMany(page, 6);
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('library-add-empty').click();
+  await (await chooser).setFiles(photos);
+  await expect(page.getByTestId('library-tile')).toHaveCount(6);
+  await page.getByRole('button', { name: '去選模板套用' }).click();
+
+  const fitsPill = page.getByTestId('category-pill-fits-library');
+  await expect(fitsPill).toBeVisible();
+  await fitsPill.click();
+  const mins = await page
+    .locator('[data-testid="template-card"] [data-testid="template-min-badge"]')
+    .evaluateAll((nodes) => nodes.map((n) => Number(n.getAttribute('data-min'))));
+  expect(mins.length).toBeGreaterThanOrEqual(3);
+  expect(mins.every((m) => m <= 6)).toBe(true);
+});
