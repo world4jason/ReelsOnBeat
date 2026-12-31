@@ -9,6 +9,7 @@ import type { PhotoFraming } from '../templates/contract';
 const LARGE_EDGE = 2560;
 const SMALL_EDGE = 480;
 const JPEG_QUALITY = 0.9;
+// Keep common 12MP originals for a single export-canvas scale. Pre-resize only larger sources.
 const MAX_DIRECT_EXPORT_PIXELS = 16 * 1024 * 1024;
 const MAX_PARALLEL_STILL_PIXELS = 1024 * 1024;
 /** Long edge of the PNG kept beside them for a photo with transparent parts. */
