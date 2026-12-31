@@ -112,7 +112,8 @@ export function useVideoExport({ state, dispatch, onCloseSheet, onSucceeded }: V
         send({ type: 'exportSucceeded', result, projectId });
         // A slow IndexedDB write must not hold the finished video behind the
         // export screen. Persistence reports failures through its own UI.
-        void succeeded(snapshot, result, projectId).catch((error: unknown) => console.warn(error));
+        void Promise.resolve().then(() => succeeded(snapshot, result, projectId))
+          .catch((error: unknown) => console.warn(error));
       } else if (outcome.kind === 'unsupported') {
         if (quality > FALLBACK_EXPORT_QUALITY && outcome.reason === 'no-avc') send({ type: 'exportFailed', failure: 'quality' });
         else send({ type: 'unsupported', reason: outcome.reason });
