@@ -7,6 +7,7 @@ import { sampleScene } from '../src/ui/sample-photos.ts';
 
 const MAIN_START = 179;
 let glyphs = [];
+let compositeOperations = [];
 const recorder = () => {
   let alpha = 1;
   return new Proxy({}, {
@@ -16,6 +17,7 @@ const recorder = () => {
           : () => undefined,
     set: (_, key, value) => {
       if (key === 'globalAlpha') alpha = value;
+      if (key === 'globalCompositeOperation') compositeOperations.push(value);
       return true;
     },
   });
@@ -56,4 +58,20 @@ for (const [label, count, copy, clips] of [
   assert.ok(complete !== undefined, `${label}: the title finishes`);
   assert.ok(change >= complete, `${label}: the background holds until every letter is in`);
   assert.deepEqual([...new Set(shown)], Array.from({ length: Math.min(22, count) }, (_, i) => String(i)), `${label}: every opening photo appears in order`);
+}
+
+const input = {
+  ...base,
+  photos: Array.from({ length: 133 }, (_, i) => ({ ...base.photos[i % base.photos.length], id: String(i) })),
+  adjustment: { ...initialState.adjustments['year-dump'] },
+};
+const scene = editorScene(input, input.adjustment);
+const template = editorTemplate(yearDump, scene);
+const ctx = recorder();
+const get = () => ({ width: 720, height: 1280 });
+for (const [frame, hasNegativeCutout] of [[84, false], [90, true], [184, true], [194, false]]) {
+  compositeOperations = [];
+  template.draw(ctx, frame, scene, get);
+  assert.equal(compositeOperations.includes('destination-out'), hasNegativeCutout,
+    `frame ${frame}: title opens into a photo background and fades before the first beat`);
 }
