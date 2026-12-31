@@ -61,7 +61,7 @@ editor blocks export until the minimum is met. Never repeat media to reach it.
 | film-trip | 7 | 35 | Varies by slot and clip |
 | pop-grid | 8 | 95 | About 2.3 seconds |
 | here-with-me | 8 | 16 | About 4.7 seconds |
-| travel-2025 | 9 | 43 | Varies by slot and clip |
+| travel-2025 | 9 | 46 | Varies by slot and clip |
 | city-moments | 12 | 34 | Varies by slot and clip |
 | thank-year | 13 | 61 | Varies by slot and clip |
 | plane-window | 8 | 85 | Varies by slot and clip |

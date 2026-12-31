@@ -10,7 +10,7 @@ import { cameraRollOnBeat } from './local/camera-roll';
 import { monthBookOnBeat, monthBookPhotoCapacity } from './local/month-book';
 import { planeWindowOnBeat } from './local/plane-window';
 import { RECORD_OPENING_PHOTOS, travelRecordOnBeat } from './local/travel-record';
-import { RETRO_PLAYER_START } from './local/retro-play';
+import { RETRO_PLAYER_START, RETRO_SERIES_START } from './local/retro-play';
 import { yearDumpOnBeat, yearDumpPhotoCapacity } from './local/year-dump';
 import { photoDumpOnBeat, photoDumpPhotoCapacity } from './local/photo-dump';
 import { sceneAtPhotoOffset, scoreSourceFrameAt, scoreTimingFor } from './score-timing';
@@ -31,7 +31,7 @@ const openings: Partial<Record<TemplateId, number>> = {
   cinema: 446, credits: 151, 'love-film': 267, 'wild-travel': 198,
   'travel-record': 148, 'photo-dump': 186, 'film-trip': 162, 'pop-grid': 147,
   'travel-2025': 120, 'plane-window': 259, 'city-recap': 155, 'city-moments': 140, 'year-finale': 116,
-  'season-end': 170, 'thank-year': 164, 'retro-play': 228, 'end-roll': 171,
+  'season-end': 170, 'thank-year': 164, 'retro-play': RETRO_SERIES_START, 'end-roll': 171,
 };
 const heroOpener = new Set(['credits', 'year-finale', 'retro-play', 'thank-year']);
 const originalScore = new Set(['photo-dump', 'year-dump', 'thank-year', 'city-moments', 'pop-grid', 'year-finale', 'wild-travel']);
@@ -42,12 +42,13 @@ const credits = new Set(['credits', 'year-finale', 'end-roll']);
 const openingPhotos: Partial<Record<TemplateId, number>> = {
   'city-recap': 7, 'wild-travel': 3, 'love-film': 3, 'film-trip': 3,
   'travel-record': RECORD_OPENING_PHOTOS,
-  'city-moments': 7, 'end-roll': 1, 'plane-window': 1,
+  'city-moments': 7, 'end-roll': 1, 'plane-window': 1, 'travel-2025': 5,
 };
 const skippedOpeningCues: Partial<Record<TemplateId, readonly number[]>> = {
   'city-recap': [287, 301, 386],
   'wild-travel': [297, 374, 447],
   'film-trip': [231, 394, 448],
+  'travel-2025': [728, 1283],
 };
 
 // Pulse measured on the actual edited tracks. Original photo cues can skip
@@ -113,6 +114,8 @@ export function photoCapacity(base: Template, scene: Scene): number | undefined 
   if (!(a.lengthMode === 'minute' || (!a.lengthMode && a.option === 3))) return undefined;
   if (base.id === 'keep-smiling') return 24;
   if (base.id === 'photo-dump') return photoDumpPhotoCapacity();
+  // Native beats fill the minute with 107 photos (guides: 35-107); the cue count is not the cap.
+  if (base.id === 'season-end') return 107;
   const limit = templateLimit(base, a.variant);
   const sourceCount = sourceMediaCount(base.id, a.variant);
   if (sourceCount !== undefined && scene.photos.length > sourceCount

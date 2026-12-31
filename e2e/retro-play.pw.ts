@@ -55,7 +55,7 @@ test('retro-play follows the reference: lights, four profiles, series page, then
 
   // The first photo opens the film, then gives way to the light streaks.
   expect(near(await colourAt(page, 5, 100, 100), rgb(COLOURS[0]!), 40)).toBe(true);
-  expect(near(await colourAt(page, 121, 640, 360), [0, 0, 0], 12)).toBe(true);
+  expect(near(await colourAt(page, 119, 640, 360), [0, 0, 0], 12)).toBe(true);
 
   // Four profile tiles on black, one photo each.
   for (const [index, x] of [215, 446, 668, 897].entries()) {
@@ -70,8 +70,8 @@ test('retro-play follows the reference: lights, four profiles, series page, then
   expect(Math.min(...play), `Play button ${play}`).toBeGreaterThan(200);
 
   // Photos cut hard and carry the red progress bar.
-  expect(near(await colourAt(page, 293, 1000, 300), rgb(COLOURS[2]!))).toBe(false);
-  expect(near(await colourAt(page, 296, 1000, 300), rgb(COLOURS[2]!))).toBe(true);
+  expect(near(await colourAt(page, 292, 1000, 300), rgb(COLOURS[2]!))).toBe(false);
+  expect(near(await colourAt(page, 293, 1000, 300), rgb(COLOURS[2]!))).toBe(true);
   expect(isRed(await colourAt(page, 600, 143, 648, 2))).toBe(true);
   const rest = await colourAt(page, 600, 1130, 648, 2);
   expect(Math.min(...rest), `unplayed bar ${rest}`).toBeGreaterThan(150);

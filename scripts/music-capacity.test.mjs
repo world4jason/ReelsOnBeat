@@ -23,6 +23,19 @@ const sceneFor = (id, count, videoAt = -1) => {
   };
 };
 
+for (const count of [35, 107, 108]) {
+  const scene = sceneFor('season-end', count);
+  const adjustment = { ...initialState.adjustments['season-end'], lengthMode: 'minute', option: 3 };
+  assert.equal(photoCapacity(templates['season-end'], { ...scene, adjustment }), 107);
+}
+
+for (const clip of [false, true, false]) {
+  const scene = sceneFor('retro-play', 8, clip ? 0 : -1);
+  const at = frame => templates['retro-play'].assetsAt(frame, scene)[0]?.id;
+  for (const frame of [226, 240, 292]) assert.equal(at(frame), scene.photos[clip ? 0 : 1].id);
+  assert.equal(at(293), scene.photos[clip ? 1 : 2].id);
+}
+
 for (const [id, frames] of [['city-moments', 1830], ['thank-year', 1833]]) {
   const base = templates[id];
   const capacity = mediaCapacity(id, initialState.adjustments[id]);

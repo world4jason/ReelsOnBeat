@@ -11,10 +11,10 @@ import { beatAssets, paintBeat, planBeats, rounded, type Beat } from './batch-mo
 const TOTAL = 1337;
 const LIGHTS = 70;
 const LIGHTS_END = 120;
-const PROFILES = 122;
+const PROFILES = 120;
 const CLICK = 220;
-export const RETRO_SERIES_START = 228;
-export const RETRO_PLAYER_START = 294;
+export const RETRO_SERIES_START = 226;
+export const RETRO_PLAYER_START = 293;
 const CUTS = [12.114, 14.314, 16.447, 18.48, 20.547, 22.58, 24.614, 26.714,
   28.747, 30.747, 32.814, 34.88, 36.947, 38.98, 40.98, 43.014];
 const W = 1280;
@@ -39,18 +39,26 @@ const PROFILE_PATH: readonly Point[] = [[140, 880, 730], [144, 840, 665], [150, 
 const SERIES_PATH: readonly Point[] = [[232, 640, 730], [234, 618, 710], [240, 554, 688], [246, 486, 675],
   [252, 419, 653], [258, 352, 630], [264, 285, 611], [270, 218, 592], [276, 163, 579], [282, 166, 582]];
 
-const plans = new Map<number, Beat[]>();
-/** Photo 1 opens, photo 2 fills the series page, and the rest follow in the player. */
-function planFor(count: number) {
-  let plan = plans.get(count);
+// A clip in first place starts the montage itself, so it is also the profile that gets chosen.
+const chosenProfile = (scene: Scene) => scene.photos[0]?.samples ? 0 : 1;
+
+const plans = new Map<string, Beat[]>();
+/** An opening clip also fills the series page. The player starts with the next unused item. */
+function planFor(scene: Scene) {
+  const count = scene.photos.length;
+  const series = chosenProfile(scene) % count;
+  // The editor already offsets the player photos on its own timeline.
+  const firstPlayer = scene.fixedCadence ? 2 : series + 1;
+  const key = `${count}:${series}:${firstPlayer}`;
+  let plan = plans.get(key);
   if (!plan) {
-    const shots = planBeats(TOTAL, RETRO_PLAYER_START, CUTS, count - 1).slice(1);
+    const shots = planBeats(TOTAL, RETRO_PLAYER_START, CUTS, count - firstPlayer + 1).slice(1);
     plan = [
       { start: 0, end: RETRO_SERIES_START, photo: 0 },
-      { start: RETRO_SERIES_START, end: RETRO_PLAYER_START, photo: 1 % count },
-      ...shots.map((shot, index) => ({ ...shot, photo: (index + 2) % count })),
+      { start: RETRO_SERIES_START, end: RETRO_PLAYER_START, photo: series },
+      ...shots.map((shot, index) => ({ ...shot, photo: (index + firstPlayer) % count })),
     ];
-    plans.set(count, plan);
+    plans.set(key, plan);
   }
   return plan;
 }
@@ -95,9 +103,6 @@ function pointer(ctx: Ctx2D, path: readonly Point[], frame: number, pressAt: num
 function wordmark(ctx: Ctx2D, x: number, y: number, size: number) {
   text(ctx, 'LOVE STORIES', x, y, size, 220, { color: RED, family: DISPLAY, weight: 400 });
 }
-
-// A clip in first place starts the montage itself, so it is also the profile that gets chosen.
-const chosenProfile = (scene: Scene) => scene.fixedCadence && scene.photos[0]?.samples ? 0 : 1;
 
 function profilePhotos(scene: Scene) {
   return TILES.map((x, index) => ({ x, photo: scene.photos[index % scene.photos.length]! }));
@@ -279,10 +284,15 @@ function draw(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
     return;
   }
   // The reference cuts hard between shots, without a dissolve.
-  paintBeat(ctx, scene, planFor(scene.photos.length), frame, (photo, sample) => get(photo.id, 'L', sample), W, H,
+  paintBeat(ctx, scene, planFor(scene), frame, (photo, sample) => get(photo.id, 'L', sample), W, H,
     { zoom: 1.035, pan: 0.012 });
-  if (frame < RETRO_PLAYER_START) seriesPage(ctx, frame, scene);
-  else player(ctx, frame, scene);
+  if (frame < RETRO_PLAYER_START) {
+    seriesPage(ctx, frame, scene);
+    if (frame < RETRO_SERIES_START + 6) {
+      ctx.fillStyle = `rgba(0,0,0,${0.35 * (1 - (frame - RETRO_SERIES_START) / 6)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+  } else player(ctx, frame, scene);
 }
 
 export const template: Template = {
@@ -298,7 +308,7 @@ export const template: Template = {
     if (frame < RETRO_SERIES_START) {
       return profilePhotos(scene).map(({ photo }) => ({ id: photo.id, tier: 'S', ...(photo.samples ? { sample: 0 } : {}) }));
     }
-    return beatAssets(scene, planFor(scene.photos.length), frame, 0);
+    return beatAssets(scene, planFor(scene), frame, 0);
   },
   draw,
 };

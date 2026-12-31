@@ -55,6 +55,10 @@ test('這一季的結尾 follows the reference title cards and leaves the photos
       input.dispatchEvent(new Event('input', { bubbles: true }));
     }, frame);
     await expect(canvas).toHaveAttribute('data-frame', String(frame));
+    // The title cards are measured against the reference ink boxes, so the serif
+    // must be the loaded face, not a fallback that happened to win the first draw.
+    await page.evaluate(() => document.fonts.ready);
+    await expect(canvas).toHaveAttribute('data-frame', String(frame));
   };
   /** The box around everything brighter than black, in the reference's pixels. */
   const inkBox = () => canvas.evaluate((el: HTMLCanvasElement) => {

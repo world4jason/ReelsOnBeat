@@ -188,6 +188,10 @@ for (const tpl of offered) {
       assert.equal(min, 12);
       assert.equal(cut(min).usage.used, min);
       assert.equal(frames(min), 329, 'seven opener photos and five full-screen cues');
+    } else if (id === 'travel-2025') {
+      assert.equal(min, 9);
+      assert.equal(cut(min).usage.used, min);
+      assert.equal(frames(min), 290, 'five opening photos followed by four full-screen shots');
     } else if (fixed !== undefined) assert.equal(min, fixed, id + ' fixed minimum');
     else if (sourceCount === undefined) assert.ok(frames(min) >= 15 * FPS, id + ' too short');
     else assert.equal(min, sourceCount, id + ' source slot count');
@@ -211,7 +215,7 @@ for (const tpl of offered) {
     const needed = requiredMedia(mixed);
     assert.ok(needed >= MIN_PHOTOS, id);
     const withStills = { ...mixed, photos: [...mixed.photos, ...sceneFor(needed).photos.slice(MIN_PHOTOS)] };
-    if (id === 'year-dump' || id === 'city-recap') {
+    if (id === 'year-dump' || id === 'city-recap' || id === 'travel-2025') {
       assert.equal(needed, min);
       assert.equal(editorTemplate(tpl, withStills).frames(needed), originalCut.frames, 'a clip keeps its opening slot');
     } else if (fixed !== undefined) assert.equal(needed, fixed, id + ' fixed mixed slots');

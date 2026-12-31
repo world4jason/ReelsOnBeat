@@ -33,20 +33,25 @@ const PLAIN = startOf('cut');
 type Shot = { start: number; end: number; photo: number; entrance: Entrance };
 const plans = new WeakMap<Scene, Shot[]>();
 
+/** The opening already shows photos 1-5 (hero plus four tiles); the montage continues from photo 6. */
+const OPENING_PHOTOS = 5;
+
 function planFor(scene: Scene): Shot[] {
   const known = plans.get(scene);
   if (known) return known;
   const spans = REFERENCE.map(([start, entrance], i) => ({ start, end: REFERENCE[i + 1]?.[0] ?? TOTAL, entrance }));
   // More photos than shots: halve the longest clear stretch, never a transition.
   const clear = (shot: (typeof spans)[number]) => shot.end - shot.start - FRAMES[shot.entrance];
-  while (!scene.fixedCadence && spans.length < scene.photos.length) {
+  const target = scene.photos.length > OPENING_PHOTOS ? scene.photos.length - OPENING_PHOTOS : scene.photos.length;
+  while (!scene.fixedCadence && spans.length < target) {
     const longest = spans.reduce((best, shot, i) => (clear(shot) > clear(spans[best]!) ? i : best), 0);
     const shot = spans[longest]!;
     if (clear(shot) < 6) break;
     const middle = shot.end - Math.floor(clear(shot) / 2);
     spans.splice(longest, 1, { ...shot, end: middle }, { start: middle, end: shot.end, entrance: 'cut' });
   }
-  const plan = spans.map((shot, i) => ({ ...shot, photo: i % Math.max(1, scene.photos.length) }));
+  const offset = scene.photos.length > OPENING_PHOTOS ? OPENING_PHOTOS : 0;
+  const plan = spans.map((shot, i) => ({ ...shot, photo: (i + offset) % Math.max(1, scene.photos.length) }));
   plans.set(scene, plan);
   return plan;
 }
@@ -218,11 +223,13 @@ function drawTitle(ctx: Ctx2D, frame: number, scene: Scene) {
   if (at < 13 || at >= BRUSH_FROM) return;
   ctx.save();
   ctx.translate(W / 2, H * 0.488);
-  ctx.transform(1.64, 0, -0.2, 1, 0, 0);
   ctx.font = '400 172px Anton, Arial, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   const letters = [...'TRAVEL'], widths = letters.map(letter => measure(ctx, letter).width);
+  // Anton is narrow; a fallback face is not, so cap the stretch to the stage.
+  const stretch = Math.min(1.64, W * 0.94 / widths.reduce((sum, width) => sum + width, 0));
+  ctx.transform(stretch, 0, -0.2, 1, 0, 0);
   let x = -widths.reduce((sum, width) => sum + width, 0) / 2;
   letters.forEach((letter, i) => {
     const p = ease.outCubic((at - 13 - i * 2.8) / 9), left = x;
@@ -250,6 +257,8 @@ function drawTitle(ctx: Ctx2D, frame: number, scene: Scene) {
   ctx.translate(W * 0.54, H * 0.562);
   ctx.rotate(-0.07);
   ctx.font = `400 215px ${SCRIPT}`;
+  const recapScale = Math.min(1, W * 0.8 / measure(ctx, 'recap').width);
+  ctx.scale(recapScale, recapScale);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   const word = [...'recap'];
