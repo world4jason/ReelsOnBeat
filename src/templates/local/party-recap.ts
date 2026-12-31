@@ -12,6 +12,8 @@ const MAIN_SLOTS = 32;
 const INTRO_TRIPTYCH_END = 3;
 const INTRO_FIRST_CUT_END = 40;
 const INTRO_SECOND_CUT_END = 60;
+const INTRO_TITLE_RETURN = 50;
+const INTRO_TAIL_END = 105;
 const MOSAIC_FIRST_SLOT = 13;
 const MOSAIC_END_SLOT = 17;
 const MOSAIC_PHASES = [0, 13, 31, 40] as const;
@@ -81,8 +83,8 @@ function draw(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
         title(ctx, scene);
       }
       if (frame >= INTRO_END - 5) {
-        ctx.fillStyle = `rgba(255,255,255,${(INTRO_END - 1 - frame) / 4 * 0.82})`;
-        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = `rgba(255,255,255,${(INTRO_END - 1 - frame) / 4 * 0.9})`;
+        ctx.fillRect(0, H * 2 / 3, W, H / 3);
       }
       return;
     }
@@ -93,6 +95,22 @@ function draw(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
     const progress = (frame - start) / Math.max(1, end - start);
     paintSlot(ctx, scene, get, fullIndex, frame, start, end,
       { x: -18, y: -18, width: W + 36, height: H + 36 }, 1.035 + progress * 0.04);
+    if (fullIndex === 1 && frame >= INTRO_TITLE_RETURN) title(ctx, scene);
+    return;
+  }
+
+  if (frame < INTRO_TAIL_END) {
+    const boxes = [
+      { x: 0, y: 0, width: W, height: H / 3 },
+      { x: 0, y: H / 3, width: W, height: H / 3 },
+      { x: 0, y: H * 2 / 3, width: W, height: H / 3 },
+    ];
+    paintSlot(ctx, scene, get, 0, frame, INTRO_END, INTRO_TAIL_END, boxes[0]!);
+    paintSlot(ctx, scene, get, 1, frame, INTRO_END, INTRO_TAIL_END, boxes[1]!);
+    paintSlot(ctx, scene, get, 3, frame, INTRO_END, INTRO_TAIL_END, boxes[2]!);
+    ctx.fillStyle = 'rgba(5,4,12,.27)';
+    ctx.fillRect(0, boxes[1]!.y, W, boxes[1]!.height);
+    title(ctx, scene);
     return;
   }
 
@@ -144,12 +162,16 @@ export const template: Template = {
       if (frame < INTRO_TRIPTYCH_END || frame >= INTRO_SECOND_CUT_END) {
         const start = frame < INTRO_TRIPTYCH_END ? 0 : INTRO_SECOND_CUT_END;
         const end = frame < INTRO_TRIPTYCH_END ? INTRO_TRIPTYCH_END : INTRO_END;
-        return [0, 1, 2].flatMap(index => requestFor(scene, index, frame, start, end));
+        const indices = [0, 1, 2];
+        return indices.flatMap(index => requestFor(scene, index, frame, start, end));
       }
       const index = frame < INTRO_FIRST_CUT_END ? 0 : 1;
       const start = frame < INTRO_FIRST_CUT_END ? INTRO_TRIPTYCH_END : INTRO_FIRST_CUT_END;
       const end = frame < INTRO_FIRST_CUT_END ? INTRO_FIRST_CUT_END : INTRO_SECOND_CUT_END;
       return requestFor(scene, index, frame, start, end);
+    }
+    if (frame < INTRO_TAIL_END) {
+      return [0, 1, 3].flatMap(index => requestFor(scene, index, frame, INTRO_END, INTRO_TAIL_END));
     }
     const mosaic = mosaicAt(frame);
     if (mosaic) {
