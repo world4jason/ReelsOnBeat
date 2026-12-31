@@ -205,7 +205,7 @@ export const zhHant = {
   musicRightsNotice: '此配樂會包含在成品中，請確認符合你的使用授權。',
   shareCompressionNotice: '用 LINE 直接傳影片會被壓縮成 720p，保留畫質請用「傳送檔案」、AirDrop 或雲端連結。',
   actualFileInfo: '成品 {resolution} · {duration} · {size} · 平均總碼率 {bitrate}',
-  photoDumpTiming: '「相簿快剪」前段照片會在拼貼中重疊，後段靜照平均分配節拍，影片至少保留原片長度。時間軸素材區段可能重疊或重用，因此各素材時長加總會超過成片片長。',
+  photoDumpTiming: '主剪段落中，照片平分時間，影片依原長分配，超過片長上限時會按比例縮短。開場拼貼會同時顯示多個素材，部分素材也會再次出現，所以各段時間相加可能超過成片片長。',
   preview: '影片預覽',
 
   make: '製作影片',

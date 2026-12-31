@@ -207,7 +207,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   musicRightsNotice: 'This soundtrack is included in the export. Check that your use is covered by its license.',
   shareCompressionNotice: 'Sending a video directly in LINE compresses it to 720p. To preserve quality, send it as a file, use AirDrop, or share a cloud link.',
   actualFileInfo: 'Export {resolution} · {duration} · {size} · average total bitrate {bitrate}',
-  photoDumpTiming: 'In Photo Dump, the opening photos overlap in the collage. Later stills share the available beats evenly, and clips keep at least their source duration. Timeline segments can overlap or reuse media, so their durations can add up to more than the finished video.',
+  photoDumpTiming: 'In the main sequence, photos share time evenly. Clips get time based on their length and are shortened proportionally if needed. The opening collage shows several items at once and some appear again, so their durations can add up to more than the finished video.',
   preview: 'Video preview',
 
   make: 'Make video',

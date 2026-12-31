@@ -203,7 +203,7 @@ export const ja: Record<keyof typeof zhHant, string> = {
   musicRightsNotice: 'この音楽は書き出しに含まれます。利用条件をご確認ください。',
   shareCompressionNotice: 'LINE で動画を直接送ると 720p に圧縮されます。画質を保つにはファイル送信、AirDrop、またはクラウドリンクをご利用ください。',
   actualFileInfo: '書き出し {resolution} · {duration} · {size} · 平均総ビットレート {bitrate}',
-  photoDumpTiming: '「フォトダンプ」は冒頭の写真がコラージュで重なります。後半の静止画は拍数を均等に分け、動画は元の長さを確保します。タイムラインの素材区間は重複または再利用されるため、各区間の時間を合計すると完成動画の長さを超えることがあります。',
+  photoDumpTiming: '本編では写真の表示時間を均等に分け、動画は元の長さに応じて配分します。上限を超える場合は動画を比例して短くします。冒頭のコラージュは複数の素材を同時に表示し、再利用もあるため、各区間の合計が完成動画より長くなることがあります。',
   preview: '動画のプレビュー',
 
   make: '動画を作る',
