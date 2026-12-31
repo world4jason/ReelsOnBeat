@@ -89,9 +89,9 @@
 }
 .exportOptions select { height: 44px; }
 .exportOptions input::placeholder { color: var(--color-kit-text-2); opacity: .8; }
-.exportMediaSummary { display: grid; gap: 3px; padding: 10px 11px; margin: 0 0 4px; border: 1px solid #dce5e2; border-radius: 9px; background: #f5f8f7; color: #203631; }
+.exportMediaSummary { display: grid; gap: 3px; padding: 10px 11px; margin: 0 0 4px; border: 1px solid #414141; border-radius: 9px; background: #282828; color: #f5f5f5; }
 .exportMediaSummary h2 { margin: 0 0 2px; font-size: 13px; font-weight: 700; }
-.exportMediaSummary p { margin: 0; font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
+.exportMediaSummary p { margin: 0; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
 .desktopMediaSummary { display: none; }
 .exportSummary { display: none; }
 .cinemaYears img { width: 28px; height: 28px; flex: none; border-radius: 5px; object-fit: cover; }

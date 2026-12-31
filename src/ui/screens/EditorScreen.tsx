@@ -499,6 +499,8 @@ export default function EditorScreen({
   );
   const outputSize = exportDimensions(stageFor(tpl), quality);
   const videoMbps = exportVideoBitrate(quality) / 1_000_000;
+  const exportEstimate = t.exportEstimate.replace('{rate}', String(videoMbps))
+    .replace('{size}', String(Math.round(totalFrames / FPS * videoMbps / 8)));
   const editorFrame = useRef<HTMLDivElement>(null);
   const playheadFrame = useRef(0);
   const playbackUI = useRef<TimelinePlaybackUI>({ seek: null, time: null, marker: null, scrubber: null });
@@ -779,10 +781,10 @@ export default function EditorScreen({
             <h2>影片資訊</h2>
             <dl>
               <div><dt>片長</dt><dd>{(totalFrames / FPS).toFixed(2)} 秒</dd></div>
-              <div><dt>已排入</dt><dd>{used - usedVideoCount} 張照片{usedVideoCount > 0 && ` · ${usedVideoCount} 段影片`}</dd></div>
               <div><dt>畫面</dt><dd>{landscape ? '橫式 16:9' : '直式 9:16'} · {outputSize.width} × {outputSize.height}</dd></div>
               <div><dt>格式</dt><dd>MP4 · {FPS} fps</dd></div>
             </dl>
+            <p className="mt-2 text-xs tabular-nums">{exportEstimate}</p>
           </section>
           </div>
           </div>
@@ -893,8 +895,7 @@ export default function EditorScreen({
           <option value="2160">4K</option>
         </select>
         <output id="export-estimate" htmlFor="export-resolution" className="text-xs text-kit-text-2 tabular-nums">
-          {t.exportEstimate.replace('{rate}', String(videoMbps))
-            .replace('{size}', String(Math.round(totalFrames / FPS * videoMbps / 8)))}
+          {exportEstimate}
         </output>
       </div>
     </EditorSheet>}
