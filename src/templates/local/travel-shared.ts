@@ -3,7 +3,7 @@ import type { AssetLookup, AssetReq, Ctx2D, Scene, ScenePhoto, Template, Templat
 import { coverPhoto, fitText } from '../shared/draw';
 import { transitionAt } from './batch-motion';
 
-type Look = 'wild' | 'record' | 'film' | 'recap' | 'plane' | 'city';
+type Look = 'wild' | 'film' | 'recap' | 'plane' | 'city';
 type Config = { id: TemplateId; seconds: number; cuts: number[]; look: Look };
 type Shot = { start: number; end: number; photo: number };
 type Plan = { shots: Shot[] };
@@ -56,7 +56,7 @@ function req(scene: Scene, config: Config, frame: number, total: number, plans: 
   if (!scene.photos.length) return [];
   const plan = planFor(scene, total, config.cuts, plans);
   const currentPlan = active(plan, Math.max(0, frame));
-  const useFade = config.look !== 'record' && config.look !== 'recap' && config.look !== 'plane';
+  const useFade = config.look !== 'recap' && config.look !== 'plane';
   const transition = useFade ? transitionAt(plan.shots, Math.max(0, frame), 8) : undefined;
   const { shot } = currentPlan;
   const currentPhoto = scene.photos[shot.photo]!;
@@ -77,10 +77,6 @@ function req(scene: Scene, config: Config, frame: number, total: number, plans: 
     const old = scene.photos[other.photo]!;
     const at = Math.min(frame, other.end - 1);
     add(old, at, other.start, other.end);
-  }
-  if (config.look === 'record' && frame < 148 && scene.photos.length > 1) {
-    add(scene.photos[0]!, frame, 0, 148);
-    add(scene.photos[1]!, frame, 0, 148);
   }
   if (config.look === 'recap' && frame < 120 && scene.photos.length > 1) {
     for (let i = 0; i < 4; i++) add(scene.photos[i] ?? currentPhoto, frame, 0, 120);
@@ -143,33 +139,6 @@ function drawWild(ctx: Ctx2D, frame: number, scene: Scene, image: CanvasImageSou
     label(ctx, scene.subtitle, H * .54, 29, '#f8f6ea', { italic: true, weight: 500 });
   }
   if (frame > total - 36) tint(ctx, '#07100e', smooth((frame - (total - 36)) / 36) * .48);
-}
-
-function drawRecord(ctx: Ctx2D, frame: number, scene: Scene, photos: readonly ScenePhoto[], image: CanvasImageSource, photo: ScenePhoto, total: number, get: AssetLookup) {
-  const intro = 148;
-  const plan = frame < intro;
-  if (plan && photos.length > 1) {
-    const left = photos[0]!, right = photos[1]!;
-    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W / 2 - 4, H); ctx.clip();
-    coverPhoto(ctx, imageFor(get, left, frame, 0, intro), left, 0, 0, W / 2 - 4, H, 1.04 + .08 * smooth(frame / intro)); ctx.restore();
-    ctx.save(); ctx.beginPath(); ctx.rect(W / 2 + 4, 0, W / 2 - 4, H); ctx.clip();
-    coverPhoto(ctx, imageFor(get, right, frame, 0, intro), right, W / 2 + 4, 0, W / 2 - 4, H, 1.08 - .04 * smooth(frame / intro)); ctx.restore();
-    ctx.fillStyle = '#f1efde'; ctx.fillRect(W / 2 - 4, 0, 8, H);
-    tint(ctx, '#d6723d', .12);
-  } else coverPhoto(ctx, image, photo, 0, 0, W, H, 1.05 + .05 * smooth(frame / total));
-  const introAlpha = 1 - smooth((frame - 104) / 44);
-  if (introAlpha > .01) {
-    ctx.save(); ctx.globalAlpha = introAlpha;
-    label(ctx, scene.title, H * .17, 45, '#fff2de', { weight: 800 });
-    label(ctx, scene.subtitle, H * .205, 92, '#f3a06e', { weight: 900 });
-    ctx.restore();
-  }
-  if (frame > intro) {
-    const count = Math.min(30, Math.ceil(frame / total * 30));
-    label(ctx, String(count).padStart(2, '0'), H * .84, 76, '#fff', { weight: 800 });
-    ctx.fillStyle = '#ffffffa0'; ctx.fillRect(W * .3, H * .855, W * .4, 2);
-  }
-  tint(ctx, '#171a16', .12);
 }
 
 function drawFilm(ctx: Ctx2D, frame: number, scene: Scene, image: CanvasImageSource, photo: ScenePhoto, total: number, outputScale: number) {
@@ -298,7 +267,7 @@ export function createTravelTemplate(config: Config): Template {
       if (!scene.photos.length) return;
       const plan = planFor(scene, total, config.cuts, plans);
       const current = active(plan, frame);
-      const useFade = config.look !== 'record' && config.look !== 'recap' && config.look !== 'plane';
+      const useFade = config.look !== 'recap' && config.look !== 'plane';
       const transition = useFade ? transitionAt(plan.shots, frame, 8) : undefined;
       const shot = transition?.beat ?? current.shot;
       const previous = transition?.previous;
@@ -315,7 +284,6 @@ export function createTravelTemplate(config: Config): Template {
       }
       switch (config.look) {
         case 'wild': drawWild(ctx, frame, scene, image, photo, total); break;
-        case 'record': drawRecord(ctx, frame, scene, scene.photos, image, photo, total, get); break;
         case 'film': drawFilm(ctx, frame, scene, image, photo, total, outputScale); break;
         case 'recap': drawRecap(ctx, frame, scene, scene.photos, image, photo, total, get); break;
         case 'plane': drawPlane(ctx, frame, scene, image, photo, total, get, outputScale); break;

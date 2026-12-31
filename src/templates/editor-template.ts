@@ -8,6 +8,7 @@ import type { Scene, ScenePhoto, Template, TemplateId } from './contract';
 import { layoutCapacity, layoutOnBeat, songPulse } from './layout-beats';
 import { cameraRollOnBeat } from './local/camera-roll';
 import { monthBookOnBeat, monthBookPhotoCapacity } from './local/month-book';
+import { RECORD_OPENING_PHOTOS, travelRecordOnBeat } from './local/travel-record';
 import { yearDumpOnBeat, yearDumpPhotoCapacity } from './local/year-dump';
 import { photoDumpOnBeat, photoDumpPhotoCapacity } from './local/photo-dump';
 import { sceneAtPhotoOffset, scoreSourceFrameAt, scoreTimingFor } from './score-timing';
@@ -33,7 +34,9 @@ const credits = new Set(['credits', 'year-finale', 'end-roll']);
 // Start the editable sequence after those opening appearances so a still is
 // not shown twice at the cut from title card to montage.
 const openingPhotos: Partial<Record<TemplateId, number>> = {
-  'city-moments': 7, 'city-recap': 3, 'wild-travel': 3, 'love-film': 3, 'film-trip': 3, 'end-roll': 1,
+  'city-recap': 3, 'wild-travel': 3, 'love-film': 3, 'film-trip': 3,
+  'travel-record': RECORD_OPENING_PHOTOS,
+  'city-moments': 7, 'end-roll': 1,
 };
 const skippedOpeningCues: Partial<Record<TemplateId, readonly number[]>> = {
   'city-recap': [287, 301, 386],
@@ -161,6 +164,8 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
   if (!shots.length && first === photos.length && first > 0)
     return { ...base, frames: () => intro, durationFor: () => intro / FPS };
   if (!shots.length) return undefined;
+  if (id === 'travel-record')
+    return { ...travelRecordOnBeat(base, shots.map(shot => shot.start), time), paced: { used: first + shots.length, clipped } };
   // Extra photos remain editable but must never leak into an opening or
   // a crossfade as the previous image from a wrapped native shot.
   const used = first + shots.length;
