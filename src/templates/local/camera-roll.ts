@@ -1,11 +1,12 @@
 import { ease, FPS } from '../../core/timeline';
 import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, STAGE, type Template } from '../contract';
 import { coverPhoto, fitText } from '../shared/draw';
-import { beatAt, beatAssets, paintBeat, planBeats, rounded } from './batch-motion';
+import { beatAt, beatAssets, paintBeat, planBeats } from './batch-motion';
 import { CAMERA_ROLL_DOWNBEAT_FRAME, isMatchedCameraRoll, matchedCameraRollCutFrames, matchedCameraRollDurationFrames, matchedCameraRollPhotoCount } from '../camera-roll-pace';
 import { sampleAtVideoFrame, videoDurationFrames } from '../shared/video-timing';
 import type { Beat } from './batch-motion';
 
+const CAPTION = 'pov: you open my camera roll';
 const TOTAL = 302;
 const INTRO = 104;
 const CUTS = [3.446, 3.913, 4.379, 4.846, 5.313, 5.779, 6.246, 6.713, 7.179, 7.646, 8.113, 8.579, 9.046, 9.546];
@@ -106,30 +107,11 @@ function drawCameraRoll(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLooku
   const matchedMinute = isMatchedCameraRoll(scene.adjustment);
   const beats = plan(scene);
   const intro = matchedMinute ? beats[0]?.end ?? CAMERA_ROLL_DOWNBEAT_FRAME : INTRO;
-  const total = matchedMinute ? matchedPlan(scene).total : TOTAL;
   if (!scene.photos.length) return;
-  const active = beatAt(beats, frame);
   if (matchedMinute && scene.photos.some(photo => photo.samples !== undefined)) {
     paintMatchedVideoBeat(ctx, scene, beats, frame, (photo, sample) => get(photo.id, 'L', sample));
   } else {
     paintBeat(ctx, scene, beats, frame, (photo, sample) => get(photo.id, 'L', sample), W, H, { crossfade: 4, zoom: 1.035, pan: 0.014 });
-  }
-
-  // A clean camera-roll status strip keeps the footage open while identifying this selected edit.
-  const show = ease.smooth((frame - intro + 8) / 18) * (1 - ease.smooth((frame - total + 26) / 22));
-  if (show > 0.01 && frame < total - 8) {
-    ctx.save();
-    ctx.globalAlpha *= show * 0.76;
-    rounded(ctx, 34, 52, W - 68, 78, 32, '#090b10b8');
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.arc(76, 91, 10, 0, Math.PI * 2);
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(83, 99); ctx.lineTo(92, 108); ctx.stroke();
-    fitText(ctx, scene.title, 112, 80, { size: 26, family: 'Arial, sans-serif', color: '#fff', maxWidth: W - 175, weight: 700, align: 'left' });
-    fitText(ctx, `${active.index + 1} / ${beats.length}${scene.subtitle ? `  ·  ${scene.subtitle}` : ''}`, 112, 108,
-      { size: 15, family: scene.fontStack, color: '#f1f1f2', maxWidth: W - 175, weight: 500, align: 'left' });
-    ctx.restore();
   }
 
   // An uninterrupted first shot opens into a light editorial transition before the quick reel.
@@ -138,6 +120,9 @@ function drawCameraRoll(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLooku
     ctx.fillStyle = `rgba(255,244,226,${a})`;
     ctx.fillRect(0, 0, W, H);
   }
+
+  // The reference holds this one line, unmoving, from the first frame to the last.
+  fitText(ctx, CAPTION, W / 2, H / 2, { size: 32, family: 'Georgia, serif', color: '#fff', maxWidth: W * 0.8 });
 }
 
 export const template: Template = {
