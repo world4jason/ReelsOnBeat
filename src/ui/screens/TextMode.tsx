@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { graphemes, LIMITS, sanitizeDraft, sanitizeMultiline } from '../../core/text';
 import { type Dictionary, fill } from '../../i18n';
+import filmCredits from '../../templates/local/credits-default.json';
 import type { Photo } from '../editor-state';
 import { EditorSheet } from './EditorSheet';
 
@@ -145,8 +146,7 @@ export function CreditsMode({ t, defaultYear, initialYear, initialSubtitle, init
   const changeName = (value: string) => {
     setName(value);
     const replacement = normalizeSignatureName(value);
-    if (!replacement) return;
-    const next = replaceSignatureName(sourceCredits.current, replacement);
+    const next = replaceSignatureName(sourceCredits.current, replacement, appliedName.current);
     appliedName.current = replacement;
     setCredits(next);
     if (next !== credits) (onUpdate ?? (inline ? onDone : undefined))?.(inline ? initialYear : year, next, subtitle);
@@ -169,12 +169,12 @@ export function CreditsMode({ t, defaultYear, initialYear, initialSubtitle, init
       </div>}
       {!inline && subtitle !== undefined && <Field autoFocus={false} label={t.subtitleLabel}
         value={subtitle} max={LIMITS.subtitle} onChange={setSubtitle} onDone={done} />}
-      {/@Your[\s._-]*Name/iu.test(originalCredits) && <div className="mt-4 w-full rounded-lg bg-kit-surface-2 p-3">
+      {(/@Your[\s._-]*Name/iu.test(originalCredits) || originalCredits === filmCredits) && <div className="mt-4 w-full rounded-lg bg-kit-surface-2 p-3">
         <label htmlFor="credits-name" className="mb-2 block font-semibold">{t.creditsNameLabel}</label>
         <input id="credits-name" aria-label={t.creditsNameLabel} placeholder="@Your Name" value={name}
           onChange={(event) => changeName(sanitizeDraft(event.target.value, 80))}
           className="min-h-11 w-full rounded-lg bg-kit-surface px-3 py-2 text-base text-kit-text caret-kit-blue" />
-        <p className="pt-2 text-xs text-kit-text-2">{t.creditsNameHint}</p>
+        <p className="pt-2 text-xs text-kit-text-2">{originalCredits === filmCredits ? t.optionalSignatureHint : t.creditsNameHint}</p>
       </div>}
       <details className="mt-4 w-full rounded-lg bg-kit-surface-2 p-3">
         <summary className="cursor-pointer font-semibold">{t.creditsTextLabel}</summary>
@@ -214,6 +214,10 @@ function normalizeSignatureName(input: string): string {
 }
 
 function signatureName(current: string, original: string): string {
+  if (!/@Your[\s._-]*Name/iu.test(original) && current.startsWith(`${original}\n\n@`)) {
+    const appended = current.slice(original.length + 2);
+    if (appended.startsWith('@') && !appended.slice(1).includes('\n')) return normalizeSignatureName(appended);
+  }
   const currentLines = current.split('\n');
   const names = new Map<string, number>();
   for (const [index, originalLine] of original.split('\n').entries()) {
@@ -236,6 +240,8 @@ function signatureName(current: string, original: string): string {
 
 function signatureSource(current: string, original: string, name: string): string {
   if (!name) return current;
+  const appended = `\n\n@${name}`;
+  if (current.endsWith(appended)) return current.slice(0, -appended.length);
   const currentLines = current.split('\n');
   const originalLines = original.split('\n');
   for (const [index, originalLine] of originalLines.entries()) {
@@ -251,8 +257,13 @@ function signatureSource(current: string, original: string, name: string): strin
   return currentLines.join('\n');
 }
 
-function replaceSignatureName(source: string, name: string): string {
+function replaceSignatureName(source: string, name: string, previousName: string): string {
   const normalized = normalizeSignatureName(name);
-  if (!normalized) return source;
-  return source.replace(/@Your[\s._-]*Name/giu, () => `@${normalized}`);
+  if (/@Your[\s._-]*Name/iu.test(source)) {
+    return normalized ? source.replace(/@Your[\s._-]*Name/giu, () => `@${normalized}`) : source;
+  }
+  const previous = previousName ? `\n\n@${previousName}` : '';
+  const base = previous && source.endsWith(previous) ? source.slice(0, -previous.length) : source;
+  if (!normalized) return base;
+  return `${base.replace(/\s+$/u, '')}\n\n@${normalized}`;
 }

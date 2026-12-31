@@ -96,7 +96,7 @@ function Tile({
       {/* A 44px hit area around a 22px mark. */}
       <button
         type="button"
-        aria-label={fill(t.removePhoto, number)}
+        aria-label={fill(photo.videoOriginal || photo.motion ? t.removeMediaItem : t.removePhoto, number)}
         onClick={(event) => onRemove(event.currentTarget === document.activeElement)}
         className="absolute -top-2.5 -right-2.5 grid size-11 place-items-center rounded-full"
       >

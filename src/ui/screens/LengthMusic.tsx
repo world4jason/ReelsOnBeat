@@ -12,13 +12,20 @@ export const songs = {
 const codes = { inspired: 'USUAN1600022', carefree: 'USUAN1400037', dreams: 'USUAN1500027' };
 
 /** One fixed audio source per template, including any confirmed variant match. */
-export function fixedTrackLabel(id: TemplateId, current?: Adjustment, hasTrack = true): string {
+export function fixedTrackLabel(id: TemplateId, current: Adjustment | undefined, hasTrack: boolean, t: Dictionary): string {
   if (id === 'keep-smiling') return 'Avicii — The Nights';
-  if (id === 'timeline') return '自選配樂';
-  if (current?.music === 'original') return hasTrack ? '模板原配樂' : '無配樂';
+  if (id === 'travel-record') return t.travelDiaryMusic;
+  if (id === 'timeline') return t.customMusic;
+  if (current?.music === 'original') return hasTrack ? t.templateMusic : t.noMusicSelected;
   if (current?.music) return songs[current.music];
   const matched = matchedMusicFor(id, current);
-  return matched ? `${matched.artist} — ${matched.name}` : hasTrack ? '模板原配樂' : '無配樂';
+  return matched ? matched.artist + ' — ' + matched.name : hasTrack ? t.templateMusic : t.noMusicSelected;
+}
+
+function formatMessage(message: string, values: Record<string, string | number>) {
+  let result = message;
+  for (const [key, value] of Object.entries(values)) result = result.split('{' + key + '}').join(String(value));
+  return result;
 }
 
 export function LengthMusic({ id, count, duration, capacity, maxSeconds, paced, value, disabled, hasTrack, soundtrackIsAvailable, unavailableLabel, musicDisabled, onMusicDisabled, onAdjust, t }: {
@@ -32,42 +39,41 @@ export function LengthMusic({ id, count, duration, capacity, maxSeconds, paced, 
   const pastLives = id === 'camera-roll' && !!matchedMusicFor(id, current);
   const pace = current.cameraPace ?? 4;
   return <div className={styles.panel}>
-    {id === 'keep-smiling' && <p className={styles.cap}>原版 8 張 · 22.03 秒。開場 5.70 秒，前 8 張照原片切換。延長段每 5 拍換一張，24 張達 60 秒。</p>}
+    {id === 'keep-smiling' && <p className={styles.cap}>{t.keepSmilingPace}</p>}
     <div className={styles.song}>
-      <span>配樂</span>
-      <strong>{musicDisabled ? t.noMusicSelected : soundtrackIsAvailable ? fixedTrackLabel(id, current, hasTrack) : unavailableLabel}</strong>
+      <span>{t.musicLabel}</span>
+      <strong>{musicDisabled ? t.noMusicSelected : soundtrackIsAvailable ? fixedTrackLabel(id, current, hasTrack, t) : unavailableLabel}</strong>
       {soundtrackIsAvailable && <button type="button" className={styles.musicToggle} disabled={disabled} aria-pressed={!musicDisabled}
         onClick={() => onMusicDisabled(!musicDisabled)}>
         {musicDisabled ? t.musicOn : t.musicOff}
       </button>}
       {song && song !== 'original' && <details>
-        <summary>署名</summary>
-        <div>分享時請附上<br/><a href={'https://incompetech.com/music/royalty-free/index.html?isrc=' + codes[song]} target="_blank" rel="noreferrer">{songs[song]} — Kevin MacLeod (incompetech.com)</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> · 節錄、調整音量與淡入淡出</div>
+        <summary>{t.musicCreditHeading}</summary>
+        <div>{t.musicCredits}<br/><a href={'https://incompetech.com/music/royalty-free/index.html?isrc=' + codes[song]} target="_blank" rel="noreferrer">{songs[song]} — Kevin MacLeod (incompetech.com)</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> · {t.musicCreditDetails}</div>
       </details>}
     </div>
     {pastLives && current.lengthMode === 'minute' && <>
-      <fieldset className={styles.pace} disabled={disabled} aria-label="換圖節奏">
+      <fieldset className={styles.pace} disabled={disabled} aria-label={t.beatPace}>
         {([4, 2] as const).map(beats => (
           <button key={beats} type="button" aria-pressed={pace === beats}
             onClick={() => onAdjust({ ...current, cameraPace: beats })}>
-            {beats} 拍 · {beats === 4 ? '2.07' : '1.03'} 秒
+            {formatMessage(t.beatDuration, { n: beats, seconds: beats === 4 ? '2.07' : '1.03' })}
           </button>
         ))}
       </fieldset>
     </>}
     {paced && <>
       <div className={styles.timing} aria-live="polite">
-        <span>{id === 'keep-smiling' ? '126 BPM · 延長段每張約 2.38 秒' : pastLives ? '116 BPM · 開場 3.73 秒' : id === 'calling' && !!matchedMusicFor(id, current)
-          ? '134 BPM · 開場 5.36 秒' : `依素材跟拍 · 最長 ${maxSeconds} 秒`}</span>
-        <strong>片長 {duration.toFixed(2)} 秒</strong>
+        <span>{id === 'keep-smiling' ? t.keepSmilingTiming : pastLives ? t.cameraRollTiming : id === 'calling' && !!matchedMusicFor(id, current) ? t.callingTiming : formatMessage(t.followingMediaTiming, { n: maxSeconds })}</span>
+        <strong>{formatMessage(t.durationWithSeconds, { n: duration.toFixed(2) })}</strong>
       </div>
       {id !== 'keep-smiling' && capacity !== undefined && <p className={styles.cap}>
-        依目前節奏，{maxSeconds} 秒內最多約可排 {capacity} 個素材；素材較少時影片會較短。
+        {formatMessage(t.photoCapacityHint, { seconds: maxSeconds, capacity })}
       </p>}
       {(paced.used < count || paced.clipped) && <output className={styles.cap}>
-        {paced.used < count && `本次使用 ${paced.used}／${count} 個素材，尚有 ${count - paced.used} 個未排入。`}
-        {paced.clipped && id !== 'photo-dump' && `片長已達 ${maxSeconds} 秒上限，最後一段素材會提早結束。`}
-        {pastLives && pace === 4 && '可選 2 拍以容納更多素材。'}
+        {paced.used < count && formatMessage(t.pacingUsage, { used: paced.used, total: count, n: count - paced.used })}
+        {paced.clipped && id !== 'photo-dump' && formatMessage(t.pacingClipped, { n: maxSeconds })}
+        {pastLives && pace === 4 && t.fasterPaceHint}
       </output>}
     </>}
     {id === 'photo-dump' && <p className={styles.cap}>{t.photoDumpTiming}</p>}

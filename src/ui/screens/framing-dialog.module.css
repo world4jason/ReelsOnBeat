@@ -60,3 +60,12 @@
   .dialog { gap: 10px; padding: 12px; border-radius: 16px 16px 10px 10px; }
   .workArea { min-height: 100px; }
 }
+
+.zoom { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 14px; }
+.zoom input { width: min(55vw, 320px); height: 32px; accent-color: #73e2c3; cursor: pointer; }
+.zoom output { min-width: 5ch; font-variant-numeric: tabular-nums; }
+.touchHelp { display: none; }
+@media (pointer: coarse) {
+  .touchHelp { display: inline; }
+  .mouseHelp { display: none; }
+}
