@@ -15,7 +15,7 @@ import TemplatePreview from './TemplatePreview';
 import { DEFAULT_TEMPLATE_FILTERS, hasTemplateFilters, matchesTemplateFilters, templateStyle, templateThemeTags, TemplateFilters, type TemplateFiltersValue } from './TemplateFilters';
 import css from './studio-home.module.css';
 
-const FEATURED_IDS: readonly TemplateId[] = ['cinema', 'calling'];
+const FEATURED_IDS: readonly TemplateId[] = ['cinema-memories', 'cinema', 'calling'];
 
 const studioCopy = {
   'zh-Hant': {
