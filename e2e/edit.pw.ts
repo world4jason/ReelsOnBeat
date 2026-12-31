@@ -101,14 +101,14 @@ test('shows all offered templates on the home cards and in the editor', async ({
 
 test('a story turns to the next template on a tap and on a swipe, and closes', async ({ page }) => {
   await page.goto('/zh-tw');
-  await page.getByTestId('template-card').first().getByRole('button').click();
+  await page.locator('[data-testid="template-card"][data-id="cinema"]').getByRole('button').click();
   const stage = page.getByTestId('story-stage');
   const dialog = (name: string) => page.getByRole('dialog', { name, exact: true });
-  await expect(dialog(HOME_NAMES[0]!)).toBeVisible();
+  await expect(dialog(NAMES[0]!)).toBeVisible();
 
   const { width, height } = (await stage.boundingBox())!;
   await stage.click({ position: { x: width * 0.75, y: height * 0.5 } });
-  await expect(dialog(HOME_NAMES[1]!)).toBeVisible();
+  await expect(dialog(NAMES[1]!)).toBeVisible();
 
   const box = (await stage.boundingBox())!;
   const y = box.y + box.height * 0.5;
@@ -116,10 +116,10 @@ test('a story turns to the next template on a tap and on a swipe, and closes', a
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.4, y, { steps: 6 });
   await page.mouse.up();
-  await expect(dialog(HOME_NAMES[2]!)).toBeVisible();
+  await expect(dialog(NAMES[2]!)).toBeVisible();
 
   await stage.click({ position: { x: width * 0.1, y: height * 0.5 } });
-  await expect(dialog(HOME_NAMES[1]!)).toBeVisible();
+  await expect(dialog(NAMES[1]!)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '選取照片或影片' })).toBeVisible();
