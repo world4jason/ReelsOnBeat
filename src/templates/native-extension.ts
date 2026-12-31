@@ -209,7 +209,9 @@ export function appendNativeBeats(base: Template, scene: Scene, sourceCount: num
       }
       const display = base.id === 'end-roll' || base.id === 'season-end'
         ? { ...view, creditFrame: creditFrameAt(frame), remainingFrames: total - frame }
-        : base.id === 'cinema' ? { ...view, outputFrame: frame, remainingFrames: total - frame } : view;
+        : base.id === 'cinema' || base.id === 'here-with-me'
+          ? { ...view, outputFrame: frame, remainingFrames: total - frame }
+          : view;
       base.draw(ctx, native, display, resolveGet, pixelScale);
     },
   };
