@@ -436,7 +436,7 @@ export default function EditorScreen({
   const usedCountHint = mediaCountHint(t, 'used', used - usedVideoCount, usedVideoCount);
   const extraStills = useMemo(() => importing ? undefined : mixedPhotoCapacity(id, preview, active), [importing, id, preview, active]);
   const mixedPhotoHint = extraStills === undefined ? undefined : t.mediaMixedPhotoCapacity.replace('{photos}', String(extraStills));
-  const rangeHint = mediaRangeHint(id, t, value);
+  const rangeHint = mediaRangeHint(id, t, value, selectedVideoCount > 0);
   const omitted = photos.length - used;
   const usageNotice = [
     omitted > 0 && fill(t.omittedMediaStatus, omitted),
@@ -729,7 +729,7 @@ export default function EditorScreen({
               ))}
             </fieldset>
           )}
-          {id !== 'timeline' && <LengthMusic id={id} count={photos.length} duration={tpl.durationFor(photos.length)} capacity={photoLimit} maxSeconds={maxSeconds} paced={tpl.paced ? { ...tpl.paced, used } : undefined} value={preview.adjustment}
+          {id !== 'timeline' && <LengthMusic id={id} count={photos.length} duration={tpl.durationFor(photos.length)} capacity={selectedVideoCount ? undefined : photoLimit} maxSeconds={maxSeconds} paced={tpl.paced ? { ...tpl.paced, used } : undefined} value={preview.adjustment}
             soundtrackIsAvailable={soundtrackIsAvailable} unavailableLabel={unavailableLabel}
             musicDisabled={musicDisabled} onMusicDisabled={onMusicDisabled}
             disabled={exporting || !!missing} t={t} hasTrack={!!tpl.soundtrack} onAdjust={onAdjust} />}

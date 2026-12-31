@@ -39,6 +39,8 @@ test('mobile shows template range and mixed selected/placed media before export'
   const summary = sheet.getByTestId('media-range-summary');
   await expect(summary).toBeVisible();
   await expect(summary).toContainText(/跟拍|固定|片長/);
+  await expect(summary).not.toContainText('純照片');
+  await expect(summary).toContainText('實際可排入數量依影片片長與順序而定');
   await expect(summary).toContainText(/已選：14 張照片 · 1 支影片 · 共 15 個素材/);
   await expect(summary).toContainText(/實際排入：\d+ 張照片 · \d+ 支影片 · 共 \d+ 個素材/);
   const exportTextOverflows = await summary.locator('p').evaluateAll(elements => elements.some(element => element.scrollWidth > element.clientWidth + 1));
@@ -53,6 +55,8 @@ test.describe('desktop', () => {
     const summary = page.getByTestId('media-range-desktop-summary');
     await expect(summary).toBeVisible();
     await expect(summary).toContainText(/跟拍|固定|片長/);
+    await expect(summary).not.toContainText('純照片');
+    await expect(summary).toContainText('實際可排入數量依影片片長與順序而定');
     await expect(summary).toContainText(/已選：14 張照片 · 1 支影片 · 共 15 個素材/);
     await expect(summary).toContainText(/實際排入：\d+ 張照片 · \d+ 支影片 · 共 \d+ 個素材/);
     const exportTextOverflows = await summary.locator('p').evaluateAll(elements => elements.some(element => element.scrollWidth > element.clientWidth + 1));

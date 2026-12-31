@@ -20,13 +20,14 @@ const montageFrames: Partial<Record<TemplateId, number>> = {
   'season-end': 178, 'recap-2025': 15, 'moments-cinema': 25, 'retro-play': 246,
 };
 
-function rangeLabel(locale: Locale, minimum: number, maximum: number, fixed = false) {
+function rangeLabel(locale: Locale, mixedRange: string | undefined, minimum: number, maximum: number, fixed = false) {
   if (fixed) {
     if (locale === 'en') return `Fixed ${minimum} media items`;
     if (locale === 'ja') return `固定${minimum}個`;
     if (locale === 'zh-Hans') return `固定 ${minimum} 个素材`;
     return `固定 ${minimum} 個素材`;
   }
+  if (mixedRange) return mixedRange.replace('{minimum}', String(minimum)).replace('{maximum}', String(maximum));
   if (locale === 'en') return `At least ${minimum} items · up to ${maximum} photos`;
   if (locale === 'ja') return `最低${minimum}個 · 写真は最大${maximum}枚`;
   if (locale === 'zh-Hans') return `至少 ${minimum} 个 · 纯照片最多 ${maximum} 张`;
@@ -270,7 +271,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
     <p className={css.selectedName} aria-live="polite">
       <span>{t.selectedTemplateLabel}</span>
       <strong>{templateName(locale, t, selected)}</strong>
-      <span className={css.limits}>{rangeLabel(locale, selectedLimits.minimum, selectedLimits.maximum, isFixedMusicTemplate(selected, (adjustments?.[selected] ?? scene.adjustment)?.variant))}</span>
+      <span className={css.limits}>{rangeLabel(locale, hasClips ? t.mediaRange : undefined, selectedLimits.minimum, selectedLimits.maximum, isFixedMusicTemplate(selected, (adjustments?.[selected] ?? scene.adjustment)?.variant))}</span>
       {selectedStatus && <span className={css.status}>{selectedStatus}</span>}
       <span className={css.mix}>{mediaCountHint(t, 'selected', photos.length - videoCount, videoCount)}</span>
       {hasClips && <span className={css.caveat}>{t.mediaClipCapacityNote}</span>}
@@ -297,7 +298,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
           const itemStatus = hasClips && photos.length >= itemLimits.minimum ? '' : rangeStatus(locale, photos.length, itemLimits.minimum, itemLimits.maximum);
           const itemName = templateName(locale, t, id);
           const description = [
-            mediaRangeHint(id, t, itemAdjustment),
+            mediaRangeHint(id, t, itemAdjustment, hasClips),
             itemStatus,
           ].filter(Boolean).join(' · ');
           return (
@@ -319,7 +320,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
             }}>
               <canvas aria-hidden="true" width={Math.round(stage.width * 192 / stage.height)} height={192} />
               <span className={css.name}>{itemName}</span>
-              <span className={css.cardLimits}>{rangeLabel(locale, itemLimits.minimum, itemLimits.maximum, isFixedMusicTemplate(id, itemAdjustment?.variant))}</span>
+              <span className={css.cardLimits}>{rangeLabel(locale, hasClips ? t.mediaRange : undefined, itemLimits.minimum, itemLimits.maximum, isFixedMusicTemplate(id, itemAdjustment?.variant))}</span>
               {itemStatus && <span className={css.cardStatus} data-fit={photos.length >= itemLimits.minimum && photos.length <= itemLimits.maximum} aria-hidden="true">{rangeStatus(locale, photos.length, itemLimits.minimum, itemLimits.maximum, true)}</span>}
               <span id={`template-range-${id}`} className={css.srOnly}>{description}</span>
             </button>

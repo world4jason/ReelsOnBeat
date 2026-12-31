@@ -23,7 +23,7 @@ export function minimumHint(id: TemplateId, locale: Locale) {
   return `至少 ${count} 個素材`;
 }
 
-export function mediaRangeHint(id: TemplateId, t: Dictionary, adjustment?: Adjustment) {
+export function mediaRangeHint(id: TemplateId, t: Dictionary, adjustment?: Adjustment, hasClips = false) {
   const minimum = minimumMedia(id, adjustment?.cameraPace, adjustment?.variant);
   if (!capacityTemplateIds.has(id)) return t.mediaRangeArchived;
   if (isFixedMusicTemplate(id, adjustment?.variant)) return t.mediaRangeFixed.replace('{minimum}', String(minimum));
@@ -31,6 +31,10 @@ export function mediaRangeHint(id: TemplateId, t: Dictionary, adjustment?: Adjus
   const values = { minimum: String(minimum), maximum: String(maximum) };
   const replace = (template: string) => template.replace(/\{(minimum|maximum)\}/g, (_, key: keyof typeof values) => values[key]);
 
+  if (hasClips) {
+    const range = templates[id].paced ? t.mediaRangeMixedPaced : t.mediaRangeMixedTimed;
+    return replace(range) + ' · ' + t.mediaClipCapacityNote;
+  }
   if (templates[id].paced) return replace(t.mediaRangePaced);
   return replace(t.mediaRangeTimed);
 }

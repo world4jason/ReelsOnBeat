@@ -391,7 +391,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
           )}
           {state.phase === 'edit' && sheetOpen && (
             <PhotoSheet
-              rangeHint={mediaRangeHint(templateId, t, state.adjustments[templateId])}
+              rangeHint={mediaRangeHint(templateId, t, state.adjustments[templateId], photos.some(photo => (photo.videoSeconds ?? 0) > 0))}
               limit={mediaCapacity(templateId, state.adjustments[templateId])}
               t={t}
               photos={photos}
