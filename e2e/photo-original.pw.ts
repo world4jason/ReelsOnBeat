@@ -44,5 +44,5 @@ test('photo originals stay available in a saved draft', async ({ page }) => {
       db.close();
     }
   });
-  expect(source).toEqual({ dimensions: [4032, 3024], largeDimensions: [1600, 1200] });
+  expect(source).toEqual({ dimensions: [4032, 3024], largeDimensions: [2560, 1920] });
 });

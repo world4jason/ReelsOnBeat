@@ -82,7 +82,8 @@ test('shows a finished video before history finishes and keeps a newer draft', a
   await expect(page.getByRole('button', { name: '取消', exact: true })).toHaveCount(0);
 
   await page.getByRole('button', { name: '做新的' }).click();
-  await pickPhotos(page, await makeMany(page, 7));
+  await page.getByRole('button', { name: '選取照片或影片' }).click();
+  await pickPhotos(page, await makeMany(page, 7), '開始新作品');
   await waitForDraft(page, 7);
   await page.evaluate(() => (window as Window & { __releaseHistoryCommit?: () => void }).__releaseHistoryCommit?.());
   await page.waitForTimeout(100);
