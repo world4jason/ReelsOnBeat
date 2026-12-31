@@ -1,11 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { classify } from './classify.mjs';
 import { enterQueue } from './queue.mjs';
 
 const args = process.argv.slice(2);
 const files = Object.fromEntries(readdirSync('e2e').filter(name => name.endsWith('.pw.ts'))
-  .map(name => [join('e2e', name), readFileSync(join('e2e', name), 'utf8')]));
+  .map(name => [resolve('e2e', name), readFileSync(join('e2e', name), 'utf8')]));
 const { kind, background } = classify(args, files);
 if (!args.includes('--list')) await enterQueue('playwright', { kind, background });
 
