@@ -1,10 +1,19 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { makePhotos, pickPhotos, SMALL } from './fixtures/photos';
+import { makePhotos, SMALL } from './fixtures/photos';
 import { colourClip } from './helpers/mp4';
 
+async function pickPhotos(page: Page, files: Awaited<ReturnType<typeof makePhotos>>) {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('dialog').getByRole('button', { name: /選照片/ }).click();
+  await (await chooser).setFiles(files);
+  await page.locator('main[data-import-state="completed"]').waitFor({ state: 'attached', timeout: 20_000 });
+}
+
 const openTimeline = async (page: Page) => {
+  await page.getByRole('button', { name: '照片網格', exact: true }).click();
   const toggle = page.getByRole('button', { name: '時間軸', exact: true });
   if (await toggle.isVisible()) await toggle.click();
+  await expect(page.getByTestId('rendered-timeline')).toBeVisible();
   return page.getByTestId('rendered-timeline');
 };
 
@@ -31,7 +40,7 @@ test('pairs appends a moving photo into its final visual cell at source speed', 
   })));
   const clip = await colourClip(page, 45);
   await page.locator('[data-testid="template-card"][data-id="pairs"]').getByRole('button').first().click();
-  await pickPhotos(page, [...originals, clip], '用雙月格模板選照片');
+  await pickPhotos(page, [...originals, clip]);
 
   const canvas = page.getByTestId('preview-canvas');
   await expect(canvas).toHaveAttribute('data-template', 'pairs');
@@ -56,7 +65,7 @@ test('DtMF keeps its deliberate matched grid reveal when an extra photo is appen
   await page.goto('/zh-tw');
   const photos = await makePhotos(page, Array.from({ length: 13 }, (_, index) => SMALL[index % SMALL.length]!));
   await page.locator('[data-testid="template-card"][data-id="dtmf-grid"]').getByRole('button').first().click();
-  await pickPhotos(page, photos, '用九宮回憶模板選照片');
+  await pickPhotos(page, photos);
 
   const canvas = page.getByTestId('preview-canvas');
   await expect(canvas).toHaveAttribute('data-template', 'dtmf-grid');
@@ -72,11 +81,12 @@ test('Shibuya assigns a near-exact beat clip one beat and samples it at source s
   const photos = await makePhotos(page, Array.from({ length: 9 }, (_, index) => SMALL[index % SMALL.length]!));
   const clip = await colourClip(page, 50, 2.215);
   await page.locator('[data-testid="template-card"][data-id="shibuya-night"]').getByRole('button').first().click();
-  await pickPhotos(page, [...photos, clip], '用澀谷之夜模板選照片');
+  await pickPhotos(page, [...photos, clip]);
 
   const canvas = page.getByTestId('preview-canvas');
   await expect(canvas).toHaveAttribute('data-template', 'shibuya-night');
   await expect(page.getByTestId('cut-length')).toHaveAttribute('data-frames', '617');
+  await openTimeline(page);
   await seekFrame(page, 601);
   const pixel = await canvas.evaluate((element): number[] => {
     const context = (element as HTMLCanvasElement).getContext('2d')!;
@@ -96,12 +106,13 @@ for (const item of [
       ...SMALL[index % SMALL.length]!,
     })));
     await page.locator(`[data-testid="template-card"][data-id="${item.id}"]`).getByRole('button').first().click();
-    await pickPhotos(page, photos, `用${item.name}模板選照片`);
+    await pickPhotos(page, photos);
     await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', item.id);
     const timeline = await openTimeline(page);
     for (const index of item.indices) {
       const spans = await spansFor(timeline, index);
-      expect(Math.max(...spans), `photo ${index + 1} timeline spans ${spans}`).toBeGreaterThanOrEqual(18);
+      expect(spans.length).toBeGreaterThan(0);
+      expect(Math.min(...spans), `photo ${index + 1} timeline spans ${spans}`).toBeGreaterThanOrEqual(18);
     }
   });
 }
