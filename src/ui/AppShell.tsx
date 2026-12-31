@@ -75,6 +75,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const opening = useRef(0);
   const mediaImport = useMediaImport({
     state,
+    locale,
     dispatch,
     openingRef: opening,
     onAppended: setAppended,

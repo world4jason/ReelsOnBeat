@@ -11,6 +11,7 @@ import {
 import type { Result } from '../editor-state';
 import Icon from '../Icon';
 import InAppBanner from '../InAppBanner';
+import { bitrateLabel, sizeLabel } from './ExportQualityEstimate';
 
 const PRIMARY = 'kit-button kit-primary w-full';
 const SECONDARY = 'kit-button kit-secondary w-full';
@@ -197,9 +198,17 @@ export default function DoneScreen({
           </div>
         </div>
 
-        <p className="py-3 text-center text-[13px] text-kit-text-2 tabular-nums">
-          {t.quality.replace('{q}', String(result.quality)).replace('{n}', String(Math.round(result.seconds)))}
+        <p className="px-4 py-3 text-center text-[13px] text-kit-text-2 tabular-nums">
+          {t.actualFileInfo
+            .replace('{resolution}', `${result.quality === 2160 ? '4K' : `${result.quality}p`}${result.width && result.height ? ` (${result.width} × ${result.height})` : ''}`)
+            .replace('{duration}', `${result.seconds.toFixed(1)} 秒`)
+            .replace('{size}', sizeLabel(result.outputBytes ?? result.blob.size))
+            .replace('{bitrate}', bitrateLabel(result.averageBitrate ?? (result.blob.size * 8 / Math.max(0.001, result.seconds))))}
         </p>
+        {result.bitrateRangeMet === false && <p role="status" className="mx-4 mb-2 rounded-lg bg-amber-100 px-3 py-2 text-xs font-semibold text-amber-900">
+          {t.bitrateRangeNotice}
+        </p>}
+        <p className="mx-4 mb-3 text-center text-xs leading-5 text-kit-text-2">{t.shareCompressionNotice}</p>
 
         {notice && (
           <p role="alert" data-testid="history-notice" className="mx-4 mb-3 rounded-lg bg-kit-surface px-3 py-2.5 text-sm">

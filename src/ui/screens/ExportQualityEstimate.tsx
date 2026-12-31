@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { exportQualityEstimate, exportVideoBitrate, type ExportQuality } from '../../core/export-size';
 import type { Dictionary } from '../../i18n';
 import { probeExport } from '../../media/exporter';
+import css from './ExportQualityEstimate.module.css';
 
 function bitrateLabel(bitsPerSecond: number) {
   return `${(bitsPerSecond / 1_000_000).toFixed(1)} Mbps`;
@@ -46,16 +47,19 @@ export default function ExportQualityEstimate({
     stage,
     quality,
     durationSeconds,
-    support && support.maxSupportedBitrate > 0 ? support.maxSupportedBitrate : target,
+    support ? support.maxSupportedBitrate : target,
   );
   const qualityName = quality === 2160 ? '4K' : `${quality}p`;
   const hasWarning = support !== null && (!support.targetSupported || !estimate.canMeetTarget);
+  const unavailable = support !== null && support.maxSupportedBitrate === 0;
 
   return (
     <div className="max-w-[260px] text-[11px] leading-4 text-kit-text-2" aria-live="polite">
-      <p>{t.exportEstimate.replace('{bitrate}', bitrateLabel(estimate.estimatedBitrate)).replace('{size}', sizeLabel(estimate.estimatedBytes))}</p>
-      {hasWarning && <p role="status" className="text-amber-700 dark:text-amber-300">{t.exportEstimateUnsupported}</p>}
-      {has4KSource && quality < 2160 && <p role="status" className="text-amber-700 dark:text-amber-300">
+      {unavailable
+        ? <p role="status" className={css.warning}>{t.exportEstimateUnavailable}</p>
+        : <p>{t.exportEstimate.replace('{bitrate}', bitrateLabel(estimate.estimatedBitrate)).replace('{size}', sizeLabel(estimate.estimatedBytes))}</p>}
+      {hasWarning && <p role="status" className={css.warning}>{t.exportEstimateUnsupported}</p>}
+      {has4KSource && quality < 2160 && <p role="status" className={css.warning}>
         {t.sourceDownscale.replace('{quality}', qualityName)}
       </p>}
     </div>

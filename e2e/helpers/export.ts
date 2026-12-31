@@ -22,5 +22,5 @@ export async function startExport(page: Page, quality: ExportQuality) {
 export async function openMobileEditor(page: Page) {
   await page.goto('/zh-tw');
   await page.locator('[data-testid="template-card"][data-id="shibuya-night"]').getByRole('button').first().click();
-  await pickPhotos(page, await makeMany(page, 15), '用澀谷之夜模板選照片');
+  await pickPhotos(page, await makeMany(page, 15), '用澀谷之夜模板選素材');
 }

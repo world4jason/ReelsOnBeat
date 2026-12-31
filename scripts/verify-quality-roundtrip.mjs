@@ -23,7 +23,7 @@ try {
   console.log('home ready');
   await page.locator('[data-testid="template-card"][data-id="sticker"]').getByRole('button').first().click();
   const picker = page.waitForEvent('filechooser');
-  await page.getByRole('dialog').getByRole('button', { name: /選照片/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /選(?:照片|素材)/ }).click();
   const photos = Array.from({ length: 24 }, (_, i) => 'public/samples/' + String(i % 12 + 1).padStart(2, '0') + '.webp');
   await (await picker).setFiles(photos);
   try {
@@ -43,7 +43,7 @@ try {
   await page.getByRole('link', { name: '下載影片檔', exact: true }).click({ timeout: 300_000 });
   await (await saveFirst).saveAs(output + '/first-4k.mp4');
   console.log('first 4K export complete');
-  assert.match(await page.locator('body').innerText(), /2160p/);
+  assert.match(await page.locator('body').innerText(), /4K/);
 
   await button('回去修改').click();
   await page.locator('[data-testid="preview-canvas"][data-template="sticker"]').waitFor();
@@ -53,7 +53,7 @@ try {
   const saveSecond = page.waitForEvent('download', { timeout: 300_000 });
   await page.getByRole('link', { name: '下載影片檔', exact: true }).click({ timeout: 300_000 });
   await (await saveSecond).saveAs(output + '/second-4k.mp4');
-  assert.match(await page.locator('body').innerText(), /2160p/);
+  assert.match(await page.locator('body').innerText(), /4K/);
 
   for (const file of ['first-4k.mp4', 'second-4k.mp4']) {
     const metadata = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'json', output + '/' + file], { encoding: 'utf8' }));

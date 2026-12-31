@@ -77,7 +77,7 @@ export async function makeMany(page: Page, count: number, specs: readonly PhotoS
 }
 
 /** Opens the picker the way a user does: a button on screen. */
-export async function pickPhotos(page: Page, files: PhotoFile[], button: string | RegExp = '從相簿選照片') {
+export async function pickPhotos(page: Page, files: PhotoFile[], button: string | RegExp = '選取照片或影片') {
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: button }).click();
   await (await chooser).setFiles(files);

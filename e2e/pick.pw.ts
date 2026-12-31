@@ -55,7 +55,7 @@ test('keeps the picked order, skips a corrupt file, and fills transparency with 
   picked.push({ ...big!, name: 'big.jpg' });
 
   await pickPhotos(page, picked);
-  await expect(page.getByText('有 1 張無法讀取，已略過')).toBeVisible();
+  await expect(page.getByText('有 1 個素材無法讀取，已略過')).toBeVisible();
   await openPhotos(page);
 
   const kept = picked.filter((file) => file !== corrupt);
@@ -74,14 +74,14 @@ test('keeps 40 photos when changing from four beats to two', async ({ page }) =>
   const files = await makeMany(page, 40);
   await page.locator('[data-testid="template-card"][data-id="camera-roll"]').getByRole('button').first().click();
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('dialog').getByRole('button', { name: /選照片/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /選素材/ }).click();
   await (await chooser).setFiles(files);
   await expect(page.getByText('片長 59.60 秒')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/28／40/)).toBeVisible();
   await page.getByRole('button', { name: /2 拍 ·/ }).click();
   await expect(page.getByText('片長 44.07 秒')).toBeVisible();
   await expect(page.getByText(/28／40/)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '替換第 40 張照片', exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: '替換素材 40', exact: true }).first()).toBeVisible();
 });
 
 test('needs 6 photos, adds after the existing ones, and deletes', async ({ page }) => {
@@ -89,22 +89,22 @@ test('needs 6 photos, adds after the existing ones, and deletes', async ({ page 
   const files = await makeMany(page, 34);
   await pickPhotos(page, files.slice(0, 4));
 
-  await expect(page.getByText('再選 2 張就能預覽')).toBeVisible();
+  await expect(page.getByText('再選 2 個素材就能預覽')).toBeVisible();
   await expect(page.getByRole('button', { name: '還差 2 張' })).toBeDisabled();
   await expect(page.getByText('至少要 6 張')).toBeVisible();
 
-  await pickPhotos(page, files.slice(4, 6), '再選照片');
+  await pickPhotos(page, files.slice(4, 6), '再選素材');
   await expect(page.getByRole('button', { name: '製作影片' })).toBeEnabled();
 
   await openPhotos(page);
-  await page.getByRole('button', { name: '刪除第 2 張' }).click();
+  await page.getByRole('button', { name: '刪除第 2 個素材' }).click();
   expect(await names(page)).toEqual(namesOf([files[0]!, ...files.slice(2, 6)]));
   await page.getByRole('button', { name: '完成' }).click();
   await expect(page.getByRole('button', { name: '還差 1 張' })).toBeDisabled();
 
   // Adding 28 more to the five retained photos must not trim the list at 30.
   await openPhotos(page);
-  await pickPhotos(page, files.slice(6, 34), '加照片');
+  await pickPhotos(page, files.slice(6, 34), '加素材');
   await expect(page.getByText('33 張照片', { exact: true }).first()).toBeVisible({ timeout: 60_000 });
   await openPhotos(page);
   expect(await names(page)).toEqual(namesOf([files[0]!, ...files.slice(2, 6), ...files.slice(6, 34)]));
@@ -135,12 +135,12 @@ test('shows numbered tiles while preparing, and cancel drops the batch', async (
   const badges = page.getByRole('main').getByRole('listitem');
 
   await pickPhotos(page, files.slice(0, 8));
-  await expect(page.getByRole('heading', { name: '正在準備照片' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '正在準備素材' })).toBeVisible();
   await expect(page.getByTestId('prepare-count')).toHaveText('3 / 8');
   // Three numbered tiles, then five grey ones of the same size.
   await expect(badges).toHaveText(['1', '2', '3', '', '', '', '', '']);
   await page.getByRole('button', { name: '取消' }).click();
-  await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '選取照片或影片' })).toBeVisible();
 
   await allow(100);
   await pickPhotos(page, files.slice(0, 6));
@@ -148,7 +148,7 @@ test('shows numbered tiles while preparing, and cancel drops the batch', async (
   // Cancelling an addition keeps what was there.
   await openPhotos(page);
   await allow(1);
-  await pickPhotos(page, files.slice(8, 14), '加照片');
+  await pickPhotos(page, files.slice(8, 14), '加素材');
   await expect(page.getByTestId('prepare-count')).toHaveText('7 / 12');
   await page.getByRole('button', { name: '取消' }).click();
   await openPhotos(page);
@@ -197,7 +197,7 @@ test.describe('inside Threads', () => {
     await page.setViewportSize({ width: 390, height: 700 });
     await page.goto('/zh-tw');
     await expect(page.getByTestId('in-app-banner')).toBeVisible();
-    const button = page.getByRole('button', { name: '從相簿選照片' });
+    const button = page.getByRole('button', { name: '選取照片或影片' });
     await expect(button).toBeEnabled();
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
     const links = [

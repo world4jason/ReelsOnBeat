@@ -23,7 +23,7 @@ test('video: imports without making frame JPEGs, survives a draft reload, and ex
   await page.unrouteAll({ behavior: 'wait' });
   const photos = await makeMany(page, 14);
   const items = [...photos.slice(0, 3), clip, ...photos.slice(3)];
-  await pickPhotos(page, items, '用澀谷之夜模板選照片');
+  await pickPhotos(page, items, '用澀谷之夜模板選素材');
   await expect(page.getByRole('button', { name: '15 個項目', exact: true })).toBeVisible();
 
   // Fourteen still photos need a few size variants. A two-second clip should add only its poster,

@@ -33,8 +33,8 @@ const chosen = (page: Page) => page.getByRole('group', { name: '模板' }).locat
 const openPhotos = (page: Page) => page.getByRole('button', { name: /張照片/ }).click();
 const tiles = (page: Page) => page.getByTestId('photo-tile');
 const names = (page: Page) => tiles(page).evaluateAll((items) => items.map((item) => item.getAttribute('data-name')));
-const handle = (page: Page, number: number) => page.getByRole('button', { name: `第 ${number} 張`, exact: true });
-const remove = (page: Page, number: number) => page.getByRole('button', { name: `刪除第 ${number} 張` }).click();
+const handle = (page: Page, number: number) => page.getByRole('button', { name: `第 ${number} 個素材`, exact: true });
+const remove = (page: Page, number: number) => page.getByRole('button', { name: `刪除第 ${number} 個素材` }).click();
 const bar = (page: Page) => page.getByTestId('undo-bar');
 const undo = (page: Page) => bar(page).getByRole('button', { name: '復原' });
 
@@ -58,7 +58,7 @@ test('a template card opens its story and the editor starts with that template',
   for (const [index, name] of NAMES.entries()) {
     await cards.nth(index).getByRole('button').click();
     await expect(page.getByRole('dialog', { name, exact: true })).toBeVisible();
-    await pickPhotos(page, photos, `用${name}模板選照片`);
+    await pickPhotos(page, photos, `用${name}模板選素材`);
     await expect(chosen(page)).toHaveText(new RegExp(`${name}$`));
     await leave(page);
   }
@@ -74,7 +74,7 @@ test('a card whose photos were cancelled leaves the default for the main button'
   await hold(page, 'reading');
   await page.getByTestId('template-card').getByRole('button', { name: /^雙月格 0:/ }).click();
   await expect(page.getByRole('dialog', { name: '雙月格', exact: true })).toBeVisible();
-  await pickPhotos(page, photos, '用雙月格模板選照片');
+  await pickPhotos(page, photos, '用雙月格模板選素材');
   await expect(page.getByTestId('prepare-count')).toHaveText('3 / 6');
   await page.getByRole('button', { name: '取消' }).click();
   await hold(page, null);
@@ -115,7 +115,7 @@ test('a story turns to the next template on a tap and on a swipe, and closes', a
   await expect(dialog(NAMES[1]!)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '選取照片或影片' })).toBeVisible();
 });
 
 test('a card shows its template drawn from the sample photos', async ({ page }) => {
@@ -284,7 +284,7 @@ test('adding photos ends the offer, so that 30 stay the most', async ({ page }) 
   await hold(page, 'undo');
   await remove(page, 1);
   await expect(bar(page)).toBeVisible();
-  await pickPhotos(page, many.slice(0, 1), '加照片');
+  await pickPhotos(page, many.slice(0, 1), '加素材');
   await expect(make(page)).toBeEnabled();
   await page.getByRole('button', { name: /張照片/ }).click();
   await expect(page.getByTestId('photo-tile')).toHaveCount(30);
@@ -315,7 +315,7 @@ async function openExitEditor(page: Page, count = 7) {
   await page.goto('/zh-tw');
   await page.locator('[data-id="vlog-one"]').getByRole('button').first().click();
   const picker = page.waitForEvent('filechooser');
-  await page.getByRole('dialog').getByRole('button', { name: /選照片/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /選素材/ }).click();
   await (await picker).setFiles(await makeMany(page, count));
   await expect(canvas(page)).toBeVisible();
 }
@@ -421,7 +421,7 @@ test('asks before going home from the editor in discard, save, continue order', 
   await expect(canvas(page)).toBeVisible();
   await close.click();
   await question.getByRole('button', { name: '捨棄' }).click();
-  await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '選取照片或影片' })).toBeVisible();
   await expect(page.getByRole('button', { name: '繼續編輯', exact: true })).toHaveCount(0);
 });
 
@@ -519,7 +519,7 @@ test('pairs: fill an empty group, reorder, cancel, undo a deletion, add and rese
   await expect(page.getByText('每組至少要有一張照片')).toBeVisible();
   await choose(page, '完成');
   await expect(make(page)).toHaveCount(0);
-  await choose(page, '3月 – 4月 · 加照片');
+  await choose(page, '3月 – 4月 · 加素材');
   await choose(page, '移入第 3 張 · 5月 – 6月');
   await choose(page, '1月 – 2月 2 張照片');
   const first = page.getByRole('list', { name: '1月 – 2月', exact: true }).getByRole('button');
@@ -536,7 +536,7 @@ test('pairs: fill an empty group, reorder, cancel, undo a deletion, add and rese
   await undo(page).click();
   await choose(page, '完成');
   await choose(page, '雙月格');
-  await pickPhotos(page, files.slice(8), '加照片');
+  await pickPhotos(page, files.slice(8), '加素材');
   await choose(page, '月份分組');
   await expect(first.last()).toHaveAccessibleName('第 1 張 · 定格');
   await choose(page, '11月 – 12月 3 張照片');
@@ -550,7 +550,7 @@ test('pairs: fill an empty group, reorder, cancel, undo a deletion, add and rese
   await choose(page, '9 張照片');
   await remove(page, 3);
   await choose(page, '完成');
-  await choose(page, '3月 – 4月 · 加照片');
+  await choose(page, '3月 – 4月 · 加素材');
   await choose(page, '1月 – 2月 2 張照片');
   await choose(page, '重新平均分配');
   await choose(page, '完成');

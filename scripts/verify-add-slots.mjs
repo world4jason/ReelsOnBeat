@@ -27,7 +27,7 @@ try {
     };
     await page.goto(verificationPage);
     await page.locator('[data-testid=template-card][data-id=month-book]').getByRole('button').first().click();
-    await load(page.getByRole('dialog').getByRole('button', { name: /選照片/ }), 1, 12);
+    await load(page.getByRole('dialog').getByRole('button', { name: /選(?:照片|素材)/ }), 1, 12);
     const duration = () => page.getByTestId('cut-length').getAttribute('data-frames').then(Number);
     const original = await duration();
     assert.equal(await remove(12).count(), 0);

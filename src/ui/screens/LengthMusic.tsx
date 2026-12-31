@@ -62,7 +62,7 @@ export function LengthMusic({ id, count, duration, capacity, maxSeconds, paced, 
         <strong>片長 {duration.toFixed(2)} 秒</strong>
       </div>
       {id !== 'keep-smiling' && capacity !== undefined && <p className={styles.cap}>
-        依目前節奏，{maxSeconds} 秒內純照片最多約可排 {capacity} 張；照片較少時影片會較短。
+        依目前節奏，{maxSeconds} 秒內最多約可排 {capacity} 個素材；素材較少時影片會較短。
       </p>}
       {(paced.used < count || paced.clipped) && <output className={styles.cap}>
         {paced.used < count && `本次使用 ${paced.used}／${count} 個素材，尚有 ${count - paced.used} 個未排入。`}
@@ -70,5 +70,6 @@ export function LengthMusic({ id, count, duration, capacity, maxSeconds, paced, 
         {pastLives && pace === 4 && '可選 2 拍以容納更多素材。'}
       </output>}
     </>}
+    {id === 'photo-dump' && <p className={styles.cap}>{t.photoDumpTiming}</p>}
   </div>;
 }

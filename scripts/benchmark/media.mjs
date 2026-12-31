@@ -141,7 +141,7 @@ try {
   const card = page.locator(`[data-testid="template-card"][data-id="${template}"]`);
   await card.getByRole('button').first().click();
   const picker = page.waitForEvent('filechooser');
-  await page.getByRole('dialog').getByRole('button', { name: /選照片/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /選(?:照片|素材)/ }).click();
   const fileChooser = await picker;
   localAppUrl(page.url());
   await fileChooser.setFiles(uploadFiles);

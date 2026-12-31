@@ -37,6 +37,7 @@ import TemplatePicker from './TemplatePicker';
 import { frameTimecode, renderedTimeline } from './timeline-model';
 import PhotoGrid from './PhotoGrid';
 import ExportQualityEstimate from './ExportQualityEstimate';
+import PixelInspector from './PixelInspector';
 
 /** An icon alone: a word under it would reach the template's heading. The hit area is 44 px. */
 function Tool({ label, onClick, children }: { label: string; onClick: (button: HTMLElement) => void; children: ReactNode }) {
@@ -429,11 +430,15 @@ export default function EditorScreen({
   ].filter(Boolean).join(' · ');
   const required = useMemo(() => requiredMedia(preview, samplePreview), [preview, samplePreview]);
   const shortfall = Math.max(0, required - photos.length);
+  const excess = Math.max(0, photos.length - photoLimit);
+  const overCapacity = excess > 0;
   const addLabel = `＋ 補 ${shortfall} 個素材`;
   const outputRequirement = locale === 'en' ? `At least ${required} items to export. Add ${shortfall} more.`
     : locale === 'ja' ? `書き出しには素材が最低${required}点必要です。あと${shortfall}点追加してください。`
       : locale === 'zh-Hans' ? `至少需要 ${required} 个素材，还差 ${shortfall} 个。`
         : `製作至少需要 ${required} 個素材，還差 ${shortfall} 個。`;
+  const overCapacityMessage = fill(t.overCapacity, excess);
+  const mediaRange = t.mediaRange.replace('{min}', String(minimum)).replace('{max}', String(photoLimit));
 
   const count = fill(photos.some(p => p.videoOriginal || p.motion) ? t.mediaCount : t.photoCount, photos.length);
   const unavailableLabel = locale === 'en'
@@ -488,18 +493,15 @@ export default function EditorScreen({
   const qualityEstimate = <ExportQualityEstimate t={t} stage={stageFor(tpl)} quality={quality}
     durationSeconds={totalFrames / FPS} has4KSource={has4KSource} />;
   const qualityPicker = (
-    <div className={css.qualityControl}>
-      <label className={css.quality}>
-        畫質
-        <select aria-label="匯出畫質" value={quality} disabled={locked}
-          onChange={event => onQualityChange(event.target.value === '2160' ? 2160 : event.target.value === '1080' ? 1080 : 720)}>
-          <option value="720">720p</option>
-          <option value="1080">1080p</option>
-          <option value="2160">4K</option>
-        </select>
-      </label>
-      {qualityEstimate}
-    </div>
+    <label className={css.quality}>
+      畫質
+      <select aria-label="匯出畫質" value={quality} disabled={locked}
+        onChange={event => onQualityChange(event.target.value === '2160' ? 2160 : event.target.value === '1080' ? 1080 : 720)}>
+        <option value="720">720p</option>
+        <option value="1080">1080p</option>
+        <option value="2160">4K</option>
+      </select>
+    </label>
   );
   const videoCount = indices.filter(index => photos[index]?.videoOriginal || photos[index]?.motion).length;
   const editorFrame = useRef<HTMLDivElement>(null);
@@ -650,6 +652,7 @@ export default function EditorScreen({
           )}
         </div>
         {previewHint}
+        {!exporting && !importing && photos.length > 0 && <PixelInspector t={t} photos={photos} />}
         <aside className={css.desktopInspector}>
           {importProgress && <div className={css.importProgress} role="status" data-testid="progressive-import-progress">
             <div className={css.importProgressCopy}>
@@ -671,16 +674,17 @@ export default function EditorScreen({
           )}
         <div className={css.dock} hidden={!!panel}>
           <div className={css.mobileTabs}>
-            {!importing && <button type="button" aria-pressed={!settingsOpen} onClick={() => setSettingsOpen(false)}>照片網格</button>}
+            {!importing && <button type="button" aria-pressed={!settingsOpen} onClick={() => setSettingsOpen(false)}>{t.photos}</button>}
             {showTitleTool && <button type="button" disabled={exporting} onClick={onEditTitle}>文字</button>}
             {!importing && <button type="button" aria-pressed={settingsOpen} onClick={() => { setPickerMounted(true); setSettingsOpen(true); }}>模板與配樂</button>}
           </div>
-          <div className={css.durationChoice} data-short={shortfall > 0 || !!usageNotice}>
+          <div className={css.durationChoice} data-short={shortfall > 0 || overCapacity || !!usageNotice}>
             <div aria-live="polite">
-              <strong data-testid="cut-length" data-frames={totalFrames}>{(totalFrames / FPS).toFixed(2)} 秒 · {samplePreview ? '範例試編 · ' + photos.length + ' 個素材' : `純照片 ${minimum}–${photoLimit} 張`}</strong>
+              <strong data-testid="cut-length" data-frames={totalFrames}>{(totalFrames / FPS).toFixed(2)} 秒 · {samplePreview ? '範例試編 · ' + photos.length + ' 個素材' : mediaRange}</strong>
               {shortfall > 0 && <span>{outputRequirement}</span>}
+              {overCapacity && <span>{overCapacityMessage}</span>}
               {usageNotice && <span data-testid="usage-notice">已排入 {used}／{photos.length} · {usageNotice}</span>}
-              {!shortfall && !usageNotice && <span>{fixedMusic ? `固定 ${photoLimit} 個素材，可替換或調整順序` : photos.length >= photoLimit ? '已達此模板張數上限，可替換或調整順序' : totalFrames >= FPS * maxSeconds ? `已達 ${maxSeconds} 秒上限` : `增加素材，依節奏延長至最多 ${maxSeconds} 秒`}</span>}
+              {!shortfall && !usageNotice && <span>{fixedMusic ? `固定 ${photoLimit} 個素材，可替換或調整順序` : photos.length >= photoLimit ? '已達此模板素材上限，可替換或調整順序' : totalFrames >= FPS * maxSeconds ? `已達 ${maxSeconds} 秒上限` : `增加素材，依節奏延長至最多 ${maxSeconds} 秒`}</span>}
             </div>
           </div>
           <div className={css.dockContent} data-settings={settingsOpen} inert={importing || undefined}>
@@ -775,6 +779,8 @@ export default function EditorScreen({
               <div><dt>畫面</dt><dd>{landscape ? '橫式 16:9' : '直式 9:16'} · {outputSize.width} × {outputSize.height}</dd></div>
               <div><dt>格式</dt><dd>MP4 · {FPS} fps</dd></div>
             </dl>
+            {qualityEstimate}
+            {tpl.soundtrack && !musicDisabled && soundtrackIsAvailable && <p className="mt-2 text-xs leading-5 text-kit-text-2">{t.musicRightsNotice}</p>}
           </section>
           </div>
           </div>
@@ -790,8 +796,8 @@ export default function EditorScreen({
                     {pairLabel(t.monthNames.split(' '), empty)} · {t.addPhotos}
                   </button>
                 ) : (
-                  <button type="button" className={css.make} data-return="make" disabled={locked || loadingAudio} onClick={event => shortfall ? onAdd() : requestExport(event.currentTarget)}>
-                    {shortfall ? addLabel : t.make}
+                  <button type="button" className={css.make} data-return="make" disabled={locked || loadingAudio || overCapacity} onClick={event => shortfall ? onAdd() : overCapacity ? undefined : requestExport(event.currentTarget)}>
+                    {shortfall ? addLabel : overCapacity ? overCapacityMessage : t.make}
                   </button>
                 )}
               </>
@@ -841,15 +847,19 @@ export default function EditorScreen({
             </button>
           )}
           <div className={css.desktopTopbarSpacer} />
-          {previewHint}
+          <div className={css.desktopQualityInfo}>
+            {previewHint}
+            {qualityEstimate}
+            {tpl.soundtrack && !musicDisabled && soundtrackIsAvailable && <p className="text-[11px] leading-[14px] text-kit-text-2">{t.musicRightsNotice}</p>}
+          </div>
           {!exporting && empty < 0 && qualityPicker}
           {exporting ? <ExportBar t={t} percent={percent} onCancel={onCancel} /> : empty >= 0 ? (
             <button type="button" className={css.desktopExport} disabled={importing} onClick={onOpenPairs}>
               {pairLabel(t.monthNames.split(' '), empty)} · {t.addPhotos}
             </button>
           ) : (
-            <button type="button" className={css.desktopExport} disabled={locked || loadingAudio} onClick={event => shortfall ? onAdd() : requestExport(event.currentTarget)}>
-              {shortfall ? addLabel : t.make}
+            <button type="button" className={css.desktopExport} disabled={locked || loadingAudio || overCapacity} onClick={event => shortfall ? onAdd() : overCapacity ? undefined : requestExport(event.currentTarget)}>
+              {shortfall ? addLabel : overCapacity ? overCapacityMessage : t.make}
             </button>
           )}
         </header>
@@ -879,6 +889,7 @@ export default function EditorScreen({
           <option value="2160">4K</option>
         </select>
         {qualityEstimate}
+        {tpl.soundtrack && !musicDisabled && soundtrackIsAvailable && <p className="text-xs leading-5 text-kit-text-2">{t.musicRightsNotice}</p>}
       </div>
     </EditorSheet>}
     {framingPhoto && <FramingDialog photo={framingPhoto} stage={stageFor(tpl)}

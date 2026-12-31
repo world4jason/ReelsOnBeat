@@ -42,7 +42,7 @@ try {
   await card.getByRole('button').first().click();
   const dialog = page.getByRole('dialog');
   const choosing = page.waitForEvent('filechooser');
-  await dialog.getByRole('button', {name: /選照片/}).click();
+  await dialog.getByRole('button', {name: /選(?:照片|素材)/}).click();
   await (await choosing).setFiles(photos);
   await page.locator('[data-testid="preview-canvas"][data-template="' + id + '"]').waitFor({timeout:90000});
   await page.locator('main[data-import-state="completed"]').waitFor({state:'attached',timeout:90000});

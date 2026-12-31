@@ -19,7 +19,7 @@ test('來年呼喚 retains the chosen template from the first preview through a 
     }).observe(document.body, { subtree: true, attributeFilter: ['data-template'], attributeOldValue: true });
     return seen;
   });
-  await pickPhotos(page, photos, /用來年呼喚模板選照片/);
+  await pickPhotos(page, photos, /用來年呼喚模板選素材/);
   const canvas = page.getByTestId('preview-canvas');
   await expect(canvas).toHaveAttribute('data-template', 'calling');
   await expect(page.getByRole('button', { name: '製作影片', exact: true })).toBeEnabled();
@@ -31,5 +31,5 @@ test('來年呼喚 retains the chosen template from the first preview through a 
   await waitForDraft(page, 61);
   await page.reload();
   await expect(canvas).toHaveAttribute('data-template', 'calling');
-  await expect(page.getByRole('button', { name: '調整第 61 張構圖' })).toBeAttached();
+  await expect(page.getByRole('button', { name: '調整第 61 個素材構圖' })).toBeAttached();
 });

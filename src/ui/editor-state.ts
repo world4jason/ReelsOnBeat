@@ -27,7 +27,7 @@ export type Toast = { id: number; kind: 'unreadable' | 'truncated' | 'duplicates
 /** `stalled` and `restart` are reported after the automatic retry stalled too. */
 export type Failure = 'error' | 'stalled' | 'restart' | 'quality';
 
-export type Result = { blob: Blob; url: string; seconds: number; quality: ExportQuality; fileName: string; poster: string; audioIncluded: boolean; outputBytes?: number; averageBitrate?: number; averageVideoBitrate?: number; width?: number; height?: number };
+export type Result = { blob: Blob; url: string; seconds: number; quality: ExportQuality; fileName: string; poster: string; audioIncluded: boolean; outputBytes?: number; averageBitrate?: number; averageVideoBitrate?: number; width?: number; height?: number; bitrateRangeMet?: boolean | null };
 
 export type EditorState = {
   phase: 'home' | 'preparing' | 'edit' | 'exporting' | 'done';
@@ -72,7 +72,7 @@ export type EditorState = {
 
 export type Action =
   /** `templateId` is set where the picker was opened for one template; otherwise the chosen one stays. */
-  | { type: 'ingestStarted'; total: number; seed: number; progressive?: boolean; templateId?: TemplateId }
+  | { type: 'ingestStarted'; total: number; seed: number; progressive?: boolean; templateId?: TemplateId; locale?: Locale }
   | { type: 'reordered'; from: string; to: string }
   | { type: 'captionSet'; id: string; caption: string }
   | { type: 'framingSet'; id: string; framing: PhotoFraming }
@@ -216,7 +216,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
         seed: state.photos.length > 0 ? state.seed : action.seed,
         // With no photos left it is a new video, not a change to the one kept.
         projectId: state.photos.length > 0 ? state.projectId : null,
-        videoLocale: state.photos.length > 0 ? state.videoLocale : null,
+        videoLocale: state.photos.length > 0 ? state.videoLocale : action.locale ?? state.videoLocale,
         incoming: [],
         progress: { done: 0, total: action.total },
         importStage: action.progressive ? 'processing' : 'none',
@@ -316,7 +316,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
       const hasImportedAssets = state.importStage === 'usable' || state.incoming.length > 0 || Boolean(action.updates?.size);
       const finalPhotos = [...photos, ...added];
       const isFirstImport = state.importStage === 'processing' || state.importStage === 'usable';
-      const nextTemplate = action.templateId ?? state.templateId;
+      const nextTemplate = isFirstImport ? state.templateId : action.templateId ?? state.templateId;
       const baseState = nextTemplate === state.templateId ? state : switchCopy(state, nextTemplate);
       return {
         ...baseState,

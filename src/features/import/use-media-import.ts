@@ -3,10 +3,12 @@ import { fixedMusicPhotoCount } from '../../templates/fixed-music';
 import { mediaLimit } from '../../core/timeline';
 import { ingestFiles, warmPhotoImport } from '../../media/photo-pipeline';
 import type { TemplateId } from '../../templates/contract';
+import type { Locale } from '../../i18n';
 import type { Action, EditorState, Photo } from '../../ui/editor-state';
 
 type MediaImportOptions = {
   state: EditorState;
+  locale: Locale;
   dispatch: Dispatch<Action>;
   openingRef: MutableRefObject<number>;
   onAppended: (appended: boolean) => void;
@@ -15,7 +17,7 @@ type MediaImportOptions = {
 };
 
 /** Owns file picking, progressive import updates, cancellation, and thumbnail cleanup. */
-export function useMediaImport({ state, dispatch, openingRef, onAppended, onCloseSheet, onResetQuality }: MediaImportOptions) {
+export function useMediaImport({ state, locale, dispatch, openingRef, onAppended, onCloseSheet, onResetQuality }: MediaImportOptions) {
   const input = useRef<HTMLInputElement>(null);
   const wanted = useRef<TemplateId | undefined>(undefined);
   const replacement = useRef<number | 'all' | null>(null);
@@ -106,7 +108,7 @@ export function useMediaImport({ state, dispatch, openingRef, onAppended, onClos
       discardProgress();
     };
     cleanupReading.current = cleanup;
-    dispatch({ type: 'ingestStarted', total, seed: seed!, progressive, templateId: progressive ? requestedTemplate : undefined });
+    dispatch({ type: 'ingestStarted', total, seed: seed!, progressive, templateId: progressive ? requestedTemplate : undefined, locale });
     try {
       const { failed, truncated, duplicates } = await ingestFiles(files, {
         limit, existingCount, distinct: selected === 'timeline',
