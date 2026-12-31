@@ -108,6 +108,8 @@ function trackFor(id: TemplateId, a: NonNullable<Scene['adjustment']>) {
 export function photoCapacity(base: Template, scene: Scene): number | undefined {
   const a = scene.adjustment;
   if (!a) return undefined;
+  if (base.id === 'travel-journal' &&
+      (a.lengthMode === 'original' || a.lengthMode === 'minute' || (!a.lengthMode && a.option === 3))) return 28;
   const reference = referenceCadenceFor(base.id);
   if (reference) return referencePhotoCapacity(reference, base.frames(reference.slots));
   if (scene.localAudio) return undefined;
@@ -309,6 +311,11 @@ export function editorTemplate(base:Template, scene:Scene):Template {
     const end = base.partialFrames(count);
     if (end !== undefined) return finishShortTail(base, scene, { ...base, frames: () => end, durationFor: () => end / FPS }, fixedCount);
   }
+  // Travel journal owns a fixed, count-aware 26–28 shot timeline. Its two
+  // internal source cuts cannot use the generic reference extension, which
+  // assumes every photo after the first 26 is appended after the source.
+  if (id === 'travel-journal' &&
+      (a?.lengthMode === 'original' || a?.lengthMode === 'minute' || (!a?.lengthMode && a?.option === 3))) return base;
   // The two vertical cinema references own a precise count-based timeline.
   // Preserve their cut points and appended-photo cadence instead of applying
   // the generic fixed-duration speed mapper.
