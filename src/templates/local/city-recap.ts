@@ -1,6 +1,7 @@
 import { ease, FPS } from '../../core/timeline';
 import type { AssetLookup, AssetReq, Ctx2D, Scene, ScenePhoto, Template } from '../contract';
 import { coverPhoto, fitText } from '../shared/draw';
+import { sampleAtVideoFrame } from '../shared/video-timing';
 
 /**
  * 城市旅誌 — dedicated storyboard, restored from the reference cut.
@@ -19,7 +20,7 @@ import { coverPhoto, fitText } from '../shared/draw';
  *   frames 117–129  + upper right (photo 5)
  *   frames 130–142  + lower right (photo 6)
  *   frames 143–154  + lower left (photo 7)
- *   frames 155–167  upper half (photo 8)
+ *   frames 154–167  upper half (photo 8)
  *   frames 168–179  + lower half (photo 9)
  *   frames 180–    full-screen hard cuts from photo 10, on the authored cues
  *
@@ -92,7 +93,7 @@ function shotAt(plan: Plan, frame: number): Shot {
 
 function sampleFor(photo: ScenePhoto, start: number, end: number, frame: number, localVideoClock = false) {
   if (!photo.samples) return undefined;
-  if (localVideoClock) return Math.min(photo.samples - 1, Math.max(0, Math.floor(frame - start)));
+  if (localVideoClock) return sampleAtVideoFrame(photo, frame - start);
   const progress = clamp((frame - start) / Math.max(1, end - start));
   return Math.min(photo.samples - 1, Math.floor(progress * photo.samples));
 }
@@ -101,10 +102,10 @@ type Cell = { photo: number; x: number; y: number; w: number; h: number; from: n
 
 // Clockwise reveal. Each photo stays in its quadrant as the next one enters.
 const QUADRANTS: Cell[] = [
-  { photo: 3, x: 0, y: 0, w: W / 2, h: H / 2, from: 104 },
-  { photo: 4, x: W / 2, y: 0, w: W / 2, h: H / 2, from: 117 },
-  { photo: 5, x: W / 2, y: H / 2, w: W / 2, h: H / 2, from: 130 },
-  { photo: 6, x: 0, y: H / 2, w: W / 2, h: H / 2, from: 143 },
+  { photo: 3, x: 0, y: 0, w: W / 2, h: H / 2, from: 104, localVideoClock: true },
+  { photo: 4, x: W / 2, y: 0, w: W / 2, h: H / 2, from: 117, localVideoClock: true },
+  { photo: 5, x: W / 2, y: H / 2, w: W / 2, h: H / 2, from: 130, localVideoClock: true },
+  { photo: 6, x: 0, y: H / 2, w: W / 2, h: H / 2, from: 143, localVideoClock: true },
 ];
 const QUADRANT_START = QUADRANTS[0]!.from;
 
@@ -122,8 +123,8 @@ function openingCells(frame: number): Cell[] {
     if (frame >= 45) cells.push({ photo: 2, x: 0, y: strip * 2, w: W, h: strip, from: 45 });
     return cells;
   }
-  if (frame < 155) return QUADRANTS.filter(cell => frame >= cell.from);
-  const cells: Cell[] = [{ photo: 7, x: 0, y: 0, w: W, h: H / 2, from: 155, localVideoClock: true }];
+  if (frame < 154) return QUADRANTS.filter(cell => frame >= cell.from);
+  const cells: Cell[] = [{ photo: 7, x: 0, y: 0, w: W, h: H / 2, from: 154, localVideoClock: true }];
   if (frame >= 168) cells.push({ photo: 8, x: 0, y: H / 2, w: W, h: H / 2, from: 168, localVideoClock: true });
   return cells;
 }
