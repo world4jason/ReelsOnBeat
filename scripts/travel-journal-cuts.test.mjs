@@ -35,11 +35,7 @@ for (const count of [26, 27, 28]) {
   const scene = makeScene(count);
   const cut = editorTemplate(template, scene);
   assert.equal(cut.frames(count), 2058, `${count} photos must keep the source runtime`);
-  const expected = count === 26
-    ? ['number-18', 'number-19', 'number-20']
-    : count === 27
-      ? ['number-18', 'number-19', 'number-20']
-      : ['number-18', 'number-19', 'number-20'];
+  const expected = ['number-18', 'number-19', 'number-20'];
   assert.deepEqual([
     activePhoto(cut, scene, 1297),
     activePhoto(cut, scene, 1298),
