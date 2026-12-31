@@ -56,7 +56,7 @@ editor blocks export until the minimum is met. Never repeat media to reach it.
 | year-dump | 20 | 133 | Up to about 0.5 seconds |
 | end-roll | 36 | 121 | About 0.6 seconds |
 | travel-record | 7 | 32 | Play at their own length |
-| photo-dump | 6 | 91 | Play at their own length |
+| photo-dump | 6 | 89 | Up to their own length, shorter in larger sets |
 | love-film | 6 | 25 | Play at their own length |
 | season-end | 35 | 107 | About 0.5 seconds |
 | film-trip | 7 | 35 | Play at their own length |

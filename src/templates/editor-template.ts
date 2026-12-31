@@ -9,6 +9,7 @@ import { layoutCapacity, layoutOnBeat, songPulse } from './layout-beats';
 import { cameraRollOnBeat } from './local/camera-roll';
 import { monthBookOnBeat, monthBookPhotoCapacity } from './local/month-book';
 import { yearDumpOnBeat, yearDumpPhotoCapacity } from './local/year-dump';
+import { photoDumpOnBeat, photoDumpPhotoCapacity } from './local/photo-dump';
 import { sceneAtPhotoOffset, scoreSourceFrameAt, scoreTimingFor } from './score-timing';
 import { sourceMediaCount } from './media-requirements';
 import { appendNativeBeats } from './native-extension';
@@ -21,7 +22,7 @@ const MINUTE_LIMIT = 60 * FPS;
 // interactive opening scenes have their own clocks and do not consume a clip.
 const openings: Partial<Record<TemplateId, number>> = {
   cinema: 446, credits: 151, 'love-film': 267, 'wild-travel': 198, 'dtmf-grid': 275,
-  'travel-record': 148, 'photo-dump': 204, 'film-trip': 162, 'pop-grid': 147,
+  'travel-record': 148, 'film-trip': 162, 'pop-grid': 147,
   'travel-2025': 120, 'plane-window': 310, 'city-recap': 155, 'year-finale': 116,
   'season-end': 170, 'thank-year': 164, 'retro-play': 228,
 };
@@ -54,45 +55,6 @@ function playableFrames(photo: ScenePhoto) {
   return videoDurationFrames(photo);
 }
 
-function proportionalFrames(total: number, weights: readonly number[]) {
-  const weightTotal = weights.reduce((sum, weight) => sum + weight, 0);
-  if (total <= 0 || weightTotal <= 0) return weights.map(() => 0);
-  const exact = weights.map(weight => total * weight / weightTotal);
-  const frames = exact.map(Math.floor);
-  let remaining = total - frames.reduce((sum, value) => sum + value, 0);
-  const order = exact.map((value, index) => ({ index, fraction: value - Math.floor(value) }))
-    .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
-  for (let i = 0; i < remaining; i++) {
-    const index = order[i % order.length]!.index;
-    frames[index] = frames[index]! + 1;
-  }
-  return frames;
-}
-
-function proportionalFramesWithMinimum(total: number, weights: readonly number[], minimums: readonly number[]) {
-  const initial = proportionalFrames(total, weights);
-  if (initial.every((frames, index) => frames >= minimums[index]!)) return initial;
-  if (total < minimums.reduce((sum, minimum) => sum + minimum, 0)) return initial;
-
-  const result = weights.map(() => 0);
-  let remaining = total;
-  let active = weights.map((_, index) => index);
-  while (active.length) {
-    const allocation = proportionalFrames(remaining, active.map(index => weights[index]!));
-    const belowMinimum = active.filter((index, position) => allocation[position]! < minimums[index]!);
-    if (!belowMinimum.length) {
-      active.forEach((index, position) => { result[index] = allocation[position]!; });
-      break;
-    }
-    for (const index of belowMinimum) {
-      result[index] = minimums[index]!;
-      remaining -= minimums[index]!;
-    }
-    active = active.filter(index => !belowMinimum.includes(index));
-  }
-  return result;
-}
-
 type Shot = { start: number; end: number; index: number; source: number; stop: number; transition: number; view: Scene };
 
 // Follow mode always uses the track's own cue sheet. Adding pictures must
@@ -102,15 +64,11 @@ function montageTiming(id: TemplateId, key: string, limit: number, alternateBpm?
   if (!map) return undefined;
   const sourceIntro = key === 'year-finale:1' ? 112 : openings[id] ?? 0;
   // Grid reveals have their own music cues before the first full-screen shot.
-  const gridIntro = !alternateBpm && ['dtmf-grid', 'pop-grid', 'photo-dump'].includes(id);
+  const gridIntro = !alternateBpm && ['dtmf-grid', 'pop-grid'].includes(id);
   const intro = gridIntro ? map.find(([,src]) => src === sourceIntro)?.[0] ?? sourceIntro : sourceIntro;
   const skipped = new Set(skippedOpeningCues[id] ?? []);
   const cues = map.filter(([out, src]) => src > sourceIntro && out > intro + 4
     && (alternateBpm !== undefined || !skipped.has(out))).map(([out]) => out);
-  if (id === 'photo-dump') {
-    // The opening collage cuts to the title shot before the rapid montage.
-    cues.splice(0, cues.findIndex(value => value >= 285));
-  }
   if (alternateBpm) {
     const beat = FPS * 60 / alternateBpm;
     const steps = Math.max(1, Math.round(((cues[0] ?? intro + beat) - intro) / beat));
@@ -155,6 +113,7 @@ export function photoCapacity(base: Template, scene: Scene): number | undefined 
   if (track.matched && base.id === 'camera-roll') return matchedCameraRollPhotoCapacity(a.cameraPace);
   if (track.matched && base.id === 'month-book') return monthBookPhotoCapacity();
   if (track.native && base.id === 'year-dump') return yearDumpPhotoCapacity();
+  if (track.native && base.id === 'photo-dump') return photoDumpPhotoCapacity();
   const capacity = layoutCapacity(base,scene);
   if (capacity !== undefined) return capacity;
   const timing = montageTiming(base.id,track.key,limit,track.bpm);
@@ -196,64 +155,6 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
     clipped = time + length > limit;
     shots.push({start:time, end, index, source:0, stop:0, transition:0, view:scene});
     time = end;
-  }
-  if (id === 'photo-dump' && shots.length) {
-    // Preserve the original 91-item ceiling. The collage has twelve separate
-    // slots, so later stills receive any spare full-screen frames to balance it.
-    const period = FPS * 60 / (bpm ?? 114);
-    const items = photos.slice(first, Math.min(photos.length, 91)).map((photo, offset) => ({
-      index: first + offset,
-      length: playableFrames(photo),
-    }));
-    const stillCount = items.filter(item => item.length === 0).length;
-    const videos = items.filter(item => item.length > 0);
-    const sourceVideoFrames = videos.reduce((total, item) => total + item.length, 0);
-    const minimumStillFrames = stillCount ? Math.max(1, Math.floor(period)) : 0;
-    const targetEnd = Math.min(limit, Math.max(time, intro + sourceVideoFrames + stillCount * minimumStillFrames));
-    const frameBudget = Math.max(0, targetEnd - intro);
-    const videoBudget = Math.max(0, frameBudget - stillCount * minimumStillFrames);
-    const videoDurations = new Map<number, number>();
-    if (sourceVideoFrames > videoBudget) {
-      const allocation = proportionalFramesWithMinimum(
-        videoBudget,
-        videos.map(item => item.length),
-        videos.map(item => Math.min(item.length, 8)),
-      );
-      videos.forEach((item, index) => videoDurations.set(item.index, allocation[index]!));
-    } else {
-      const desired = videos.map(item => Math.max(item.length, Math.round(Math.ceil(item.length / period - 1e-9) * period)));
-      const padding = desired.map((frames, index) => frames - videos[index]!.length);
-      const paddingTotal = padding.reduce((total, frames) => total + frames, 0);
-      const paddingBudget = Math.min(paddingTotal, videoBudget - sourceVideoFrames);
-      const allocation = proportionalFrames(paddingBudget, padding);
-      videos.forEach((item, index) => videoDurations.set(item.index, item.length + allocation[index]!));
-    }
-    const assignedVideoFrames = [...videoDurations.values()].reduce((total, frames) => total + frames, 0);
-    const stillBudget = Math.max(0, frameBudget - assignedVideoFrames);
-    const eachStill = stillCount ? Math.floor(stillBudget / stillCount) : 0;
-    const extraStills = stillCount ? stillBudget % stillCount : 0;
-    let cursor = intro;
-    let stillIndex = 0;
-    shots.length = 0;
-    clipped = false;
-    if (items.length < photos.length - first) clipped = true;
-    for (const item of items) {
-      const start = cursor;
-      const length = item.length
-        ? videoDurations.get(item.index) ?? 0
-        : eachStill + (stillIndex++ >= stillCount - extraStills ? 1 : 0);
-      const end = Math.min(limit, start + length);
-      const shotLength = end - start;
-      if (shotLength < 1) {
-        clipped = true;
-        break;
-      }
-      shots.push({ start, end, index: item.index, source: 0, stop: 0, transition: 0, view: scene });
-      if (item.length && shotLength < item.length) clipped = true;
-      cursor = end;
-    }
-    if (shots.length < items.length) clipped = true;
-    time = cursor;
   }
   // With a single opener there is no montage yet. Falling through would
   // repeat the opener across the entire 60-second soundtrack.
@@ -409,6 +310,7 @@ export function editorTemplate(base:Template, scene:Scene):Template {
   if (matched && id === 'camera-roll') return finishShortTail(base, scene, cameraRollOnBeat(base,scene), fixedCount);
   if (matched && id === 'month-book') return finishShortTail(base, scene, monthBookOnBeat(base,scene), fixedCount);
   if (native && id === 'year-dump') return finishShortTail(base, scene, yearDumpOnBeat(base,scene), fixedCount);
+  if (native && id === 'photo-dump') return finishShortTail(base, scene, photoDumpOnBeat(base,scene), fixedCount);
   if (bpm) return finishShortTail(base, scene, layoutOnBeat(base,scene) ?? montage(base,scene,key,bpm) ?? fallback(), fixedCount);
   return finishShortTail(base, scene, montage(base,scene,key) ?? fallback(), fixedCount);
 }
