@@ -119,6 +119,16 @@ for (const id of Object.keys(templates)) {
   }
 }
 
+// A one-minute source in an otherwise full project may never evict the last
+// item or compress the remaining photos. Include hidden templates and legacy templates.
+for (const id of Object.keys(templates)) {
+  const count = mediaCapacity(id, initialState.adjustments[id]);
+  if (count <= videoIndex) continue;
+  const still = makeCut(id, count);
+  const mixed = makeCut(id, count, { seconds: 60 });
+  assertSameSchedule(id, count, still.cut, still.scene, mixed.cut, mixed.scene, 'full project');
+}
+
 // Retro Play has enough room after its original eight-photo run to opt into
 // extending the fifth video's 20-second segment. The schedule may move later
 // assets, but must preserve every later shot's frame count.
