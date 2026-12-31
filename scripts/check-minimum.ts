@@ -4,6 +4,7 @@ import { stageFor } from '../src/templates/contract';
 import { FPS, MIN_PHOTOS } from '../src/core/timeline';
 import { editorTemplate } from '../src/templates/editor-template';
 import { minimumMedia, recommendedPhotos, requiredMedia, sourceMediaCount } from '../src/templates/media-requirements';
+import { adjustedScene } from '../src/templates/adjustments';
 import { offered } from '../src/templates/registry';
 import { editorScene } from '../src/ui/editor-scene';
 import { renderedTimeline } from '../src/ui/screens/timeline-model';
@@ -54,6 +55,36 @@ for (const tpl of offered) {
           assert.equal(template.assetsAt(frame, scene)[0]?.id, String(index), id + ' cut ' + frame);
         }
         if (n > min) assert.equal(template.assetsAt(ref.sourceFrames, scene)[0]?.id, String(min));
+      }
+    }
+    if (id === 'end-roll') {
+      // Reference frames: the first photo holds through the year opening,
+      // then every beat from the credits cuts to the next photo.
+      const cuts = [0, 171, 185, 199, 212, 226, 239, 253, 266, 280, 294, 307, 321, 334, 348, 361, 375, 389, 402,
+        416, 429, 443, 456, 470, 483, 497, 511, 524, 538, 551, 565, 578, 592, 605, 619, 632];
+      assert.equal(cuts.length, min);
+      for (const n of [min, min + 1, 121]) {
+        const input = sceneFor(n);
+        const scene = editorScene(input, input.adjustment);
+        const template = editorTemplate(tpl, scene);
+        cuts.forEach((frame, index) => {
+          const end = (cuts[index + 1] ?? 646) - 1;
+          for (const at of [frame, end]) assert.deepEqual(template.assetsAt(at, scene).map(asset => asset.id), [String(index)], 'end-roll frame ' + at);
+        });
+      }
+      // With every slot filled once, the minute version keeps the opening and two-beat holds.
+      const input = sceneFor(min);
+      const scene = adjustedScene(input, { ...input.adjustment, lengthMode: 'minute' });
+      const template = editorTemplate(tpl, scene);
+      for (const [frame, index] of [[0, 0], [170, 0], [171, 1], [198, 1], [199, 2], [226, 3]] as const) {
+        assert.equal(template.assetsAt(frame, scene)[0]?.id, String(index), 'end-roll minute frame ' + frame);
+      }
+      // Fixed lengths stretch the credits only.
+      for (const lengthMode of ['30', '45'] as const) {
+        const fixedScene = adjustedScene(input, { ...input.adjustment, lengthMode });
+        const fixedCut = editorTemplate(tpl, fixedScene);
+        assert.equal(fixedCut.assetsAt(170, fixedScene)[0]?.id, '0');
+        assert.equal(fixedCut.assetsAt(172, fixedScene)[0]?.id, '1');
       }
     }
     // A short editor preview may show an opening collage, but must not replay

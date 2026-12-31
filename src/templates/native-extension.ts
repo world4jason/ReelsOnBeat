@@ -1,5 +1,6 @@
 import { FPS } from '../core/timeline';
 import type { Scene, ScenePhoto, Template, TemplateId } from './contract';
+import { INTRO as END_ROLL_INTRO } from './local/end-roll-intro';
 import { sampleAtVideoFrame, videoDurationSeconds } from './shared/video-timing';
 
 const MINUTE_LIMIT = 60 * FPS;
@@ -13,7 +14,8 @@ const cadence: Partial<Record<TemplateId, { bpm: number; beats?: number; closing
   'month-book': { bpm: 100, closing: 45 },
   'pop-grid': { bpm: 103.4 },
   'season-end': { bpm: 118.68 },
-  'end-roll': { bpm: 132.6 },
+  // The last reference beat ends three frames before the video does.
+  'end-roll': { bpm: 132.6, closing: 3 },
 };
 
 type ExtraShot = { photo: ScenePhoto; start: number; end: number; view: Scene };
@@ -71,6 +73,10 @@ export function appendNativeBeats(base: Template, scene: Scene, sourceCount: num
   }
 
   const total = end + closing;
+  // The credits start after the opening and scroll through the added photos.
+  const creditStart = base.id === 'end-roll' ? END_ROLL_INTRO : 0;
+  const creditFrameAt = (frame: number) => frame < creditStart ? frame
+    : creditStart + (frame - creditStart) * (nativeFrames - 1 - creditStart) / (total - 1 - creditStart);
   function position(frame: number) {
     if (frame < start) return { view: source, native: frame };
     if (frame >= end) return { view: shots.at(-1)?.view ?? source, native: start + frame - end };
@@ -97,7 +103,7 @@ export function appendNativeBeats(base: Template, scene: Scene, sourceCount: num
     draw(ctx, frame, _scene, get, pixelScale = 1) {
       const { native, view, id, sample } = position(frame);
       const display = base.id === 'end-roll' || base.id === 'season-end'
-        ? { ...view, creditFrame: frame * (nativeFrames - 1) / (total - 1), remainingFrames: total - frame }
+        ? { ...view, creditFrame: creditFrameAt(frame), remainingFrames: total - frame }
         : view;
       base.draw(ctx, native, display, (key, tier, requested) =>
         get(key, tier, key === id && sample !== undefined ? sample : requested), pixelScale);
