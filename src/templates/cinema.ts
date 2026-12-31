@@ -71,40 +71,47 @@ function descriptionLines(ctx: Ctx2D, value: string, maxWidth: number, maxLines:
 }
 
 export function intro(ctx: Ctx2D, f: number) {
-  // Three folded ribbons. The camera enters the centre fold, revealing bands of coloured light.
+  // A warm projector beam opens the reel without a service mark or letterform.
   if (f < 70) {
-    const zoom = 1 + 0.38 * smooth(f, 34, 62) + 1.8 * unit(f, 61, 70) ** 3;
+    const progress = ease.outCubic(unit(f, 0, 70));
+    ctx.fillStyle = '#211b20';
+    ctx.fillRect(0, 0, W, H);
+    const glow = ctx.createRadialGradient(W * (0.28 + 0.44 * progress), H * 0.48, 8, W * 0.5, H * 0.5, W * 0.74);
+    glow.addColorStop(0, '#8a4e39');
+    glow.addColorStop(0.4, '#37252a');
+    glow.addColorStop(1, '#211b20');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
     ctx.save();
     ctx.translate(W / 2, H / 2);
-    ctx.scale(zoom * (1 - .75 * smooth(f, 64, 70)), zoom);
-    ctx.globalAlpha = 1 - smooth(f, 66, 70);
-    ctx.fillStyle = '#b00810';
-    ctx.fillRect(-66, 122, 43, -244 * ease.outCubic(f / 12));
-    ctx.fillRect(23, -122, 43, 244 * ease.outCubic((f - 10) / 10));
-    const fold = ctx.createLinearGradient(-66, -122, 66, 122);
-    fold.addColorStop(0, '#e10512');
-    fold.addColorStop(0.55, '#fa0714');
-    fold.addColorStop(1, '#bd0209');
-    ctx.fillStyle = fold;
-    ctx.shadowColor = '#450000a0';
-    ctx.shadowBlur = 10;
-    const t = ease.outCubic((f - 4) / 11);
-    ctx.beginPath();
-    ctx.moveTo(-66, -122);
-    ctx.lineTo(-23, -122);
-    ctx.lineTo(-23 + 89 * t, -122 + 244 * t);
-    ctx.lineTo(-66 + 89 * t, -122 + 244 * t);
-    ctx.fill();
+    ctx.rotate(-0.14 + 0.12 * progress);
+    ctx.globalAlpha = 0.25 + 0.24 * progress;
+    const beam = ctx.createLinearGradient(0, -90, 0, 90);
+    beam.addColorStop(0, '#f0c08400');
+    beam.addColorStop(0.42, '#f0c08455');
+    beam.addColorStop(0.5, '#fff0d6b8');
+    beam.addColorStop(0.58, '#f0c08455');
+    beam.addColorStop(1, '#f0c08400');
+    ctx.fillStyle = beam;
+    ctx.fillRect(-W, -105 + 85 * progress, W * 2, 210);
+    ctx.globalAlpha *= 0.55;
+    ctx.fillStyle = '#f0c084';
+    ctx.fillRect(-W, 126 - 114 * progress, W * 2, 2);
     ctx.restore();
+    return;
   }
-  if (f < 70) return;
   const strip = motion.lights[Math.floor(f) - 70];
+  ctx.fillStyle = '#211b20';
+  ctx.fillRect(0, 0, W, H);
   if (!strip) return;
   const light = ctx.createLinearGradient(0, 0, W, 0);
   for (let i = 0; i < strip.length; i += 6)
     light.addColorStop(i / (strip.length - 6), '#' + strip.slice(i, i + 6));
+  ctx.save();
+  ctx.globalAlpha = 0.9;
   ctx.fillStyle = light;
   ctx.fillRect(0, 0, W, H);
+  ctx.restore();
 }
 
 function cursor(ctx: Ctx2D, x: number, y: number, click: number) {
@@ -320,6 +327,10 @@ function montageAt(f: number, scene: Scene) {
 }
 
 function requests(f: number, scene: Scene): AssetReq[] {
+  if (f < 70 && scene.photos[0]) {
+    const photo = scene.photos[0];
+    return [{ id: photo.id, tier: 'L', sample: photo.samples ? Math.min(photo.samples - 1, Math.floor(f / 70 * photo.samples)) : undefined }];
+  }
   if (f < PROFILES) return [];
   if (f < LOADING) return scene.photos.slice(0, 4).map(p => ({ id: p.id, tier: 'S' }));
   if (f < DETAIL) return [{ id: cinemaPhoto(scene, cinemaProfileIndex(scene.title)).id, tier: 'S' }];
@@ -344,7 +355,17 @@ export const cinema: Template = {
   draw(ctx, f, scene, get) {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
-    if (f < PROFILES) return intro(ctx, f);
+    if (f < PROFILES) {
+      intro(ctx, f);
+      if (f < 70 && scene.photos[0]) {
+        const photo = scene.photos[0];
+        ctx.save();
+        ctx.globalAlpha = 1 - smooth(f, 35, 70);
+        coverPhoto(ctx, get(photo.id, 'L', photo.samples ? Math.floor(f / 70 * photo.samples) : undefined), photo, 0, 0, W, H, 1.025);
+        ctx.restore();
+      }
+      return;
+    }
     if (f < DETAIL) return profiles(ctx, f, scene, get);
     if (f < PLAYER) return detail(ctx, f, scene, get);
     if (f < FULL) television(ctx, f, scene, get);

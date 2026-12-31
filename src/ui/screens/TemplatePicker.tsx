@@ -14,37 +14,59 @@ import type { Photo } from '../editor-state';
 import { templateName } from '../template-names';
 import css from './template-picker.module.css';
 
+// Use the first montage beat for cuts whose default still is a dark title card.
+const montageFrames: Partial<Record<TemplateId, number>> = {
+  'season-end': 178, 'recap-2025': 15, 'moments-cinema': 25, 'retro-play': 246,
+};
+
 function rangeLabel(locale: Locale, minimum: number, maximum: number, compact = false) {
   const range = `${minimum}–${maximum}`;
   if (compact) return range;
-  if (locale === 'en') return `${range} photos`;
-  if (locale === 'ja') return `${range}枚`;
-  if (locale === 'zh-Hans') return `${range} 张`;
-  return `${range} 張`;
+  if (locale === 'en') return `${range} items`;
+  if (locale === 'ja') return `${range}件`;
+  if (locale === 'zh-Hans') return `${range} 个`;
+  return `${range} 個`;
 }
 
 function rangeStatus(locale: Locale, count: number, minimum: number, maximum: number, compact = false) {
   if (count < minimum) {
     const missing = minimum - count;
     if (compact) return locale === 'en' ? `Need ${missing}` : locale === 'ja' ? `あと${missing}` : `還缺 ${missing}`;
-    if (locale === 'en') return `${count} photos now, ${missing} more needed`;
-    if (locale === 'ja') return `現在${count}枚、あと${missing}枚必要`;
-    if (locale === 'zh-Hans') return `目前 ${count} 张，还差 ${missing} 张`;
-    return `目前 ${count} 張，還差 ${missing} 張`;
+    if (locale === 'en') return `${count} items now, ${missing} more needed`;
+    if (locale === 'ja') return `現在${count}件、あと${missing}件必要`;
+    if (locale === 'zh-Hans') return `目前 ${count} 个，还差 ${missing} 个`;
+    return `目前 ${count} 個，還差 ${missing} 個`;
   }
   if (count > maximum) {
     const excess = count - maximum;
-    if (compact) return locale === 'en' ? `${excess} over` : locale === 'ja' ? `${excess}超過` : `未用 ${excess}`;
-    if (locale === 'en') return `${count} photos now, ${excess} over the limit`;
-    if (locale === 'ja') return `現在${count}枚、上限を${excess}枚超過`;
-    if (locale === 'zh-Hans') return `目前 ${count} 张，超出 ${excess} 张`;
-    return `可用 ${maximum} 張，另保留 ${excess} 張`;
+    if (compact) return locale === 'en' ? `${excess} over` : locale === 'ja' ? `${excess}超過` : `超出 ${excess}`;
+    if (locale === 'en') return `${count} items now, ${excess} over the limit`;
+    if (locale === 'ja') return `現在${count}件、上限を${excess}件超過`;
+    if (locale === 'zh-Hans') return `目前 ${count} 个，超出 ${excess} 个`;
+    return `上限 ${maximum} 個，超出 ${excess} 個`;
   }
   return locale === 'en' ? 'Fits' : locale === 'ja' ? '使用可能' : locale === 'zh-Hans' ? '可直接用' : '可直接用';
 }
 
 // One still per template. Only the small local thumbnails needed for the
 // chosen frames are decoded. Discard their references after painting.
+function paintFallback(canvas: HTMLCanvasElement, name: string) {
+  const context = canvas.getContext('2d');
+  canvas.dataset.thumbnailFallback = 'true';
+  if (!context) return;
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  const gradient = context.createLinearGradient(0, 0, canvas.width, canvas.height);
+  gradient.addColorStop(0, '#444b55');
+  gradient.addColorStop(1, '#272c34');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = '#f4f5f7';
+  context.font = '600 12px system-ui, sans-serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText(name, canvas.width / 2, canvas.height / 2, canvas.width - 12);
+}
+
 export default function TemplatePicker({ locale, t, scene, photos, disabled, onSelect, adjustments }: {
   locale: Locale; t: Dictionary; scene: Scene; photos: readonly Photo[]; disabled: boolean; onSelect: (id: TemplateId) => void;
   adjustments?: Adjustments;
@@ -153,13 +175,13 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
       const generation = (generations.get(canvas) ?? 0) + 1;
       generations.set(canvas, generation);
       if (photos.length < MIN_PHOTOS) {
-        clear(canvas);
+        paintFallback(canvas, templateName(locale, t, tpl.id));
         return;
       }
       void (async () => {
         await fontReady;
         const current = latestScene();
-        const frame = representativeFrame(tpl.id);
+        const frame = montageFrames[tpl.id] ?? representativeFrame(tpl.id);
         const stillScene = tpl.id === current.templateId ? current :
           { ...current, templateId: tpl.id, credits: undefined, ...localCopy[tpl.id] };
         const assetIds = [...new Set(tpl.assetsAt(frame, stillScene).map(asset => asset.id))];
@@ -169,6 +191,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
           if (cancelled || !nearby.has(canvas) || generations.get(canvas) !== generation) return;
           const ctx = canvas.getContext('2d');
           if (!ctx) return;
+          delete canvas.dataset.thumbnailFallback;
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           ctx.save();
           try {
@@ -183,7 +206,11 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
         } finally {
           for (const id of assetIds) imagePromises.delete(id);
         }
-      })().catch(() => { /* A revoked thumbnail can disappear while leaving or editing. */ });
+      })().catch(() => {
+        if (!cancelled && nearby.has(canvas) && generations.get(canvas) === generation) {
+          paintFallback(canvas, templateName(locale, t, tpl.id));
+        }
+      });
     };
 
     const syncNearby = () => {
@@ -231,7 +258,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
       nearby.clear();
       imagePromises.clear();
     };
-  }, [photos, choices, scene.templateId, scene.title, scene.subtitle, scene.pairGroups, scene.credits]);
+  }, [photos, choices, locale, t, scene.templateId, scene.title, scene.subtitle, scene.pairGroups, scene.credits]);
   return (
     <>
     <p className={css.selectedName} aria-live="polite">
