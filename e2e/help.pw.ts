@@ -18,7 +18,7 @@ test('help and local feedback are reachable on a small phone', async ({ page }) 
   await page.getByRole('link', { name: '回報問題' }).click();
   await expect(page.getByRole('textbox')).toHaveValue(/裝置型號[\s\S]+重現步驟[\s\S]+草稿/);
   await page.getByRole('button', { name: '複製回報範本' }).click();
-  await expect(page.locator('article [role=status]')).toContainText(/已複製|手動複製/);
+  await expect(page.getByRole('status')).toContainText(/已複製|手動複製/);
 });
 
 test('agent table, gallery and editor use the same photo limits', async ({ page }) => {
