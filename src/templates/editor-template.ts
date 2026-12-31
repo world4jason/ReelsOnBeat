@@ -9,6 +9,7 @@ import { layoutCapacity, layoutOnBeat, songPulse } from './layout-beats';
 import { cameraRollOnBeat } from './local/camera-roll';
 import { monthBookOnBeat, monthBookPhotoCapacity } from './local/month-book';
 import { yearDumpOnBeat, yearDumpPhotoCapacity } from './local/year-dump';
+import { photoDumpOnBeat, photoDumpPhotoCapacity } from './local/photo-dump';
 import { sceneAtPhotoOffset, scoreSourceFrameAt, scoreTimingFor } from './score-timing';
 import { sourceMediaCount } from './media-requirements';
 import { appendNativeBeats } from './native-extension';
@@ -21,7 +22,7 @@ const MINUTE_LIMIT = 60 * FPS;
 // interactive opening scenes have their own clocks and do not consume a clip.
 const openings: Partial<Record<TemplateId, number>> = {
   cinema: 446, credits: 151, 'love-film': 267, 'wild-travel': 198,
-  'travel-record': 148, 'photo-dump': 204, 'film-trip': 162, 'pop-grid': 147,
+  'travel-record': 148, 'photo-dump': 186, 'film-trip': 162, 'pop-grid': 147,
   'travel-2025': 120, 'plane-window': 310, 'city-recap': 155, 'city-moments': 140, 'year-finale': 116,
   'season-end': 170, 'thank-year': 164, 'retro-play': 228, 'end-roll': 171,
 };
@@ -44,7 +45,7 @@ const skippedOpeningCues: Partial<Record<TemplateId, readonly number[]>> = {
 // several beats; a video can still end on a beat inside one of those holds.
 const pulses: Record<string,number> = {
   cinema:131.7, credits:128, 'love-film':106.87, 'here-with-me':68.8, 'wild-travel':112,
-  'dtmf-grid':111.9, 'travel-record':122.28, 'photo-dump':114, 'pop-grid':103.4,
+  'dtmf-grid':111.9, 'travel-record':122.28, 'photo-dump':108, 'pop-grid':103.4,
   'pop-grid:carefree':96, 'travel-2025':105.6, 'plane-window':98.93, 'city-recap':126.48,
   'city-moments':115, 'year-finale:0':70.2, 'year-finale:1':78.2, 'season-end':118.68,
   'end-roll':132.6, 'thank-year':71.6, 'retro-play':117.38,
@@ -155,6 +156,8 @@ export function photoCapacity(base: Template, scene: Scene): number | undefined 
   if (track.matched && base.id === 'camera-roll') return matchedCameraRollPhotoCapacity(a.cameraPace);
   if (track.matched && base.id === 'month-book') return monthBookPhotoCapacity();
   if (track.native && base.id === 'year-dump') return yearDumpPhotoCapacity();
+  // The storyboard has fixed slots whatever music is chosen.
+  if (base.id === 'photo-dump') return photoDumpPhotoCapacity();
   const capacity = layoutCapacity(base,scene);
   if (capacity !== undefined) return capacity;
   const timing = montageTiming(base.id,track.key,limit,track.bpm);
@@ -198,10 +201,10 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
     time = end;
   }
   if (id === 'photo-dump' && shots.length) {
-    // Preserve the original 91-item ceiling. The collage has twelve separate
+    // Preserve the storyboard's 89-item ceiling. The collage has twelve separate
     // slots, so later stills receive any spare full-screen frames to balance it.
-    const period = FPS * 60 / (bpm ?? 114);
-    const items = photos.slice(first, Math.min(photos.length, 91)).map((photo, offset) => ({
+    const period = FPS * 60 / (bpm ?? 108);
+    const items = photos.slice(first, Math.min(photos.length, 89)).map((photo, offset) => ({
       index: first + offset,
       length: playableFrames(photo),
     }));
@@ -411,6 +414,7 @@ export function editorTemplate(base:Template, scene:Scene):Template {
   if (matched && id === 'camera-roll') return finishShortTail(base, scene, cameraRollOnBeat(base,scene), fixedCount);
   if (matched && id === 'month-book') return finishShortTail(base, scene, monthBookOnBeat(base,scene), fixedCount);
   if (native && id === 'year-dump') return finishShortTail(base, scene, yearDumpOnBeat(base,scene), fixedCount);
+  if (native && id === 'photo-dump') return finishShortTail(base, scene, photoDumpOnBeat(base,scene), fixedCount);
   if (bpm) return finishShortTail(base, scene, layoutOnBeat(base,scene) ?? montage(base,scene,key,bpm) ?? fallback(), fixedCount);
   return finishShortTail(base, scene, montage(base,scene,key) ?? fallback(), fixedCount);
 }

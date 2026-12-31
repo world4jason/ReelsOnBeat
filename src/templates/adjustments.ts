@@ -13,7 +13,7 @@ const fixedOpening: Partial<Record<TemplateId, number>> = {
   cinema: 450, calling: 162, credits: 150, 'camera-roll': 104, 'dtmf-grid': 147,
   'month-book': 175, 'love-film': 267, 'travel-record': 148, 'film-trip': 162,
   'pop-grid': 147, 'travel-2025': 120, 'plane-window': 310, 'season-end': 170,
-  'retro-play': 228, 'wild-travel': 198, 'city-moments': 140, 'end-roll': 171,
+  'retro-play': 228, 'wild-travel': 198, 'city-moments': 140, 'end-roll': 171, 'photo-dump': 186,
 };
 
 const stills: Partial<Record<TemplateId, number>> = {
@@ -30,7 +30,7 @@ const stills: Partial<Record<TemplateId, number>> = {
   'moments-cinema': 140,
   'keep-smiling': 186, 'year-finale': 311, 'wild-travel': 53, 'dtmf-grid': 90, 'camera-roll': 48, 'year-dump': 72,
   'year-in-motion': 218, 'platform-diary': 216, 'year-laurels': 75,
-  'end-roll': 410, 'travel-record': 145, 'photo-dump': 98, 'love-film': 73, 'season-end': 85,
+  'end-roll': 410, 'travel-record': 145, 'photo-dump': 150, 'love-film': 73, 'season-end': 85,
   'film-trip': 89, 'pop-grid': 116, 'here-with-me': 124, 'travel-2025': 73, 'city-moments': 70,
   'thank-year': 94, 'plane-window': 86, 'month-book': 470, 'retro-play': 197, 'city-recap': 95,
   credits: 65, cinema: 315, 'cinema-memories': 213, 'cinema-2026': 212,
