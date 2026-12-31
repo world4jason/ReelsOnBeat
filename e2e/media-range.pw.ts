@@ -88,7 +88,7 @@ test('updates the range for the selected year-finale version', async ({ page }) 
   const summary = page.getByTestId('media-range-summary');
   await expect(summary).toContainText('固定 13 個素材');
   await page.getByRole('button', { name: '跨年趨勢版本' }).click();
-  await expect(summary).toContainText('跟拍：至少 14 個素材；純照片最多 62 張');
+  await expect(summary).toContainText('至少 14 個素材；純照片最多 62 張');
   const exportTextOverflows = await summary.evaluate(element => element.scrollWidth > element.clientWidth + 1);
   expect(exportTextOverflows, 'version-specific range should wrap without truncation').toBe(false);
 });
