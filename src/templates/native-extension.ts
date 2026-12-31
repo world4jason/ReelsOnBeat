@@ -9,7 +9,6 @@ const cadence: Partial<Record<TemplateId, { bpm: number; beats?: number; closing
   cinema: { bpm: 131.7 },
   pairs: { bpm: 152 },
   'here-with-me': { bpm: 68.8, beats: 4, closing: 22 },
-  'dtmf-grid': { bpm: 111.9 },
   'month-book': { bpm: 100, closing: 45 },
   'pop-grid': { bpm: 103.4 },
   'season-end': { bpm: 118.68 },
@@ -19,10 +18,9 @@ const cadence: Partial<Record<TemplateId, { bpm: number; beats?: number; closing
 type ExtraShot = { photo: ScenePhoto; start: number; end: number; view: Scene };
 
 export function appendNativeBeats(base: Template, scene: Scene, sourceCount: number): Template {
-  const matchedGrid = base.id === 'dtmf-grid' && !scene.adjustment?.music;
   const source: Scene = {
     ...scene,
-    adjustment: scene.adjustment && !matchedGrid
+    adjustment: scene.adjustment
       ? { ...scene.adjustment, lengthMode: 'original' }
       : scene.adjustment,
     photos: scene.photos.slice(0, sourceCount),

@@ -21,8 +21,8 @@ const sourceMediaCounts: Partial<Record<SourceMediaKey, number>> = {
   'camera-roll': 15,
   // The reference uses eight separate couple images.
   'here-with-me': 8,
-  // The reference grid has twelve independently replaceable cells.
-  'dtmf-grid': 12,
+  // Nine grid cells, fifteen story shots and one closing photo.
+  'dtmf-grid': 25,
   // The source advances through 35 distinct colour-card images.
   'season-end': 35,
   // Eight separately labelled frames appear in the grid reference.
@@ -49,7 +49,6 @@ const followMinimum: Partial<Record<TemplateId, number>> = {
   credits: 12,
   'year-finale': 13,
   'wild-travel': 7,
-  'dtmf-grid': 6,
   'year-dump': 20,
   'end-roll': 17,
   'travel-record': 7,

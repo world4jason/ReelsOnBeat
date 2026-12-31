@@ -35,7 +35,9 @@ export function mediaUsage(
   }
 
   const indexById = new Map(scene.photos.map((photo, index) => [photo.id, index]));
+  // The finished grid flashes before its reveal; that preview is not a reuse.
   const montageStart = template.id === 'cinema' ? 446
+    : template.id === 'dtmf-grid' ? 7
     : template.id === 'cinema-memories' ? VERTICAL_MOVIE_CUTS.memories.mediaStarts[0]
       : template.id === 'cinema-2026' ? VERTICAL_MOVIE_CUTS.recap2026.mediaStarts[0] : 0;
   const appearances = new Map<number, number>();

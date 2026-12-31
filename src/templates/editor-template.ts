@@ -20,7 +20,7 @@ const MINUTE_LIMIT = 60 * FPS;
 // Native frames before the full-screen sequence. Grid reveals, captions and
 // interactive opening scenes have their own clocks and do not consume a clip.
 const openings: Partial<Record<TemplateId, number>> = {
-  cinema: 446, credits: 151, 'love-film': 267, 'wild-travel': 198, 'dtmf-grid': 275,
+  cinema: 446, credits: 151, 'love-film': 267, 'wild-travel': 198,
   'travel-record': 148, 'photo-dump': 204, 'film-trip': 162, 'pop-grid': 147,
   'travel-2025': 120, 'plane-window': 310, 'city-recap': 155, 'year-finale': 116,
   'season-end': 170, 'thank-year': 164, 'retro-play': 228,
@@ -102,7 +102,7 @@ function montageTiming(id: TemplateId, key: string, limit: number, alternateBpm?
   if (!map) return undefined;
   const sourceIntro = key === 'year-finale:1' ? 112 : openings[id] ?? 0;
   // Grid reveals have their own music cues before the first full-screen shot.
-  const gridIntro = !alternateBpm && ['dtmf-grid', 'pop-grid', 'photo-dump'].includes(id);
+  const gridIntro = !alternateBpm && ['pop-grid', 'photo-dump'].includes(id);
   const intro = gridIntro ? map.find(([,src]) => src === sourceIntro)?.[0] ?? sourceIntro : sourceIntro;
   const skipped = new Set(skippedOpeningCues[id] ?? []);
   const cues = map.filter(([out, src]) => src > sourceIntro && out > intro + 4
@@ -388,6 +388,8 @@ export function editorTemplate(base:Template, scene:Scene):Template {
   // Preserve their cut points and appended-photo cadence instead of applying
   // the generic fixed-duration speed mapper.
   if (id === 'cinema-memories' || id === 'cinema-2026') return finishShortTail(base, scene, base, fixedCount);
+  // The grid story schedules any photo count itself, on the matched track's beat.
+  if (id === 'dtmf-grid') return finishShortTail(base, scene, base, fixedCount);
   if (id === 'keep-smiling') return finishShortTail(base, scene, smilingCut(count, a?.lengthMode ?? 'original', scene), fixedCount);
   if (reference) return finishShortTail(base, scene, extendReference(base, scene, reference), fixedCount);
   const sourceCount = sourceMediaCount(id, a?.variant);

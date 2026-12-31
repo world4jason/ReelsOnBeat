@@ -61,19 +61,27 @@ test('pairs appends a moving photo into its final visual cell at source speed', 
   expect(await activeAt(timeline, 350)).toContain(38);
 });
 
-test('DtMF keeps its deliberate matched grid reveal when an extra photo is appended', async ({ page }) => {
+test('DtMF follows the reference story, then continues with new photos in order', async ({ page }) => {
   await page.goto('/zh-tw');
-  const photos = await makePhotos(page, Array.from({ length: 13 }, (_, index) => SMALL[index % SMALL.length]!));
+  const photos = await makePhotos(page, Array.from({ length: 27 }, (_, index) => SMALL[index % SMALL.length]!));
   await page.locator('[data-testid="template-card"][data-id="dtmf-grid"]').getByRole('button').first().click();
   await pickPhotos(page, photos);
 
   const canvas = page.getByTestId('preview-canvas');
   await expect(canvas).toHaveAttribute('data-template', 'dtmf-grid');
-  await expect(page.getByTestId('cut-length')).toHaveAttribute('data-frames', '585');
+  // Two extra photos replay the first two story beats before the closing fade.
+  await expect(page.getByTestId('cut-length')).toHaveAttribute('data-frames', '600');
   const timeline = await openTimeline(page);
-  await expect.poll(() => activeAt(timeline, 147)).toHaveLength(12);
-  await expect.poll(() => activeAt(timeline, 275)).toHaveLength(1);
-  await expect.poll(() => activeAt(timeline, 569)).toContain(12);
+  const visible = async (frame: number) => (await activeAt(timeline, frame)).sort((x, y) => x - y);
+  await expect.poll(() => visible(146)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  await expect.poll(() => visible(147)).toEqual([9]);
+  await expect.poll(() => visible(210)).toEqual([9, 10, 11, 12, 13]);
+  await expect.poll(() => visible(346)).toEqual([14, 15, 16, 17, 18, 19, 20]);
+  await expect.poll(() => visible(517)).toEqual([23]);
+  await expect.poll(() => visible(518)).toEqual([24]);
+  await expect.poll(() => visible(533)).toEqual([24, 25]);
+  await expect.poll(() => visible(549)).toEqual([26]);
+  await expect.poll(() => visible(599)).toEqual([26]);
 });
 
 test('Shibuya assigns a near-exact beat clip one beat and samples it at source speed', async ({ page }) => {

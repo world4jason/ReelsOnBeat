@@ -1,77 +1,130 @@
-import { ease } from '../../core/timeline';
 import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, type Template } from '../contract';
-import { clamp, image, photo, photoRequest, uniqueRequests } from './collage-utils';
+import { sampleAtVideoFrame } from '../shared/video-timing';
+import { clamp, photo } from './collage-utils';
 
 const W = 720, H = 1280;
 const TOTAL = 569;
-// The source goes full screen at 4.9s. The matched edit instead spends
-// these eight beats finishing its slower grid reveal.
-const FINAL_CUTS = [162, 178, 194, 210, 226, 243, 259, 275, 291, 305, 347, 387, 453, 518, TOTAL];
-const GRID_ORDER = [[2,1],[1,0],[2,0],[0,2],[1,2],[1,1],[0,1],[2,2],[1,3],[0,0],[2,3],[0,3]] as const;
+const LIMIT = 1800;
+type Rect = readonly [x: number, y: number, w: number, h: number];
+type Cue = Readonly<{ start: number; end: number; rect: Rect; fadeIn?: boolean; fadeOut?: boolean; push?: boolean }>;
 
-function gridEnd(scene: Scene) {
-  const a = scene.adjustment;
-  return a?.lengthMode === 'minute' || (!a?.lengthMode && a?.option === 3) ? 275 : 147;
+// Everything below is measured from the 569-frame reference.
+const FLASH_END = 7; // The finished grid flashes once before the reveal.
+const GRID_END = 147;
+const COLUMNS = [4, 244, 484], ROWS = [8, 434, 861];
+const cell = (start: number, col: number, row: number): Cue =>
+  ({ start, end: GRID_END, rect: [COLUMNS[col]!, ROWS[row]!, 232, 410] });
+const GRID: readonly Cue[] = [
+  cell(7, 2, 1), cell(18, 1, 2), cell(33, 1, 1), cell(50, 0, 1), cell(66, 0, 2),
+  cell(82, 0, 0), cell(96, 2, 2), cell(115, 2, 0), cell(130, 1, 0),
+];
+
+const FULL: Rect = [0, 0, W, H];
+// One pass of the story after the grid, listed back to front.
+const STORY: readonly Cue[] = [
+  // The first shot stays underneath while halves and insets come and go.
+  { start: 147, end: 291, rect: FULL },
+  { start: 162, end: 275, rect: [0, 0, W, 638] },
+  { start: 178, end: 259, rect: [0, 638, W, 642] },
+  { start: 194, end: 243, rect: [106, 74, 520, 519] },
+  { start: 210, end: 227, rect: [105, 679, 510, 509] },
+  // Six prints pile up over a full-screen background.
+  { start: 291, end: 347, rect: FULL },
+  { start: 299, end: 347, rect: [12, 21, 428, 569] },
+  { start: 307, end: 347, rect: [364, 61, 344, 458] },
+  { start: 315, end: 347, rect: [56, 366, 411, 548] },
+  { start: 323, end: 347, rect: [290, 469, 394, 524] },
+  { start: 331, end: 347, rect: [18, 661, 436, 582] },
+  { start: 339, end: 347, rect: [351, 727, 353, 471] },
+  { start: 347, end: 387, rect: FULL, fadeIn: true, fadeOut: true, push: true },
+  { start: 387, end: 453, rect: FULL, push: true },
+  { start: 453, end: 518, rect: FULL, fadeIn: true, push: true },
+];
+const CLOSING_START = 518;
+const CLOSING_FRAMES = TOTAL - CLOSING_START;
+const SLOTS = GRID.length + STORY.length + 1;
+
+// Extra photos replay the story's layouts with new pictures. A pass is 23
+// beats at 111.9 BPM, so later passes start on the beat without drifting.
+const PASS = 23 * 30 * 60 / 111.9;
+const passStart = (pass: number) => pass === 1 ? CLOSING_START : GRID_END + Math.round(pass * PASS);
+/** First frame of the story item at `index`, counted across passes. */
+const storyStart = (index: number) =>
+  passStart(Math.floor(index / STORY.length)) + STORY[index % STORY.length]!.start - GRID_END;
+
+function capacity() {
+  let story = STORY.length;
+  while (storyStart(story + 1) + CLOSING_FRAMES <= LIMIT) story++;
+  return GRID.length + story + 1;
+}
+const CAPACITY = capacity();
+
+/** Where the closing photo starts, and where the cut ends. */
+function ending(count: number) {
+  if (count <= SLOTS) return { used: SLOTS, start: CLOSING_START, total: TOTAL };
+  const used = Math.min(count, CAPACITY);
+  const start = storyStart(used - GRID.length - 1);
+  // A full cut holds its last photo so the fade meets the end of the song.
+  return { used, start, total: used === CAPACITY ? LIMIT : start + CLOSING_FRAMES };
 }
 
-// The reference holds a complete grid before the full-screen cut. Keep
-// the slower matched track intact and reserve two steps for the native hold.
-function cellStep(scene: Scene) {
-  if (scene.photos.length < GRID_ORDER.length) return 12; // Match cutFrames for short drafts.
-  return Math.min(12, Math.floor((gridEnd(scene) - 7) / (GRID_ORDER.length + 2)));
-}
-function visibleCells(f: number, scene: Scene) {
-  return Math.max(0, Math.min(GRID_ORDER.length, Math.floor((f - 7) / cellStep(scene)) + 1));
-}
-function fullSegment(f: number) { let segment = 0; while (segment < FINAL_CUTS.length - 1 && f >= FINAL_CUTS[segment]!) segment++; return segment; }
+type Layer = Cue & { index: number };
 
-function drawCell(ctx: Ctx2D, f: number, scene: Scene, get: AssetLookup, index: number, x: number, y: number, w: number, h: number, start: number, end: number, entrance = 0) {
-  const { item, source } = image(scene, get, index, f, 0, TOTAL, 'S');
-  const t = clamp((f - start) / Math.max(1, entrance));
-  const inset = 4 + (1 - t) * Math.min(150, w * 0.67);
-  photo(ctx, source, item, x + inset / 2, y + inset / 2, w - inset, h - inset, {
-    radius: 3, zoom: 1.025 + 0.03 * clamp((f - start) / Math.max(1, end - start)),
-    alpha: t, border: '#ffffff38', borderWidth: 1,
+/** Every visible layer from back to front, shared by asset requests and drawing. */
+function layersAt(frame: number, count: number): Layer[] {
+  if (frame < FLASH_END) {
+    return GRID.slice(0, count).map((cue, index) => ({ ...cue, start: 0, index }));
+  }
+  const { used, start, total } = ending(count);
+  if (frame < GRID_END) return GRID.flatMap((cue, index) => frame >= cue.start ? [{ ...cue, index }] : []);
+  if (frame >= start) return [{ start, end: total, rect: FULL, push: true, fadeOut: true, index: used - 1 }];
+  let pass = 0;
+  while (frame >= passStart(pass + 1)) pass++;
+  const offset = passStart(pass) - GRID_END;
+  return STORY.flatMap((cue, slot) => {
+    const index = GRID.length + pass * STORY.length + slot;
+    return index < used - 1 && frame >= cue.start + offset && frame < cue.end + offset
+      ? [{ ...cue, start: cue.start + offset, end: cue.end + offset, index }] : [];
   });
 }
 
-function drawMosaic(ctx: Ctx2D, f: number, scene: Scene, get: AssetLookup) {
-  ctx.fillStyle = '#08090d';
-  ctx.fillRect(0, 0, W, H);
-  const cols = 3, rows = 4, gap = 8;
-  const cellW = (W - (cols + 1) * gap) / cols;
-  const cellH = (H - (rows + 1) * gap) / rows;
-  const reveal = visibleCells(f, scene);
-  const step = cellStep(scene);
-  for (let i = 0; i < reveal; i++) {
-    const [col, row] = GRID_ORDER[i]!;
-    const start = 7 + i * step;
-    drawCell(ctx, f, scene, get, i, gap + col * (cellW + gap), gap + row * (cellH + gap), cellW, cellH, start, 165, step);
-  }
+function opacity(layer: Layer, frame: number, count: number) {
+  const closing = layer.index === ending(count).used - 1;
+  if (closing) return (1 - clamp((frame - (layer.end - CLOSING_FRAMES)) / (CLOSING_FRAMES - 1))) ** 1.25;
+  const fadeIn = layer.fadeIn ? clamp((frame - layer.start + 0.5) / 15.5) : 1;
+  const fadeOut = layer.fadeOut ? clamp((layer.end - frame - 0.5) / 15.5) : 1;
+  return Math.min(fadeIn, fadeOut);
 }
 
-function drawFull(ctx: Ctx2D, f: number, scene: Scene, get: AssetLookup) {
-  const segment = fullSegment(f);
-  const start = segment ? FINAL_CUTS[segment - 1]! : 147;
-  const end = FINAL_CUTS[segment] ?? TOTAL;
-  const current = image(scene, get, 12 + segment - (gridEnd(scene) === 275 ? 8 : 0), f, 0, TOTAL);
-  const zoom = 1.03 + 0.05 * ease.inOutCubic(clamp((f - start) / Math.max(1, end - start)));
-  photo(ctx, current.source, current.item, 0, 0, W, H, { zoom });
-  ctx.fillStyle = 'rgba(0,0,0,.28)';
-  ctx.fillRect(0, 0, W, H);
-}
+const itemAt = (scene: Scene, layer: Layer) => scene.photos[layer.index % scene.photos.length]!;
 
-const cutFrames = (count: number) => count > 0 && count < GRID_ORDER.length ? 7 + count * 12 : TOTAL;
+function drawLayer(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup, layer: Layer) {
+  const item = itemAt(scene, layer);
+  const [x, y, w, h] = layer.rect;
+  photo(ctx, get(item.id, 'L', sampleAtVideoFrame(item, frame - layer.start)), item, x, y, w, h, {
+    zoom: layer.push ? 1 + 0.05 * clamp((frame - layer.start) / (layer.end - layer.start)) : 1,
+    alpha: opacity(layer, frame, scene.photos.length),
+  });
+}
 
 export const template: Template = {
   id: 'dtmf-grid', soundtrack: 'dtmf-grid', stage: { width: W, height: H },
-  frames: cutFrames, durationFor: count => cutFrames(count) / 30,
+  frames: count => ending(count).total,
+  durationFor: count => ending(count).total / 30,
+  // An unfinished draft stops where the first missing photo would appear.
+  partialFrames: count => count <= 0 || count >= SLOTS ? undefined
+    : count < GRID.length ? GRID[count]!.start
+      : count < SLOTS - 1 ? STORY[count - GRID.length]!.start : CLOSING_START,
   assetsAt(frame, scene): AssetReq[] {
-    if (frame < gridEnd(scene)) return uniqueRequests(Array.from({ length: visibleCells(frame, scene) }, (_, i) => photoRequest(scene, i, frame, TOTAL, 'S')));
-    return [photoRequest(scene, 12 + fullSegment(frame) - (gridEnd(scene) === 275 ? 8 : 0), frame, TOTAL)];
+    return layersAt(frame, scene.photos.length).map(layer => {
+      const item = itemAt(scene, layer);
+      const sample = sampleAtVideoFrame(item, frame - layer.start);
+      return { id: item.id, tier: 'L', ...(sample === undefined ? {} : { sample }) };
+    });
   },
   draw(ctx, frame, scene, get) {
-    if (frame < gridEnd(scene)) drawMosaic(ctx, frame, scene, get);
-    else drawFull(ctx, frame, scene, get);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, H);
+    for (const layer of layersAt(frame, scene.photos.length)) drawLayer(ctx, frame, scene, get, layer);
   },
 };

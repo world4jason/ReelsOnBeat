@@ -51,7 +51,7 @@ editor blocks export until the minimum is met. Never repeat media to reach it.
 | cinema | 36 | 97 | About 0.5 seconds |
 | calling | 61 | 115 | About 0.4 seconds |
 | credits | 12 | 60 | Play at their own length |
-| dtmf-grid | 12 | 88 | About 3.6 seconds |
+| dtmf-grid | 25 | 74 | About 1.7 seconds |
 | camera-roll | 15 | 28 | Play at their own length |
 | year-dump | 20 | 133 | Up to about 0.5 seconds |
 | end-roll | 36 | 121 | About 0.6 seconds |
