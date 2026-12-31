@@ -1,5 +1,6 @@
 import { FPS } from '../../core/timeline';
 import type { ScenePhoto } from '../contract';
+import { videoDurationFrames, videoDurationSeconds } from '../shared/video-timing';
 import {
   bottomMerge, centerExpand, centerStack, clockwiseMerge, diagonal, diagonalMerge,
   panelSchedule, revealLeft, split,
@@ -87,12 +88,8 @@ export function planYearDump(photos: readonly ScenePhoto[]): YearDumpPlan {
     const photo = photos[index]!;
     const start = schedule.slots[slot]!;
     if (start >= SOURCE_FRAMES) break;
-    const seconds = photo.samples
-      ? photo.videoSeconds && Number.isFinite(photo.videoSeconds) && photo.videoSeconds > 0
-        ? photo.videoSeconds
-        : photo.samples / FPS
-      : 0;
-    let end = seconds > 0 ? start + Math.ceil(seconds * FPS) : start;
+    const seconds = photo.samples ? videoDurationSeconds(photo) : 0;
+    let end = seconds > 0 ? start + videoDurationFrames(photo) : start;
     if (seconds > 0 && index + 1 < photos.length) {
       // Let the clip play for the lifetime of its panel, without reserving
       // later cells. A preceding clip can still play underneath the grid.

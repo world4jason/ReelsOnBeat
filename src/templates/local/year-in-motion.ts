@@ -1,6 +1,7 @@
 import { ease, FPS } from '../../core/timeline';
 import type { AssetReq, Ctx2D, Scene, ScenePhoto, Template } from '../contract';
 import { coverPhoto, fitText } from '../shared/draw';
+import { sampleAtVideoFrame } from '../shared/video-timing';
 
 const WIDTH = 1280;
 const HEIGHT = 720;
@@ -93,9 +94,7 @@ function introAssets(scene: Scene): AssetReq[] {
 }
 
 function sampleAt(photo: ScenePhoto, frame: number, start: number): number | undefined {
-  if (!photo.samples) return undefined;
-  const seconds = photo.videoSeconds || photo.samples / FPS;
-  return Math.min(photo.samples - 1, Math.floor((frame - start) / FPS * photo.samples / seconds));
+  return sampleAtVideoFrame(photo, frame - start);
 }
 
 function sourceSlotAt(frame: number): number {
