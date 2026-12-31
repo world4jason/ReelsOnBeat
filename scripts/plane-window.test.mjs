@@ -29,7 +29,10 @@ const idsAt = (template, scene, frame) => template.assetsAt(frame, scene).map(re
   const count = mediaCapacity('plane-window');
   const scene = sceneOf(photosOf(count));
   const cut = editorTemplate(base, scene);
+  assert.equal(count, 85);
   assert.equal(cut.frames(count), 1800);
+  assert.equal(editorTemplate(base, sceneOf(photosOf(82))).frames(82), 1737, '82 photos end at 57.9 seconds');
+  assert.equal(editorTemplate(base, sceneOf(photosOf(17), { lengthMode: 'original' })).frames(17), 553);
   const starts = [];
   const seen = [];
   for (let frame = 0; frame < 1800; frame++) {

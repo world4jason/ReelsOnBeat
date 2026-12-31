@@ -28,7 +28,8 @@ async function open(page: Page, count: number) {
   if (await timeline.isVisible()) await timeline.click();
   await expect(page.getByTestId('rendered-timeline')).toBeVisible();
   // A preview that is still playing would move on from the frame a test asks for.
-  const pause = page.getByRole('button', { name: '暫停', exact: true });
+  const pause = page.getByRole('button', { name: '播放／暫停', exact: true })
+    .filter({ has: page.locator('span[aria-hidden="true"]') });
   if (await pause.isVisible()) await pause.click();
 }
 
@@ -57,6 +58,16 @@ test('plane-window opens as one photo seen through the plane, then the title, th
   expect(near(flying[0]!, first), `inside the plane ${flying[0]}`).toBe(true);
   expect(near(flying[1]!, BLACK), `beside the plane ${flying[1]}`).toBe(true);
   expect(near(flying[2]!, BLACK), `above the plane ${flying[2]}`).toBe(true);
+
+  // Seek back from a nonzero frame so the slider fires even when playback starts at 0.
+  const cover = await pixels(page, 0, [[0.5, 0.35], [0.1, 0.35], [0.15, 0.66]]);
+  expect(near(cover[0]!, first) && near(cover[1]!, BLACK) && near(cover[2]!, first), `cover ${cover}`).toBe(true);
+  for (const frame of [3, 4]) {
+    for (const point of await pixels(page, frame, [[0.5, 0.35], [0.15, 0.66], [0.5, 0.997]]))
+      expect(near(point, BLACK), `frame ${frame} ${point}`).toBe(true);
+  }
+  const nose = await pixels(page, 5, [[0.5, 0.997], [0.5, 0.98]]);
+  expect(near(nose[0]!, first) && near(nose[1]!, BLACK), `plane entry ${nose}`).toBe(true);
 
   // Frame 130: the plane has left and the title rests on the middle.
   const resting = await pixels(page, 130, [[0.5, 0.2], [0.02, 0.5], [0.5, 0.8]]);
