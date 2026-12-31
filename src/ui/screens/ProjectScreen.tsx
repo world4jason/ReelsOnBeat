@@ -38,16 +38,10 @@ function Prompts({ t }: { t: Dictionary }) {
     <>
       <p className="mb-5 text-kit-text-2">{fill(t.aiIntro, zipTemplateIds.length)}</p>
       <div className="divide-y divide-kit-line rounded-2xl bg-kit-surface-2 px-4">
-        {[
-          { name: 'ChatGPT', source: t.attachedFiles, prompt: t.filesPrompt },
-          { name: 'Claude', source: t.attachedFiles, prompt: t.filesPrompt },
-          { name: 'Gemini', source: t.attachedFiles, prompt: t.filesPrompt },
-          { name: 'Codex', source: t.localFolder, prompt: t.folderPrompt },
-          { name: t.otherAssistants, source: t.attachedFiles, prompt: t.filesPrompt },
-        ].map(({ name, source, prompt }) => (
+        {['ChatGPT', 'Claude', 'Gemini', 'Codex', t.otherAssistants].map(name => (
           <button key={name} type="button" className="flex w-full items-center justify-between gap-2 py-4 text-left"
-            onClick={() => copy(name, prompt)}>
-            <span><strong className="block text-base">{name}</strong><span className="text-sm text-kit-text-2">{source}</span></span>
+            onClick={() => copy(name, t.filesPrompt)}>
+            <span><strong className="block text-base">{name}</strong><span className="text-sm text-kit-text-2">{t.attachedFiles}</span></span>
             <span aria-live="polite" className="flex items-center gap-2 rounded-lg bg-kit-surface px-3 py-2 text-sm font-semibold">
               <Icon name={copied === name ? 'check' : 'copy'} className="size-4" />
               {copied === name ? t.copied : t.copyPrompt}

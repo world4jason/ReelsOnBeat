@@ -25,14 +25,13 @@ test('every assistant prompt can be copied by hand when clipboard access is unav
   await page.goto('/zh-tw');
   await page.getByRole('link', { name: '用 AI 做短片' }).click();
   await expect(page.getByRole('button', { name: /Grok Bot|Muse/ })).toHaveCount(0);
-  for (const [bot, source] of [
-    ['ChatGPT', '我附上的照片和影片'], ['Claude', '我附上的照片和影片'], ['Gemini', '我附上的照片和影片'],
-    ['Codex', '這台電腦上某個資料夾'],
-    ['其他 AI 助理', '我附上的照片和影片'],
-  ] as const) {
+  let sharedPrompt = '';
+  for (const bot of ['ChatGPT', 'Claude', 'Gemini', 'Codex', '其他 AI 助理']) {
     await page.getByRole('button', { name: new RegExp(bot) }).click();
     const prompt = page.getByRole('textbox');
-    await expect(prompt).toHaveValue(new RegExp(source));
+    await expect(prompt).toHaveValue(/只用我附上的照片和影片.*等我確認後才製作/);
+    sharedPrompt ||= await prompt.inputValue();
+    await expect(prompt).toHaveValue(sharedPrompt);
     await expect(prompt).toHaveValue(new RegExp(AGENT_GUIDE_URL));
     await expect(prompt).toHaveAccessibleName(new RegExp(`${bot}.*`));
     const promptLength = await prompt.evaluate((element: HTMLTextAreaElement) => element.value.length);
