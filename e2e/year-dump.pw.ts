@@ -15,6 +15,9 @@ test('年度拼貼 fills clockwise and reveals one continuous photograph before 
       ctx.fillStyle = `rgb(${20 + 18 * id}, ${50 + 140 * x}, ${50 + 140 * y})`;
       ctx.fillRect(x * 90, y * 160, 90, 160);
     }
+    // The narrow marker moves out of the probe as a cell zooms in.
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 96, 18, 24);
     return source.toDataURL('image/png').split(',')[1]!;
   }));
   await page.locator('[data-testid="template-card"][data-id="year-dump"]').getByRole('button').first().click();
@@ -68,8 +71,18 @@ test('年度拼貼 fills clockwise and reveals one continuous photograph before 
   for (const [b, count] of [[30,4],[31,3],[32,1],[38,4],[39,4],[40,3],[41,2],[42,1],[47,4],[56,1],[65,1],[66,1],[67,1],[68,1]] as const) {
     expect(new Set(await ids(b)).size, 'beat ' + b).toBe(count);
   }
-  const diagonal = await ids(31);
-  expect(diagonal[0]).toBe(diagonal[2]);
+  // Clockwise probes: top-left, top-right, bottom-right, bottom-left.
+  for (const [start, end, order] of [[632, 647, [50, 52, 51, 53]], [737, 768, [59, 62, 60, 61]]] as const) {
+    const expected = order.map(n => (n - 1) % 12);
+    for (const frame of [start, start + 2, end - 1]) {
+      expect((await read(frame)).map(cell => cell[0])).toEqual(expected);
+      const markers = await probe(frame, [[.045, .17], [.545, .17], [.545, .67], [.045, .67]]);
+      expect(markers.map(pixel => pixel[0] === 13), 'aligned zoom at ' + frame)
+        .toEqual(Array(4).fill(frame !== end - 1));
+    }
+  }
+  expect(await ids(31)).toEqual([5, 3, 5, 4]); // 54 replaces 50 and 51 together.
+  expect(await ids(32)).toEqual([5, 5, 5, 5]);
   const bottom = await ids(42);
   for (const [beat, corner] of [[39,2],[40,3],[41,0]] as const) expect((await ids(beat))[corner]).toBe(bottom[corner]);
   // Avoid sampling the colour seams of the test images.

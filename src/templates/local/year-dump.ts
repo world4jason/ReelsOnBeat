@@ -2,7 +2,7 @@ import { ease, FPS } from '../../core/timeline';
 import type { AssetLookup, AssetReq, Ctx2D, Scene, Template } from '../contract';
 import { full, type Layer } from '../shared/beat-panels';
 import { coverPhoto, fitText } from '../shared/draw';
-import { FIRST_BEAT_FRAME, planYearDump, schedule, SOURCE_FRAMES } from './year-dump-schedule';
+import { FIRST_BEAT_FRAME, nextDistinctSlot, planYearDump, schedule, SOURCE_FRAMES } from './year-dump-schedule';
 
 const width = 720, height = 1280;
 type Panel = Layer & { t: number };
@@ -24,7 +24,7 @@ function layout(frame: number, plan?: Plan): Panel[] {
   const layers = schedule.frames[Math.min(SOURCE_FRAMES - 1, Math.floor(frame))]!;
   return layers.map(layer => {
     const start = schedule.slots[layer.slot]!;
-    const end = schedule.slots[layer.slot + 1] ?? SOURCE_FRAMES;
+    const end = nextDistinctSlot(layer.slot);
     return { ...layer, slot: plan ? layer.slot : 22 + layer.slot, t: Math.min(1, (frame - start) / Math.max(1, end - start)) };
   });
 }

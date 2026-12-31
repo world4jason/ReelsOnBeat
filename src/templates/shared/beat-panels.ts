@@ -74,12 +74,11 @@ export const diagonalMerge: PanelPattern = {
 
 export const bottomMerge: PanelPattern = {
   steps: 6, slots: 5,
-  // Opposite corners enter together. The reveal begins at bottom-right.
+  // Hold the complete grid for two beats before the bottom-right reveal.
   layers(step) {
     const fillOrder = [tl, br, bl, tr];
     const removalOrder = [br, bl, tl, tr];
-    if (!step) return fillGrid(fillOrder, 1);
-    return removeGrid(fillOrder, removalOrder, step - 1);
+    return removeGrid(fillOrder, removalOrder, Math.max(0, step - 1));
   },
 };
 

@@ -37,7 +37,8 @@ export type YearDumpPlan = {
   singles: Map<number, number>;
 };
 
-function nextDistinctSlot(slot: number) {
+// Panels entering on the same frame share a single motion interval.
+export function nextDistinctSlot(slot: number) {
   const frame = schedule.slots[slot]!;
   for (let next = slot + 1; next < schedule.slots.length; next++) {
     if (schedule.slots[next]! > frame) return schedule.slots[next]!;
