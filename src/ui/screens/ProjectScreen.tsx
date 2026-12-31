@@ -43,8 +43,6 @@ function Prompts({ t }: { t: Dictionary }) {
           { name: 'Claude', source: t.attachedFiles, prompt: t.filesPrompt },
           { name: 'Gemini', source: t.attachedFiles, prompt: t.filesPrompt },
           { name: 'Codex', source: t.localFolder, prompt: t.folderPrompt },
-          { name: 'Grok Bot', source: 'X', prompt: t.grokPrompt },
-          { name: 'Muse', source: 'Instagram · Threads', prompt: t.musePrompt },
           { name: t.otherAssistants, source: t.attachedFiles, prompt: t.filesPrompt },
         ].map(({ name, source, prompt }) => (
           <button key={name} type="button" className="flex w-full items-center justify-between gap-2 py-4 text-left"

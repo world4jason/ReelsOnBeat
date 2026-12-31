@@ -24,9 +24,10 @@ test('every assistant prompt can be copied by hand when clipboard access is unav
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
   await page.goto('/zh-tw');
   await page.getByRole('link', { name: '用 AI 做短片' }).click();
+  await expect(page.getByRole('button', { name: /Grok Bot|Muse/ })).toHaveCount(0);
   for (const [bot, source] of [
     ['ChatGPT', '我附上的照片和影片'], ['Claude', '我附上的照片和影片'], ['Gemini', '我附上的照片和影片'],
-    ['Codex', '這台電腦上某個資料夾'], ['Grok Bot', '在 X 的貼文'], ['Muse', '在 Instagram 和 Threads 的貼文'],
+    ['Codex', '這台電腦上某個資料夾'],
     ['其他 AI 助理', '我附上的照片和影片'],
   ] as const) {
     await page.getByRole('button', { name: new RegExp(bot) }).click();
@@ -50,7 +51,7 @@ test('only the chosen assistant shows as copied, even when prompts match', async
   await page.getByRole('link', { name: '用 AI 做短片' }).click();
   await page.getByRole('button', { name: /^Claude/ }).click();
   await expect(page.getByRole('button', { name: /^Claude/ })).toContainText('已複製');
-  await expect(page.getByRole('button', { name: /複製提示詞/ })).toHaveCount(6);
+  await expect(page.getByRole('button', { name: /複製提示詞/ })).toHaveCount(4);
   await expect(page.locator('html')).toHaveAttribute('data-copied', new RegExp(AGENT_GUIDE_URL));
 });
 
