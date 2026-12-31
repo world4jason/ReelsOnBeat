@@ -6,19 +6,33 @@ import { sampleAtVideoFrame } from '../shared/video-timing';
 import { FIRST_BEAT_FRAME, nextDistinctSlot, planYearDump, schedule, SOURCE_FRAMES } from './year-dump-schedule';
 
 const width = 720, height = 1280;
-type Panel = Layer & { t: number };
+type Panel = Layer & { t: number; still?: boolean };
 type Plan = ReturnType<typeof planYearDump>;
+
+// The first photo stays put until every title letter is in.
+const TITLE_END = 76, TITLE_OUT = 124;
+const LETTER_IN = 14, ROW_DELAY = 38;
+
+/** The frame on which each of the 22 opening photos starts. */
+function introStart(slot: number) {
+  if (slot <= 0) return 0;
+  return slot <= 8
+    ? TITLE_END + (slot - 1) * (TITLE_OUT - TITLE_END) / 7
+    : TITLE_OUT + (slot - 8) * (FIRST_BEAT_FRAME - TITLE_OUT) / 14;
+}
 
 export function yearDumpPhotoCapacity() {
   return 22 + schedule.slots.length;
 }
 
 function layout(frame: number, plan?: Plan): Panel[] {
-  const s = frame / FPS;
+  if (frame < TITLE_END) return [{ slot: 0, t: frame / TITLE_END, box: full, still: true }];
+  if (frame < TITLE_OUT) {
+    const position = (frame - TITLE_END) * 7 / (TITLE_OUT - TITLE_END);
+    return [{ slot: 1 + Math.floor(position), t: position % 1, box: full }];
+  }
   if (frame < FIRST_BEAT_FRAME) {
-    return frame < 124
-      ? [{ slot: Math.floor(s / .52), t: s % .52 / .52, box: full }]
-      : [{ slot: 8 + Math.floor((frame - 124) * 14 / (FIRST_BEAT_FRAME - 124)), t: .5, box: full }];
+    return [{ slot: 8 + Math.floor((frame - TITLE_OUT) * 14 / (FIRST_BEAT_FRAME - TITLE_OUT)), t: .5, box: full }];
   }
   const single = plan?.singles.get(Math.floor(frame));
   if (single !== undefined) return [{ slot: single, box: full, t: 0 }];
@@ -59,7 +73,7 @@ function paint(ctx: Ctx2D, panels: Panel[], scene: Scene, get: AssetLookup, fram
       ctx.clip();
     }
     const [x, y, w, h] = panel.box;
-    coverPhoto(ctx, get(photo.id, 'L', sample), photo, x * width, y * height, w * width, h * height, 1 + .046 * panel.t);
+    coverPhoto(ctx, get(photo.id, 'L', sample), photo, x * width, y * height, w * width, h * height, panel.still ? 1 : 1 + .046 * panel.t);
     if (panel.clip) ctx.restore();
   }
 }
@@ -67,7 +81,7 @@ function paint(ctx: Ctx2D, panels: Panel[], scene: Scene, get: AssetLookup, fram
 export function yearDumpOnBeat(base: Template, scene: Scene): Template {
   const count = scene.photos.length;
   if (count && count < 22) {
-    const end = Math.ceil(count < 8 ? count * .52 * FPS : 124 + (count - 8) * (FIRST_BEAT_FRAME - 124) / 14);
+    const end = Math.ceil(introStart(count));
     return { ...base, frames: () => end, durationFor: () => end / FPS };
   }
   const plan = planYearDump(scene.photos);
@@ -93,7 +107,7 @@ export const template: Template = {
   assetsAt(f, scene) { return assets(f, scene); },
   draw(ctx,f,scene,get,outputScale = 1) {
     const panels = layout(f);
-    if (f < 124) {
+    if (f < TITLE_OUT) {
       ctx.fillStyle = '#000';
       ctx.fillRect(0,0,width,height);
       let layer = masks.get(ctx);
@@ -117,8 +131,10 @@ export const template: Template = {
       words.forEach((word, row) => {
         const chars = Array.from(word);
         const step = 608 / chars.length;
+        // Long copy enters faster so it also finishes by TITLE_END.
+        const stagger = Math.min(6, (TITLE_END - LETTER_IN - row * ROW_DELAY) / Math.max(1, chars.length - 1));
         chars.forEach((char,i) => {
-          const a = ease.outCubic((f - row * 38 - i * 6)/14);
+          const a = ease.outCubic((f - row * ROW_DELAY - i * stagger)/LETTER_IN);
           if (!a) return;
           mask.globalAlpha = a;
           fitText(mask, char, (i - (chars.length-1)/2) * step, (row ? 158 : -49) + 65*(1-a),
