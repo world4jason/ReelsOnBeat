@@ -1,0 +1,38 @@
+name: 使用意見 / Feedback
+description: 分享使用感受、模板想法或功能建議 / Share an idea or your experience
+title: "[Feedback] "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        這裡是公開頁面。請勿附上私人照片、影片、帳號或密碼。AI 助理代填時，請先讓使用者確認內容。
+        This page is public. Do not attach private media, account details or passwords. If an AI assistant fills this in, the user must approve it first.
+  - type: textarea
+    id: goal
+    attributes:
+      label: 你想做什麼？ / What did you want to make?
+    validations:
+      required: true
+  - type: textarea
+    id: obstacle
+    attributes:
+      label: 哪裡不順或不清楚？ / What got in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你希望怎麼改？ / What would help?
+  - type: input
+    id: template
+    attributes:
+      label: 相關模板 / Related template
+  - type: dropdown
+    id: route
+    attributes:
+      label: 使用方式 / How did you use it?
+      options:
+        - 自己操作網站 / I used the website
+        - AI 助理操作網站 / An AI assistant used the website
+        - AI 助理製作 ZIP / An AI assistant made a ZIP
