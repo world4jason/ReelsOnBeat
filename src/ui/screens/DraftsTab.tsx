@@ -9,7 +9,6 @@ import css from './studio-tabs.module.css';
 
 const copy = {
   'zh-Hant': {
-    importZip: '匯入 ZIP',
     back: '回到模板庫',
     eyebrow: '本機儲存',
     title: '草稿夾',
@@ -27,7 +26,6 @@ const copy = {
     openMedia: '先整理素材',
   },
   'zh-Hans': {
-    importZip: '导入 ZIP',
     back: '返回模板库',
     eyebrow: '本地保存',
     title: '草稿箱',
@@ -45,7 +43,6 @@ const copy = {
     openMedia: '先整理素材',
   },
   en: {
-    importZip: 'Import ZIP',
     back: 'Back to templates',
     eyebrow: 'Saved on this device',
     title: 'Drafts',
@@ -63,7 +60,6 @@ const copy = {
     openMedia: 'Organize media',
   },
   ja: {
-    importZip: 'ZIP を読み込む',
     back: 'テンプレート一覧へ',
     eyebrow: 'この端末に保存',
     title: '下書き',
@@ -141,10 +137,6 @@ export default function DraftsTab({
             {c.title}
           </h1>
           <p className={css.lead}>{c.lead}</p>
-          <a className={css.ghostButton} href="#import">
-            <Icon name="folder" className="size-4" />
-            {c.importZip}
-          </a>
         </div>
       </div>
 
