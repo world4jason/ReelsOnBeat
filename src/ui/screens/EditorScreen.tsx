@@ -4,10 +4,10 @@ import { mediaCountHint, mediaRangeHint, minimumHint, referenceSeconds } from '.
 import { requiredMedia } from '../../templates/media-requirements';
 import { mediaUsage } from '../../templates/media-usage';
 import { isFixedMusicTemplate } from '../../templates/fixed-music';
-import { mediaCapacity } from '../../templates/media-capacity';
+import { mediaCapacity, mixedPhotoCapacity } from '../../templates/media-capacity';
 import { editorTemplate } from '../../templates/editor-template';
 import { type CSSProperties, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { exportDimensions, exportVideoBitrate, type ExportQuality } from '../../core/export-size';
+import { exportDimensions, type ExportQuality } from '../../core/export-size';
 import { FPS, MIN_PHOTOS } from '../../core/timeline';
 import { type Dictionary, type Locale, fill } from '../../i18n';
 import { readTimelineAudio, type TimelineAudio } from '../../media/timeline-audio';
@@ -36,6 +36,7 @@ import PreviewCanvas from './PreviewCanvas';
 import TemplatePicker from './TemplatePicker';
 import { frameTimecode, renderedTimeline } from './timeline-model';
 import PhotoGrid from './PhotoGrid';
+import ExportQualityEstimate from './ExportQualityEstimate';
 
 /** An icon alone: a word under it would reach the template's heading. The hit area is 44 px. */
 function Tool({ label, onClick, children }: { label: string; onClick: (button: HTMLElement) => void; children: ReactNode }) {
@@ -207,7 +208,7 @@ function MediaDock({ t, photos, spans, used, included, minimum, total, frame, pl
         </button>
       </div>
       <div ref={grid} hidden={detailed} className={css.gridScroll}>
-        <PhotoGrid {...{ t, photos, spans, minimum, included, disabled, onReplace, onRemove, onReorder, onFrame, onAdd, canAdd }} />
+        <PhotoGrid {...{ t, photos, minimum, included, disabled, onReplace, onRemove, onReorder, onFrame, onAdd, canAdd }} />
       </div>
       {detailed && (
       <div className={css.actualTimeline}>
@@ -360,17 +361,6 @@ export default function EditorScreen({
 }) {
   const exporting = percent !== null;
   const locked = exporting || importing;
-  const qualityPicker = (
-    <label className={css.quality}>
-      畫質
-      <select aria-label="匯出畫質" value={quality} disabled={locked}
-        onChange={event => onQualityChange(event.target.value === '2160' ? 2160 : event.target.value === '1080' ? 1080 : 720)}>
-        <option value="720">720p</option>
-        <option value="1080">1080p</option>
-        <option value="2160">4K</option>
-      </select>
-    </label>
-  );
   const requestExport = (trigger: HTMLButtonElement) => {
     if (window.matchMedia('(max-width: 950px)').matches) {
       exportTrigger.current = trigger;
@@ -435,6 +425,8 @@ export default function EditorScreen({
   const usedVideoCount = indices.filter(index => (photos[index]?.videoSeconds ?? 0) > 0).length;
   const selectedCountHint = mediaCountHint(t, 'selected', photos.length - selectedVideoCount, selectedVideoCount);
   const usedCountHint = mediaCountHint(t, 'used', used - usedVideoCount, usedVideoCount);
+  const extraStills = useMemo(() => importing ? undefined : mixedPhotoCapacity(id, preview, active), [importing, id, preview, active]);
+  const mixedPhotoHint = extraStills === undefined ? undefined : t.mediaMixedPhotoCapacity.replace('{photos}', String(extraStills));
   const rangeHint = mediaRangeHint(id, t, value);
   const omitted = photos.length - used;
   const usageNotice = [
@@ -498,9 +490,23 @@ export default function EditorScreen({
     <p className={css.previewHint}>{t.previewQuality.replace('{quality}', quality === 2160 ? '4K' : quality + 'p')}</p>
   );
   const outputSize = exportDimensions(stageFor(tpl), quality);
-  const videoMbps = exportVideoBitrate(quality) / 1_000_000;
-  const exportEstimate = t.exportEstimate.replace('{rate}', String(videoMbps))
-    .replace('{size}', String(Math.round(totalFrames / FPS * videoMbps / 8)));
+  const has4KSource = photos.some(photo => Math.max(photo.width, photo.height) >= 3840);
+  const qualityEstimate = <ExportQualityEstimate t={t} stage={stageFor(tpl)} quality={quality}
+    durationSeconds={totalFrames / FPS} has4KSource={has4KSource} />;
+  const qualityPicker = (
+    <div className={css.qualityControl}>
+      <label className={css.quality}>
+        畫質
+        <select aria-label="匯出畫質" value={quality} disabled={locked}
+          onChange={event => onQualityChange(event.target.value === '2160' ? 2160 : event.target.value === '1080' ? 1080 : 720)}>
+          <option value="720">720p</option>
+          <option value="1080">1080p</option>
+          <option value="2160">4K</option>
+        </select>
+      </label>
+      <div className="hidden min-[951px]:block">{qualityEstimate}</div>
+    </div>
+  );
   const editorFrame = useRef<HTMLDivElement>(null);
   const playheadFrame = useRef(0);
   const playbackUI = useRef<TimelinePlaybackUI>({ seek: null, time: null, marker: null, scrubber: null });
@@ -578,9 +584,6 @@ export default function EditorScreen({
         if (!event.repeat) setToggleRequest(value => value + 1);
         return;
       }
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.target instanceof HTMLTextAreaElement) return;
-      if (event.key === 'ArrowRight') swipe(1);
-      if (event.key === 'ArrowLeft') swipe(-1);
     }
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -682,6 +685,7 @@ export default function EditorScreen({
               <strong data-testid="cut-length" data-frames={totalFrames}>{(totalFrames / FPS).toFixed(2)} 秒 · {samplePreview ? '範例試編' : rangeHint}</strong>
               <p>{selectedCountHint}</p>
               <p>{usedCountHint}</p>
+              {mixedPhotoHint && <p>{mixedPhotoHint}</p>}
               {shortfall > 0 && <span>{outputRequirement}</span>}
               {usageNotice && <span data-testid="usage-notice">已排入 {used}／{photos.length} · {usageNotice}</span>}
               {!shortfall && !usageNotice && selectedVideoCount === 0 && <span>{fixedMusic ? `固定 ${photoLimit} 個素材，可替換或調整順序` : photos.length >= photoLimit ? '已達此模板張數上限，可替換或調整順序' : totalFrames >= FPS * maxSeconds ? `已達 ${maxSeconds} 秒上限` : `增加素材，依節奏延長至最多 ${maxSeconds} 秒`}</span>}
@@ -778,7 +782,6 @@ export default function EditorScreen({
               <div><dt>畫面</dt><dd>{landscape ? '橫式 16:9' : '直式 9:16'} · {outputSize.width} × {outputSize.height}</dd></div>
               <div><dt>格式</dt><dd>MP4 · {FPS} fps</dd></div>
             </dl>
-            <p className="mt-2 text-xs tabular-nums">{exportEstimate}</p>
           </section>
           </div>
           </div>
@@ -878,6 +881,7 @@ export default function EditorScreen({
           <p>{rangeHint}</p>
           <p>{selectedCountHint}</p>
           <p>{usedCountHint}</p>
+          {mixedPhotoHint && <p>{mixedPhotoHint}</p>}
         </section>
         <label htmlFor="export-file-name">{t.exportFileName}</label>
         <input id="export-file-name" aria-label={t.exportFileName} type="text" autoComplete="off" enterKeyHint="done" maxLength={100}
@@ -888,9 +892,7 @@ export default function EditorScreen({
           <option value="1080">1080p</option>
           <option value="2160">4K</option>
         </select>
-        <output id="export-estimate" htmlFor="export-resolution" className="text-xs text-kit-text-2 tabular-nums">
-          {exportEstimate}
-        </output>
+        <div id="export-estimate">{qualityEstimate}</div>
       </div>
     </EditorSheet>}
     {framingPhoto && <FramingDialog photo={framingPhoto} stage={stageFor(tpl)}

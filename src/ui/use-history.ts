@@ -42,20 +42,20 @@ export function useHistory(atHome: boolean) {
   }, [atHome, refresh]);
 
   /** Keeps the video just made from `state` as the record `id`. */
-  const save = (state: EditorState, id: string, locale: Locale) => {
+  const save = async (state: EditorState, id: string, locale: Locale): Promise<boolean> => {
     setNotSaved(null);
-    saveProject(toProject(state, id, locale, Date.now()), state.photos).then(
-      (first) => {
-        // Asked once, with the first video: keeps the browser from clearing it when space runs low.
-        if (first) void navigator.storage?.persist?.().catch(() => {});
-        // The home page may already be on screen.
-        void refresh();
-      },
-      (error: unknown) => {
-        console.warn(error);
-        setNotSaved(error instanceof StorageError ? error.reason : 'failed');
-      },
-    );
+    try {
+      const first = await saveProject(toProject(state, id, locale, Date.now()), state.photos);
+      // Asked once, with the first video: keeps the browser from clearing it when space runs low.
+      if (first) void navigator.storage?.persist?.().catch(() => {});
+      // The home page may already be on screen.
+      void refresh();
+      return true;
+    } catch (error) {
+      console.warn(error);
+      setNotSaved(error instanceof StorageError ? error.reason : 'failed');
+      return false;
+    }
   };
 
   const load = async (id: string) => {

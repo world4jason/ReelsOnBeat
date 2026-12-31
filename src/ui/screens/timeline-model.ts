@@ -41,6 +41,5 @@ export function frameTimecode(frame: number) {
   const wholeSeconds = Math.floor(frame / FPS);
   const minutes = Math.floor(wholeSeconds / 60);
   const seconds = wholeSeconds % 60;
-  const frames = frame % FPS;
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}:${String(frames).padStart(2, '0')}`;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }

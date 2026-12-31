@@ -1,4 +1,3 @@
-import { untilAborted } from '../core/abort';
 import {
   DEFAULT_EXPORT_QUALITY,
   exportDimensions,
@@ -19,17 +18,32 @@ import { discardEncoder, openEncoder } from './encoder';
 
 /** `load-failed` says nothing about the browser: a part of the page did not arrive, and a reload may bring it. */
 export type UnsupportedReason = 'insecure-context' | 'no-webcodecs' | 'old-browser' | 'load-failed' | 'no-avc';
-export type Probe = { ok: true } | { ok: false; reason: UnsupportedReason };
+export type Probe =
+  | { ok: true; targetSupported: boolean; maxSupportedBitrate: number }
+  | { ok: false; reason: UnsupportedReason; targetSupported: false; maxSupportedBitrate: number };
 
 export type ExportOutcome =
-  | { kind: 'ok'; blob: Blob; durationSec: number; quality: ExportQuality; poster: string; audioIncluded: boolean }
+  | {
+      kind: 'ok';
+      blob: Blob;
+      durationSec: number;
+      quality: ExportQuality;
+      poster: string;
+      audioIncluded: boolean;
+      outputBytes: number;
+      averageBitrate: number;
+      averageVideoBitrate: number;
+      width: number;
+      height: number;
+      bitrateRangeMet: boolean | null;
+    }
   | { kind: 'cancelled' }
   | { kind: 'unsupported'; reason: UnsupportedReason };
 
-export type EncoderStage = 'setup' | 'frame' | 'finalize';
+export type EncoderStage = 'setup' | 'asset' | 'frame' | 'finalize';
 
 /** How long one call to the encoder may take before it counts as stalled. */
-const STALL_MS: Record<EncoderStage, number> = { setup: 15_000, frame: 15_000, finalize: 30_000 };
+const STALL_MS: Record<EncoderStage, number> = { setup: 15_000, asset: 45_000, frame: 15_000, finalize: 30_000 };
 
 export class EncoderError extends Error {
   constructor(
@@ -57,22 +71,54 @@ export async function probeExport(
   stage: { width: number; height: number } = EXPORT_SIZE,
 ): Promise<Probe> {
   try {
-    if (!window.isSecureContext) return { ok: false, reason: 'insecure-context' };
-    if (typeof VideoEncoder === 'undefined') return { ok: false, reason: 'no-webcodecs' };
-    if (!hasNeededFeatures()) return { ok: false, reason: 'old-browser' };
+    if (!window.isSecureContext) return { ok: false, reason: 'insecure-context', targetSupported: false, maxSupportedBitrate: 0 };
+    if (typeof VideoEncoder === 'undefined') return { ok: false, reason: 'no-webcodecs', targetSupported: false, maxSupportedBitrate: 0 };
+    if (!hasNeededFeatures()) return { ok: false, reason: 'old-browser', targetSupported: false, maxSupportedBitrate: 0 };
     const library = await import('mediabunny').catch((error: unknown) => void console.warn(error));
-    if (!library) return { ok: false, reason: 'load-failed' };
+    if (!library) return { ok: false, reason: 'load-failed', targetSupported: false, maxSupportedBitrate: 0 };
     const { canEncodeVideo, Quality } = library;
-    const ok = await canEncodeVideo('avc', {
-      ...exportDimensions(stage, quality),
-      quality: new Quality({ bitrate: exportVideoBitrate(quality), bitrateMode: 'variable' }),
+    const dimensions = exportDimensions(stage, quality);
+    const supports = (bitrate: number) => canEncodeVideo('avc', {
+      ...dimensions,
+      quality: new Quality({ bitrate, bitrateMode: 'variable' }),
       frameRate: FPS,
     });
-    return ok ? { ok: true } : { ok: false, reason: 'no-avc' };
+    const targetBitrate = exportVideoBitrate(quality);
+    const capabilityCeiling = quality === 1080 || quality === 2160 ? targetBitrate * 2 : targetBitrate;
+    const targetSupported = await supports(targetBitrate);
+    if (!targetSupported) {
+      // WebCodecs can reject a bitrate while still supporting the same frame size at a lower rate.
+      let lowestSupported = 0;
+      let highestUnsupported = targetBitrate - 1;
+      for (let attempt = 0; attempt < 8 && highestUnsupported - lowestSupported > 1; attempt++) {
+        const candidate = Math.ceil((lowestSupported + highestUnsupported) / 2);
+        if (await supports(candidate)) lowestSupported = candidate;
+        else highestUnsupported = candidate;
+      }
+      return lowestSupported > 0
+        ? { ok: true, targetSupported: false, maxSupportedBitrate: lowestSupported }
+        : { ok: false, reason: 'no-avc', targetSupported: false, maxSupportedBitrate: 0 };
+    }
+
+    // Find headroom for one adaptive retry when the first pass undershoots the desired VBR range.
+    let lowestSupported = targetBitrate;
+    let highestUnsupported = capabilityCeiling;
+    if (capabilityCeiling === targetBitrate) {
+      return { ok: true, targetSupported: true, maxSupportedBitrate: targetBitrate };
+    }
+    if (await supports(capabilityCeiling)) {
+      return { ok: true, targetSupported: true, maxSupportedBitrate: capabilityCeiling };
+    }
+    for (let attempt = 0; attempt < 8 && highestUnsupported - lowestSupported > 1; attempt++) {
+      const candidate = Math.ceil((lowestSupported + highestUnsupported) / 2);
+      if (await supports(candidate)) lowestSupported = candidate;
+      else highestUnsupported = candidate;
+    }
+    return { ok: true, targetSupported: true, maxSupportedBitrate: lowestSupported };
   } catch (error) {
     // The browser threw when asked. No video can be made here.
     console.warn(error);
-    return { ok: false, reason: 'no-avc' };
+    return { ok: false, reason: 'no-avc', targetSupported: false, maxSupportedBitrate: 0 };
   }
 }
 
@@ -146,6 +192,12 @@ function summarizeFrameTimes(values: number[]) {
   };
 }
 
+function averageBitrateRange(quality: ExportQuality) {
+  if (quality === 1080) return { min: 10_000_000, max: EXPORT_1080_AVERAGE_BITRATE_LIMIT };
+  if (quality === 2160) return { min: 30_000_000, max: 45_000_000 };
+  return null;
+}
+
 /** One run over every frame, with its own canvas and encoder. */
 async function encodeOnce(
   { scene, tpl, assets, signal, onProgress, quality = DEFAULT_EXPORT_QUALITY }: ExportRequest,
@@ -200,7 +252,7 @@ async function encodeOnce(
     for (let frame = 0; frame < total; frame++) {
       signal.throwIfAborted();
       const assetsStarted = measure ? performance.now() : 0;
-      const lookup = await assets.ensure(schedule.at(frame), signal);
+      const lookup = await encoderCall('asset', assets.ensure(schedule.at(frame), signal), signal);
       if (measure) {
         const elapsed = performance.now() - assetsStarted;
         assetsMs += elapsed;
@@ -260,7 +312,11 @@ async function encodeOnce(
       quality,
       poster,
       audioIncluded: included,
+      outputBytes: blob.size,
+      averageBitrate: blob.size * 8 / outputDuration,
       averageVideoBitrate: videoBytes * 8 / outputDuration,
+      width: dimensions.width,
+      height: dimensions.height,
     };
   } catch (error) {
     // Also when the setup wait gave up, before the encoder arrived.
@@ -285,25 +341,29 @@ async function encodeWithStallRetry(request: ExportRequest, fullRange: boolean |
 export async function exportVideo(request: ExportRequest): Promise<ExportOutcome> {
   const { signal } = request;
   try {
-    const probe = await untilAborted(probeExport(request.quality, stageFor(request.tpl)), signal);
+    const probe = await encoderCall('setup', probeExport(request.quality, stageFor(request.tpl)), signal);
     if (!probe.ok) return { kind: 'unsupported', reason: probe.reason };
-    await untilAborted(document.fonts.load('400 120px Anton'), signal);
+    await encoderCall('setup', document.fonts.load('400 120px Anton'), signal);
 
     const quality = request.quality ?? DEFAULT_EXPORT_QUALITY;
     const fullRange = await detectFullRange(signal);
     const targetBitrate = exportVideoBitrate(quality);
-    let result = await encodeWithStallRetry(request, fullRange, targetBitrate);
-    if (quality === 1080 && result.averageVideoBitrate > EXPORT_1080_AVERAGE_BITRATE_LIMIT) {
-      const adjustedBitrate = Math.max(
-        1_000_000,
-        Math.floor(targetBitrate * EXPORT_1080_AVERAGE_BITRATE_LIMIT / result.averageVideoBitrate * 0.9),
-      );
-      result = await encodeWithStallRetry(request, fullRange, adjustedBitrate);
-      if (result.averageVideoBitrate > EXPORT_1080_AVERAGE_BITRATE_LIMIT) {
-        throw new Error('Video encoder could not meet the 18 Mbps average video bitrate limit after one retry.');
+    const initialBitrate = Math.min(targetBitrate, probe.maxSupportedBitrate);
+    let result = await encodeWithStallRetry(request, fullRange, initialBitrate);
+    const range = averageBitrateRange(quality);
+    if (range && (result.averageBitrate < range.min || result.averageBitrate > range.max)) {
+      const desiredAverage = targetBitrate;
+      const feedbackBitrate = Math.round(initialBitrate * desiredAverage / Math.max(1, result.averageBitrate));
+      const adjustedBitrate = Math.max(1_000_000, Math.min(probe.maxSupportedBitrate, feedbackBitrate));
+      if (adjustedBitrate !== initialBitrate) {
+        const retry = await encodeWithStallRetry(request, fullRange, adjustedBitrate);
+        if (Math.abs(retry.averageBitrate - desiredAverage) < Math.abs(result.averageBitrate - desiredAverage)) result = retry;
       }
     }
-    return result;
+    const bitrateRangeMet = range
+      ? result.averageBitrate >= range.min && result.averageBitrate <= range.max
+      : null;
+    return { ...result, bitrateRangeMet };
   } catch (error) {
     if (signal.aborted) return { kind: 'cancelled' };
     throw error;

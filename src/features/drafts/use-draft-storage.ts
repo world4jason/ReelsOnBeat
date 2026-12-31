@@ -31,7 +31,7 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
   const draftWriteEpoch = useRef(0);
   const draftWritesBlocked = useRef(false);
   const pendingDraftWrites = useRef(0);
-  const lastDraftWrite = useRef<{ snapshot: EditorState; write: Promise<void> } | null>(null);
+  const lastDraftWrite = useRef<{ signature: string; write: Promise<void> } | null>(null);
   const currentStateRef = useRef(state);
   currentStateRef.current = state;
 
@@ -42,11 +42,12 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
 
   const saveDraft = useCallback((snapshot: EditorState): Promise<void> => {
     if ((!snapshot.photos.length && !snapshot.incoming.length) || draftWritesBlocked.current) return Promise.resolve();
-    if (lastDraftWrite.current?.snapshot === snapshot) return lastDraftWrite.current.write;
     const stableSnapshot = snapshot.importStage === 'usable' && snapshot.incoming.length
       ? { ...snapshot, photos: [...snapshot.photos, ...snapshot.incoming] }
       : snapshot;
     const project = { ...toProject(stableSnapshot, LOCAL_DRAFT_ID, stableSnapshot.videoLocale ?? locale, Date.now()), draft: true };
+    const signature = JSON.stringify({ ...project, updatedAt: 0 });
+    if (lastDraftWrite.current?.signature === signature) return lastDraftWrite.current.write;
     const epoch = draftWriteEpoch.current;
     const baseline = getDraftBaseline();
     pendingDraftWrites.current += 1;
@@ -58,7 +59,7 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
       if (epoch !== draftWriteEpoch.current || draftWritesBlocked.current) return;
       await saveLocalDraft(project, stableSnapshot.photos);
     });
-    lastDraftWrite.current = { snapshot, write };
+    lastDraftWrite.current = { signature, write };
     draftQueue.current = write.catch(() => {
       if (lastDraftWrite.current?.write === write) lastDraftWrite.current = null;
     });
@@ -92,6 +93,15 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
         draftBaselineLoad.current = Promise.resolve(saved);
         const photos = saved.photos.map(photo => ({ ...photo, thumb: URL.createObjectURL(photo.small) }));
         dispatch({ type: 'restored', project: saved.project, photos });
+      } else if (project?.draft && !draftBaselineLoad.current) {
+        // Load a prior draft while the home screen is visible. A new edit can
+        // then save immediately without waiting for all of the old media to decode.
+        const baseline = loadProject(LOCAL_DRAFT_ID);
+        draftBaselineLoad.current = baseline;
+        void baseline.catch((error: unknown) => {
+          console.warn(error);
+          if (live) setDraftFailed(true);
+        });
       }
       setDraftReady(true);
     }).catch((error: unknown) => {
@@ -117,8 +127,7 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
       }
     }
     if (state.importStage === 'usable') return;
-    const timer = window.setTimeout(() => { void saveDraft(state).catch(() => {}); }, 900);
-    return () => window.clearTimeout(timer);
+    void saveDraft(state).catch(() => {});
   }, [state, saveDraft]);
 
   useEffect(() => {
@@ -136,7 +145,8 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
   useEffect(() => {
     const enteredExport = state.phase === 'exporting' && previousPhase.current !== 'exporting';
     previousPhase.current = state.phase;
-    if (enteredExport && !state.samplePreview) void saveDraft(state).catch(() => {});
+    const latest = currentStateRef.current;
+    if (enteredExport && !latest.samplePreview) void saveDraft(latest).catch(() => {});
   }, [state.phase, saveDraft]);
 
   useEffect(() => {
@@ -174,16 +184,22 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
     setDraftDiscardFailed(false);
   }
 
-  function removeAfterExport(samplePreview: boolean) {
-    if (samplePreview) return;
-    void draftQueue.current.then(() => deleteLocalDraft()).then(() => {
+  async function removeAfterExport(samplePreview: boolean): Promise<boolean> {
+    if (samplePreview) return true;
+    try {
+      await draftQueue.current;
+      await deleteLocalDraft();
       localDraftRef.current = null;
       setLocalDraft(null);
       setDraftCheckFailed(false);
-    }, (error: unknown) => {
+      draftBaselineLoad.current = Promise.resolve(null);
+      lastDraftWrite.current = null;
+      return true;
+    } catch (error) {
       console.warn(error);
       setDraftFailed(true);
-    });
+      return false;
+    }
   }
 
   async function saveBeforeLeave(snapshot: EditorState) {

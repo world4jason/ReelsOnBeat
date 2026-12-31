@@ -1,11 +1,9 @@
 import { closestCenter, DndContext, DragOverlay, type DragEndEvent } from '@dnd-kit/core';
 import { rectSortingStrategy, SortableContext, useSortable } from '@dnd-kit/sortable';
 import { useMemo, useState } from 'react';
-import { FPS } from '../../core/timeline';
 import { type Dictionary, fill } from '../../i18n';
 import type { Photo } from '../editor-state';
 import Icon from '../Icon';
-import { renderedTimeline } from './timeline-model';
 import { usePhotoDrag } from './use-photo-drag';
 import css from './photo-grid.module.css';
 
@@ -21,15 +19,12 @@ type PhotoGridProps = {
   onFrame: (id: string) => void;
   onAdd: () => void;
   canAdd: boolean;
-  spans: ReturnType<typeof renderedTimeline>;
 };
 
 type PhotoTileProps = {
   photo: Photo;
   index: number;
-  duration: number;
   included: boolean;
-  minimum: number;
   disabled: boolean;
   t: Dictionary;
   onReplace: (index?: number) => void;
@@ -37,7 +32,7 @@ type PhotoTileProps = {
   onFrame: (id: string) => void;
 };
 
-function PhotoTile({ photo, index, duration, included, minimum, disabled, t, onReplace, onRemove, onFrame }: PhotoTileProps) {
+function PhotoTile({ photo, index, included, disabled, t, onReplace, onRemove, onFrame }: PhotoTileProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: photo.id,
     disabled,
@@ -63,7 +58,7 @@ function PhotoTile({ photo, index, duration, included, minimum, disabled, t, onR
         disabled={disabled}
         onClick={() => onReplace(index)}
         onContextMenu={event => event.preventDefault()}
-        aria-label={`替換第 ${index + 1} 張照片`}
+        aria-label={`替換${label}`}
         title="點擊替換，長按可拖曳排序"
       >
         {/* oxlint-disable-next-line nextjs/no-img-element -- the shell owns these local blob thumbnails. */}
@@ -78,9 +73,7 @@ function PhotoTile({ photo, index, duration, included, minimum, disabled, t, onR
           </span>
           <span className={css.number}>{index + 1}</span>
         </span>
-        {included
-          ? <span className={css.duration}>{duration.toFixed(1)}s</span>
-          : <span className={css.omitted}>未排入</span>}
+        {!included && <span className={css.omitted}>未排入</span>}
       </button>
 
       <button
@@ -96,26 +89,23 @@ function PhotoTile({ photo, index, duration, included, minimum, disabled, t, onR
         </svg>
       </button>
 
-      {index >= minimum && (
-        <button
-          type="button"
-          className={css.remove}
-          disabled={disabled}
-          onClick={() => onRemove(photo.id)}
-          aria-label={fill(t.removePhoto, index + 1)}
-          title={t.delete}
-        >
-          <Icon name="cross" className="size-4" />
-        </button>
-      )}
+      <button
+        type="button"
+        className={css.remove}
+        disabled={disabled}
+        onClick={() => onRemove(photo.id)}
+        aria-label={fill(t.removePhoto, index + 1)}
+        title={t.delete}
+      >
+        <Icon name="cross" className="size-4" />
+      </button>
     </article>
   );
 }
 
-function LiftedTile({ photo, index, duration, included }: {
+function LiftedTile({ photo, index, included }: {
   photo: Photo;
   index: number;
-  duration: number;
   included: boolean;
 }) {
   return (
@@ -125,19 +115,14 @@ function LiftedTile({ photo, index, duration, included }: {
       <span className={css.metadata}>
         <span className={css.number}>{index + 1}</span>
       </span>
-      {included ? <span className={css.duration}>{duration.toFixed(1)}s</span> : <span className={css.omitted}>未排入</span>}
+      {!included && <span className={css.omitted}>未排入</span>}
     </div>
   );
 }
 
-export default function PhotoGrid({ t, photos, included, minimum, disabled, onReplace, onReorder, onRemove, onFrame, onAdd, canAdd, spans }: PhotoGridProps) {
+export default function PhotoGrid({ t, photos, included, minimum, disabled, onReplace, onReorder, onRemove, onFrame, onAdd, canAdd }: PhotoGridProps) {
   const [dragging, setDragging] = useState<string | null>(null);
   const ids = useMemo(() => photos.map(photo => photo.id), [photos]);
-  const durations = useMemo(() => {
-    const totals = new Map<string, number>();
-    for (const span of spans) totals.set(span.id, (totals.get(span.id) ?? 0) + span.end - span.start);
-    return totals;
-  }, [spans]);
   const { grid, sensors, accessibility } = usePhotoDrag<HTMLUListElement>(t, ids);
   const held = photos.find(photo => photo.id === dragging);
   const vacancies = Math.max(0, minimum - photos.length);
@@ -164,9 +149,7 @@ export default function PhotoGrid({ t, photos, included, minimum, disabled, onRe
               <PhotoTile
                 photo={photo}
                 index={index}
-                duration={(durations.get(photo.id) ?? 0) / FPS}
                 included={included.has(index)}
-                minimum={minimum}
                 disabled={disabled}
                 t={t}
                 onReplace={onReplace}
@@ -219,7 +202,6 @@ export default function PhotoGrid({ t, photos, included, minimum, disabled, onRe
           <LiftedTile
             photo={held}
             index={photos.indexOf(held)}
-            duration={(durations.get(held.id) ?? 0) / FPS}
             included={included.has(photos.indexOf(held))}
           />
         )}

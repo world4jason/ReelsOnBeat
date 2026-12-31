@@ -80,6 +80,7 @@
 .quality {
   display: inline-flex; flex: none; align-items: center; gap: 6px; color: #c5c8cd; font-size: 13px;
 }
+.qualityControl { display: flex; min-width: 0; max-width: 250px; flex-direction: column; align-items: flex-start; gap: 3px; }
 .quality select { min-height: 44px; padding: 0 8px; border-radius: 9px; background: #242529; color: white; font-weight: 650; cursor: pointer; }
 .exportOptions { display: grid; gap: 7px; padding: 10px 16px 16px; }
 .exportOptions label { margin-top: 5px; color: var(--color-kit-text-2); font-size: 13px; }
@@ -296,6 +297,7 @@
   .desktopInspector .cinemaYears { margin-inline: 12px; }
   .desktopInspector .bottom { display: none; }
   .quality { color: #565d63; }
+  .qualityControl { max-width: 175px; }
   .quality select { min-height: 36px; background: #f0f3f5; color: #17191c; }
   .cinemaYears button { background: #f1f3f5; color: #42484e; }
   .cinemaYears img { width: 23px; height: 23px; }

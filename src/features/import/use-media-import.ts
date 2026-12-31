@@ -64,8 +64,12 @@ export function useMediaImport({ state, dispatch, openingRef, onAppended, onClos
     onAppended(existingCount > 0);
     onCloseSheet();
     const [seed] = crypto.getRandomValues(new Uint32Array(1));
-    const selected = wanted.current ?? state.templateId;
-    const fixedCount = fixedMusicPhotoCount(selected, state.adjustments[selected]?.variant);
+    const requestedTemplate = wanted.current;
+    wanted.current = undefined;
+    const selected = requestedTemplate ?? state.templateId;
+    const fixedCount = requestedTemplate || state.photos.length > 0
+      ? fixedMusicPhotoCount(selected, state.adjustments[selected]?.variant)
+      : undefined;
     const limit = typeof target === 'number' ? 1 : Math.min(mediaLimit(selected), fixedCount ?? mediaLimit(selected));
     const total = Math.max(0, Math.min(files.length, limit - existingCount));
     if (state.photos.length === 0) onResetQuality();
@@ -102,7 +106,7 @@ export function useMediaImport({ state, dispatch, openingRef, onAppended, onClos
       discardProgress();
     };
     cleanupReading.current = cleanup;
-    dispatch({ type: 'ingestStarted', total, seed: seed!, progressive, templateId: progressive ? selected : undefined });
+    dispatch({ type: 'ingestStarted', total, seed: seed!, progressive, templateId: progressive ? requestedTemplate : undefined });
     try {
       const { failed, truncated, duplicates } = await ingestFiles(files, {
         limit, existingCount, distinct: selected === 'timeline',
@@ -127,9 +131,7 @@ export function useMediaImport({ state, dispatch, openingRef, onAppended, onClos
       });
       // Commit the final progress batch in the same turn as import completion.
       flushProgress();
-      const templateId = !replacing && hasReadableAsset
-        ? selected
-        : undefined;
+      const templateId = !replacing && hasReadableAsset ? requestedTemplate : undefined;
       dispatch({ type: 'ingestFinished', failed: failed.length, truncated, duplicates, templateId, samplePreview, updates: replacing ? updates : undefined });
       for (const index of updates.keys()) {
         const before = state.photos[index];

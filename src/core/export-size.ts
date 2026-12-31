@@ -10,11 +10,45 @@ export const EXPORT_VIDEO_BITRATE_TARGET: Record<ExportQuality, number> = {
   2160: 35_000_000,
 };
 
-/** Maximum average encoded video payload bitrate accepted for 1080p exports. */
-export const EXPORT_1080_AVERAGE_BITRATE_LIMIT = 18_000_000;
+/** Maximum average bitrate of the complete 1080p file, including audio. */
+export const EXPORT_1080_AVERAGE_BITRATE_LIMIT = 16_000_000;
+export const EXPORT_AUDIO_ESTIMATED_BITRATE = 160_000;
 
 export function exportVideoBitrate(quality: ExportQuality) {
   return EXPORT_VIDEO_BITRATE_TARGET[quality];
+}
+
+export type ExportQualityEstimate = {
+  targetBitrate: number;
+  estimatedBitrate: number;
+  estimatedVideoBitrate: number;
+  estimatedBytes: number;
+  canMeetTarget: boolean;
+  warning: 'bitrate-limited' | null;
+};
+
+/** Estimate file size from the VBR target and the encoder's supported bitrate ceiling. */
+export function exportQualityEstimate(
+  stage: { width: number; height: number },
+  quality: ExportQuality,
+  durationSec: number,
+  maxSupportedBitrate = exportVideoBitrate(quality),
+): ExportQualityEstimate {
+  // Validate the dimensions here so callers cannot accidentally estimate for an unusable frame size.
+  exportDimensions(stage, quality);
+  const targetBitrate = exportVideoBitrate(quality);
+  const supportedBitrate = Math.max(0, Number.isFinite(maxSupportedBitrate) ? maxSupportedBitrate : 0);
+  const estimatedVideoBitrate = Math.min(targetBitrate, supportedBitrate);
+  const estimatedBitrate = supportedBitrate > 0 ? estimatedVideoBitrate + EXPORT_AUDIO_ESTIMATED_BITRATE : 0;
+  const safeDuration = Math.max(0, Number.isFinite(durationSec) ? durationSec : 0);
+  return {
+    targetBitrate,
+    estimatedBitrate,
+    estimatedVideoBitrate,
+    estimatedBytes: Math.round(estimatedBitrate * safeDuration / 8),
+    canMeetTarget: supportedBitrate >= targetBitrate,
+    warning: supportedBitrate >= targetBitrate ? null : 'bitrate-limited',
+  };
 }
 
 /** Legacy portrait dimensions used by labels and the color-range probe. */

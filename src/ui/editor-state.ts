@@ -3,6 +3,7 @@ import type { PairGroups } from '../templates/pair-groups';
 import { offered } from '../templates/registry';
 import { isRecap, preset, type Adjustment, type Adjustments } from '../templates/adjustments';
 import { minimumMedia } from '../templates/media-requirements';
+import { mediaCapacity } from '../templates/media-capacity';
 import { mediaLimit } from '../core/timeline';
 import { fixedMusicPhotoCount } from '../templates/fixed-music';
 import { LIMITS, sanitizeDraft, sanitizeLine, sanitizeMultiline } from '../core/text';
@@ -26,7 +27,7 @@ export type Toast = { id: number; kind: 'unreadable' | 'truncated' | 'duplicates
 /** `stalled` and `restart` are reported after the automatic retry stalled too. */
 export type Failure = 'error' | 'stalled' | 'restart' | 'quality';
 
-export type Result = { blob: Blob; url: string; seconds: number; quality: ExportQuality; fileName: string; poster: string; audioIncluded: boolean };
+export type Result = { blob: Blob; url: string; seconds: number; quality: ExportQuality; fileName: string; poster: string; audioIncluded: boolean; outputBytes?: number; averageBitrate?: number; averageVideoBitrate?: number; width?: number; height?: number };
 
 export type EditorState = {
   phase: 'home' | 'preparing' | 'edit' | 'exporting' | 'done';
@@ -163,13 +164,20 @@ export const initialState: EditorState = {
   nextToastId: 1,
 };
 
-// Only reuse custom titles in other title fields. Dates, profile years,
-// author credits and quote cards keep their template-specific values.
-const titleTemplates = new Set<TemplateId>([
-  'cinema', 'calling', 'camera-roll', 'love-film', 'wild-travel', 'plane-window',
-  'city-recap', 'city-moments', 'photo-dump', 'retro-play', 'travel-record',
-  'film-trip', 'nest', 'pairs', 'pile', 'rollover', 'sticker', 'portal', 'mosaic',
-]);
+function isTemplateDefault(state: EditorState, templateId: TemplateId, field: 'title' | 'subtitle', value: string) {
+  if (value === localCopy[templateId]?.[field]) return true;
+  if (state.videoLocale) return value === videoStrings(state.videoLocale)[field];
+  return false;
+}
+
+function compatibleTemplate(id: TemplateId, count: number, adjustments: Adjustments): TemplateId | undefined {
+  const candidates = [id, ...offered.map(template => template.id).filter(templateId => templateId !== id)];
+  return candidates.find(templateId => {
+    const adjustment = adjustments[templateId];
+    const minimum = minimumMedia(templateId, adjustment?.cameraPace, adjustment?.variant);
+    return count >= minimum && count <= mediaCapacity(templateId, adjustment);
+  });
+}
 
 function switchCopy(state: EditorState, next: TemplateId, variant = state.adjustments[next]?.variant) {
   const key = (id: TemplateId, style?: number) => id === 'year-finale' && style === 1 ? 'year-finale-alt' : id;
@@ -179,20 +187,27 @@ function switchCopy(state: EditorState, next: TemplateId, variant = state.adjust
   const { title, subtitle, credits, cinemaCopy } = state;
   const copyDrafts = { ...state.copyDrafts, [before]: { title, subtitle, credits, cinemaCopy } };
   const saved = copyDrafts[after];
-  const carry = title && titleTemplates.has(state.templateId) && titleTemplates.has(next)
-    && !/^\d{4}$/.test(title) && title !== localCopy[state.templateId]?.title;
+  const carryTitle = title !== null && !isTemplateDefault(state, state.templateId, 'title', title) ? title : null;
+  const carrySubtitle = subtitle !== null && !isTemplateDefault(state, state.templateId, 'subtitle', subtitle) ? subtitle : null;
+  const savedTitle = saved?.title != null && !isTemplateDefault(state, next, 'title', saved.title) ? saved.title : null;
+  const savedSubtitle = saved?.subtitle != null && !isTemplateDefault(state, next, 'subtitle', saved.subtitle) ? saved.subtitle : null;
   return { ...state, templateId: next, copyDrafts,
-    title: saved?.title ?? (carry ? title : null),
-    subtitle: saved?.subtitle ?? null,
+    title: savedTitle ?? carryTitle,
+    subtitle: savedSubtitle ?? carrySubtitle,
     credits: saved?.credits ?? null,
     cinemaCopy: saved?.cinemaCopy ?? null };
 }
 
 export function reducer(state: EditorState, action: Action): EditorState {
   switch (action.type) {
-    case 'ingestStarted':
+    case 'ingestStarted': {
+      const compatible = action.progressive && !state.photos.length && !action.templateId && action.total > 0
+        ? compatibleTemplate(state.templateId, action.total, state.adjustments)
+        : undefined;
+      const nextTemplate = action.templateId ?? compatible;
+      const baseState = nextTemplate ? switchCopy(state, nextTemplate) : state;
       return {
-        ...(action.progressive && action.templateId ? switchCopy(state, action.templateId) : state),
+        ...baseState,
         // Commit preview mode only after at least one asset was actually read.
         // This keeps cancelled or wholly unreadable imports from changing it.
         phase: 'preparing',
@@ -207,6 +222,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
         importStage: action.progressive ? 'processing' : 'none',
         toasts: [],
       };
+    }
     case 'reordered': {
       const from = state.photos.findIndex((photo) => photo.id === action.from);
       const to = state.photos.findIndex((photo) => photo.id === action.to);
@@ -298,16 +314,20 @@ export function reducer(state: EditorState, action: Action): EditorState {
         ? Array.from(action.updates).filter(([index]) => index >= photos.length).map(([, photo]) => photo)
         : state.incoming;
       const hasImportedAssets = state.importStage === 'usable' || state.incoming.length > 0 || Boolean(action.updates?.size);
+      const finalPhotos = [...photos, ...added];
+      const isFirstImport = state.importStage === 'processing' || state.importStage === 'usable';
+      const nextTemplate = action.templateId ?? state.templateId;
+      const baseState = nextTemplate === state.templateId ? state : switchCopy(state, nextTemplate);
       return {
-        ...state,
+        ...baseState,
         phase: 'edit',
-        importStage: state.importStage === 'processing' || state.importStage === 'usable' ? 'completed' : 'none',
-        templateId: action.templateId ?? state.templateId,
+        importStage: isFirstImport ? 'completed' : 'none',
+        templateId: nextTemplate,
         ...(hasImportedAssets ? {
           samplePreview: action.samplePreview ?? false,
           ...(action.samplePreview ? { adjustments: newMixes(true) } : {}),
         } : {}),
-        photos: [...photos, ...added],
+        photos: finalPhotos,
         pairGroups: state.photos.length ? state.pairGroups?.map((group, i) => {
           const ids = group.map(id => remap.get(id) ?? id);
           return i === 5 ? [...ids, ...added.map(photo => photo.id)] : ids;
@@ -341,8 +361,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
     }
     case 'removed': {
       const index = state.photos.findIndex((photo) => photo.id === action.id);
-      const settings = state.adjustments[state.templateId];
-      if (index < minimumMedia(state.templateId, settings?.cameraPace, settings?.variant)) return state;
+      if (index < 0) return state;
       const removed = { photo: state.photos[index]!, index, pairGroups: state.pairGroups };
       const pairGroups = state.pairGroups?.map(group => group.filter(id => id !== action.id));
       return { ...state, photos: state.photos.filter((photo) => photo.id !== action.id), pairGroups, removed };
