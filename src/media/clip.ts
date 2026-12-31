@@ -135,8 +135,9 @@ export async function readClip(file: File, signal: AbortSignal, reuseFirstFrame 
     }
     return {
       poster,
-      width: size.width,
-      height: size.height,
+      // Project dimensions describe the source, not the scaled poster.
+      width,
+      height,
       detail,
       durationSeconds,
       sampleCount,

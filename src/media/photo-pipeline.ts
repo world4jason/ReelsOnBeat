@@ -489,7 +489,7 @@ export async function toAsset(
     try {
       signal.throwIfAborted();
       large = reuseLarge ? undefined : shrink(full.source, width, height, LARGE_EDGE);
-      small = shrink(reuseLarge ? full.source : large!, reuseLarge ? width : large!.width, reuseLarge ? height : large!.height, SMALL_EDGE);
+      small = shrink(reuseLarge ? full.source : large!, header?.width ?? width, header?.height ?? height, SMALL_EDGE);
       if (!metadataFreeStill && file.type !== 'image/jpeg' && !/\.jpe?g$/iu.test(file.name) && isCutout(full.source, width, height)) {
         clear = shrink(full.source, width, height, CUTOUT_EDGE, null);
       }
@@ -511,8 +511,8 @@ export async function toAsset(
     return {
       id: crypto.randomUUID(),
       name: file.name,
-      width: reuseLarge ? width : large!.width,
-      height: reuseLarge ? height : large!.height,
+      width: header?.width ?? width,
+      height: header?.height ?? height,
       detail,
       large: largeBlob,
       small: smallBlob,

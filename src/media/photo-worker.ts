@@ -157,8 +157,8 @@ async function process(request: Request): Promise<Result> {
     return {
       large,
       small,
-      width: request.reuseLarge ? sourceWidth : outputWidth,
-      height: request.reuseLarge ? sourceHeight : outputHeight,
+      width: request.width ?? sourceWidth,
+      height: request.height ?? sourceHeight,
       detail,
       ...(clearCanvas && { cutout: await encode(clearCanvas, 'image/png') }),
     };

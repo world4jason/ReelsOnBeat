@@ -36,6 +36,7 @@ import PreviewCanvas from './PreviewCanvas';
 import TemplatePicker from './TemplatePicker';
 import { frameTimecode, renderedTimeline } from './timeline-model';
 import PhotoGrid from './PhotoGrid';
+import ExportQualityEstimate from './ExportQualityEstimate';
 
 /** An icon alone: a word under it would reach the template's heading. The hit area is 44 px. */
 function Tool({ label, onClick, children }: { label: string; onClick: (button: HTMLElement) => void; children: ReactNode }) {
@@ -207,7 +208,7 @@ function MediaDock({ t, photos, spans, used, included, minimum, total, frame, pl
         </button>
       </div>
       <div ref={grid} hidden={detailed} className={css.gridScroll}>
-        <PhotoGrid {...{ t, photos, spans, minimum, included, disabled, onReplace, onRemove, onReorder, onFrame, onAdd, canAdd }} />
+        <PhotoGrid {...{ t, photos, minimum, included, disabled, onReplace, onRemove, onReorder, onFrame, onAdd, canAdd }} />
       </div>
       {detailed && (
       <div className={css.actualTimeline}>
@@ -360,17 +361,6 @@ export default function EditorScreen({
 }) {
   const exporting = percent !== null;
   const locked = exporting || importing;
-  const qualityPicker = (
-    <label className={css.quality}>
-      畫質
-      <select aria-label="匯出畫質" value={quality} disabled={locked}
-        onChange={event => onQualityChange(event.target.value === '2160' ? 2160 : event.target.value === '1080' ? 1080 : 720)}>
-        <option value="720">720p</option>
-        <option value="1080">1080p</option>
-        <option value="2160">4K</option>
-      </select>
-    </label>
-  );
   const requestExport = (trigger: HTMLButtonElement) => {
     if (window.matchMedia('(max-width: 950px)').matches) {
       exportTrigger.current = trigger;
@@ -494,6 +484,23 @@ export default function EditorScreen({
     <p className={css.previewHint}>{t.previewQuality.replace('{quality}', quality === 2160 ? '4K' : quality + 'p')}</p>
   );
   const outputSize = exportDimensions(stageFor(tpl), quality);
+  const has4KSource = photos.some(photo => Math.max(photo.width, photo.height) >= 3840);
+  const qualityEstimate = <ExportQualityEstimate t={t} stage={stageFor(tpl)} quality={quality}
+    durationSeconds={totalFrames / FPS} has4KSource={has4KSource} />;
+  const qualityPicker = (
+    <div className={css.qualityControl}>
+      <label className={css.quality}>
+        畫質
+        <select aria-label="匯出畫質" value={quality} disabled={locked}
+          onChange={event => onQualityChange(event.target.value === '2160' ? 2160 : event.target.value === '1080' ? 1080 : 720)}>
+          <option value="720">720p</option>
+          <option value="1080">1080p</option>
+          <option value="2160">4K</option>
+        </select>
+      </label>
+      {qualityEstimate}
+    </div>
+  );
   const videoCount = indices.filter(index => photos[index]?.videoOriginal || photos[index]?.motion).length;
   const editorFrame = useRef<HTMLDivElement>(null);
   const playheadFrame = useRef(0);
@@ -572,9 +579,6 @@ export default function EditorScreen({
         if (!event.repeat) setToggleRequest(value => value + 1);
         return;
       }
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.target instanceof HTMLTextAreaElement) return;
-      if (event.key === 'ArrowRight') swipe(1);
-      if (event.key === 'ArrowLeft') swipe(-1);
     }
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -874,6 +878,7 @@ export default function EditorScreen({
           <option value="1080">1080p</option>
           <option value="2160">4K</option>
         </select>
+        {qualityEstimate}
       </div>
     </EditorSheet>}
     {framingPhoto && <FramingDialog photo={framingPhoto} stage={stageFor(tpl)}

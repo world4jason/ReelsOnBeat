@@ -12,7 +12,7 @@ type VideoExportOptions = {
   state: EditorState;
   dispatch: Dispatch<Action>;
   onCloseSheet: () => void;
-  onSucceeded: (snapshot: EditorState, result: Result, projectId: string) => void;
+  onSucceeded: (snapshot: EditorState, result: Result, projectId: string) => void | Promise<void>;
 };
 
 /** Owns browser capability checks and the cancellable encode lifecycle. */
@@ -99,10 +99,21 @@ export function useVideoExport({ state, dispatch, onCloseSheet, onSucceeded }: V
           fileName,
           poster: outcome.poster,
           audioIncluded: outcome.audioIncluded,
+          outputBytes: outcome.outputBytes,
+          averageBitrate: outcome.averageBitrate,
+          averageVideoBitrate: outcome.averageVideoBitrate,
+          width: outcome.width,
+          height: outcome.height,
         };
         const projectId = snapshot.projectId && snapshot.projectId !== LOCAL_DRAFT_ID ? snapshot.projectId : crypto.randomUUID();
+        // Do not mark the export as complete until its recovery record has either
+        // been committed to history or deliberately kept as the local draft.
+        await succeeded(snapshot, result, projectId);
+        if (controller.signal.aborted) {
+          URL.revokeObjectURL(result.url);
+          return;
+        }
         send({ type: 'exportSucceeded', result, projectId });
-        succeeded(snapshot, result, projectId);
       } else if (outcome.kind === 'unsupported') {
         if (quality > FALLBACK_EXPORT_QUALITY && outcome.reason === 'no-avc') send({ type: 'exportFailed', failure: 'quality' });
         else send({ type: 'unsupported', reason: outcome.reason });

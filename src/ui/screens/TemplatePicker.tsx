@@ -266,7 +266,17 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
             itemStatus,
           ].filter(Boolean).join(' · ');
           return (
-            <button key={id} type="button" title={description} aria-label={itemName} aria-describedby={`template-range-${id}`} disabled={disabled} aria-pressed={id === selected} onClick={event => {
+            <button key={id} type="button" data-template-id={id} title={description} aria-label={itemName} aria-describedby={`template-range-${id}`} disabled={disabled} aria-pressed={id === selected} onKeyDown={event => {
+              if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+              const cards = [...(row.current?.querySelectorAll<HTMLButtonElement>(':scope > button[data-template-id]') ?? [])];
+              const index = cards.indexOf(event.currentTarget);
+              if (index < 0) return;
+              event.preventDefault();
+              event.stopPropagation();
+              const next = cards[(index + (event.key === 'ArrowRight' ? 1 : cards.length - 1)) % cards.length];
+              next?.focus({ preventScroll: true });
+              next?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            }} onClick={event => {
               // Mouse selection should leave Space available for preview playback.
               // Keyboard activation keeps focus on the template for navigation.
               if (event.detail > 0 && window.matchMedia('(min-width: 951px)').matches) event.currentTarget.blur();

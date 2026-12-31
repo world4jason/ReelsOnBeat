@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { mediaCapacity } from '../templates/media-capacity';
 import { dictionaries, type Locale } from '../i18n';
 import type { TimelineAudio } from '../media/timeline-audio';
-import { DEFAULT_EXPORT_QUALITY, FALLBACK_EXPORT_QUALITY, type ExportQuality } from '../core/export-size';
+import { FALLBACK_EXPORT_QUALITY, type ExportQuality } from '../core/export-size';
 import { exportFileName } from '../core/export-filename';
 import { editorScene } from './editor-scene';
 import { isRecap } from '../templates/adjustments';
@@ -49,7 +49,7 @@ import { useNewProjectGuard } from '../features/navigation/use-new-project-guard
 import { useTemplateSelection } from '../features/templates/use-template-selection';
 
 function defaultExportQuality(): ExportQuality {
-  return typeof window !== 'undefined' && window.matchMedia('(max-width: 950px)').matches ? 2160 : DEFAULT_EXPORT_QUALITY;
+  return 2160;
 }
 
 export default function AppShell({ locale }: { locale: Locale }) {
@@ -61,7 +61,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const [captionId, setCaptionId] = useState<string | null>(null);
   const [localAudio, setLocalAudio] = useState<TimelineAudio>();
   const [titleOpen, setTitleOpen] = useState(false);
-  const [exportQuality, setExportQuality] = useState<ExportQuality>(DEFAULT_EXPORT_QUALITY);
+  const [exportQuality, setExportQuality] = useState<ExportQuality>(2160);
   const [exportName, setExportName] = useState('');
   useEffect(() => { setExportQuality(defaultExportQuality()); }, []);
   /** The close button, while the question it asks is up. */
@@ -124,9 +124,9 @@ export default function AppShell({ locale }: { locale: Locale }) {
     state,
     dispatch,
     onCloseSheet: () => setSheetOpen(false),
-    onSucceeded: (snapshot, _result, projectId) => {
-      history.save(snapshot, projectId, snapshot.videoLocale ?? locale);
-      draftStorage.removeAfterExport(snapshot.samplePreview);
+    onSucceeded: async (snapshot, _result, projectId) => {
+      const saved = await history.save(snapshot, projectId, snapshot.videoLocale ?? locale);
+      if (saved) await draftStorage.removeAfterExport(snapshot.samplePreview);
     },
   });
   const captioned = photos.findIndex((photo) => photo.id === captionId);
@@ -203,6 +203,11 @@ export default function AppShell({ locale }: { locale: Locale }) {
     setLocalAudio(undefined);
     for (const photo of state.photos) URL.revokeObjectURL(photo.thumb);
     dispatch({ type: 'startedOver' });
+  }
+
+  async function returnToEditor() {
+    if (!state.samplePreview) await draftStorage.saveDraft(state).catch(() => {});
+    dispatch({ type: 'resultClosed' });
   }
 
   async function resumeDraft() {
@@ -389,7 +394,6 @@ export default function AppShell({ locale }: { locale: Locale }) {
               onAdd={pick}
               onReorder={(from, to) => dispatch({ type: 'reordered', from, to })}
               onCaption={drawsCaption(state.templateId) ? setCaptionId : undefined}
-              minimum={removalMinimum}
               onRemove={(id) => dispatch({ type: 'removed', id })}
               offer={state.removed?.photo.id ?? null}
               onUndo={() => dispatch({ type: 'removalUndone' })}
@@ -472,7 +476,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               notice={
                 history.notSaved && (history.notSaved === 'quota' ? t.historyNotSavedFull : t.historyNotSaved)
               }
-              onBack={() => dispatch({ type: 'resultClosed' })}
+              onBack={() => { void returnToEditor(); }}
               onStartOver={startOver}
             />
           )}
