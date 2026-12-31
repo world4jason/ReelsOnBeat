@@ -9,6 +9,8 @@ import { editorScene } from '../src/ui/editor-scene';
 import { renderedTimeline } from '../src/ui/screens/timeline-model';
 import { mediaUsage } from '../src/templates/media-usage';
 import { mediaCapacity } from '../src/templates/media-capacity';
+import { isFixedReferenceLength } from '../src/templates/reference-extension';
+import { fixedMusicPhotoCount } from '../src/templates/fixed-music';
 import { yearDumpPhotoCapacity } from '../src/templates/local/year-dump';
 import { initialState } from '../src/ui/editor-state';
 import { sampleScene } from '../src/ui/sample-photos';
@@ -66,10 +68,26 @@ for (const tpl of offered) {
     }
     const extended = cut(min + 1);
     assert.equal(originalCut.usage.used, min, id + ' must use every required item');
-    assert.equal(extended.usage.used, min + 1, id + ' must include the next item');
-    assert.ok(extended.frames > originalCut.frames, id + ' must extend by adding a photo');
+    const fixed = fixedMusicPhotoCount(id, variant);
+    const capacity = mediaCapacity(id, sceneFor(min).adjustment);
+    const cappedAtMinimum = fixed !== undefined || isFixedReferenceLength(id);
+    if (cappedAtMinimum) {
+      assert.equal(capacity, min, id + ' fixed capacity');
+      assert.equal(fixed ?? sourceCount, min, id + ' fixed source slots');
+      assert.equal(extended.usage.used, min, id + ' excludes one extra photo');
+      assert.equal(extended.frames, originalCut.frames, id + ' retains its soundtrack length');
+    } else {
+      assert.equal(extended.usage.used, min + 1, id + ' must include the next item');
+      if (id === 'sticker') {
+        // The sticker track fills positions in the original 25s before extending.
+        assert.equal(min, 24);
+        assert.equal(originalCut.frames, 25 * FPS);
+        assert.equal(extended.frames, originalCut.frames);
+        assert.ok(frames(capacity) > extended.frames);
+      } else assert.ok(extended.frames > originalCut.frames, id + ' must extend by adding a photo');
+    }
     const full = cut(187);
-    const expectedMaxFrames = id === 'year-dump' ? 1911 : 60 * FPS;
+    const expectedMaxFrames = cappedAtMinimum ? originalCut.frames : id === 'year-dump' ? 1911 : 60 * FPS;
     assert.ok(full.frames <= expectedMaxFrames && full.frames >= extended.frames, id + ' must respect the maximum');
     if (id === 'year-dump') {
       assert.equal(tpl.frames(12), 1911, 'reference keeps the full original');
@@ -93,7 +111,6 @@ for (const tpl of offered) {
       assert.equal(seen.size, capacity, 'each planned photo appears on screen');
     }
     assert.ok(full.usage.used >= extended.usage.used, id + ' should retain the original material');
-    const capacity = mediaCapacity(id, sceneFor(min).adjustment);
     assert.ok(capacity >= min, id + ' 60-second capacity must fit its minimum');
     assert.equal(full.usage.used, capacity, id + ' 60-second schedule capacity must match actual use');
     if (capacity < 187) {
@@ -103,10 +120,17 @@ for (const tpl of offered) {
       assert.equal(overCapacity.usage.used, capacity, id + ' capacity +1 is excluded from the 60-second schedule');
       assert.ok(overCapacity.frames <= expectedMaxFrames, id + ' capacity +1 stays within the source-duration limit');
     }
-    if (sourceCount === undefined) assert.ok(frames(min) >= 15 * FPS, id + ' too short');
+    // Year Dump permits exporting part of the 22-photo opening without
+    // padding it to the usual 15 seconds or repeating any photo.
+    if (id === 'year-dump') {
+      assert.equal(min, 20);
+      assert.equal(originalCut.frames, 172, '20 photos end at the next opening cut');
+      assert.equal(cut(22).frames, 179, 'the complete opening ends on the first main beat');
+    } else if (fixed !== undefined) assert.equal(min, fixed, id + ' fixed minimum');
+    else if (sourceCount === undefined) assert.ok(frames(min) >= 15 * FPS, id + ' too short');
     else assert.equal(min, sourceCount, id + ' source slot count');
     if (min > MIN_PHOTOS) {
-      if (sourceCount === undefined && id !== 'year-dump') assert.ok(frames(min - 1) < 15 * FPS, id + ' accepts fewer photos');
+      if (sourceCount === undefined && fixed === undefined && id !== 'year-dump' && id !== 'sticker') assert.ok(frames(min - 1) < 15 * FPS, id + ' accepts fewer photos');
       if (id === 'year-dump') assert.ok(frames(min - 1) < frames(min), id + ' shortens when a photo is removed');
       for (const lengthMode of ['original', '30', '45', 'auto', 'minute'] as const) {
         const beforeMinimum = { ...sceneFor(min - 1), adjustment: { ...sceneFor(min - 1).adjustment, lengthMode } };
@@ -125,7 +149,11 @@ for (const tpl of offered) {
     const needed = requiredMedia(mixed);
     assert.ok(needed >= MIN_PHOTOS, id);
     const withStills = { ...mixed, photos: [...mixed.photos, ...sceneFor(needed).photos.slice(MIN_PHOTOS)] };
-    if (sourceCount === undefined) assert.ok(editorTemplate(tpl, withStills).frames(needed) >= 15 * FPS, id + ' mixed');
+    if (id === 'year-dump') {
+      assert.equal(needed, min);
+      assert.equal(editorTemplate(tpl, withStills).frames(needed), originalCut.frames, 'a clip keeps its opening slot');
+    } else if (fixed !== undefined) assert.equal(needed, fixed, id + ' fixed mixed slots');
+    else if (sourceCount === undefined) assert.ok(editorTemplate(tpl, withStills).frames(needed) >= 15 * FPS, id + ' mixed');
     else assert.ok(needed >= sourceCount, id + ' mixed source slots');
     console.log(id, { minimum: min, capacity, minimumSeconds: (frames(min) / FPS).toFixed(2) });
   }

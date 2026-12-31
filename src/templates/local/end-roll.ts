@@ -16,10 +16,13 @@ function plan(scene: Scene) {
   let shots = plans.get(scene);
   if (shots) return shots;
   const count = Math.max(1, scene.photos.length);
-  const shotsCount = Math.max(count, 36);
-  shots = Array.from({ length: shotsCount }, (_, index) => ({
-    start: Math.round(index * TOTAL / shotsCount),
-    end: Math.round((index + 1) * TOTAL / shotsCount),
+  const slots = Math.max(count, 36);
+  // Short original-length previews keep only the supplied shots. The sample
+  // gallery has no original-length adjustment and retains its full sequence.
+  const partialOriginal = scene.adjustment?.lengthMode === 'original' && count < 36;
+  shots = Array.from({ length: partialOriginal ? count : slots }, (_, index) => ({
+    start: Math.round(index * TOTAL / slots),
+    end: Math.round((index + 1) * TOTAL / slots),
     photo: index % count,
   }));
   plans.set(scene, shots);

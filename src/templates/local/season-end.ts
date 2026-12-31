@@ -26,6 +26,9 @@ function plan(scene: Scene) {
     const midpoint = Math.floor((boundaries[longest]! + boundaries[longest + 1]!) / 2);
     boundaries.splice(longest + 1, 0, midpoint);
   }
+  // Partial previews end at CUTS[count]. Keep exactly those opening shots so
+  // a centered crossfade cannot pull in a later, repeated photo at the cutoff.
+  if (scene.adjustment?.lengthMode === 'original' && count < 35) boundaries.length = count + 1;
   shots = boundaries.slice(1).map((end, i) => ({ start: boundaries[i]!, end, photo: i % count }));
   plans.set(scene, shots);
   return shots;

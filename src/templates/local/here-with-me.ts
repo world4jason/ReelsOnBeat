@@ -10,7 +10,15 @@ const H = STAGE.height;
 const plans = new WeakMap<Scene, ReturnType<typeof planBeats>>();
 const plan = (scene: Scene) => {
   let result = plans.get(scene);
-  if (!result) { result = planBeats(TOTAL, 0, CUTS, scene.photos.length); plans.set(scene, result); }
+  if (!result) {
+    result = planBeats(TOTAL, 0, CUTS, scene.photos.length);
+    // Partial previews end at one of the reference cuts. Stop the plan there
+    // so a centered crossfade cannot reveal the next (reused) input early.
+    if (scene.adjustment?.lengthMode === 'original' && scene.photos.length < CUTS.length + 1) {
+      result = result.slice(0, scene.photos.length);
+    }
+    plans.set(scene, result);
+  }
   return result;
 };
 
