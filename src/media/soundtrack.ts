@@ -26,13 +26,15 @@ export function isGeneratedMusic(track: string): track is GeneratedMusic {
 // detached audio element after a template switch, so share one URL until unload.
 const files = new Map<string, Promise<{ file: Blob; url: string }>>();
 const originalOnlyMusic = new Set<TemplateId>(['year-dump', 'travel-journal', 'minute-vlog']);
+const sourceLengthMusic = new Set<TemplateId>(['city-moments', 'thank-year']);
 
-export function soundtrackFileName(track: Track, _option = 0, variant = 0, _requiredDuration?: number) {
+export function soundtrackFileName(track: Track, _option = 0, variant = 0, requiredDuration?: number) {
   if (isGeneratedMusic(track)) return track;
   if (track.startsWith('matched:')) return `${track.slice('matched:'.length)}-matched-60`;
   const base = `${track}${variant === 1 ? '-alt' : ''}`;
   if (isFixedMusicTemplate(track as TemplateId, variant === 1 ? 1 : 0)) return base;
   if (originalOnlyMusic.has(track as TemplateId)) return base;
+  if (sourceLengthMusic.has(track as TemplateId) && requiredDuration !== undefined && requiredDuration > 60) return base;
   return isRecap(track as TemplateId) ? `${base}-60` : base;
 }
 

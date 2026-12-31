@@ -3,7 +3,7 @@ import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, type ScenePhot
 import { sampleAtVideoFrame } from '../shared/video-timing';
 import { clamp, image, photo, photoRequest, text, uniqueRequests } from './collage-utils';
 
-const W = 720, H = 1280, TOTAL = 1800;
+const W = 720, H = 1280, TOTAL = 1830;
 
 // The opening, measured frame by frame on the reference and its music: the
 // finished three rows flash, go black, build up again, then a 2x2 grid fills.
