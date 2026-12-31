@@ -13,6 +13,7 @@ type Options = {
   durationFrames: number;
   cutsSeconds: readonly number[];
   openingGrid?: Grid;
+  openingCells?: readonly { start: number; cell: number }[];
   copyStyle: CopyStyle;
 };
 
@@ -28,10 +29,8 @@ function sampleAt(photo: ScenePhoto, start: number, end: number, frame: number) 
 
 function copy(ctx: Ctx2D, frame: number, scene: Scene, style: CopyStyle, openingEnd: number) {
   if (style === 'little') {
-    const enter = ease.outCubic(clamp((frame - openingEnd * 0.42) / (openingEnd * 0.18)));
-    if (!enter) return;
+    if (frame < 61) return;
     ctx.save();
-    ctx.globalAlpha *= enter;
     ctx.shadowColor = 'rgba(0,0,0,.52)';
     ctx.shadowBlur = 10;
     fitText(ctx, scene.title, W / 2, H * 0.46, {
@@ -82,15 +81,27 @@ function copy(ctx: Ctx2D, frame: number, scene: Scene, style: CopyStyle, opening
   ctx.restore();
 }
 
-function drawGrid(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup, grid: Grid, end: number) {
+type OpeningCell = { index: number; photo: ScenePhoto; start: number };
+
+function visibleOpeningCells(frame: number, scene: Scene, grid: Grid, sequence?: readonly { start: number; cell: number }[]): OpeningCell[] {
+  const cells: OpeningCell[] = [];
+  const reveals = sequence ?? Array.from({ length: grid.columns * grid.rows }, (_, cell) => ({ start: 0, cell }));
+  for (let photoIndex = 0; photoIndex < reveals.length && photoIndex < scene.photos.length; photoIndex++) {
+    const { start, cell } = reveals[photoIndex]!;
+    const photo = scene.photos[photoIndex]!;
+    if (frame >= start) cells.push({ index: cell, photo, start });
+  }
+  return cells;
+}
+
+function drawGrid(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup, grid: Grid, end: number, sequence?: readonly { start: number; cell: number }[]) {
   const cellWidth = W / grid.columns;
   const cellHeight = H / grid.rows;
-  for (let index = 0; index < grid.columns * grid.rows && index < scene.photos.length; index++) {
-    const photo = scene.photos[index]!;
+  for (const { index, photo, start } of visibleOpeningCells(frame, scene, grid, sequence)) {
     const x = (index % grid.columns) * cellWidth;
     const y = Math.floor(index / grid.columns) * cellHeight;
-    const image = get(photo.id, 'L', sampleAt(photo, 0, end, frame));
-    coverPhoto(ctx, image, photo, x, y, cellWidth, cellHeight, photo.samples ? 1 : 1.015 + 0.035 * clamp(frame / Math.max(1, end - 1)));
+    const image = get(photo.id, 'L', sampleAt(photo, start, end, frame));
+    coverPhoto(ctx, image, photo, x, y, cellWidth, cellHeight, photo.samples ? 1 : 1.015 + 0.035 * clamp((frame - start) / Math.max(1, end - start - 1)));
   }
 }
 
@@ -140,8 +151,8 @@ export function createMomentsTemplate(options: Options): Template {
     partialFrames,
     assetsAt(frame, scene): AssetReq[] {
       if (options.openingGrid && frame < openingEnd) {
-        return scene.photos.slice(0, openingSlots).map(photo => {
-          const sample = sampleAt(photo, 0, openingEnd, frame);
+        return visibleOpeningCells(frame, scene, options.openingGrid, options.openingCells).map(({ photo, start }) => {
+          const sample = sampleAt(photo, start, openingEnd, frame);
           return { id: photo.id, tier: 'L', ...(sample === undefined ? {} : { sample }) };
         });
       }
@@ -152,10 +163,10 @@ export function createMomentsTemplate(options: Options): Template {
       return [{ id: photo.id, tier: 'L', ...(sample === undefined ? {} : { sample }) }];
     },
     draw(ctx, frame, scene, get) {
-      ctx.fillStyle = '#050506';
+      ctx.fillStyle = options.id === 'little-moments' && options.openingGrid && frame < openingEnd ? '#000' : '#050506';
       ctx.fillRect(0, 0, W, H);
       if (options.openingGrid && frame < openingEnd) {
-        drawGrid(ctx, frame, scene, get, options.openingGrid, openingEnd);
+        drawGrid(ctx, frame, scene, get, options.openingGrid, openingEnd, options.openingCells);
         copy(ctx, frame, scene, options.copyStyle, openingEnd);
         return;
       }
