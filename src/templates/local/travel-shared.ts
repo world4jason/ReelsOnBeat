@@ -19,13 +19,6 @@ function planFor(scene: Scene, total: number, cuts: readonly number[], plans: We
   if (found) return found;
   const authored = [0, ...new Set(cuts.map(s => Math.round(s * FPS)).filter(n => n > 0 && n < total)), total].sort((a, b) => a - b);
   let boundaries = authored;
-  if (scene.templateId === 'film-trip') {
-    // Keep the 5.4s title teaser, but give its first three photos one slot
-    // each. The original thirteen quick cuts wrapped small photo sets.
-    const teaserEnd = Math.min(total, Math.round(5.4 * FPS));
-    boundaries = [0, Math.round(teaserEnd / 3), Math.round(teaserEnd * 2 / 3),
-      ...authored.filter(frame => frame >= teaserEnd)];
-  }
   const count = Math.max(1, scene.photos.length);
   while (!scene.fixedCadence && boundaries.length - 1 < count) {
     let longest = 0;
@@ -139,21 +132,33 @@ function drawWild(ctx: Ctx2D, frame: number, scene: Scene, image: CanvasImageSou
 }
 
 function drawFilm(ctx: Ctx2D, frame: number, scene: Scene, image: CanvasImageSource, photo: ScenePhoto, total: number, outputScale: number) {
+  const flashEnd = 63;
+  const titleStart = 78;
   const titleEnd = 158;
   coverPhoto(ctx, image, photo, 0, 0, W, H, 1.02 + .06 * smooth(frame / titleEnd));
   tint(ctx, '#0e191a', .19);
-  if (frame < titleEnd) {
-    const alpha = ease.outCubic(frame / 36);
+  if (frame >= flashEnd && frame < 90) {
+    const alpha = frame < 81 ? 1 : 1 - smooth((frame - 81) / 9);
+    ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore();
+  }
+  if (frame >= titleStart && frame < titleEnd) {
+    const alpha = ease.outCubic((frame - titleStart) / 12);
     ctx.save(); ctx.globalAlpha = alpha;
     drawMasked(ctx, image, photo, scene.title, 194, H * .45, outputScale);
     label(ctx, 'CINEMATIC', H * .51, 94, '#f1e7cf', { weight: 900 });
     label(ctx, scene.subtitle.trim() ? 'A Video by ' + scene.subtitle.trim() : '', H * .555, 27, '#fff', { italic: true, weight: 500 });
     ctx.restore();
   }
-  if (frame > total - 28) {
-    const p = smooth((frame - (total - 28)) / 28);
-    tint(ctx, '#091114', .34 * p);
-    label(ctx, scene.title, H * .5, 116, '#fff', { weight: 900 });
+  const irisStart = total - 15;
+  if (frame >= irisStart) {
+    const radius = Math.max(0, W * (5 / 12 - (frame - irisStart) / 18));
+    ctx.save();
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    ctx.arc(W * .486, H * .486, radius, 0, Math.PI * 2);
+    ctx.fill('evenodd');
+    ctx.restore();
   }
 }
 
