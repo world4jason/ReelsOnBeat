@@ -2,7 +2,7 @@ import { FPS } from '../../core/timeline';
 import type { AssetLookup, AssetReq, Ctx2D, Scene, ScenePhoto, Template } from '../contract';
 import { coverPhoto, fitText } from '../shared/draw';
 import { drawScroll } from './credits-scroll';
-import defaultCopy from './end-roll-default.json';
+import defaultCopy from './end-roll-default.json' with { type: 'json' };
 import { beatAt } from './batch-motion';
 import { drawIntro, INTRO } from './end-roll-intro';
 import { sampleAtVideoFrame } from '../shared/video-timing';

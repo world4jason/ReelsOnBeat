@@ -3,7 +3,7 @@ import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, type Template,
 import { coverPhoto } from '../shared/draw';
 import { BRAND, YEAR } from '../../config/brand';
 import { referenceFrames } from './monitor';
-import tracks from './tracks.json';
+import tracks from './tracks.json' with { type: 'json' };
 
 const BRAND_CARD = 1008;
 const W = 720,

@@ -1,4 +1,4 @@
-import motion from './cinema-motion.json';
+import motion from './cinema-motion.json' with { type: 'json' };
 import { ease, FPS } from '../core/timeline';
 import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, type Template } from './contract';
 import { coverPhoto, fitText } from './shared/draw';

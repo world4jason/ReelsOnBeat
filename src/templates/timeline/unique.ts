@@ -1,4 +1,4 @@
-import reference from './reference-shots.json';
+import reference from './reference-shots.json' with { type: 'json' };
 
 // Keep a shot's identity while it stays on screen, including mirrored strips
 // and the contact sheet. A return after a cut always gets a fresh photo.

@@ -1,7 +1,7 @@
 import { FPS } from '../../core/timeline';
 import type { AssetLookup, AssetReq, Ctx2D, Scene, ScenePhoto, Template } from '../contract';
 import { coverPhoto, fitText } from '../shared/draw';
-import defaultCopy from './keep-smiling-default.json';
+import defaultCopy from './keep-smiling-default.json' with { type: 'json' };
 
 const W = 1080;
 const H = 1920;

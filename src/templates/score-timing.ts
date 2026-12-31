@@ -1,4 +1,4 @@
-import scoreData from './score-data.json';
+import scoreData from './score-data.json' with { type: 'json' };
 import type { Scene, ScenePhoto } from './contract';
 
 export type ScoreAnchor = readonly [outputFrame: number, sourceFrame: number, photoOffset: number, sourceEndFrame?: number];

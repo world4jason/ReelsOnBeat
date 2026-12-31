@@ -3,8 +3,8 @@ import type { AssetLookup, AssetReq, Ctx2D, Scene, ScenePhoto, Template } from '
 import { coverPhoto, fitText } from '../shared/draw';
 import { drawScroll } from './credits-scroll';
 import { beatAt, transitionAt } from './batch-motion';
-import mainCopy from './year-finale-default.json';
-import altCopy from './year-finale-alt-default.json';
+import mainCopy from './year-finale-default.json' with { type: 'json' };
+import altCopy from './year-finale-alt-default.json' with { type: 'json' };
 
 const W = 1080;
 const H = 1920;

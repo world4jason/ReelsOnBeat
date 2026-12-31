@@ -2,7 +2,7 @@ import { ease, FPS } from '../../core/timeline';
 import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, type ScenePhoto, type Template } from '../contract';
 import { coverPhoto, fitText } from '../shared/draw';
 import { sampleAtVideoFrame } from '../shared/video-timing';
-import defaultCredits from './credits-default.json';
+import defaultCredits from './credits-default.json' with { type: 'json' };
 import { beatAt, transitionAt } from './batch-motion';
 
 const WIDTH = 1280;
