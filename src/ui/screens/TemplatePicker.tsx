@@ -10,6 +10,7 @@ import { type Scene, stageFor, type TemplateId } from '../../templates/contract'
 import { offered } from '../../templates/registry';
 import { isFixedMusicTemplate } from '../../templates/fixed-music';
 import { getTemplateLimit } from '../template-limits';
+import { loadCanvasFonts } from '../../templates/shared/draw';
 import type { Photo } from '../editor-state';
 import { templateName } from '../template-names';
 import css from './template-picker.module.css';
@@ -158,7 +159,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
     const nearby = new Set<HTMLCanvasElement>();
     const generations = new Map<HTMLCanvasElement, number>();
     const imagePromises = new Map<string, Promise<HTMLImageElement>>();
-    const fontReady = document.fonts?.load('400 120px Anton') ?? Promise.resolve([]);
+    const fontReady = document.fonts ? loadCanvasFonts() : Promise.resolve([]);
 
     const clear = (canvas: HTMLCanvasElement) => {
       canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);

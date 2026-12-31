@@ -2,6 +2,7 @@ import { untilAborted } from '../core/abort';
 import { FPS } from '../core/timeline';
 import { BitmapCache } from '../media/bitmap-cache';
 import { type PhotoId, type Scene, stageFor, type Template, type Tier } from '../templates/contract';
+import { loadCanvasFonts } from '../templates/shared/draw';
 import { assetSchedule } from './asset-schedule';
 import { renderFrame } from './compositor';
 
@@ -172,7 +173,7 @@ export class PreviewPlayer {
       try {
         // Text measured before its font arrives would differ from the export.
         if (!this.fontReady) {
-          await untilAborted(document.fonts.load('400 120px Anton'), pending.signal);
+          await untilAborted(loadCanvasFonts(), pending.signal);
           this.fontReady = true;
         }
         const requests = schedule.at(frame);
