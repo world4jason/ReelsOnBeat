@@ -18,7 +18,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   manualCopy: 'Select and copy the prompt below.',
   aiAccess: 'Your bot needs access to your posts and media. If the guide asks you to sign in, sign in yourself and never share your password with the bot. ReelsOnBeat opens the ZIP on this device.',
   openProject: 'Open a ReelsOnBeat project',
-  videoPickHint: 'Use 5–10 second clips and put highlights first. Clips play at normal speed: long clips are trimmed, short clips freeze on their last frame. Later items keep their timing. For clips over 10 seconds, choose a segment.',
+  videoPickHint: 'Use 5–10 second clips and put highlights first. Clips play at normal speed: long clips are trimmed, short clips freeze on their last frame, and later items keep their timing. Choose a segment for clips over 10 seconds; only a manual extension shifts later beats.',
   importHint: 'Choose the ZIP you saved from Grok Bot or Muse. Keep it zipped. ZIP files accept 6–187 items; the minimum for export depends on the template.',
   chooseZip: 'Choose ZIP file',
   openingProject: 'Opening your ReelsOnBeat project…',

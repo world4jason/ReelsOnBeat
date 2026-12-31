@@ -17,7 +17,7 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   manualCopy: '请选择并复制下方的提示词。',
   aiAccess: 'AI 助手需要读取你的帖子和影音。如果指南要求登录，请自行登录，不要把密码传给助手。ReelsOnBeat 只在本设备上打开 ZIP 文件。',
   openProject: '打开回顾短片',
-  videoPickHint: '视频建议 5–10 秒，精华放开头。默认原速，长片裁切、短片最后一帧定格；不改后续素材进场时间。超过 10 秒可选片段。',
+  videoPickHint: '视频建议 5–10 秒，精华放开头。默认原速，长片裁切、短片最后一帧定格，后续素材按原时间进场。超过 10 秒可选片段；手动延长才会改变拍点。',
   importHint: '选择从 Grok Bot 或 Muse 保存的 ZIP 文件，无需解压。可导入 6–187 个素材；各模板的最低数量不同。',
   chooseZip: '选择 ZIP 文件',
   openingProject: '正在打开回顾短片…',

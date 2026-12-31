@@ -16,7 +16,7 @@ export const zhHant = {
   manualCopy: '請選取並複製下方的提示詞。',
   aiAccess: 'AI 助理需要讀取你的貼文和影音。如果指南要求登入，請自行登入，別把密碼傳給助理。ReelsOnBeat 只在這台裝置上開啟 ZIP 檔。',
   openProject: '開啟回顧短片',
-  videoPickHint: '影片建議 5–10 秒，精華放開頭。預設原速，長片裁切、短片最後一幀定格；不改後續素材進場時間。超過 10 秒可選片段。',
+  videoPickHint: '影片建議 5–10 秒，精華放開頭。預設原速，長片裁切、短片最後一幀定格，後續素材照原時間進場。超過 10 秒可選片段；手動延長才會改拍點。',
   importHint: '選擇從 Grok Bot 或 Muse 存下的 ZIP 檔，不用解壓縮。可匯入 6–187 個素材；各模板的最低數量不同。',
   chooseZip: '選擇 ZIP 檔',
   openingProject: '正在開啟回顧短片…',
