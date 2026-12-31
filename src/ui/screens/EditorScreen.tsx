@@ -677,7 +677,7 @@ export default function EditorScreen({
           )}
         <div className={css.dock} hidden={!!panel}>
           <div className={css.mobileTabs}>
-            {!importing && <button type="button" aria-pressed={!settingsOpen} onClick={() => setSettingsOpen(false)}>{t.photoGridTab}</button>}
+            {!importing && <button type="button" aria-pressed={!settingsOpen} onClick={() => setSettingsOpen(false)}>{t.mediaGrid}</button>}
             {showTitleTool && <button type="button" disabled={exporting} onClick={onEditTitle}>{t.textPanel}</button>}
             {!importing && <button type="button" aria-pressed={settingsOpen} onClick={() => { setPickerMounted(true); setSettingsOpen(true); }}>{t.templateMusicTab}</button>}
           </div>
