@@ -8,5 +8,10 @@
     "en": "Varies by slot and clip",
     "zh": "依格位，建議 5–10 秒",
     "controls": "| pile | no | photoSize 70–130 | tilt straight, slight, bold | yes |"
+  },
+  "sticker": {
+    "en": "Varies by slot",
+    "zh": "依格位，建議 5–10 秒",
+    "controls": "| sticker | yes | stickerSize 65–125 | frame thin, none, thick | yes |"
   }
 }
