@@ -86,8 +86,19 @@ async function previewSamples(page, entries, templateId, totalFrames, outputDir)
     }
   }
 
+  if (templateId === 'cinema-memories') {
+    addSample(samples, 33, 'opening N', totalFrames);
+    addSample(samples, 347, 'second shot, transparent corner mark', totalFrames);
+    for (const cut of [70, 137, 292, 341]) {
+      for (const offset of [-1, 0, 1]) addSample(samples, cut + offset, 'opening or player transition', totalFrames);
+    }
+  }
+
   const videoIndices = entries.flatMap((entry, slot) => entry.kind === 'video' ? [slot] : []);
   await page.locator('button[aria-pressed]').filter({ hasText: /^(素材|照片網格|素材網格)$/ }).click();
+  const pause = page.getByRole('button', { name: '播放／暫停', exact: true })
+    .filter({ has: page.locator('span[aria-hidden="true"]') });
+  if (await pause.isVisible()) await pause.click();
   const toggle = page.getByRole('button', { name: '時間軸', exact: true });
   if (await toggle.isVisible()) await toggle.click();
   await page.getByTestId('rendered-timeline').waitFor();
