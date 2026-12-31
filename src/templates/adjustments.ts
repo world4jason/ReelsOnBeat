@@ -11,7 +11,7 @@ export const SPEED = { min: 75, max: 200, step: 5 };
 // those frames too would delay the first visual cue on long exports.
 const fixedOpening: Partial<Record<TemplateId, number>> = {
   cinema: 450, calling: 162, credits: 150, 'camera-roll': 104, 'dtmf-grid': 147,
-  'month-book': 175, 'love-film': 267, 'travel-record': 148, 'film-trip': 162,
+  'month-book': 157, 'love-film': 267, 'travel-record': 148, 'film-trip': 162,
   'pop-grid': 147, 'travel-2025': 120, 'plane-window': 310, 'season-end': 170,
   'retro-play': 228, 'wild-travel': 198, 'city-moments': 140, 'end-roll': 171,
 };
