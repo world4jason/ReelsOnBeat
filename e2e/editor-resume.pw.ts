@@ -31,5 +31,5 @@ test('來年呼喚 retains the chosen template from the first preview through a 
   await waitForDraft(page, 61);
   await page.reload();
   await expect(canvas).toHaveAttribute('data-template', 'calling');
-  await expect(page.getByRole('button', { name: '調整第 61 個素材構圖' })).toBeAttached();
+  await expect(page.getByRole('button', { name: /^調整[ ]*第 61 個素材[ ]*構圖$/ })).toBeAttached();
 });
