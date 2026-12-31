@@ -35,7 +35,9 @@ export function mediaUsage(
   }
 
   const indexById = new Map(scene.photos.map((photo, index) => [photo.id, index]));
+  // City Moments flashes its finished rows before the reveal; that is not a reuse.
   const montageStart = template.id === 'cinema' ? 446
+    : template.id === 'city-moments' ? 3
     : template.id === 'cinema-memories' ? VERTICAL_MOVIE_CUTS.memories.mediaStarts[0]
       : template.id === 'cinema-2026' ? VERTICAL_MOVIE_CUTS.recap2026.mediaStarts[0] : 0;
   const appearances = new Map<number, number>();
