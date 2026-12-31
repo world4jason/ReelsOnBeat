@@ -336,7 +336,7 @@ export const zhHant = {
   musicRightsNotice: '此配樂會包含在成品中，請確認符合你的使用授權。',
   shareCompressionNotice: '用 LINE 直接傳影片會被壓縮成 720p，保留畫質請用「傳送檔案」、AirDrop 或雲端連結。',
   actualFileInfo: '成品 {resolution} · {duration} · {size} · 平均總碼率 {bitrate}',
-  photoDumpTiming: '主剪段落中，照片平分時間，影片依原長分配，超過片長上限時會按比例縮短。開場拼貼會同時顯示多個素材，部分素材也會再次出現，所以各段時間相加可能超過成片片長。',
+  photoDumpTiming: '片頭拼貼後，畫面依原片在三橫幅、置中放大、四宮格、九宮格、單張快剪與膠捲之間切換。還有剩餘時間時會讓部分影片播久一點，素材越多，每段影片越短。',
   preview: '影片預覽',
 
   make: '製作影片',

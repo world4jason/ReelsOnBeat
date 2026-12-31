@@ -62,7 +62,7 @@ export type Adjustment = {
 export const recapLengths = [0, 30, 45, 60] as const; // 0 keeps the original cut.
 const recapIds = ['cinema', 'calling', ...localIds] as const;
 export const isRecap = (id: TemplateId) => recapIds.some(key => id === key);
-const originalOnlyScoreIds = new Set<TemplateId>(['year-dump', 'photo-dump', 'thank-year', 'city-moments']);
+const originalOnlyScoreIds = new Set<TemplateId>(['year-dump', 'thank-year', 'city-moments']);
 
 export const timelineSpeed = { ...SPEED, step: 25 };
 export type Adjustments = Partial<Record<TemplateId, Adjustment>>;
