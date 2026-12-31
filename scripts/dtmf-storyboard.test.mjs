@@ -67,4 +67,17 @@ const clip = cut(25, 23);
 const sampleAt = frame => clip.template.assetsAt(frame, clip.scene)[0].sample;
 assert.equal(sampleAt(387), 0);
 assert.equal(sampleAt(417), 30);
+
+// The opening is a still of the finished grid, frozen at reference frame 142.
+for (let slot = 1; slot <= 9; slot++) {
+  const opener = cut(25, slot);
+  const sample = frame => opener.template.assetsAt(frame, opener.scene).find(item => item.id === String(slot))?.sample;
+  const start = storyboard.find(([frame, items]) => frame >= 7 && items.includes(slot))[0];
+  for (let frame = 0; frame < 7; frame++) assert.equal(sample(frame), Math.min(119, 142 - start), `slot ${slot} is frozen at ${frame}`);
+  assert.equal(sample(start), 0, `slot ${slot} plays from its first frame`);
+  const drawn = [];
+  const ctx = new Proxy({}, { get: (_, key) => key === 'globalAlpha' ? 1 : () => {}, set: () => true });
+  opener.template.draw(ctx, 3, opener.scene, (item, tier, requested) => { if (item === String(slot)) drawn.push(requested); });
+  assert.deepEqual(drawn, [sample(3)], `slot ${slot} draws the sample it requests`);
+}
 console.log(id, { minimum: 25, capacity });

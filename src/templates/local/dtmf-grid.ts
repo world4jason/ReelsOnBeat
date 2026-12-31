@@ -9,7 +9,8 @@ type Rect = readonly [x: number, y: number, w: number, h: number];
 type Cue = Readonly<{ start: number; end: number; rect: Rect; fadeIn?: boolean; fadeOut?: boolean; push?: boolean }>;
 
 // Everything below is measured from the 569-frame reference.
-const FLASH_END = 7; // The finished grid flashes once before the reveal.
+// A still of the finished grid flashes before the reveal, frozen at this frame.
+const FLASH_END = 7, FLASH_STILL = 142;
 const GRID_END = 147;
 const COLUMNS = [4, 244, 484], ROWS = [8, 434, 861];
 const cell = (start: number, col: number, row: number): Cue =>
@@ -68,12 +69,12 @@ function ending(count: number) {
   return { used, start, total: used === CAPACITY ? LIMIT : start + CLOSING_FRAMES };
 }
 
-type Layer = Cue & { index: number };
+type Layer = Cue & { index: number; still?: number };
 
 /** Every visible layer from back to front, shared by asset requests and drawing. */
 function layersAt(frame: number, count: number): Layer[] {
   if (frame < FLASH_END) {
-    return GRID.slice(0, count).map((cue, index) => ({ ...cue, start: 0, index }));
+    return GRID.slice(0, count).map((cue, index) => ({ ...cue, index, still: FLASH_STILL }));
   }
   const { used, start, total } = ending(count);
   if (frame < GRID_END) return GRID.flatMap((cue, index) => frame >= cue.start ? [{ ...cue, index }] : []);
@@ -97,11 +98,13 @@ function opacity(layer: Layer, frame: number, count: number) {
 }
 
 const itemAt = (scene: Scene, layer: Layer) => scene.photos[layer.index % scene.photos.length]!;
+const sampleFor = (scene: Scene, layer: Layer, frame: number) =>
+  sampleAtVideoFrame(itemAt(scene, layer), (layer.still ?? frame) - layer.start);
 
 function drawLayer(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup, layer: Layer) {
   const item = itemAt(scene, layer);
   const [x, y, w, h] = layer.rect;
-  photo(ctx, get(item.id, 'L', sampleAtVideoFrame(item, frame - layer.start)), item, x, y, w, h, {
+  photo(ctx, get(item.id, 'L', sampleFor(scene, layer, frame)), item, x, y, w, h, {
     zoom: layer.push ? 1 + 0.05 * clamp((frame - layer.start) / (layer.end - layer.start)) : 1,
     alpha: opacity(layer, frame, scene.photos.length),
   });
@@ -117,9 +120,8 @@ export const template: Template = {
       : count < SLOTS - 1 ? STORY[count - GRID.length]!.start : CLOSING_START,
   assetsAt(frame, scene): AssetReq[] {
     return layersAt(frame, scene.photos.length).map(layer => {
-      const item = itemAt(scene, layer);
-      const sample = sampleAtVideoFrame(item, frame - layer.start);
-      return { id: item.id, tier: 'L', ...(sample === undefined ? {} : { sample }) };
+      const sample = sampleFor(scene, layer, frame);
+      return { id: itemAt(scene, layer).id, tier: 'L', ...(sample === undefined ? {} : { sample }) };
     });
   },
   draw(ctx, frame, scene, get) {
