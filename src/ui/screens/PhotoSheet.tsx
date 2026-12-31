@@ -198,7 +198,7 @@ export default function PhotoSheet({
                 photo={photo}
                 number={i + 1}
                 onCaption={onCaption && (() => onCaption(photo.id))}
-                removable={i >= minimum}
+                removable={photos.length > minimum}
                 onRemove={(focused) => {
                   deletedAt.current = i;
                   if (focused) landing.current = i;

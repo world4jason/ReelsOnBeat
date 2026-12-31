@@ -29,7 +29,7 @@ type PhotoTileProps = {
   index: number;
   duration: number;
   included: boolean;
-  minimum: number;
+  removable: boolean;
   disabled: boolean;
   t: Dictionary;
   onReplace: (index?: number) => void;
@@ -37,7 +37,7 @@ type PhotoTileProps = {
   onFrame: (id: string) => void;
 };
 
-function PhotoTile({ photo, index, duration, included, minimum, disabled, t, onReplace, onRemove, onFrame }: PhotoTileProps) {
+function PhotoTile({ photo, index, duration, included, removable, disabled, t, onReplace, onRemove, onFrame }: PhotoTileProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: photo.id,
     disabled,
@@ -96,7 +96,7 @@ function PhotoTile({ photo, index, duration, included, minimum, disabled, t, onR
         </svg>
       </button>
 
-      {index >= minimum && (
+      {removable && (
         <button
           type="button"
           className={css.remove}
@@ -166,7 +166,7 @@ export default function PhotoGrid({ t, photos, included, minimum, disabled, onRe
                 index={index}
                 duration={(durations.get(photo.id) ?? 0) / FPS}
                 included={included.has(index)}
-                minimum={minimum}
+                removable={photos.length > minimum}
                 disabled={disabled}
                 t={t}
                 onReplace={onReplace}

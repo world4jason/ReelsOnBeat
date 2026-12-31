@@ -342,7 +342,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
     case 'removed': {
       const index = state.photos.findIndex((photo) => photo.id === action.id);
       const settings = state.adjustments[state.templateId];
-      if (index < minimumMedia(state.templateId, settings?.cameraPace, settings?.variant)) return state;
+      if (index < 0 || state.photos.length <= minimumMedia(state.templateId, settings?.cameraPace, settings?.variant)) return state;
       const removed = { photo: state.photos[index]!, index, pairGroups: state.pairGroups };
       const pairGroups = state.pairGroups?.map(group => group.filter(id => id !== action.id));
       return { ...state, photos: state.photos.filter((photo) => photo.id !== action.id), pairGroups, removed };
