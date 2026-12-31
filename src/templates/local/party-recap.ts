@@ -1,7 +1,7 @@
 import { FPS } from '../../core/timeline';
 import type { AssetLookup, AssetReq, Ctx2D, Scene, Template } from '../contract';
-import { fitText } from '../shared/draw';
-import { paintSlot, requestFor, trackedText } from './recap-cut-utils';
+import { TITLE, titleLine } from '../shared/title-line';
+import { paintSlot, requestFor } from './recap-cut-utils';
 
 const W = 1080;
 const H = 1920;
@@ -12,7 +12,7 @@ const MAIN_SLOTS = 32;
 const INTRO_TRIPTYCH_END = 3;
 const INTRO_FIRST_CUT_END = 40;
 const INTRO_SECOND_CUT_END = 60;
-const INTRO_TITLE_RETURN = 50;
+const INTRO_TITLE_RETURN = 46;
 const INTRO_TAIL_END = 105;
 const MOSAIC_FIRST_SLOT = 13;
 const MOSAIC_END_SLOT = 17;
@@ -47,11 +47,12 @@ function title(ctx: Ctx2D, scene: Scene) {
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,.42)';
   ctx.shadowBlur = 14;
-  fitText(ctx, scene.title.toUpperCase(), W / 2, H * 0.45, {
-    size: 180, family: 'Anton, Impact, sans-serif', color: '#fff', maxWidth: W * 0.85, weight: 700,
+  titleLine(ctx, scene.title.toUpperCase(), {
+    x: 547, y: 960, size: 233, family: TITLE.condensed, weight: 900, color: '#fff', maxWidth: W * 0.85,
+    stretch: 0.95, tracking: 9,
   });
-  trackedText(ctx, scene.subtitle.toUpperCase(), W / 2, H * 0.515, {
-    size: 58, family: 'Georgia, serif', color: '#fff', maxWidth: W * 0.78, weight: 500, tracking: 23,
+  titleLine(ctx, scene.subtitle.toUpperCase(), {
+    x: 542, y: 1090, size: 119, family: TITLE.garamond, color: '#fff', maxWidth: W * 0.78, tracking: 46,
   });
   ctx.restore();
 }

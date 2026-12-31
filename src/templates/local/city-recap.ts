@@ -1,6 +1,7 @@
 import { ease, FPS } from '../../core/timeline';
 import type { AssetLookup, AssetReq, Ctx2D, Scene, ScenePhoto, Template } from '../contract';
-import { coverPhoto, fitText } from '../shared/draw';
+import { coverPhoto, measure } from '../shared/draw';
+import { TITLE, titleLine } from '../shared/title-line';
 import { sampleAtVideoFrame } from '../shared/video-timing';
 
 /**
@@ -13,9 +14,9 @@ import { sampleAtVideoFrame } from '../shared/video-timing';
  *   frames   5–20   black
  *   frames  21–32   middle strip (photo 2)
  *   frames  33–44   top + middle strips (photos 1, 2)
- *   frames  45–59   full triptych (photos 1, 2, 3)
- *   frames  60–74   big yellow title joins
- *   frames  75–103  subtitle joins, triptych holds
+ *   frames  45–103  full triptych (photos 1, 2, 3)
+ *   frames  53–103  big yellow title and rules; subtitle from 66,
+ *                   upper caption from 79, credit from 91
  *   frames 104–116  second collage: upper left (photo 4)
  *   frames 117–129  + upper right (photo 5)
  *   frames 130–142  + lower right (photo 6)
@@ -145,49 +146,44 @@ function tint(ctx: Ctx2D, color: string, amount: number) {
   ctx.restore();
 }
 
-function drawBigTitle(ctx: Ctx2D, frame: number, scene: Scene) {
-  const title = (scene.title.trim() || 'TRAVEL').toUpperCase();
-  const subtitle = (scene.subtitle.trim() || 'recap').toLowerCase();
-  const flash = frame < 5;
-  if (!flash && frame < 60) return;
-  const p = flash ? 1 : smooth((frame - 60) / 4);
-  ctx.save();
-  ctx.globalAlpha = p;
-  // Thin frame lines around the title block, as in the reference.
-  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-  ctx.lineWidth = 3;
-  const boxW = W * 0.72;
-  const boxX = (W - boxW) / 2;
-  const top = H * 0.405;
-  const bottom = H * 0.545;
-  ctx.beginPath();
-  ctx.moveTo(boxX, top); ctx.lineTo(boxX + boxW, top);
-  ctx.moveTo(boxX, bottom); ctx.lineTo(boxX + boxW, bottom);
-  ctx.moveTo(boxX, bottom); ctx.lineTo(boxX + boxW * 0.32, top + (bottom - top) * 0.55);
-  ctx.moveTo(boxX + boxW, bottom); ctx.lineTo(boxX + boxW * 0.68, top + (bottom - top) * 0.55);
-  ctx.stroke();
-  // Graffiti slant for the big word.
-  ctx.translate(W / 2, H * 0.475);
-  ctx.transform(1, 0, -0.16, 1, 0, 0);
-  ctx.translate(-W / 2, -H * 0.475);
-  fitText(ctx, title, W / 2, H * 0.475, {
-    size: 196, family: 'Anton, Arial, sans-serif', color: '#f5c518',
-    weight: 900, align: 'center', maxWidth: W * 0.84,
-  });
-  ctx.restore();
-  if (flash || frame >= 75) {
-    const q = flash ? 1 : smooth((frame - 75) / 4);
-    ctx.save();
-    ctx.globalAlpha = q;
-    ctx.translate(W / 2, H * 0.53);
-    ctx.transform(1, 0, -0.22, 1, 0, 0);
-    ctx.translate(-W / 2, -H * 0.53);
-    fitText(ctx, subtitle, W / 2, H * 0.53, {
-      size: 88, family: 'Georgia, serif', color: '#ffffff',
-      weight: 600, align: 'center', maxWidth: W * 0.6,
-    });
-    ctx.restore();
+const SHADOW = { x: 5, y: 6, color: 'rgba(0,0,0,.6)' };
+const SOFT_SHADOW = { x: 2, y: 2, color: 'rgba(0,0,0,.5)' };
+
+/** A thin rule with a dot at each end, and a heart in the middle of the small ones. */
+function rule(ctx: Ctx2D, y: number, half: number, line: number, dot: number, heart = 0) {
+  ctx.fillStyle = '#fff';
+  const gap = heart * 1.5;
+  ctx.fillRect(W / 2 - half, y - line / 2, half - gap, line);
+  ctx.fillRect(W / 2 + gap, y - line / 2, half - gap, line);
+  for (const x of [W / 2 - half, W / 2 + half]) {
+    ctx.beginPath(); ctx.arc(x, y, dot, 0, Math.PI * 2); ctx.fill();
   }
+  if (!heart) return;
+  ctx.beginPath();
+  ctx.moveTo(W / 2, y + heart);
+  ctx.bezierCurveTo(W / 2 - heart * 2, y - heart * 0.3, W / 2 - heart * 0.8, y - heart * 1.6, W / 2, y - heart * 0.5);
+  ctx.bezierCurveTo(W / 2 + heart * 0.8, y - heart * 1.6, W / 2 + heart * 2, y - heart * 0.3, W / 2, y + heart);
+  ctx.fill();
+}
+
+/** Each part of the card cuts in on its own beat. The whole card flashes first. */
+function drawBigTitle(ctx: Ctx2D, frame: number, scene: Scene) {
+  const shows = (from: number) => frame < 5 || frame >= from;
+  if (!shows(53)) return;
+  rule(ctx, 775, 258, 4, 7);
+  rule(ctx, 1174, 258, 4, 7);
+  rule(ctx, 206, 54, 2, 3, 7);
+  rule(ctx, 1751, 54, 2, 3, 7);
+  titleLine(ctx, (scene.title.trim() || 'TRAVEL').toUpperCase(), {
+    x: 490, y: 1031, size: 205, family: TITLE.dryBrush, color: '#f0cb14', maxWidth: W * 0.84,
+    stretch: 0.8, skew: 0.24, stroke: 2, shadow: SHADOW,
+  });
+  if (shows(66)) titleLine(ctx, (scene.subtitle.trim() || 'recap').toLowerCase(), {
+    x: 540, y: 1086, size: 93, stroke: 3, family: TITLE.brush, color: '#fff', maxWidth: W * 0.6, stretch: 1.18, shadow: SHADOW,
+  });
+  const small = { family: TITLE.rounded, weight: 700, color: '#fff', maxWidth: W * 0.5, shadow: SOFT_SHADOW };
+  if (shows(79)) titleLine(ctx, 'TRAVEL VLOG', { ...small, x: 538, y: 244, size: 34, stretch: 1 });
+  if (shows(91)) titleLine(ctx, 'a video by me', { ...small, x: 540, y: 1730, size: 22, stretch: 0.93 });
 }
 
 function drawOpening(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
@@ -198,6 +194,28 @@ function drawOpening(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) 
   }
   tint(ctx, '#0d2b33', 0.16);
   if (frame < QUADRANT_START) drawBigTitle(ctx, frame, scene);
+}
+
+/** Two differently set words, centred together on one baseline. */
+function runningLine(ctx: Ctx2D, y: number, parts: { text: string; font: string; color: string }[], gap: number, stretch: number) {
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  const widths = parts.map(part => { ctx.font = part.font; return measure(ctx, part.text).width; });
+  const total = widths.reduce((sum, width) => sum + width, gap * (parts.length - 1));
+  const fit = Math.min(1, W * 0.88 / (total * stretch));
+  ctx.translate(W / 2, y);
+  ctx.scale(stretch * fit, fit);
+  let x = -total / 2;
+  parts.forEach((part, index) => {
+    ctx.font = part.font;
+    ctx.fillStyle = SOFT_SHADOW.color;
+    ctx.fillText(part.text, x + SOFT_SHADOW.x, SOFT_SHADOW.y);
+    ctx.fillStyle = part.color;
+    ctx.fillText(part.text, x, 0);
+    x += widths[index]! + gap;
+  });
+  ctx.restore();
 }
 
 function drawMain(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
@@ -213,17 +231,17 @@ function drawMain(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
   coverPhoto(ctx, imageFor(get, photo, shot.start, shot.end, frame), photo, -24, -24, W + 48, H + 48, 1.04 + 0.05 * ease.inOutCubic(p));
   ctx.restore();
   tint(ctx, frame < TOTAL * 0.5 ? '#173a44' : '#0b1224', 0.2);
-  // Fixed small title for the whole main sequence; it never moves.
+  // Fixed small title and credit for the whole main sequence; they never move.
   const title = (scene.title.trim() || 'TRAVEL').toUpperCase();
   const subtitle = (scene.subtitle.trim() || 'RECAP').toUpperCase();
-  fitText(ctx, `${title}  `, W / 2, H * 0.075, {
-    size: 40, family: 'Anton, Arial, sans-serif', color: '#ffffff',
-    weight: 700, align: 'right', maxWidth: W * 0.44,
-  });
-  fitText(ctx, `  ${subtitle}`, W / 2, H * 0.075, {
-    size: 40, family: 'Anton, Arial, sans-serif', color: '#df8a49',
-    weight: 900, align: 'left', maxWidth: W * 0.44,
-  });
+  runningLine(ctx, 184, [
+    { text: title, font: `italic 700 34px ${TITLE.rounded}`, color: '#fff' },
+    { text: subtitle, font: `italic 700 34px ${TITLE.rounded}`, color: '#ee8412' },
+  ], 9, 0.98);
+  runningLine(ctx, 1758, [
+    { text: 'a video by', font: `500 23px ${TITLE.sans}`, color: '#fff' },
+    { text: 'me', font: `900 23px ${TITLE.sans}`, color: '#fff' },
+  ], 6, 1);
 }
 
 export const template: Template = {
