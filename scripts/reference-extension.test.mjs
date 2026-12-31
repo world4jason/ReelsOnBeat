@@ -5,6 +5,7 @@ import { editorScene } from '../src/ui/editor-scene.ts';
 import { templates } from '../src/templates/registry.ts';
 import { mediaCapacity } from '../src/templates/media-capacity.ts';
 import { fixedMusicPhotoCount } from '../src/templates/fixed-music.ts';
+import { minimumMedia } from '../src/templates/media-requirements.ts';
 
 const photo = (id, overrides = {}) => ({ id, aspect: 1, caption: '', cutout: false, ...overrides });
 const cadence = { slots: 3, step: 60 };
@@ -74,6 +75,11 @@ assert.equal(clipWrapped.assetsAt(300, clipScene)[0]?.sample, 0);
 assert.ok(clipWrapped.assetsAt(360, clipScene)[0]?.sample >= 59);
 assert.equal(clipWrapped.assetsAt(419, clipScene)[0]?.sample, 119);
 
+// Counts whose native run differs from the cadence's slot count.
+// recap-moments: 29 source positions; 28-item drafts merge the last two shots.
+// travel-journal: 28 source shots; 26 and 27 items merge neighbouring shots.
+const nativeRanges = { 'recap-moments': [28, 29], 'travel-journal': [26, 28] };
+
 for (const [id, reference] of Object.entries(referenceCadences)) {
   const base = templates[id];
   const makeScene = count => ({
@@ -97,24 +103,46 @@ for (const [id, reference] of Object.entries(referenceCadences)) {
     assert.equal(fixedCut.frames(fixedCount + 1), base.frames(fixedCount), `${id} does not stretch past its original runtime`);
     continue;
   }
-  assert.equal(photoCapacity(base, exact), referencePhotoCapacity(reference, base.frames(reference.slots)));
-  assert.equal(mediaCapacity(id), referencePhotoCapacity(reference, base.frames(reference.slots)), `${id} add button cap matches the 60s schedule`);
+  const [nativeMinimum, nativeMaximum] = nativeRanges[id] ?? [reference.slots, reference.slots];
+  const capacity = Math.max(nativeMaximum, referencePhotoCapacity(reference, base.frames(reference.slots)));
+  assert.equal(minimumMedia(id), nativeMinimum, `${id} minimum fills the native run`);
+  assert.equal(photoCapacity(base, exact), capacity);
+  assert.equal(mediaCapacity(id), capacity, `${id} add button cap matches the 60s schedule`);
 
-  const partial = editorScene(makeScene(reference.slots - 1));
+  for (let count = nativeMinimum; count <= nativeMaximum; count++) {
+    const scene = editorScene(makeScene(count));
+    const cut = editorTemplate(base, scene);
+    assert.equal(cut.frames(count), base.frames(reference.slots), `${id} keeps its native duration with ${count} items`);
+    const shown = new Set();
+    for (let frame = 0; frame < cut.frames(count); frame++) {
+      const requests = cut.assetsAt(frame, scene);
+      if (nativeRanges[id]) assert.ok(requests.length, `${id} has no blank frame ${frame} with ${count} items`);
+      for (const request of requests) shown.add(request.id);
+    }
+    assert.deepEqual(shown, new Set(scene.photos.map(item => item.id)), `${id} shows all ${count} items`);
+  }
+
+  const partialCount = nativeMinimum - 1;
+  const partial = editorScene(makeScene(partialCount));
   const partialCut = editorTemplate(base, partial);
-  assert.ok(partialCut.frames(reference.slots - 1) < base.frames(reference.slots), `${id} partial preview ends after filled slots`);
+  assert.ok(partialCut.frames(partialCount) < base.frames(reference.slots), `${id} partial preview ends after filled slots`);
   const filledIds = new Set(partial.photos.map(item => item.id));
-  for (let frame = 0; frame < partialCut.frames(reference.slots - 1); frame++) {
+  for (let frame = 0; frame < partialCut.frames(partialCount); frame++) {
     assert.ok(partialCut.assetsAt(frame, partial).every(request => filledIds.has(request.id)), `${id} partial preview does not request blank slots`);
   }
 
-  const added = editorScene(makeScene(reference.slots + 1));
+  const added = editorScene(makeScene(nativeMaximum + 1));
   const cut = editorTemplate(base, added);
   if (base.frames(reference.slots) >= 1800) {
     assert.equal(added.adjustment.lengthMode, 'original', `${id} is longer than one minute`);
-    assert.equal(cut.frames(reference.slots + 1), base.frames(reference.slots), `${id} keeps full native duration`);
-    assert.equal(cut.paced.used, reference.slots, `${id} does not add beyond its fixed capacity`);
-    assert.equal(photoCapacity(base, added), reference.slots);
+    assert.equal(cut.frames(nativeMaximum + 1), base.frames(reference.slots), `${id} keeps full native duration`);
+    const shown = new Set();
+    for (let frame = 0; frame < cut.frames(nativeMaximum + 1); frame++) {
+      for (const request of cut.assetsAt(frame, added)) shown.add(request.id);
+    }
+    assert.equal(shown.size, nativeMaximum, `${id} does not add beyond its fixed capacity`);
+    if (cut.paced) assert.equal(cut.paced.used, nativeMaximum);
+    assert.equal(photoCapacity(base, added), nativeMaximum);
   } else {
     assert.equal(added.adjustment.lengthMode, 'minute', `${id} should enter paced extension above native slots`);
     assert.equal(cut.frames(reference.slots + 1), base.frames(reference.slots) + Math.round(reference.step));
