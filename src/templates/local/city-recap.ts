@@ -14,11 +14,11 @@ import { coverPhoto, fitText } from '../shared/draw';
  *   frames  33–44   top + middle strips (photos 1, 2)
  *   frames  45–59   full triptych (photos 1, 2, 3)
  *   frames  60–74   big yellow title joins
- *   frames  75–104  subtitle joins, triptych holds
- *   frames 105–119  second collage: left tall cell (photo 4)
- *   frames 120–135  + right-top cell (photo 5)
- *   frames 136–143  + right-bottom cell (photo 6)
- *   frames 144–154  right-bottom splits (photos 6, 7)
+ *   frames  75–103  subtitle joins, triptych holds
+ *   frames 104–116  second collage: upper left (photo 4)
+ *   frames 117–129  + upper right (photo 5)
+ *   frames 130–142  + lower right (photo 6)
+ *   frames 143–154  + lower left (photo 7)
  *   frames 155–    full-screen hard cuts from photo 8, on the authored cues
  *
  * The editor's montage scheduler treats the first seven photos as the
@@ -96,6 +96,15 @@ function sampleFor(photo: ScenePhoto, start: number, end: number, frame: number)
 
 type Cell = { photo: number; x: number; y: number; w: number; h: number; from: number };
 
+// Clockwise reveal. Each photo stays in its quadrant as the next one enters.
+const QUADRANTS: Cell[] = [
+  { photo: 3, x: 0, y: 0, w: W / 2, h: H / 2, from: 104 },
+  { photo: 4, x: W / 2, y: 0, w: W / 2, h: H / 2, from: 117 },
+  { photo: 5, x: W / 2, y: H / 2, w: W / 2, h: H / 2, from: 130 },
+  { photo: 6, x: 0, y: H / 2, w: W / 2, h: H / 2, from: 143 },
+];
+const QUADRANT_START = QUADRANTS[0]!.from;
+
 /** Collage cells visible at an opening frame, in entrance order. */
 function openingCells(frame: number): Cell[] {
   const strip = H / 3;
@@ -103,24 +112,14 @@ function openingCells(frame: number): Cell[] {
     // Reference's opening flash: the finished triptych, title included.
     return [0, 1, 2].map(i => ({ photo: i, x: 0, y: i * strip, w: W, h: strip, from: 0 }));
   }
-  if (frame < 105) {
+  if (frame < QUADRANT_START) {
     const cells: Cell[] = [];
     if (frame >= 33) cells.push({ photo: 0, x: 0, y: 0, w: W, h: strip, from: 33 });
     if (frame >= 21) cells.push({ photo: 1, x: 0, y: strip, w: W, h: strip, from: 21 });
     if (frame >= 45) cells.push({ photo: 2, x: 0, y: strip * 2, w: W, h: strip, from: 45 });
     return cells;
   }
-  // Second collage: left tall cell, right-top, then the right-bottom
-  // cell splits in two. The lower-left quadrant stays black, as authored.
-  const cells: Cell[] = [{ photo: 3, x: 0, y: 0, w: W / 2, h: H * 0.55, from: 105 }];
-  if (frame >= 120) cells.push({ photo: 4, x: W / 2, y: 0, w: W / 2, h: H * 0.55, from: 120 });
-  if (frame >= 144) {
-    cells.push({ photo: 5, x: W / 2, y: H * 0.55, w: W / 4, h: H * 0.45, from: 136 });
-    cells.push({ photo: 6, x: W * 0.75, y: H * 0.55, w: W / 4, h: H * 0.45, from: 144 });
-  } else if (frame >= 136) {
-    cells.push({ photo: 5, x: W / 2, y: H * 0.55, w: W / 2, h: H * 0.45, from: 136 });
-  }
-  return cells;
+  return QUADRANTS.filter(cell => frame >= cell.from);
 }
 
 function photoAt(scene: Scene, index: number): ScenePhoto {
@@ -191,7 +190,7 @@ function drawOpening(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) 
     coverPhoto(ctx, imageFor(get, photo, cell.from, OPENING_END, frame), photo, cell.x, cell.y, cell.w, cell.h, zoom);
   }
   tint(ctx, '#0d2b33', 0.16);
-  if (frame < 105) drawBigTitle(ctx, frame, scene);
+  if (frame < QUADRANT_START) drawBigTitle(ctx, frame, scene);
 }
 
 function drawMain(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
