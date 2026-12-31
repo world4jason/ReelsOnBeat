@@ -106,6 +106,26 @@ test('年度拼貼 fills clockwise and reveals one continuous photograph before 
     expect(expanded.map(pixel => pixel[0])).toEqual(Array(5).fill(fifth));
   }
   expect((await probe(933, [center]))[0]![0]).toBe((fifth + 1) % 12);
+  // The fixture cycles through twelve colours. Check the closing shots by input number.
+  const expectShot = async (beat: number, ...inputs: number[]) => {
+    const order = inputs.length === 1 ? Array(4).fill(inputs[0]) : inputs;
+    expect(await ids(beat), 'closing beat ' + beat).toEqual(order.map(n => (n - 1) % 12));
+  };
+  for (const [first, last, start] of [[90,95,71],[101,105,81],[109,113,89],[119,123,100],[126,133,107]]) {
+    for (let n = first; n <= last; n++) await expectShot(start + n - first, n);
+  }
+  await expectShot(77, 96, 98, 97, 99);
+  await expectShot(78, 96, 98, 97, 99);
+  await expectShot(79, 100, 98, 100, 99);
+  await expectShot(80, 100);
+  await expectShot(94, 113, 113, 114, 113);
+  await expectShot(95, 113, 113, 114, 115);
+  await expectShot(96, 116, 113, 114, 115);
+  await expectShot(97, 116, 117, 114, 115);
+  expect((await probe(frameAt(98), [center]))[0]![0]).toBe((118 - 1) % 12);
+  expect((await read(frameAt(100) - 1)).map(cell => cell[0])).toEqual(Array(4).fill((118 - 1) % 12));
+  await expectShot(105, 124, 124, 123, 123);
+  await expectShot(106, 124, 124, 125, 125);
   const prior = await ids(53), upper = await ids(54), lower = await ids(55);
   expect(await read(frameAt(54) - 1)).toEqual(await read(frameAt(53)));
   expect(upper[0]).toBe(upper[1]);
@@ -119,6 +139,7 @@ test('年度拼貼 fills clockwise and reveals one continuous photograph before 
   expect(joined[0]).not.toBe(right[0]);
   // Probe one exposed point on each layer, including after the next layer enters.
   for (const [beat, points] of [
+    [86, [[.18, .15], [.465, .525], [.83, .84]]],
     [18, [[.18, .15], [.465, .525], [.83, .84]]],
     [26, [[.83, .15], [.465, .525], [.18, .84]]],
     [61, [[.60, .49], [.20, .19], [.85, .84]]],
