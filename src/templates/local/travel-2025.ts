@@ -1,6 +1,7 @@
 import { ease, FPS } from '../../core/timeline';
 import type { AssetLookup, AssetReq, Ctx2D, Scene, ScenePhoto, Template } from '../contract';
-import { coverPhoto, fitText, measure } from '../shared/draw';
+import { coverPhoto, measure } from '../shared/draw';
+import { TITLE, titleLine } from '../shared/title-line';
 import { dust, FILM_FRAMES, filmFrames, filmGate, grain, halftone, onLayer, type Paint } from '../shared/film-look';
 import { BRUSH_FRAMES, brushFlash, diagonalSplit, slatsIn, SLATS_FRAMES, SPLIT_FRAMES, stripsIn, STRIPS_FRAMES } from '../shared/photo-wipes';
 import { CRUMPLE_FRAMES, crumpleOpen, NEWS_FRAMES, newsSweep, tearOpen, TEAR_FRAMES } from '../shared/torn-paper';
@@ -215,21 +216,19 @@ function colourSpill(ctx: Ctx2D) {
   ctx.restore();
 }
 
-const SCRIPT = '"Brush Script MT", "Snell Roundhand", "Segoe Script", cursive';
-
 function drawTitle(ctx: Ctx2D, frame: number, scene: Scene) {
   // The card flashes once before the shutter; then the letters blur in from the left.
   const at = frame < 3 ? BRUSH_FROM - 1 : frame;
   if (at < 13 || at >= BRUSH_FROM) return;
   ctx.save();
-  ctx.translate(W / 2, H * 0.488);
-  ctx.font = '400 172px Anton, Arial, sans-serif';
+  ctx.translate(W / 2, 1015);
+  ctx.font = `400 250px ${TITLE.racing}`;
   ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
+  ctx.textBaseline = 'alphabetic';
   const letters = [...'TRAVEL'], widths = letters.map(letter => measure(ctx, letter).width);
-  // Anton is narrow; a fallback face is not, so cap the stretch to the stage.
-  const stretch = Math.min(1.64, W * 0.94 / widths.reduce((sum, width) => sum + width, 0));
-  ctx.transform(stretch, 0, -0.2, 1, 0, 0);
+  // A fallback face may be wider, so cap the stretch to the stage.
+  const stretch = Math.min(0.9, W * 0.94 / widths.reduce((sum, width) => sum + width, 0));
+  ctx.scale(stretch, 1);
   let x = -widths.reduce((sum, width) => sum + width, 0) / 2;
   letters.forEach((letter, i) => {
     const p = ease.outCubic((at - 13 - i * 2.8) / 9), left = x;
@@ -237,7 +236,7 @@ function drawTitle(ctx: Ctx2D, frame: number, scene: Scene) {
     if (p <= 0) return;
     const blur = (1 - p) * 130;
     const copies = blur < 3 ? 1 : 14;
-    if (copies === 1) { ctx.fillStyle = '#0a0a0ab0'; ctx.fillText(letter, left + 7, 9); }
+    if (copies === 1) { ctx.fillStyle = '#0a0a0ac0'; ctx.fillText(letter, left + 12, 11); }
     ctx.fillStyle = '#fff';
     ctx.globalAlpha = copies === 1 ? 1 : 0.16 + 0.1 * p;
     for (let copy = 0; copy < copies; copy++) ctx.fillText(letter, left + blur * (copy / Math.max(1, copies - 1) - 0.5) * 1.2, 0);
@@ -246,28 +245,25 @@ function drawTitle(ctx: Ctx2D, frame: number, scene: Scene) {
   ctx.restore();
   if (at < 34) return;
   shadowed(ctx, () => {
-    ctx.save();
-    ctx.translate(W / 2, H * 0.417);
-    ctx.scale(1.25, 1);
-    fitText(ctx, [...scene.subtitle.trim()].join('\u200a'), 0, 0, { size: 34, family: 'Arial, sans-serif', color: '#fff', maxWidth: W * 0.6, weight: 500 });
-    ctx.restore();
-    signature(ctx, scene.title.trim(), H * 0.644, 32);
+    titleLine(ctx, scene.subtitle.trim(), {
+      x: 571, y: 811, size: 37, family: TITLE.sans, weight: 500, color: '#fff', maxWidth: W * 0.6, stretch: 1.3, tracking: 5,
+    });
+    signature(ctx, scene.title.trim(), 1250, 34);
   });
   ctx.save();
-  ctx.translate(W * 0.54, H * 0.562);
-  ctx.rotate(-0.07);
-  ctx.font = `400 215px ${SCRIPT}`;
+  ctx.translate(558, 1112);
+  ctx.font = `400 196px ${TITLE.script}`;
   const recapScale = Math.min(1, W * 0.8 / measure(ctx, 'recap').width);
   ctx.scale(recapScale, recapScale);
   ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
+  ctx.textBaseline = 'alphabetic';
   const word = [...'recap'];
   let pen = -measure(ctx, 'recap').width / 2;
   // The letters appear out of order, as if the ink were soaking through.
   word.forEach((letter, i) => {
     ctx.globalAlpha = ease.smooth((at - 36 - [0, 4, 6, 3, 1][i]!) / 6);
-    ctx.fillStyle = '#0a0a0ab0';
-    ctx.fillText(letter, pen + 5, 7);
+    ctx.fillStyle = '#0a0a0ac0';
+    ctx.fillText(letter, pen + 9, 9);
     ctx.fillStyle = '#fff';
     ctx.fillText(letter, pen, 0);
     pen += measure(ctx, letter).width;
@@ -283,25 +279,36 @@ function shadowed(ctx: Ctx2D, draw: () => void) {
   ctx.restore();
 }
 
+/** "video by" and the name: a pen-written initial, the rest in a slanted sans. */
 function signature(ctx: Ctx2D, name: string, y: number, size: number) {
   if (!name) return;
-  const lead = 'video by ', plain = `500 ${size}px Arial, sans-serif`, hand = `400 ${size * 1.4}px ${SCRIPT}, sans-serif`;
-  ctx.font = plain;
-  const first = measure(ctx, lead).width;
-  ctx.font = hand;
-  const second = Math.min(W * 0.6, measure(ctx, name).width);
+  const [initial = '', ...rest] = Array.from(name);
+  const parts = [
+    { text: 'video by ', font: `400 ${size}px Arial, sans-serif` },
+    { text: initial, font: `400 ${size * 1.35}px ${TITLE.pen}` },
+    { text: rest.join(''), font: `italic 400 ${size}px Arial, sans-serif` },
+  ];
+  ctx.save();
   ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
+  ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#fff';
-  const x = (W - first - second) / 2;
-  ctx.fillText(name, x + first, y, second);
-  ctx.font = plain;
-  ctx.fillText(lead, x, y);
+  const widths = parts.map(part => { ctx.font = part.font; return measure(ctx, part.text).width; });
+  const total = widths.reduce((sum, width) => sum + width, 0);
+  const fit = Math.min(1, W * 0.8 / total);
+  ctx.translate(W / 2 - total * fit / 2, y);
+  ctx.scale(fit, fit);
+  let x = 0;
+  parts.forEach((part, index) => {
+    ctx.font = part.font;
+    ctx.fillText(part.text, x, 0);
+    x += widths[index]!;
+  });
+  ctx.restore();
 }
 
 /** Heart, comment, share and save. One at a time is filled in, about twice a second. */
 function drawIcons(ctx: Ctx2D, frame: number, y: number) {
-  const s = 10, lit = Math.floor(frame / 14) % 4;
+  const s = 8.5, lit = Math.floor(frame / 14) % 4;
   const shapes: (() => void)[] = [
     () => { ctx.moveTo(0, s); ctx.bezierCurveTo(-2 * s, -s * 0.4, -s * 0.7, -s * 1.5, 0, -s * 0.4); ctx.bezierCurveTo(s * 0.7, -s * 1.5, 2 * s, -s * 0.4, 0, s); },
     () => { ctx.arc(0, 0, s * 0.9, 0.9, Math.PI * 2 + 0.35); ctx.lineTo(s * 0.95, s); ctx.closePath(); },
@@ -310,11 +317,11 @@ function drawIcons(ctx: Ctx2D, frame: number, y: number) {
   ];
   ctx.save();
   ctx.strokeStyle = ctx.fillStyle = '#fff';
-  ctx.lineWidth = 2.2;
+  ctx.lineWidth = 2;
   ctx.lineJoin = 'round';
   shapes.forEach((shape, i) => {
     ctx.save();
-    ctx.translate(W / 2 + (i - 1.5) * 34, y);
+    ctx.translate(W / 2 + (i - 1.5) * 27, y);
     ctx.beginPath();
     shape();
     ctx.stroke();
@@ -349,6 +356,6 @@ export const template: Template = {
     dust(ctx, W, H, seed);
     filmGate(ctx, W, H, pose === 55 || pose === 56 ? H * 0.095 : 0);
     if (frame < BRUSH_FROM) drawTitle(ctx, pose, scene);
-    else shadowed(ctx, () => { signature(ctx, scene.title.trim(), H * 0.918, 27); drawIcons(ctx, frame, H * 0.936); });
+    else shadowed(ctx, () => { signature(ctx, scene.title.trim(), 1758, 29); drawIcons(ctx, frame, 1786); });
   },
 };

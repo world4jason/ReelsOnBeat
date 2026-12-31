@@ -1,6 +1,7 @@
 import { ease, FPS } from '../../core/timeline';
 import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, STAGE, type Template } from '../contract';
 import { coverPhoto, fitText } from '../shared/draw';
+import { TITLE, titleLine } from '../shared/title-line';
 import { addVignette, beatAssets, paintBeat, planBeats } from './batch-motion';
 
 const TOTAL = 1833;
@@ -19,21 +20,36 @@ const plan = (scene: Scene) => {
   return result;
 };
 
+/** Frames on which each character is typed, and on which the cursor blinks off, read off the reference. */
+const THANKS = 'Thank you';
+const THANKS_AT = [9, 15, 19, 30, 32, 37, 39, 51, 53];
+const YEAR_AT = [58, 64, 66, 67];
+const CURSOR_FROM = 4, YEAR_CURSOR_FROM = 56, CURSOR_END = 77;
+const cursorOff = (frame: number) => frame === 14 || (frame >= 27 && frame < 30) || (frame >= 48 && frame < 51) || (frame >= 62 && frame < 64);
+const typed = (times: readonly number[], length: number, frame: number) => {
+  let count = 0;
+  while (count < length && frame >= (times[count] ?? times.at(-1)! + (count - times.length + 1) * 2)) count++;
+  return count;
+};
+
 function writeTitle(ctx: Ctx2D, frame: number, scene: Scene) {
-  const p = ease.smooth(frame / (TITLE_END - 28));
-  const message = scene.title ? `THANK YOU · ${scene.title}` : 'THANK YOU';
-  const visible = Math.min(message.length, Math.floor(p * (message.length + 5)));
-  ctx.save();
-  ctx.fillStyle = 'rgba(255,231,184,.96)';
-  ctx.shadowColor = '#552e1599'; ctx.shadowBlur = 11;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = `italic 500 ${Math.round(W * 0.071)}px Georgia, serif`;
-  ctx.fillText(message.slice(0, visible), W / 2, H * 0.46, W * 0.88);
-  ctx.shadowBlur = 0;
-  fitText(ctx, scene.subtitle, W / 2, H * 0.518, {
-    size: 22, family: 'Georgia, serif', color: 'rgba(255,246,222,.94)', maxWidth: W * 0.78, weight: 400,
+  // The finished card flashes before the typing starts.
+  const flash = frame < CURSOR_FROM;
+  const at = Math.floor(frame);
+  const hand = { family: TITLE.marker, color: '#fff', maxWidth: W * 0.86, stroke: 5 };
+  const year = Array.from(scene.title).length;
+  const first = titleLine(ctx, THANKS, { ...hand, x: 540, y: 882, size: 204, stretch: 1.07 },
+    flash ? Infinity : typed(THANKS_AT, THANKS.length, at));
+  const second = titleLine(ctx, scene.title, { ...hand, x: 538, y: 1123, size: 200, stretch: 1.1 },
+    flash ? Infinity : typed(YEAR_AT, year, at));
+  if (!flash && at < CURSOR_END && !cursorOff(at)) {
+    const below = at >= YEAR_CURSOR_FROM && year > 0;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect((below ? second : first).right + 12, below ? 955 : 712, 11, 208);
+  }
+  fitText(ctx, scene.subtitle, W / 2, H * 0.625, {
+    size: 34, family: TITLE.sans, color: '#fff', maxWidth: W * 0.78, weight: 500,
   });
-  ctx.restore();
 }
 
 function draw(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
@@ -70,7 +86,7 @@ function draw(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
     const alpha = ease.smooth((frame - TOTAL + 24) / 23);
     ctx.fillStyle = `rgba(0,0,0,${alpha})`; ctx.fillRect(0, 0, W, H);
     ctx.save(); ctx.globalAlpha = alpha;
-    fitText(ctx, scene.subtitle, W / 2, H * 0.5, { size: 28, family: 'Georgia, serif', color: '#fff', maxWidth: W * 0.8, weight: 500 });
+    fitText(ctx, scene.subtitle, W / 2, H * 0.5, { size: 34, family: TITLE.sans, color: '#fff', maxWidth: W * 0.8, weight: 500 });
     ctx.restore();
   }
 }
