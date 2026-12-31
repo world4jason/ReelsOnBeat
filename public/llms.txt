@@ -1,10 +1,10 @@
 # ReelsOnBeat
 
-> ReelsOnBeat turns 6–30 photos or short video clips into a vertical 9:16 MP4 recap. The browser imports, edits and exports media on the user's device without uploading it to ReelsOnBeat.
+> ReelsOnBeat turns photos and short video clips into a vertical 9:16 MP4 recap. The browser imports, edits and exports media on the user's device without uploading it to ReelsOnBeat.
 
 ## Create an editable project
 
-Use only media the user has authorized you to access. Return the project ZIP privately with a preview link in the user's language. The user chooses whether to export or share the video.
+Use only media the user has authorized you to access. Each template has its own minimum, from 24 to 38 items for ZIP projects. Return the project ZIP privately with a preview link in the user's language. The user chooses whether to export or share the video.
 
 - [Agent guide](https://recap-studio-private.world4jason.workers.dev/agent.md) — Choose media and a template, package the ZIP and deliver it to the user.
 - [Project schema v1](https://recap-studio-private.world4jason.workers.dev/project-v1.schema.json) — Validate project.json before packaging.
@@ -20,5 +20,7 @@ Ask the user to open the link and choose the ZIP without unpacking it.
 
 ## Optional
 
+- [User guide in Traditional Chinese](https://github.com/world4jason/ReelsOnBeat/blob/main/docs/usage.zh-TW.md) — Minimum items and clip lengths for all 48 templates.
+- [Report a bug or share feedback](https://github.com/world4jason/ReelsOnBeat/issues/new/choose)
 - [Licenses and privacy](https://recap-studio-private.world4jason.workers.dev/en/licenses)
 - [Source code](https://github.com/world4jason/ReelsOnBeat)

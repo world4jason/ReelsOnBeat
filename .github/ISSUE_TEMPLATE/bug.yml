@@ -1,0 +1,53 @@
+name: 回報問題 / Bug report
+description: 預覽、匯入、匯出或模板出錯 / Something does not work
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        這裡是公開頁面。請勿附上私人照片、影片、帳號或密碼。AI 助理代填時，請先讓使用者確認內容。
+        This page is public. Do not attach private media, account details or passwords. If an AI assistant fills this in, the user must approve it first.
+  - type: input
+    id: template
+    attributes:
+      label: 模板 / Template
+      placeholder: 例如 相簿快剪 / e.g. Photo Dump
+    validations:
+      required: true
+  - type: input
+    id: media
+    attributes:
+      label: 素材數量與影片長度 / Items and clip lengths
+      placeholder: 例如 照片 10 張、影片 2 支（4 秒、12 秒） / e.g. 10 photos, 2 clips (4 s, 12 s)
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 裝置與瀏覽器 / Device and browser
+      placeholder: 例如 iPhone 16、iOS 26、Safari
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 重現步驟 / Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 實際結果與預期結果 / Actual and expected result
+      description: 請原文貼上錯誤訊息。推測的原因請註明是推測。 / Paste the exact error message. Label any guess as a guess.
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: 其他資訊 / Anything else
+      description: 匯出解析度、網址路徑，或不含私人內容的截圖 / Export quality, page path, or a screenshot without private content
