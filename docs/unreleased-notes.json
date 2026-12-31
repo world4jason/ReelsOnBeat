@@ -1,8 +1,4 @@
 {
-  "photo-dump": {
-    "en": "Varies by slot and clip",
-    "zh": "依格位，建議 5–10 秒"
-  },
   "pairs": {
     "en": "Use photos, slots can be 0.1 seconds",
     "zh": "約 0.1 秒",
