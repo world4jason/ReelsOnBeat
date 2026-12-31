@@ -39,8 +39,8 @@ test('sorting stays in the selected cut and deleting below its minimum blocks ex
   await expect(canvas).toHaveAttribute('data-template', 'retro-play');
   await expect(page.getByTestId('cut-length')).toHaveAttribute('data-frames', frames!);
   await expect(title).toHaveValue('TRIP99');
-  await choose('相簿快剪');
-  await expect(canvas).toHaveAttribute('data-template', 'photo-dump');
+  await choose('愛情底片');
+  await expect(canvas).toHaveAttribute('data-template', 'love-film');
   await expect(title).toHaveValue('TRIP99');
   await tiles.first().getByRole('button', { name: /刪除/ }).click();
   await expect(tiles).toHaveCount(5);

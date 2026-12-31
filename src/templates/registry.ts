@@ -17,6 +17,7 @@ import { portal } from './portal';
 import { rollover } from './rollover';
 import { timeline } from './timeline';
 import { sticker } from './sticker';
+import { isTemplateReleased } from './release-status';
 
 /** Every template a saved video may have been made with. */
 export const templates: Record<TemplateId, Template> = {
@@ -43,5 +44,10 @@ export const templates: Record<TemplateId, Template> = {
 /** Whether the template draws a photo's caption. Where it does not, there is nowhere to write one. */
 export const drawsCaption = (id: TemplateId) => id === 'polaroid' || id === 'months';
 
-/** The ones a person can pick, in the order they are shown. The others only play videos that were made with them. */
-export const offered: readonly Template[] = [cinema, calling, ...Object.values<Template>(localTemplates), nest, pairs, pile, rollover, sticker, portal, mosaic];
+/** Every selectable template, including those retained for existing projects. */
+export const templateCatalog: readonly Template[] = [
+  cinema, calling, ...Object.values<Template>(localTemplates), nest, pairs, pile, rollover, sticker, portal, mosaic,
+];
+
+/** Templates available for new work. Hidden templates remain in the registry for saved projects. */
+export const offered: readonly Template[] = templateCatalog.filter(template => isTemplateReleased(template.id));

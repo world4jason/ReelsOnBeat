@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
+import { isTemplateReleased } from '../src/templates/release-status';
 import { cutShort } from './fixtures/errors';
 import { EIGHT, makeMany, makePhotos, pickPhotos, SMALL } from './fixtures/photos';
 import { colourClip, probeMp4, sampleFrames, scanVideo } from './helpers/mp4';
@@ -16,7 +17,7 @@ import { startExport } from './helpers/export';
  *   any time before it.
  * - `words`: a title and a subtitle typed before the video is made, so that the pictures show them.
  */
-const TEMPLATES = [
+const TEMPLATES = ([
   // Measured: 25 at the end, 19 before it.
   { id: 'nest', name: '畫中畫', frames: 333, golden: [40, 151, 200, 325], plain: [40, 200], blank: [], still: { end: 30, rest: 23 } },
   // The finished page is held for the last 53 frames. The final ease into each cell reads as up to 7 still frames at 90×160.
@@ -49,7 +50,7 @@ const TEMPLATES = [
   { id: 'portal', name: '時光門', frames: 400, golden: [4, 100, 225, 398, 399], plain: [4, 399], blank: [], still: { end: 12, rest: 12 } },
   // The last sweep completes on frame 346. Only the grid fades over the last photo.
   { id: 'mosaic', name: '拼格', frames: 377, golden: [45, 105, 169, 277, 376], plain: [0, 376], blank: [], still: { end: 34, rest: 20 } },
-] as const;
+] as const).filter(({ id }) => isTemplateReleased(id));
 
 /** The colour of each photo of `EIGHT`, as red, green and blue. */
 const COLOURS = EIGHT.map(({ color }) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)));
@@ -369,6 +370,7 @@ test('cinema: pick any year and keep the selection after duration changes withou
 });
 
 test('pairs: the preview, MP4 and reopened project use the chosen months and order once', async ({ page }) => {
+  test.skip(!isTemplateReleased('pairs'), 'pairs is hidden from new work while its layout is being checked');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/zh-tw');
   await page.evaluate(() => localStorage.setItem('pw1.homeScreenSheetDismissed', '1'));

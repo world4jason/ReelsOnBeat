@@ -4,6 +4,7 @@ import { makePhotos, pickPhotos, SMALL } from '../fixtures/photos';
 import { hold, installHolds } from '../helpers/hold';
 import { openSavedAs } from '../helpers/stored';
 import { startExport } from '../helpers/export';
+import { isTemplateReleased } from '../../src/templates/release-status';
 
 /**
  * A picture of every screen, for docs/iphone-test.md. Not a test: `bun run guide` takes them all into `artifacts/`;
@@ -92,6 +93,7 @@ test('the whole flow, screen by screen', async ({ page }) => {
     ['時光門', 'portal', 125],
     ['拼格', 'mosaic', 105],
   ] as const) {
+    if (!isTemplateReleased(id)) continue;
     await page.getByRole('button', { name, exact: true }).click();
     await expect(canvas).toHaveAttribute('data-template', id);
     await page.getByRole('slider', { name: '預覽進度' }).fill(String(frame));
@@ -138,7 +140,7 @@ test('the whole flow, screen by screen', async ({ page }) => {
 
   // A second video, so the list has more than one row.
   await pickPhotos(page, photos);
-  await page.getByRole('button', { name: '雙月格', exact: true }).click();
+  await page.getByRole('button', { name: '愛情底片', exact: true }).click();
   await startExport(page, 1080);
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
   await page.getByRole('button', { name: '做新的' }).click();

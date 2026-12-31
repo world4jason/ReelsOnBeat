@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { makePhotos, SMALL } from './fixtures/photos';
 import { colourClip } from './helpers/mp4';
+import { isTemplateReleased } from '../src/templates/release-status';
 
 async function pickPhotos(page: Page, files: Awaited<ReturnType<typeof makePhotos>>) {
   const chooser = page.waitForEvent('filechooser');
@@ -33,6 +34,7 @@ const spansFor = async (timeline: Locator, photoIndex: number) =>
     nodes.map(node => Number(node.getAttribute('data-end-frame')) - Number(node.getAttribute('data-start-frame'))));
 
 test('pairs appends a moving photo into its final visual cell at source speed', async ({ page }) => {
+  test.skip(!isTemplateReleased('pairs'), 'pairs is hidden from new work while its layout is being checked');
   await page.goto('/zh-tw');
   const palette = ['#b03a2e', '#1f618d', '#1e8449', '#7d3c98', '#b9770e', '#117a65'];
   const originals = await makePhotos(page, Array.from({ length: 38 }, (_, index) => ({

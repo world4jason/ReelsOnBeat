@@ -480,7 +480,10 @@ export default function EditorScreen({
   function swipe(step: number) {
     if (panel || exporting || importing) return;
     const index = offered.findIndex(item => item.id === id);
-    onTemplate(offered[(index + step + offered.length) % offered.length]!.id);
+    const next = index < 0
+      ? (step > 0 ? 0 : offered.length - 1)
+      : (index + step + offered.length) % offered.length;
+    onTemplate(offered[next]!.id);
   }
   const seconds = Math.round(tpl.durationFor(Math.max(photos.length, MIN_PHOTOS)));
   const [framingId, setFramingId] = useState<string | null>(null);

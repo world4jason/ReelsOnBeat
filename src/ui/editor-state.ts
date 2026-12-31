@@ -1,6 +1,7 @@
 import { localCopy } from '../templates/local-copy';
 import type { PairGroups } from '../templates/pair-groups';
-import { offered } from '../templates/registry';
+import { offered, templateCatalog } from '../templates/registry';
+import { isTemplateReleased } from '../templates/release-status';
 import { isRecap, preset, type Adjustment, type Adjustments } from '../templates/adjustments';
 import { minimumMedia } from '../templates/media-requirements';
 import { mediaCapacity } from '../templates/media-capacity';
@@ -112,7 +113,7 @@ function newMixes(samplePreview = false): Adjustments {
     rollover: 'carefree',
     sticker: 'carefree',
   };
-  for (const template of offered) {
+  for (const template of templateCatalog) {
     const { id } = template;
     const adjustment: Adjustment = { ...preset(id), lengthMode: samplePreview ? 'original' : 'minute', option: !samplePreview && isRecap(id) ? 3 : 0 };
     const matched = matchedMusicFor(id, adjustment);
@@ -153,7 +154,7 @@ export const initialState: EditorState = {
   removed: null,
   adjustments: newMixes(),
   musicDisabled: false,
-  templateId: 'nest',
+  templateId: offered.find(template => template.id === 'nest')?.id ?? offered[0]!.id,
   title: null,
   subtitle: null,
   credits: null,
@@ -177,7 +178,10 @@ function isTemplateDefault(state: EditorState, templateId: TemplateId, field: 't
 }
 
 function compatibleTemplate(id: TemplateId, count: number, adjustments: Adjustments): TemplateId | undefined {
-  const candidates = [id, ...offered.map(template => template.id).filter(templateId => templateId !== id)];
+  const candidates = [
+    ...(isTemplateReleased(id) ? [id] : []),
+    ...offered.map(template => template.id).filter(templateId => templateId !== id),
+  ];
   return candidates.find(templateId => {
     const adjustment = adjustments[templateId];
     const minimum = minimumMedia(templateId, adjustment?.cameraPace, adjustment?.variant);
@@ -210,7 +214,9 @@ export function reducer(state: EditorState, action: Action): EditorState {
       const compatible = state.phase === 'home' && action.progressive && !state.photos.length && !action.templateId && action.total > 0
         ? compatibleTemplate(state.templateId, action.total, state.adjustments)
         : undefined;
-      const nextTemplate = action.templateId ?? compatible;
+      const requested = action.templateId && isTemplateReleased(action.templateId) ? action.templateId : undefined;
+      const releaseFallback = action.templateId && !requested ? offered[0]?.id : undefined;
+      const nextTemplate = requested ?? compatible ?? releaseFallback;
       const baseState = nextTemplate ? switchCopy(state, nextTemplate) : state;
       return {
         ...baseState,
@@ -280,7 +286,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
     case 'musicDisabledSet':
       return { ...state, musicDisabled: action.disabled };
     case 'templateSet':
-      return switchCopy(state, action.templateId);
+      return isTemplateReleased(action.templateId) ? switchCopy(state, action.templateId) : state;
     case 'photosRead':
       if (state.importStage === 'processing' || state.importStage === 'usable') {
         const firstUsableBatch = state.importStage === 'processing' && action.photos.length > 0;

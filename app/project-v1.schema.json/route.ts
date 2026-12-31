@@ -2,6 +2,7 @@ import { LIMITS } from '../../src/core/text';
 import { MAX_PHOTOS, MIN_PHOTOS } from '../../src/core/timeline';
 import { effects, mediaPath, presets, styleLimit, zipTemplateIds } from '../../src/projects/format';
 import { controls, SPEED } from '../../src/templates/adjustments';
+import { isTemplateReleased } from '../../src/templates/release-status';
 
 export const dynamic = 'force-static';
 
@@ -25,7 +26,7 @@ export function GET() {
         uniqueItems: true, minItems: MIN_PHOTOS, maxItems: MAX_PHOTOS,
       },
     },
-    oneOf: [...Object.entries(effects).map(([id, [amount, choice, options]]) => {
+    oneOf: [...Object.entries(effects).filter(([id]) => isTemplateReleased(id as keyof typeof effects)).map(([id, [amount, choice, options]]) => {
       const limits = controls[id as keyof typeof effects]!;
       return {
         properties: {

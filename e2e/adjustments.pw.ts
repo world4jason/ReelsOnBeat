@@ -1,9 +1,12 @@
 import { openSavedAs } from './helpers/stored';
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
+import { dictionaries } from '../src/i18n';
+import { offered } from '../src/templates/registry';
 import { makePhotos, pickPhotos, SMALL } from './fixtures/photos';
 import { probeMp4, sampleFrames } from './helpers/mp4';
 import { startExport } from './helpers/export';
+import { templateName } from '../src/ui/template-names';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 async function openEditor(page: Page) {
@@ -91,7 +94,9 @@ test('a swipe changes the template and a centred inset reaches the slowed MP4', 
     await page.mouse.up();
   };
   await drag(0.8, 0.2);
-  await expect(button(page, '雙月格')).toHaveAttribute('aria-pressed', 'true');
+  const nestIndex = offered.findIndex(({ id }) => id === 'nest');
+  const nextTemplate = offered[nestIndex + 1]!;
+  await expect(button(page, templateName('zh-Hant', dictionaries['zh-Hant'], nextTemplate.id))).toHaveAttribute('aria-pressed', 'true');
   await drag(0.2, 0.8);
   await expect(button(page, '畫中畫')).toHaveAttribute('aria-pressed', 'true');
   await button(page, '調整效果').click();

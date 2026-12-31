@@ -1,6 +1,9 @@
 import { existsSync } from 'node:fs';
-import { localNames } from '../src/core/local-names';
 import { expect, type Page, test } from '@playwright/test';
+import { dictionaries } from '../src/i18n';
+import { offered } from '../src/templates/registry';
+import { isTemplateReleased } from '../src/templates/release-status';
+import { templateName } from '../src/ui/template-names';
 import { cutShort } from './fixtures/errors';
 import { makeMany, makePhotos, pickPhotos, SMALL } from './fixtures/photos';
 import { hold, installHolds } from './helpers/hold';
@@ -21,7 +24,7 @@ test.afterEach(() => {
 });
 
 /** The order of templates on the home page and in the editor. */
-const NAMES = ['年度電影', '來年呼喚', ...Object.values<string>(localNames), '畫中畫', '雙月格', '照片堆', '跨年', '貼紙', '時光門', '拼格'];
+const NAMES = offered.map(({ id }) => templateName('zh-Hant', dictionaries['zh-Hant'], id));
 
 const make = (page: Page) => page.getByRole('button', { name: '製作影片' });
 const canvas = (page: Page) => page.getByTestId('preview-canvas');
@@ -72,9 +75,9 @@ test('a card whose photos were cancelled leaves the default for the main button'
   await page.goto('/zh-tw');
   const photos = await makePhotos(page, SMALL);
   await hold(page, 'reading');
-  await page.getByTestId('template-card').getByRole('button', { name: /^雙月格 0:/ }).click();
-  await expect(page.getByRole('dialog', { name: '雙月格', exact: true })).toBeVisible();
-  await pickPhotos(page, photos, '用雙月格模板選素材');
+  await page.getByTestId('template-card').getByRole('button', { name: /^愛情底片 0:/ }).click();
+  await expect(page.getByRole('dialog', { name: '愛情底片', exact: true })).toBeVisible();
+  await pickPhotos(page, photos, '用愛情底片模板選素材');
   await expect(page.getByTestId('prepare-count')).toHaveText('3 / 6');
   await page.getByRole('button', { name: '取消' }).click();
   await hold(page, null);
@@ -140,6 +143,7 @@ test.describe('with motion enabled', () => {
 });
 
 test('changes the duration label with the template', async ({ page }) => {
+  test.skip(!isTemplateReleased('pairs'), 'pairs is hidden from new work while its layout is being checked');
   await page.goto('/zh-tw');
   // Picture in picture grows with the photos from the eighth on; Pairs stays at 10 seconds.
   await pickPhotos(page, await makeMany(page, 8));
@@ -170,7 +174,7 @@ test('draws the last template picked after rapid switches', async ({ page }) => 
     }, names);
 
   await seek();
-  await burst([...NAMES, ...NAMES, '雙月格']);
+  await burst([...NAMES, ...NAMES, NAMES.at(-1)!]);
   // And one click at a time, as fast as they go.
   for (const name of [...NAMES, '照片堆']) await choose(page, name);
   await expect(canvas(page)).toHaveAttribute('data-template', 'pile');
@@ -488,6 +492,7 @@ test('saves an edit locally and resumes it after reload', async ({ page }) => {
 });
 
 test('pairs: starts evenly in photo order for 6, 8 and 30 photos', async ({ page }) => {
+  test.skip(!isTemplateReleased('pairs'), 'pairs is hidden from new work while its layout is being checked');
   await page.goto('/zh-tw');
   const files = await makeMany(page, 30);
   for (const sizes of [[1, 1, 1, 1, 1, 1], [1, 1, 2, 1, 1, 2], [5, 5, 5, 5, 5, 5]]) {
@@ -510,6 +515,7 @@ test('pairs: starts evenly in photo order for 6, 8 and 30 photos', async ({ page
 });
 
 test('pairs: fill an empty group, reorder, cancel, undo a deletion, add and reset', async ({ page }) => {
+  test.skip(!isTemplateReleased('pairs'), 'pairs is hidden from new work while its layout is being checked');
   await page.goto('/zh-tw');
   const files = await makeMany(page, 9);
   await pickPhotos(page, files.slice(0, 8));

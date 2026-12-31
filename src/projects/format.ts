@@ -3,6 +3,7 @@ import { localIds } from '../core/local-names';
 import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
 import { controls, preset, readAdjustments, reshuffle } from '../templates/adjustments';
 import type { TemplateId } from '../templates/contract';
+import { isTemplateReleased } from '../templates/release-status';
 
 /** Stable English names for the controls. Option order is the editor's order in every language. */
 export const effects = {
@@ -16,10 +17,10 @@ export const effects = {
 } satisfies Partial<Record<TemplateId, [string, string, string[]]>>;
 
 /** The public gallery's ZIP IDs, without importing rendering code into the parser. */
-export const zipTemplateIds: readonly TemplateId[] = [
+export const zipTemplateIds: readonly TemplateId[] = ([
   'cinema', 'calling', ...localIds.filter(id => id !== 'year-finale' && id !== 'wild-travel'),
-  ...Object.keys(effects) as (keyof typeof effects)[],
-];
+  ...(Object.keys(effects) as (keyof typeof effects)[]),
+] as TemplateId[]).filter(isTemplateReleased);
 
 export const mediaPath = /^media\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp|mp4|mov)$/;
 export const presets = ['original', 'soft', 'dynamic'] as const;
