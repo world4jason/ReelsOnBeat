@@ -106,14 +106,10 @@ export function useVideoExport({ state, dispatch, onCloseSheet, onSucceeded }: V
           height: outcome.height,
         };
         const projectId = snapshot.projectId && snapshot.projectId !== LOCAL_DRAFT_ID ? snapshot.projectId : crypto.randomUUID();
-        // Do not mark the export as complete until its recovery record has either
-        // been committed to history or deliberately kept as the local draft.
-        await succeeded(snapshot, result, projectId);
-        if (controller.signal.aborted) {
-          URL.revokeObjectURL(result.url);
-          return;
-        }
         send({ type: 'exportSucceeded', result, projectId });
+        // A slow IndexedDB write must not hold the finished video behind the
+        // export screen. Persistence reports failures through its own UI.
+        void succeeded(snapshot, result, projectId).catch((error: unknown) => console.warn(error));
       } else if (outcome.kind === 'unsupported') {
         if (quality > FALLBACK_EXPORT_QUALITY && outcome.reason === 'no-avc') send({ type: 'exportFailed', failure: 'quality' });
         else send({ type: 'unsupported', reason: outcome.reason });

@@ -126,7 +126,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     onCloseSheet: () => setSheetOpen(false),
     onSucceeded: async (snapshot, _result, projectId) => {
       const saved = await history.save(snapshot, projectId, snapshot.videoLocale ?? locale);
-      if (saved) await draftStorage.removeAfterExport(snapshot.samplePreview);
+      if (saved) await draftStorage.removeAfterExport(snapshot);
     },
   });
   const captioned = photos.findIndex((photo) => photo.id === captionId);

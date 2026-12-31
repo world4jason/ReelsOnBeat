@@ -15,6 +15,15 @@ const writeSession = (active: boolean) => {
   } catch { /* The visible draft card remains available when storage is blocked. */ }
 };
 
+function draftSignature(project: Project): string {
+  const sort = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(sort);
+    if (!value || typeof value !== 'object') return value;
+    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => [key, sort(item)]));
+  };
+  return JSON.stringify(sort({ ...project, updatedAt: 0 }));
+}
+
 type Options = { state: EditorState; dispatch: Dispatch<Action>; locale: Locale; openingRef: MutableRefObject<number> };
 
 export function useDraftStorage({ state, dispatch, locale, openingRef }: Options) {
@@ -184,16 +193,30 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
     setDraftDiscardFailed(false);
   }
 
-  async function removeAfterExport(samplePreview: boolean): Promise<boolean> {
-    if (samplePreview) return true;
+  async function removeAfterExport(snapshot: EditorState): Promise<boolean> {
+    if (snapshot.samplePreview) return true;
     try {
-      await draftQueue.current;
-      await deleteLocalDraft();
-      localDraftRef.current = null;
-      setLocalDraft(null);
-      setDraftCheckFailed(false);
-      draftBaselineLoad.current = Promise.resolve(null);
-      lastDraftWrite.current = null;
+      const stableSnapshot = snapshot.importStage === 'usable' && snapshot.incoming.length
+        ? { ...snapshot, photos: [...snapshot.photos, ...snapshot.incoming] }
+        : snapshot;
+      const expected = { ...toProject(stableSnapshot, LOCAL_DRAFT_ID, stableSnapshot.videoLocale ?? locale, 0), draft: true };
+      const expectedSignature = draftSignature(expected);
+      const removal = draftQueue.current.catch(() => {}).then(async () => {
+        const current = await loadLocalDraftInfo();
+        const currentSignature = current ? draftSignature(current) : null;
+        if (currentSignature === expectedSignature) {
+          await deleteLocalDraft();
+          localDraftRef.current = null;
+          setLocalDraft(null);
+          setDraftCheckFailed(false);
+          draftBaselineLoad.current = Promise.resolve(null);
+          const expectedWriteSignature = JSON.stringify({ ...expected, updatedAt: 0 });
+          if (lastDraftWrite.current?.signature === expectedWriteSignature) lastDraftWrite.current = null;
+        }
+        return true;
+      });
+      draftQueue.current = removal.then(() => {}, () => {});
+      await removal;
       return true;
     } catch (error) {
       console.warn(error);
