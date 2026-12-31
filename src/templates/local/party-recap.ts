@@ -1,7 +1,7 @@
 import { FPS } from '../../core/timeline';
 import type { AssetLookup, AssetReq, Ctx2D, Scene, Template } from '../contract';
-import { fitText } from '../shared/draw';
-import { paintSlot, requestFor, trackedText } from './recap-cut-utils';
+import { TITLE, titleLine } from '../shared/title-line';
+import { paintSlot, requestFor } from './recap-cut-utils';
 
 const W = 1080;
 const H = 1920;
@@ -18,6 +18,9 @@ function mainSlot(frame: number) {
   return Math.min(MAIN_SLOTS - 1, Math.max(0, Math.floor((frame - INTRO_END) / step)));
 }
 
+/** The finished title flashes first, then returns on the beat. */
+const titleShown = (frame: number) => frame < 3 || frame >= 46;
+
 function title(ctx: Ctx2D, scene: Scene) {
   const shade = ctx.createLinearGradient(0, H * 0.29, 0, H * 0.68);
   shade.addColorStop(0, 'rgba(5,4,12,0)');
@@ -28,11 +31,12 @@ function title(ctx: Ctx2D, scene: Scene) {
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,.42)';
   ctx.shadowBlur = 14;
-  fitText(ctx, scene.title.toUpperCase(), W / 2, H * 0.45, {
-    size: 180, family: 'Anton, Impact, sans-serif', color: '#fff', maxWidth: W * 0.85, weight: 700,
+  titleLine(ctx, scene.title.toUpperCase(), {
+    x: 547, y: 960, size: 233, family: TITLE.condensed, weight: 900, color: '#fff', maxWidth: W * 0.85,
+    stretch: 0.95, tracking: 9,
   });
-  trackedText(ctx, scene.subtitle.toUpperCase(), W / 2, H * 0.515, {
-    size: 58, family: 'Georgia, serif', color: '#fff', maxWidth: W * 0.78, weight: 500, tracking: 23,
+  titleLine(ctx, scene.subtitle.toUpperCase(), {
+    x: 542, y: 1090, size: 119, family: TITLE.garamond, color: '#fff', maxWidth: W * 0.78, tracking: 46,
   });
   ctx.restore();
 }
@@ -57,7 +61,7 @@ function draw(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
     // A dark translucent band makes the replaceable title legible over the centre clip.
     ctx.fillStyle = 'rgba(5,4,12,.27)';
     ctx.fillRect(0, boxes[1]!.y, W, boxes[1]!.height);
-    title(ctx, scene);
+    if (titleShown(frame)) title(ctx, scene);
     return;
   }
 

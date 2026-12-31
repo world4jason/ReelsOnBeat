@@ -1,6 +1,6 @@
 import { FPS } from '../../core/timeline';
 import type { AssetLookup, AssetReq, Ctx2D, Scene, Template } from '../contract';
-import { fitText } from '../shared/draw';
+import { TITLE, titleLine } from '../shared/title-line';
 import { paintSlot, requestFor } from './recap-cut-utils';
 
 const W = 1080;
@@ -30,22 +30,18 @@ function mainSlot(frame: number) {
 }
 
 function titleCard(ctx: Ctx2D, scene: Scene, frame: number) {
-  const fadeIn = Math.min(1, (frame - INTRO_END) / 9);
-  const fadeOut = Math.min(1, (MAIN_END - frame) / 8);
-  const alpha = Math.max(0, Math.min(fadeIn, fadeOut));
+  // The card stays black for half a second, then the title eases in and cuts away.
+  const p = Math.max(0, Math.min(1, (frame - 81) / 18));
+  const alpha = 1 - (1 - p) ** 1.7;
   ctx.fillStyle = '#030303';
   ctx.fillRect(0, 0, W, H);
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.shadowColor = 'rgba(255,255,255,.12)';
-  ctx.shadowBlur = 10;
-  fitText(ctx, scene.title, W / 2, H * 0.485, {
-    size: 118, family: 'Georgia, serif', color: '#f6f3ed', maxWidth: W * 0.82, weight: 700,
+  titleLine(ctx, scene.title, {
+    x: 540, y: 939, size: 102, family: TITLE.serif, weight: 800, color: '#fff', maxWidth: W * 0.82, stretch: 0.92,
   });
-  fitText(ctx, scene.subtitle, W / 2, H * 0.535, {
-    size: 52, family: 'Georgia, serif', color: '#f6f3ed', maxWidth: W * 0.72, weight: 500,
+  titleLine(ctx, scene.subtitle, {
+    x: 540, y: 1034, size: 98, family: TITLE.serif, weight: 800, color: '#fff', maxWidth: W * 0.82, stretch: 0.86,
   });
   ctx.restore();
 }

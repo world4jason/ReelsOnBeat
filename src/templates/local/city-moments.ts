@@ -1,7 +1,8 @@
 import { ease } from '../../core/timeline';
 import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, type ScenePhoto, type Template } from '../contract';
+import { TITLE, titleLine } from '../shared/title-line';
 import { sampleAtVideoFrame } from '../shared/video-timing';
-import { clamp, photo, text, uniqueRequests } from './collage-utils';
+import { clamp, photo, uniqueRequests } from './collage-utils';
 
 const W = 720, H = 1280, TOTAL = 1830;
 
@@ -83,18 +84,24 @@ function transitionFlash(ctx: Ctx2D, frame: number) {
   ctx.fillStyle = `rgba(255,249,232,${flash.alpha})`;
   ctx.fillRect(flash.x, 0, W / 2, H);
 }
-function storyTitle(ctx: Ctx2D, scene: Scene) {
-  const center = H / 2;
-  text(ctx, 'Keep this', W/2, center-47, 34, '#fff', W*.78, { family: 'Georgia, serif', weight: 400, shadow: true });
-  text(ctx, 'MOMENT', W/2, center, 62, '#fff', W*.87, { family: 'Arial, sans-serif', weight: 800, shadow: true });
-  text(ctx, scene.title + (scene.subtitle ? '  ·  ' + scene.subtitle : ''), W/2, center+46, 13, '#fff', W*.78, { family: 'Arial, sans-serif', weight: 500, shadow: true });
+function storyTitle(ctx: Ctx2D, scene: Scene, flash: boolean) {
+  const shadow = { x: 2, y: 2, color: 'rgba(0,0,0,.5)' };
+  const line = { color: '#fff', maxWidth: W * 0.87, shadow };
+  titleLine(ctx, 'Recap', { ...line, x: 305, y: 590, size: 60, family: TITLE.pen, stretch: 0.9, stroke: 1.4 });
+  titleLine(ctx, (scene.title.trim() || 'MOMENT').toUpperCase(), {
+    ...line, x: 360.5, y: 665, size: 71, family: TITLE.sans, weight: 900, stretch: 0.926,
+  });
+  // The credit is set larger on the opening flash than on the returning card.
+  titleLine(ctx, scene.subtitle.toUpperCase(), flash
+    ? { ...line, x: 360.5, y: 687, size: 18.6, family: TITLE.sans, weight: 500, stretch: 1.09 }
+    : { ...line, x: 360, y: 689, size: 14.5, family: TITLE.sans, weight: 500, stretch: 1.08 });
 }
 function drawOpening(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   const { cells, title } = openingAt(frame, scene);
   for (const { panel, item, sample } of cells)
     photo(ctx, get(item.id, 'L', sample), item, panel.x, panel.y, panel.w, panel.h, { zoom: 1 });
-  if (title) storyTitle(ctx, scene);
+  if (title) storyTitle(ctx, scene, frame < FLASH_END);
 }
 export const template: Template = {
   id: 'city-moments', soundtrack: 'city-moments', stage: { width: W, height: H },

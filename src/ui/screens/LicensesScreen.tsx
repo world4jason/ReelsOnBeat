@@ -18,6 +18,17 @@ const SITE_LICENCE = 'https://polyformproject.org/licenses/noncommercial/1.0.0/'
 const MEDIABUNNY_VERSION: string = JSON.parse(notice('mediabunny/package.json')).version;
 const MEDIABUNNY_SOURCE = `https://github.com/Vanilagy/mediabunny/tree/v${MEDIABUNNY_VERSION}`;
 
+/** Every holder and reserved name, which some of the notices spread over several lines. */
+const ownerLines = (text: string) => text.slice(0, text.search(/\n\s*\n|\nThis Font Software/)).split('\n').map((line) => line.trim()).join(' ');
+
+/** Drawn into videos only. */
+const TITLE_FACES = [
+  ['EB Garamond', 'eb-garamond'], ['Figtree', 'figtree'], ['Fira Sans Extra Condensed', 'fira-sans-extra-condensed'],
+  ['Kaushan Script', 'kaushan-script'], ['Mr Dafoe', 'mr-dafoe'], ['Ms Madi', 'ms-madi'],
+  ['Protest Revolution', 'protest-revolution'], ['Racing Sans One', 'racing-sans-one'], ['Rubik', 'rubik'],
+  ['Source Serif 4', 'source-serif-4'], ['Square Peg', 'square-peg'],
+] as const;
+
 export default function LicensesScreen({ locale }: { locale: Locale }) {
   const t = dictionaries[locale];
   const mit = notice('react/LICENSE');
@@ -33,6 +44,7 @@ export default function LicensesScreen({ locale }: { locale: Locale }) {
   const ofl = fontNotice('WenKai-OFL.txt');
   const fonts = [
     ['Anton', [copyrightLine(notice('@fontsource/anton/LICENSE'))]],
+    ...TITLE_FACES.map(([name, id]) => [name, [ownerLines(notice(`@fontsource/${id}/LICENSE`))]] as const),
     [
       'LXGW WenKai, LXGW WenKai TC',
       [...ofl.split('\n').filter((line) => line.startsWith('Copyright')), copyrightLine(fontNotice('WenKaiTC-OFL.txt'))],
@@ -101,7 +113,7 @@ export default function LicensesScreen({ locale }: { locale: Locale }) {
         </section>
 
         <section className={section}>
-          <h2 className={heading}>Anton · LXGW WenKai · Instrument Serif · League Spartan · Amatic SC</h2>
+          <h2 className={heading}>{fonts.map(([name]) => name).join(' · ')}</h2>
           <p>SIL Open Font License 1.1 (OFL-1.1)</p>
           <ul className="pt-2 text-sm">
             {fonts.map(([name, lines]) => (
