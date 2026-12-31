@@ -103,4 +103,5 @@ test('keeps a video import alive while the page is in the background, then still
   await page.getByRole('button', { name: '取消' }).click();
   await expect(page.getByRole('button', { name: '1 個項目', exact: true })).toBeVisible();
   await page.evaluate(() => (window as Window & { __releasePoster?: () => void }).__releasePoster?.());
+  await expect(page.getByRole('button', { name: '1 個項目', exact: true })).toBeVisible();
 });
