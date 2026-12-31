@@ -69,6 +69,30 @@ function proportionalFrames(total: number, weights: readonly number[]) {
   return frames;
 }
 
+function proportionalFramesWithMinimum(total: number, weights: readonly number[], minimums: readonly number[]) {
+  const initial = proportionalFrames(total, weights);
+  if (initial.every((frames, index) => frames >= minimums[index]!)) return initial;
+  if (total < minimums.reduce((sum, minimum) => sum + minimum, 0)) return initial;
+
+  const result = weights.map(() => 0);
+  let remaining = total;
+  let active = weights.map((_, index) => index);
+  while (active.length) {
+    const allocation = proportionalFrames(remaining, active.map(index => weights[index]!));
+    const belowMinimum = active.filter((index, position) => allocation[position]! < minimums[index]!);
+    if (!belowMinimum.length) {
+      active.forEach((index, position) => { result[index] = allocation[position]!; });
+      break;
+    }
+    for (const index of belowMinimum) {
+      result[index] = minimums[index]!;
+      remaining -= minimums[index]!;
+    }
+    active = active.filter(index => !belowMinimum.includes(index));
+  }
+  return result;
+}
+
 type Shot = { start: number; end: number; index: number; source: number; stop: number; transition: number; view: Scene };
 
 // Follow mode always uses the track's own cue sheet. Adding pictures must
@@ -190,7 +214,11 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
     const videoBudget = Math.max(0, frameBudget - stillCount * minimumStillFrames);
     const videoDurations = new Map<number, number>();
     if (sourceVideoFrames > videoBudget) {
-      const allocation = proportionalFrames(videoBudget, videos.map(item => item.length));
+      const allocation = proportionalFramesWithMinimum(
+        videoBudget,
+        videos.map(item => item.length),
+        videos.map(item => Math.min(item.length, 8)),
+      );
       videos.forEach((item, index) => videoDurations.set(item.index, allocation[index]!));
     } else {
       const desired = videos.map(item => Math.max(item.length, Math.round(Math.ceil(item.length / period - 1e-9) * period)));
