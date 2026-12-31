@@ -6,12 +6,16 @@ import { fileURLToPath } from 'node:url';
 import { assertStudioIdentity, studioUrl } from './workspace/config.mjs';
 import { enterQueue } from './verification/queue.mjs';
 import { startExport } from './verification/start-export.mjs';
+import { loadNumberedMedia, captureNumberedPreview, writeNumberedEvidence } from './verification/numbered.mjs';
 
 const [id, length = 'original', ...input] = process.argv.slice(2);
 const base = fileURLToPath(new URL('..', import.meta.url));
 if (!/^[a-z][a-z0-9-]*$/.test(id ?? '') || !['original','30','45','60','follow'].includes(length))
-  throw Error('node scripts/sample.mjs <template-id> [original|30|45|60|follow] [media files ...]');
-const photos = input.length ? input.map(file => resolve(file)) :
+  throw Error('node scripts/sample.mjs <template-id> [original|30|45|60|follow] [media files ... | --numbered [count]]');
+const numbered = input[0] === '--numbered'
+  ? await loadNumberedMedia(base, id, input[1] === undefined ? undefined : Number(input[1]))
+  : null;
+const photos = numbered ? numbered.entries.map(entry => entry.path) : input.length ? input.map(file => resolve(file)) :
   (id === 'cinema' ? [11,10,2,5,9,6,8,1,12] : [10,2,1,5,8,9,6,12,11]).map(n => join(base, 'public/samples', String(n).padStart(2, '0') + '.webp'));
 if (photos.length < 6 || photos.length > 187) throw Error('Provide 6 to 187 photos or clips.');
 for (const photo of photos) await stat(photo);
@@ -56,6 +60,10 @@ try {
   const make = page.locator('button[data-return="make"]');
   if (!(await make.innerText()).includes('製作影片')) throw Error(await make.innerText());
   await page.screenshot({path:join(dir, 'editor.png')});
+  const evidence = numbered && {
+    entries: numbered.entries, templateId: id, outputDir: join(dir, 'numbered'), totalFrames: frames,
+  };
+  const samples = evidence && await captureNumberedPreview({ ...evidence, page });
   await startExport(page, '1080');
   const link = page.getByRole('link',{name:'下載影片檔'});
   await link.waitFor({timeout:180000});
@@ -67,6 +75,10 @@ try {
   const video = info.streams.find(t=>t.codec_name === 'h264');
   if (!video || Number(video.nb_frames) !== frames || (length === 'follow' ? !(+video.duration > 0 && +video.duration <= 60) : length !== 'original' && Math.abs(+video.duration - Number(length)) > 0.05)) throw Error('Unexpected video format or duration');
   execFileSync('ffmpeg',['-v','error','-i',file,'-vf','fps=12/'+Number(video.duration).toFixed(4)+',scale=224:-2,tile=4x3','-frames:v','1',join(dir,'frames.jpg')]);
+  if (evidence) {
+    await writeNumberedEvidence({ ...evidence, videoPath: file, samples });
+    console.log(join(evidence.outputDir, 'report.html'));
+  }
   console.log(file, info.streams);
 } finally {
   await browser.close();
