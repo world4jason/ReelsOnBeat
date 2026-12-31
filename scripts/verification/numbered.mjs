@@ -94,6 +94,13 @@ async function previewSamples(page, entries, templateId, totalFrames, outputDir)
     }
   }
 
+  if (templateId === 'photo-dump' && totalFrames === 1890) {
+    // Cover, collage, first downbeat, strips, windows, grids and closing film roll.
+    for (const cut of [3, 125, 186, 203, 219, 286, 386, 553, 619, 686, 803, 936, 1036, 1378, 1471, 1856]) {
+      for (const offset of [-1, 0]) addSample(samples, cut + offset, `photo-dump cue ${cut}`, totalFrames);
+    }
+  }
+
   if (templateId === 'vlog-three') {
     for (const cut of [13, 31, 48, 66, 84, 102, 120, 137, 156, 191, 225, 226, 261]) {
       for (const offset of [-1, 0]) addSample(samples, cut + offset, `opening/flash cue ${cut}`, totalFrames);

@@ -165,6 +165,7 @@ test('a gallery template can be opened from a ZIP at its six-item minimum', asyn
   const end = await page.locator('input[type=range]').first().getAttribute('max');
   await button(page, '完成').click();
   await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'photo-dump');
+  await expect(page.getByTestId('cut-length')).toHaveAttribute('data-frames', '1890');
   await expect(page.locator('input[type=range]').first()).toHaveAttribute('max', end!);
   await expect(button(page, '製作影片')).toBeEnabled();
 });

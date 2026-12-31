@@ -54,7 +54,10 @@ try {
   // The current editor can derive the duration directly from the media count.
   // A fixed cut has no length picker. Never label a shorter export as 60 s.
   const frames = Number(await page.getByTestId('cut-length').getAttribute('data-frames'));
-  if (!frames || (length !== 'original' && length !== 'follow' && frames !== Number(length) * 30)) {
+  // The Photo Dump minute preset keeps the full 63-second source soundtrack.
+  const expectedSeconds = id === 'photo-dump' && ['original', '60'].includes(length)
+    ? 63 : ['original', 'follow'].includes(length) ? undefined : Number(length);
+  if (!frames || (expectedSeconds !== undefined && frames !== expectedSeconds * 30)) {
     throw Error(`Requested ${length}, editor shows ${frames} frames. Check the template and media count.`);
   }
   const make = page.locator('button[data-return="make"]');
@@ -73,7 +76,7 @@ try {
   await (await downloading).saveAs(file);
   const info = JSON.parse(execFileSync('ffprobe',['-v','error','-show_entries','stream=codec_name,width,height,duration,nb_frames','-of','json',file]));
   const video = info.streams.find(t=>t.codec_name === 'h264');
-  if (!video || Number(video.nb_frames) !== frames || (length === 'follow' ? !(+video.duration > 0 && +video.duration <= 60) : length !== 'original' && Math.abs(+video.duration - Number(length)) > 0.05)) throw Error('Unexpected video format or duration');
+  if (!video || Number(video.nb_frames) !== frames || (length === 'follow' ? !(+video.duration > 0 && +video.duration <= 60) : expectedSeconds !== undefined && Math.abs(+video.duration - expectedSeconds) > 0.05)) throw Error('Unexpected video format or duration');
   execFileSync('ffmpeg',['-v','error','-i',file,'-vf','fps=12/'+Number(video.duration).toFixed(4)+',scale=224:-2,tile=4x3','-frames:v','1',join(dir,'frames.jpg')]);
   if (evidence) {
     await writeNumberedEvidence({ ...evidence, videoPath: file, samples });
