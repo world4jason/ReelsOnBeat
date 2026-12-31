@@ -46,28 +46,28 @@ Adapt these ideas to the user's own words.
 Photos and clips each count as one item. The format accepts 6–187 items, but the
 editor blocks export until the minimum is met. Never repeat media to reach it.
 
-| ZIP template | Minimum items | Maximum photos | Clip timing at minimum count |
+| ZIP template | Minimum items | Maximum items | Clip timing at minimum count |
 | --- | ---: | ---: | --- |
 | cinema | 36 | 97 | About 0.5 seconds |
 | calling | 61 | 115 | About 0.4 seconds |
-| credits | 12 | 60 | Varies by slot and clip |
+| credits | 12 | 60 | Varies by slot |
 | dtmf-grid | 25 | 74 | About 1.7 seconds |
-| camera-roll | 15 | 28 | Varies by slot and clip |
+| camera-roll | 15 | 28 | Varies by slot |
 | year-dump | 20 | 133 | Up to about 0.5 seconds |
 | end-roll | 36 | 121 | About 5.7 seconds for the first, then 0.5 seconds |
-| travel-record | 12 | 37 | Varies by slot and clip |
-| love-film | 6 | 25 | Varies by slot and clip |
+| travel-record | 12 | 37 | Varies by slot |
+| love-film | 6 | 25 | Varies by slot |
 | season-end | 35 | 107 | About 0.5 seconds |
-| film-trip | 7 | 35 | Varies by slot and clip |
+| film-trip | 7 | 35 | Varies by slot |
 | pop-grid | 8 | 95 | About 2.3 seconds |
 | here-with-me | 8 | 16 | About 4.7 seconds |
-| travel-2025 | 9 | 46 | Varies by slot and clip |
-| city-moments | 12 | 34 | Varies by slot and clip |
-| thank-year | 13 | 61 | Varies by slot and clip |
-| plane-window | 8 | 85 | Varies by slot and clip |
+| travel-2025 | 9 | 46 | Varies by slot |
+| city-moments | 12 | 34 | Varies by slot |
+| thank-year | 13 | 61 | Varies by slot |
+| plane-window | 8 | 85 | Varies by slot |
 | month-book | 12 | 84 | About 6.8 seconds |
-| retro-play | 6 | 26 | Varies by slot and clip |
-| city-recap | 12 | 71 | Varies by slot and clip |
+| retro-play | 6 | 26 | Varies by slot |
+| city-recap | 12 | 71 | Varies by slot |
 | keep-smiling | 8 | 24 | About 2.3 seconds |
 | cinema-memories | 27 | 37 | About 1.0 seconds |
 | cinema-2026 | 60 | 94 | About 0.5 seconds |
@@ -88,16 +88,18 @@ editor blocks export until the minimum is met. Never repeat media to reach it.
 | year-in-motion | 35 | 35 | About 7.8 seconds |
 | platform-diary | 29 | 29 | About 0.5 seconds |
 | year-laurels | 42 | 42 | About 0.8 seconds |
-| nest | 30 | 118 | Varies by slot and clip |
-| rollover | 24 | 96 | Varies by slot and clip |
-| sticker | 24 | 96 | Varies by slot and clip |
-| portal | 27 | 27 | First item spans 13.3 seconds, others 2.5–5.9 seconds (median 3.7 seconds). Short clips loop |
+| nest | 30 | 118 | Varies by slot |
+| rollover | 24 | 96 | Varies by slot |
+| sticker | 24 | 96 | Varies by slot |
+| portal | 27 | 27 | First item spans 13.3 seconds, others 2.5–5.9 seconds (median 3.7 seconds). Short clips hold their last frame |
 | mosaic | 38 | 38 | About 0.6 seconds |
 
-Maximums are for photos. Check each slot in the editor. Fixed slots may trim long clips or hold or loop short ones. For example, the first love-film slot with eight items lasts about 8.9 seconds. Extendable slots share a time budget,
-so one long clip can push later items out. Trim clips to 5–10 seconds (3–5 seconds for 20 or more items) with the best
-moment first. Only the first 60 seconds of a clip are read. Every ZIP template
-adds its own bundled music. Leave out extra soundtracks and overlays.
+Clips use the same slots as photos and play at normal speed. Recommend 5–10 seconds
+with the best moment first. Longer sources are allowed. Choose a start and end in
+the framing dialog. Excess footage is trimmed and short segments hold their last
+frame. Keep the original cuts unless the user explicitly asks to extend a shot.
+When available, extension adds whole beats and shifts later shots without shortening them.
+Every ZIP template adds its own bundled music. Leave out extra soundtracks and overlays.
 
 With 6 items, choose a template with a minimum of 6. The [user guide](https://github.com/world4jason/ReelsOnBeat/blob/main/docs/usage.zh-TW.md)
 lists the minimum for every template.

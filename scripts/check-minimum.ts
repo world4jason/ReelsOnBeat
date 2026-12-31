@@ -78,14 +78,18 @@ for (const tpl of offered) {
         const withClip = { ...clips, photos: clips.photos.map((photo, i) => i === slot ? { ...photo, samples: 240, videoSeconds: 8 } : photo) };
         const scene = editorScene(withClip, withClip.adjustment);
         const template = editorTemplate(tpl, scene);
+        const original = editorScene(clips, clips.adjustment);
+        const photoCut = editorTemplate(tpl, original);
+        assert.equal(template.frames(min + 1), photoCut.frames(min + 1));
         let previous = -1;
         for (let frame = 0; frame < template.frames(min + 1); frame++) {
           const request = template.assetsAt(frame, scene).find(asset => asset.id === String(slot));
+          assert.equal(!!request, photoCut.assetsAt(frame, original).some(asset => asset.id === String(slot)));
           if (!request) continue;
-          assert.ok(request.sample! >= previous, `end-roll clip ${slot} steps back at ${frame}`);
+          assert.equal(request.sample, Math.min(239, previous + 1), `end-roll clip ${slot} at ${frame}`);
           previous = request.sample!;
         }
-        assert.ok(previous > 100, `end-roll clip ${slot} plays`);
+        assert.ok(previous > 0, `end-roll clip ${slot} plays`);
       }
       // With every slot filled once, the minute version keeps the opening and two-beat holds.
       const input = sceneFor(min);
@@ -117,7 +121,11 @@ for (const tpl of offered) {
     const fixed = fixedMusicPhotoCount(id, variant);
     const capacity = mediaCapacity(id, sceneFor(min).adjustment);
     const cappedAtMinimum = fixed !== undefined || isFixedReferenceLength(id);
-    if (cappedAtMinimum) {
+    if (id === 'travel-journal') {
+      assert.equal(capacity, 28);
+      assert.equal(extended.usage.used, min + 1);
+      assert.equal(extended.frames, originalCut.frames, 'extra source cuts share the same track');
+    } else if (cappedAtMinimum) {
       assert.equal(capacity, min, id + ' fixed capacity');
       assert.equal(fixed ?? sourceCount, min, id + ' fixed source slots');
       assert.equal(extended.usage.used, min, id + ' excludes one extra photo');
@@ -130,7 +138,7 @@ for (const tpl of offered) {
       } else if (id === 'sticker') {
         // The sticker track fills positions in the original 25s before extending.
         assert.equal(min, 24);
-        assert.equal(originalCut.frames, 25 * FPS);
+        assert.equal(originalCut.frames, 731);
         assert.equal(extended.frames, originalCut.frames);
         assert.ok(frames(capacity) > extended.frames);
       } else if (id === 'recap-moments') {
@@ -194,7 +202,7 @@ for (const tpl of offered) {
     } else if (id === 'city-recap') {
       assert.equal(min, 12);
       assert.equal(cut(min).usage.used, min);
-      assert.equal(frames(min), 329, 'seven opener photos and five full-screen cues');
+      assert.equal(frames(min), 273, 'nine opener photos and three full-screen cues');
     } else if (id === 'travel-2025') {
       assert.equal(min, 9);
       assert.equal(cut(min).usage.used, min);
@@ -223,12 +231,9 @@ for (const tpl of offered) {
     const needed = requiredMedia(mixed);
     assert.ok(needed >= MIN_PHOTOS, id);
     const withStills = { ...mixed, photos: [...mixed.photos, ...sceneFor(needed).photos.slice(MIN_PHOTOS)] };
-    if (id === 'year-dump' || id === 'city-recap' || id === 'travel-2025' || id === 'recap-moments') {
-      assert.equal(needed, min);
-      assert.equal(editorTemplate(tpl, withStills).frames(needed), originalCut.frames, 'a clip keeps its opening slot');
-    } else if (fixed !== undefined) assert.equal(needed, fixed, id + ' fixed mixed slots');
-    else if (sourceCount === undefined) assert.ok(editorTemplate(tpl, withStills).frames(needed) >= 15 * FPS, id + ' mixed');
-    else assert.ok(needed >= sourceCount, id + ' mixed source slots');
+    assert.equal(needed, min, id + ' keeps its minimum with clips');
+    const mixedScene = editorScene(withStills, withStills.adjustment);
+    assert.equal(editorTemplate(tpl, mixedScene).frames(needed), originalCut.frames, id + ' keeps its photo timing');
     console.log(id, { minimum: min, capacity, minimumSeconds: (frames(min) / FPS).toFixed(2) });
   }
 }

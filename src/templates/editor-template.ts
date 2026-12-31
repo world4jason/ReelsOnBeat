@@ -1,10 +1,12 @@
+import { templates } from './registry';
+import { videoLayout } from './video-slots';
 import { smilingCut } from './local/keep-smiling';
 import { FPS } from '../core/timeline';
 import { availableMatchedMusic } from '../media/matched-music';
 import { atSpeed } from './adjustments';
-import { matchedCameraRollPhotoCapacity } from './camera-roll-pace';
+import { isMatchedCameraRoll, matchedCameraRollPhotoCapacity } from './camera-roll-pace';
 import { callingExtended, callingOnBeat, callingPhotoCapacity } from './calling';
-import type { Scene, ScenePhoto, Template, TemplateId } from './contract';
+import type { Scene, ScenePhoto, Template, TemplateId, VideoEdit } from './contract';
 import { layoutCapacity, layoutOnBeat, songPulse } from './layout-beats';
 import { cameraRollOnBeat } from './local/camera-roll';
 import { monthBookOnBeat, monthBookPhotoCapacity } from './local/month-book';
@@ -295,7 +297,7 @@ function finishShortTail(base: Template, scene: Scene, cut: Template, fixedCount
 }
 
 /** Use exactly the same ordered material and duration for preview and export. */
-export function editorTemplate(base:Template, scene:Scene):Template {
+function photoTemplate(base:Template, scene:Scene):Template {
   const fixedCount = fixedMusicPhotoCount(base.id, scene.adjustment?.variant);
   if (fixedCount !== undefined && scene.photos.length > fixedCount) {
     scene = { ...scene, photos: scene.photos.slice(0, fixedCount) };
@@ -348,4 +350,36 @@ export function editorTemplate(base:Template, scene:Scene):Template {
   if (native && id === 'photo-dump') return finishShortTail(base, scene, photoDumpOnBeat(base,scene), fixedCount);
   if (bpm) return finishShortTail(base, scene, layoutOnBeat(base,scene) ?? montage(base,scene,key,bpm) ?? fallback(), fixedCount);
   return finishShortTail(base, scene, montage(base,scene,key) ?? fallback(), fixedCount);
+}
+
+const videoBpm: Partial<Record<TemplateId, number>> = {
+  calling: 134, 'month-book': 100, pairs: 152, 'keep-smiling': 126,
+};
+const layouts = new WeakMap<Scene, ReturnType<typeof videoLayout>>();
+
+function layoutFor(base: Template, scene: Scene) {
+  const cached = layouts.get(scene);
+  if (cached && base === templates[scene.templateId]) return cached;
+  const still = { ...scene, photos: scene.photos.map(p => p.samples
+    ? { ...p, samples: undefined, videoSeconds: undefined, videoEdit: undefined } : p) };
+  const cut = photoTemplate(base, still);
+  const id = base.id;
+  const track = scene.adjustment && trackFor(id, scene.adjustment);
+  const bpm = id === 'camera-roll' && isMatchedCameraRoll(scene.adjustment) ? 116
+    : track?.bpm ?? pulses[track?.key ?? id] ?? videoBpm[id];
+  const beat = bpm ? FPS * 60 / bpm : referenceCadenceFor(id)?.step ?? 0;
+  const fixed = scene.localAudio || fixedMusicPhotoCount(id, scene.adjustment?.variant) !== undefined
+    || ['year-dump', 'travel-journal', 'minute-vlog'].includes(id);
+  const layout = videoLayout(cut, still, scene, beat, fixed ? 0 : MINUTE_LIMIT);
+  if (base === templates[scene.templateId]) layouts.set(scene, layout);
+  return layout;
+}
+
+export function editorTemplate(base: Template, scene: Scene): Template {
+  if (!scene.photos.some(p => p.samples)) return photoTemplate(base, scene);
+  return layoutFor(base, scene).render();
+}
+
+export function videoEditInfo(scene: Scene, id: string, edit?: VideoEdit) {
+  return layoutFor(templates[scene.templateId], scene).info(id, edit);
 }
