@@ -8,7 +8,7 @@ import Icon from '../Icon';
 // Read while the static page is built, so the notices are the ones that ship with the installed versions.
 const read = (...path: string[]) => readFileSync(join(process.cwd(), ...path), 'utf8').trim();
 const notice = (file: string) => read('node_modules', file);
-/** The two web fonts that are cut from sources outside the packages; their licences ship beside them. */
+/** The web fonts that are cut from sources outside the packages; their licences ship beside them. */
 const fontNotice = (file: string) => read('public', 'fonts', file);
 const copyrightLine = (text: string) => text.split('\n').find((line) => line.startsWith('Copyright'))!;
 
@@ -29,7 +29,7 @@ export default function LicensesScreen({ locale }: { locale: Locale }) {
   const full = 'overflow-x-auto pt-3 text-xs leading-relaxed whitespace-pre-wrap text-kit-text-2 wrap-anywhere';
   const section = 'border-t border-kit-line py-5';
   const heading = 'text-lg font-semibold';
-  // One licence text covers the three fonts; what differs is who holds each.
+  // One licence text covers all the fonts; what differs is who holds each.
   const ofl = fontNotice('WenKai-OFL.txt');
   const fonts = [
     ['Anton', [copyrightLine(notice('@fontsource/anton/LICENSE'))]],
@@ -38,6 +38,8 @@ export default function LicensesScreen({ locale }: { locale: Locale }) {
       [...ofl.split('\n').filter((line) => line.startsWith('Copyright')), copyrightLine(fontNotice('WenKaiTC-OFL.txt'))],
     ],
     ['Instrument Serif', [copyrightLine(fontNotice('InstrumentSerif-OFL.txt'))]],
+    ['League Spartan', [copyrightLine(fontNotice('LeagueSpartan-OFL.txt'))]],
+    ['Amatic SC', [copyrightLine(fontNotice('AmaticSC-OFL.txt'))]],
   ] as const;
   return (
     <main lang={locale} className="min-h-dvh text-[15px] leading-relaxed">
@@ -99,7 +101,7 @@ export default function LicensesScreen({ locale }: { locale: Locale }) {
         </section>
 
         <section className={section}>
-          <h2 className={heading}>Anton · LXGW WenKai · Instrument Serif</h2>
+          <h2 className={heading}>Anton · LXGW WenKai · Instrument Serif · League Spartan · Amatic SC</h2>
           <p>SIL Open Font License 1.1 (OFL-1.1)</p>
           <ul className="pt-2 text-sm">
             {fonts.map(([name, lines]) => (

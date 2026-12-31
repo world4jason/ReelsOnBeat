@@ -11,6 +11,7 @@ import { assetSchedule } from '../render/asset-schedule';
 import { renderFrame } from '../render/compositor';
 import { type AssetProvider, type Scene, stageFor, type Template } from '../templates/contract';
 import { isRecap } from '../templates/adjustments';
+import { loadCanvasFonts } from '../templates/shared/draw';
 import { isGeneratedMusic, selectedSoundtrack, soundtrackFile } from './soundtrack';
 import { adjustedSoundtrackAvailable, soundtrackAvailable } from './audio-availability';
 import { detectFullRange, labelColorRange } from './color-range';
@@ -347,7 +348,7 @@ export async function exportVideo(request: ExportRequest): Promise<ExportOutcome
   try {
     const probe = await encoderCall('setup', probeExport(request.quality, stageFor(request.tpl)), signal);
     if (!probe.ok) return { kind: 'unsupported', reason: probe.reason };
-    await encoderCall('setup', document.fonts.load('400 120px Anton'), signal);
+    await encoderCall('setup', loadCanvasFonts(), signal);
 
     const quality = request.quality ?? DEFAULT_EXPORT_QUALITY;
     const fullRange = await detectFullRange(signal);

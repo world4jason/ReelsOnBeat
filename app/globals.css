@@ -32,6 +32,20 @@
   font-display: swap;
 }
 
+/* Only drawn into videos: the title and caption of 飛向遠方. */
+@font-face {
+  font-family: 'League Spartan';
+  src: url('/fonts/league-spartan.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Amatic SC';
+  src: url('/fonts/amatic-sc.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+
 @theme {
   --font-sans: -apple-system, 'SF Pro Text', 'PingFang TC', 'Noto Sans TC', 'Helvetica Neue', sans-serif;
   --color-kit-surface: #262626;

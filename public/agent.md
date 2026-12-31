@@ -64,7 +64,7 @@ editor blocks export until the minimum is met. Never repeat media to reach it.
 | travel-2025 | 9 | 43 | Varies by slot and clip |
 | city-moments | 12 | 34 | Varies by slot and clip |
 | thank-year | 13 | 61 | Varies by slot and clip |
-| plane-window | 8 | 82 | Varies by slot and clip |
+| plane-window | 8 | 85 | Varies by slot and clip |
 | month-book | 12 | 84 | About 6.8 seconds |
 | retro-play | 6 | 26 | Varies by slot and clip |
 | city-recap | 12 | 66 | Varies by slot and clip |
