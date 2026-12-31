@@ -22,9 +22,9 @@ const MINUTE_LIMIT = 60 * FPS;
 // Native frames before the full-screen sequence. Grid reveals, captions and
 // interactive opening scenes have their own clocks and do not consume a clip.
 const openings: Partial<Record<TemplateId, number>> = {
-  cinema: 446, credits: 151, 'love-film': 267, 'wild-travel': 198, 'dtmf-grid': 275,
+  cinema: 446, credits: 151, 'love-film': 267, 'wild-travel': 198,
   'travel-record': 148, 'film-trip': 162, 'pop-grid': 147,
-  'travel-2025': 120, 'plane-window': 310, 'city-recap': 155, 'year-finale': 116,
+  'travel-2025': 120, 'plane-window': 310, 'city-recap': 155, 'city-moments': 140, 'year-finale': 116,
   'season-end': 170, 'thank-year': 164, 'retro-play': 228, 'end-roll': 171,
 };
 const heroOpener = new Set(['credits', 'year-finale', 'retro-play', 'thank-year']);

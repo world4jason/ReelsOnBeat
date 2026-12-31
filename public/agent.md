@@ -56,7 +56,7 @@ editor blocks export until the minimum is met. Never repeat media to reach it.
 | year-dump | 20 | 133 | Up to about 0.5 seconds |
 | end-roll | 36 | 121 | About 5.7 seconds for the first, then 0.5 seconds |
 | travel-record | 12 | 37 | Varies by slot and clip |
-| photo-dump | 6 | 91 | Varies by slot and clip |
+| photo-dump | 6 | 89 | Varies by slot and clip |
 | love-film | 6 | 25 | Varies by slot and clip |
 | season-end | 35 | 107 | About 0.5 seconds |
 | film-trip | 7 | 35 | Varies by slot and clip |
