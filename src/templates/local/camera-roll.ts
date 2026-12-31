@@ -3,6 +3,7 @@ import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, STAGE, type Te
 import { coverPhoto, fitText } from '../shared/draw';
 import { beatAt, beatAssets, paintBeat, planBeats, rounded } from './batch-motion';
 import { CAMERA_ROLL_DOWNBEAT_FRAME, isMatchedCameraRoll, matchedCameraRollCutFrames, matchedCameraRollDurationFrames, matchedCameraRollPhotoCount } from '../camera-roll-pace';
+import { sampleAtVideoFrame, videoDurationFrames } from '../shared/video-timing';
 import type { Beat } from './batch-motion';
 
 const TOTAL = 302;
@@ -30,13 +31,7 @@ function matchedPlan(scene: Scene): MatchedPlan {
   }
   const step = pace * 60 / 116 * FPS;
   const gridFrame = (beat: number) => Math.round(3.73 * FPS + beat * step);
-  const mediaFrames = (index: number) => {
-    const photo = scene.photos[index]!;
-    if (photo.samples === undefined) return 0;
-    const seconds = Number.isFinite(photo.videoSeconds) && photo.videoSeconds! > 0
-      ? photo.videoSeconds! : photo.samples / FPS;
-    return Math.max(1, Math.ceil(seconds * FPS));
-  };
+  const mediaFrames = (index: number) => videoDurationFrames(scene.photos[index]!);
   let beat = Math.max(0, Math.ceil((mediaFrames(0) - CAMERA_ROLL_DOWNBEAT_FRAME) / step - 1e-9));
   const firstGridEnd = gridFrame(beat);
   let firstEnd = Math.min(60 * FPS, firstGridEnd);
@@ -78,11 +73,7 @@ const plan = (scene: Scene) => {
 };
 
 function motionSample(photo: Scene['photos'][number], beat: Beat, frame: number) {
-  if (photo.samples === undefined) return undefined;
-  const seconds = Number.isFinite(photo.videoSeconds) && photo.videoSeconds! > 0
-    ? photo.videoSeconds! : photo.samples / FPS;
-  const elapsed = Math.max(0, (frame - beat.start) / FPS);
-  return Math.min(photo.samples - 1, Math.max(0, Math.floor(elapsed / seconds * photo.samples)));
+  return sampleAtVideoFrame(photo, frame - beat.start);
 }
 
 function paintMatchedVideoBeat(ctx: Ctx2D, scene: Scene, beats: readonly Beat[], frame: number,

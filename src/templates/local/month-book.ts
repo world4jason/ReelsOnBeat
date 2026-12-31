@@ -1,5 +1,6 @@
 import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, type ScenePhoto, type Template } from '../contract';
 import { clamp, image, photo, photoRequest, smooth, text, uniqueRequests } from './collage-utils';
+import { sampleAtVideoFrame, videoDurationSeconds } from '../shared/video-timing';
 import { FPS } from '../../core/timeline';
 
 const W = 720, H = 1280, TOTAL = 491;
@@ -13,11 +14,6 @@ const OUTRO_FRAMES = 45;
 
 type TimedPhoto = { index: number; start: number; end: number; videoSeconds: number };
 type MonthBeatPlan = { items: TimedPhoto[]; total: number; used: number; clipped: boolean };
-
-const videoSeconds = (photo: ScenePhoto) => {
-  const stored = (photo as ScenePhoto & { videoSeconds?: number }).videoSeconds;
-  return stored && Number.isFinite(stored) && stored > 0 ? stored : photo.samples ? photo.samples / FPS : 0;
-};
 
 /** Maximum number of stills that fit on the 100 BPM grid with the outro. */
 export function monthBookPhotoCapacity() {
@@ -34,7 +30,7 @@ function monthBeatPlan(scene: Scene): MonthBeatPlan {
   let beat = 0;
   let clipped = false;
   for (let index = 0; index < scene.photos.length; index++) {
-    const duration = videoSeconds(scene.photos[index]!);
+    const duration = videoDurationSeconds(scene.photos[index]!);
     const beats = duration > 0 ? Math.max(1, Math.ceil(duration / (60 / BPM))) : 1;
     const start = FIRST_BEAT + Math.round(beat * beatFrames);
     const end = FIRST_BEAT + Math.round((beat + beats) * beatFrames);
@@ -50,9 +46,8 @@ function monthBeatPlan(scene: Scene): MonthBeatPlan {
 }
 
 function timedSample(photo: ScenePhoto, item: TimedPhoto, frame: number) {
-  if (!photo.samples || !item.videoSeconds) return undefined;
-  const progress = clamp((frame - item.start) / Math.max(1, item.videoSeconds * FPS), 0, 0.999999);
-  return Math.min(photo.samples - 1, Math.floor(progress * photo.samples));
+  if (!item.videoSeconds) return undefined;
+  return sampleAtVideoFrame(photo, frame - item.start);
 }
 
 function activeMonths(scene: Scene, plan: MonthBeatPlan, frame: number) {
