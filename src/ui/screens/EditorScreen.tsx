@@ -12,7 +12,7 @@ import { FPS, MIN_PHOTOS } from '../../core/timeline';
 import { type Dictionary, type Locale, fill } from '../../i18n';
 import { readTimelineAudio, type TimelineAudio } from '../../media/timeline-audio';
 import type { Hold } from '../../render/preview-player';
-import { stageFor, type Scene, type TemplateId } from '../../templates/contract';
+import { stageFor, type PhotoFraming, type Scene, type TemplateId } from '../../templates/contract';
 import { editableCopy } from '../../templates/local-copy';
 import { pairLabel } from '../../templates/pair-groups';
 import { offered, templates } from '../../templates/registry';
@@ -280,6 +280,9 @@ export default function EditorScreen({
   onQualityChange,
   appended,
   samplePreview,
+  importing,
+  importProgress,
+  onCancelImport,
   scene,
   adjustments,
   musicDisabled,
@@ -316,6 +319,9 @@ export default function EditorScreen({
   onQualityChange: (quality: ExportQuality) => void;
   appended: boolean;
   samplePreview: boolean;
+  importing: boolean;
+  importProgress: { done: number; total: number } | null;
+  onCancelImport: () => void;
   scene: Scene;
   adjustments: EditorState['adjustments'];
   musicDisabled: boolean;
@@ -334,7 +340,7 @@ export default function EditorScreen({
   removedId: string | null;
   onUndoRemoval: () => void;
   onRemovalExpire: () => void;
-  onFramePhoto: (id: string, framing: { x: number; y: number }) => void;
+  onFramePhoto: (id: string, framing: PhotoFraming) => void;
   onOpenPhotos: () => void;
   onOpenPairs: () => void;
   onEditTitle: () => void;
@@ -348,10 +354,11 @@ export default function EditorScreen({
   onCancel: () => void;
 }) {
   const exporting = percent !== null;
+  const locked = exporting || importing;
   const qualityPicker = (
     <label className={css.quality}>
       畫質
-      <select aria-label="匯出畫質" value={quality} disabled={exporting}
+      <select aria-label="匯出畫質" value={quality} disabled={locked}
         onChange={event => onQualityChange(event.target.value === '2160' ? 2160 : event.target.value === '1080' ? 1080 : 720)}>
         <option value="720">720p</option>
         <option value="1080">1080p</option>
@@ -408,7 +415,7 @@ export default function EditorScreen({
   const fixedMusic = isFixedMusicTemplate(id, value?.variant);
   const maxSeconds = Number((fixedMusic ? nativeSeconds : Math.max(60, nativeSeconds)).toFixed(2));
   const minimum = minimumMedia(id, value?.cameraPace, value?.variant);
-  const spans = useMemo(() => missing ? [] : renderedTimeline(tpl, preview), [missing, tpl, preview]);
+  const spans = useMemo(() => importing || missing ? [] : renderedTimeline(tpl, preview), [importing, missing, tpl, preview]);
   const { used, reused, repeats, indices } = useMemo(() => mediaUsage(tpl, preview, spans), [tpl, preview, spans]);
   const included = useMemo(() => new Set(indices), [indices]);
   const omitted = photos.length - used;
@@ -454,7 +461,7 @@ export default function EditorScreen({
   }
 
   function swipe(step: number) {
-    if (panel || exporting) return;
+    if (panel || exporting || importing) return;
     const index = offered.findIndex(item => item.id === id);
     onTemplate(offered[(index + step + offered.length) % offered.length]!.id);
   }
@@ -462,9 +469,12 @@ export default function EditorScreen({
   const [framingId, setFramingId] = useState<string | null>(null);
   const framingPhoto = framingId ? photos.find(photo => photo.id === framingId) : undefined;
   const obscured = covered || !!framingPhoto;
-  const hold: Hold = exporting ? 'frozen' : obscured ? 'covered' : 'none';
+  const hold: Hold = exporting ? 'frozen' : obscured || importing ? 'covered' : 'none';
   const totalFrames = tpl.frames(photos.length);
   const landscape = tpl.stage && tpl.stage.width > tpl.stage.height;
+  const previewHint = !missing && !exporting && !importing && !panel && (
+    <p className={css.previewHint}>{t.previewQuality.replace('{quality}', quality === 2160 ? '4K' : quality + 'p')}</p>
+  );
   const outputSize = exportDimensions(stageFor(tpl), quality);
   const videoCount = indices.filter(index => photos[index]?.videoOriginal || photos[index]?.motion).length;
   const editorFrame = useRef<HTMLDivElement>(null);
@@ -533,7 +543,7 @@ export default function EditorScreen({
   }
 
   useEffect(() => {
-    if (obscured || exporting) return;
+    if (obscured || exporting || importing) return;
     function key(event: KeyboardEvent) {
       if (event.key === 'Escape' && panel) close(false);
       if (panel) return;
@@ -568,6 +578,7 @@ export default function EditorScreen({
         {shortfall > 0 && <p className="mt-1 max-w-[90%] text-xs text-white/65">{outputRequirement}</p>}
         <button
           type="button"
+          disabled={importing}
           onClick={onAdd}
           className="mt-4 flex h-11 items-center gap-1.5 rounded-full bg-white px-4 text-[15px] font-semibold text-black"
         >
@@ -581,11 +592,12 @@ export default function EditorScreen({
   return (
     <>
     <div inert={obscured} aria-hidden={obscured || undefined} className={css.editor}>
-      <div className={css.frame} ref={editorFrame} data-settings={settingsOpen} data-panel={panel?.mode} data-original={original || undefined}>
+      <div className={css.frame} ref={editorFrame} data-settings={settingsOpen} data-panel={panel?.mode}
+        data-original={original || undefined} data-importing={importing || undefined}>
         <div className={css.stage}>
           <div className={css.movie} data-landscape={tpl.stage && tpl.stage.width > tpl.stage.height || undefined}>
             {missing > 0 ? tooFew : (
-              <PreviewCanvas t={t} scene={preview} tpl={tpl} photos={photos} hold={hold}
+              <PreviewCanvas t={t} scene={preview} tpl={tpl} photos={photos} hold={hold} importing={importing}
                 onCinemaYear={id === 'cinema' ? onSelectCinemaYear : undefined}
                 profileSeek={profileSeek}
                 onFrameChange={(frame, total) => {
@@ -595,13 +607,13 @@ export default function EditorScreen({
                 onPlayingChange={handlePlayingChange}
                 seekRequest={seekRequest}
                 toggleRequest={toggleRequest}
-                onCompare={compare} onSwipe={swipe} />
+                onCompare={compare} onSwipe={importing ? undefined : swipe} />
             )}
             {exporting && <ExportOverlay t={t} percent={percent} />}
             {original && <span className={css.stamp}>{t.original}</span>}
             {!!notice && !original && <output className={css.stamp}>{t.shuffleDone}</output>}
           </div>
-          {!exporting && !panel && (
+          {!exporting && !panel && !importing && (
             <div className={css.header}>
               <Tool label={t.closeEditor} onClick={onClose}><Icon name="cross" /></Tool>
               <button className={css.meta} type="button" onClick={onOpenPhotos} aria-label={count}>
@@ -615,7 +627,19 @@ export default function EditorScreen({
             </div>
           )}
         </div>
+        {previewHint}
         <aside className={css.desktopInspector}>
+          {importProgress && <div className={css.importProgress} role="status" data-testid="progressive-import-progress">
+            <div className={css.importProgressCopy}>
+              <span>{t.preparingHeading}</span>
+              <span className={css.importProgressCount}>{importProgress.done} / {importProgress.total}</span>
+            </div>
+            <div className={css.importProgressTrack} role="progressbar" aria-label={t.preparingHeading}
+              aria-valuemin={0} aria-valuemax={importProgress.total} aria-valuenow={importProgress.done}>
+              <span style={{ width: `${importProgress.total ? importProgress.done / importProgress.total * 100 : 0}%` }} />
+            </div>
+            <button type="button" data-testid="progressive-import-cancel" onClick={onCancelImport}>{t.cancel}</button>
+          </div>}
           {id === 'keep-smiling' ? (
             <section className={css.textInspector}><h2>逐張字幕</h2>{creditsEditor}</section>
           ) : showTitleTool && (
@@ -625,9 +649,9 @@ export default function EditorScreen({
           )}
         <div className={css.dock} hidden={!!panel}>
           <div className={css.mobileTabs}>
-            <button type="button" aria-pressed={!settingsOpen} onClick={() => setSettingsOpen(false)}>照片網格</button>
+            {!importing && <button type="button" aria-pressed={!settingsOpen} onClick={() => setSettingsOpen(false)}>照片網格</button>}
             {showTitleTool && <button type="button" disabled={exporting} onClick={onEditTitle}>文字</button>}
-            <button type="button" aria-pressed={settingsOpen} onClick={() => { setPickerMounted(true); setSettingsOpen(true); }}>模板與配樂</button>
+            {!importing && <button type="button" aria-pressed={settingsOpen} onClick={() => { setPickerMounted(true); setSettingsOpen(true); }}>模板與配樂</button>}
           </div>
           <div className={css.durationChoice} data-short={shortfall > 0 || !!usageNotice}>
             <div aria-live="polite">
@@ -637,9 +661,9 @@ export default function EditorScreen({
               {!shortfall && !usageNotice && <span>{fixedMusic ? `固定 ${photoLimit} 個素材，可替換或調整順序` : photos.length >= photoLimit ? '已達此模板張數上限，可替換或調整順序' : totalFrames >= FPS * maxSeconds ? `已達 ${maxSeconds} 秒上限` : `增加素材，依節奏延長至最多 ${maxSeconds} 秒`}</span>}
             </div>
           </div>
-          <div className={css.dockContent} data-settings={settingsOpen}>
+          <div className={css.dockContent} data-settings={settingsOpen} inert={importing || undefined}>
           <div className={css.mobileSettings}>
-          {pickerMounted && <TemplatePicker adjustments={adjustments} locale={locale} t={t} scene={scene} photos={photos} disabled={exporting} onSelect={onTemplate} />}
+          {!importing && pickerMounted && <TemplatePicker adjustments={adjustments} locale={locale} t={t} scene={scene} photos={photos} disabled={exporting} onSelect={onTemplate} />}
           {id === 'year-finale' && (
             <fieldset className={css.tools} aria-label="片頭樣式">
               <button type="button" disabled={exporting || !!missing}
@@ -740,11 +764,11 @@ export default function EditorScreen({
                   {missing ? minimumHint(id, locale) ?? t.atLeast : fill(t.length, seconds)}
                 </span>
                 {!missing && empty >= 0 ? (
-                  <button type="button" className={css.make} onClick={onOpenPairs}>
+                  <button type="button" className={css.make} disabled={importing} onClick={onOpenPairs}>
                     {pairLabel(t.monthNames.split(' '), empty)} · {t.addPhotos}
                   </button>
                 ) : (
-                  <button type="button" className={css.make} data-return="make" disabled={loadingAudio} onClick={() => shortfall ? onAdd() : onMake(quality)}>
+                  <button type="button" className={css.make} data-return="make" disabled={locked || loadingAudio} onClick={() => shortfall ? onAdd() : onMake(quality)}>
                     {shortfall ? addLabel : t.make}
                   </button>
                 )}
@@ -753,53 +777,56 @@ export default function EditorScreen({
           </div>
         </div>
         </aside>
-        <MediaDock
-          t={t} appended={appended} onAdd={onAdd} onFrame={setFramingId} canAdd={photos.length < photoLimit}
-          used={used}
-          included={included}
-          photos={photos}
-          spans={spans}
-          minimum={deletionMinimum}
-          total={totalFrames}
-          frame={Math.min(playheadFrame.current, totalFrames - 1)}
-          playing={playing}
-          disabled={exporting}
-          track={timelineTrack}
-          setPlaybackElement={setPlaybackElement}
-          onReplace={onReplace}
-          onReorder={onReorder}
-          onRemove={onRemove}
-          onSeek={frame => {
-            const target = Math.max(0, Math.min(totalFrames - 1, frame));
-            playheadFrame.current = target;
-            syncTimelineFrame(target, totalFrames);
-            setSeekRequest({ frame: target });
-          }}
-          onToggle={() => setToggleRequest(value => value + 1)}
-        />
+        {!importing && (
+          <MediaDock
+            t={t} appended={appended} onAdd={onAdd} onFrame={setFramingId} canAdd={photos.length < photoLimit}
+            used={used}
+            included={included}
+            photos={photos}
+            spans={spans}
+            minimum={deletionMinimum}
+            total={totalFrames}
+            frame={Math.min(playheadFrame.current, totalFrames - 1)}
+            playing={playing}
+            disabled={locked}
+            track={timelineTrack}
+            setPlaybackElement={setPlaybackElement}
+            onReplace={onReplace}
+            onReorder={onReorder}
+            onRemove={onRemove}
+            onSeek={frame => {
+              const target = Math.max(0, Math.min(totalFrames - 1, frame));
+              playheadFrame.current = target;
+              syncTimelineFrame(target, totalFrames);
+              setSeekRequest({ frame: target });
+            }}
+            onToggle={() => setToggleRequest(value => value + 1)}
+          />
+        )}
         <header className={css.desktopTopbar}>
-          {!exporting && <Tool label={t.closeEditor} onClick={onClose}><Icon name="cross" /></Tool>}
+          {!exporting && !importing && <Tool label={t.closeEditor} onClick={onClose}><Icon name="cross" /></Tool>}
           <div className={css.desktopProjectName}>
             <strong>{templateName(locale, t, id)}</strong>
             <span>{count}</span>
           </div>
-          <button type="button" className={css.desktopPhotoButton} disabled={exporting} onClick={onOpenPhotos} aria-label={t.photos}>
+          {!importing && <button type="button" className={css.desktopPhotoButton} disabled={locked} onClick={onOpenPhotos} aria-label={t.photos}>
             <Icon name="squares" />
             <span>{photos.length} 個素材</span>
-          </button>
-              {photos.length < photoLimit && (
-            <button type="button" className={css.desktopAddButton} disabled={exporting} onClick={onAdd} aria-label={t.addPhotos}>
+          </button>}
+          {!importing && photos.length < photoLimit && (
+            <button type="button" className={css.desktopAddButton} disabled={locked} onClick={onAdd} aria-label={t.addPhotos}>
               <Icon name="plus" />
             </button>
           )}
           <div className={css.desktopTopbarSpacer} />
+          {previewHint}
           {!exporting && empty < 0 && qualityPicker}
           {exporting ? <ExportBar t={t} percent={percent} onCancel={onCancel} /> : empty >= 0 ? (
-            <button type="button" className={css.desktopExport} onClick={onOpenPairs}>
+            <button type="button" className={css.desktopExport} disabled={importing} onClick={onOpenPairs}>
               {pairLabel(t.monthNames.split(' '), empty)} · {t.addPhotos}
             </button>
           ) : (
-            <button type="button" className={css.desktopExport} disabled={loadingAudio} onClick={() => shortfall ? onAdd() : onMake(quality)}>
+            <button type="button" className={css.desktopExport} disabled={locked || loadingAudio} onClick={() => shortfall ? onAdd() : onMake(quality)}>
               {shortfall ? addLabel : t.make}
             </button>
           )}

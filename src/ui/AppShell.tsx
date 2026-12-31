@@ -17,7 +17,7 @@ import { keepScreenAwake } from '../platform/wake-lock';
 import { editorScene } from './editor-scene';
 import { isRecap } from '../templates/adjustments';
 import { minimumMedia, requiredMedia } from '../templates/media-requirements';
-import type { TemplateId } from '../templates/contract';
+import type { PhotoFraming, TemplateId } from '../templates/contract';
 import type { Draft } from '../projects/import';
 import { drawsCaption, templates } from '../templates/registry';
 import AlertDialog, { ALERT_ROW, returnTarget } from './AlertDialog';
@@ -46,6 +46,25 @@ import UnsupportedScreen from './screens/UnsupportedScreen';
 import Toasts from './Toasts';
 import { useHistory } from './use-history';
 import { LOCAL_DRAFT_ID, deleteLocalDraft, loadLocalDraftInfo, loadProject, saveLocalDraft, type Project, type SavedProject } from '../storage/history';
+
+const ACTIVE_EDITOR_SESSION_KEY = 'reelsonbeat-active-editor-session';
+
+function readActiveEditorSession() {
+  try {
+    return window.sessionStorage.getItem(ACTIVE_EDITOR_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeActiveEditorSession(active: boolean) {
+  try {
+    if (active) window.sessionStorage.setItem(ACTIVE_EDITOR_SESSION_KEY, '1');
+    else window.sessionStorage.removeItem(ACTIVE_EDITOR_SESSION_KEY);
+  } catch {
+    // The visible draft card remains available if this browser blocks session storage.
+  }
+}
 
 export default function AppShell({ locale }: { locale: Locale }) {
   const t = dictionaries[locale];
@@ -126,9 +145,16 @@ export default function AppShell({ locale }: { locale: Locale }) {
     return draftBaselineLoad.current;
   }
 
+  const lastDraftWrite = useRef<{ snapshot: typeof state; write: Promise<void> } | null>(null);
   const saveDraft = useCallback((snapshot: typeof state): Promise<void> => {
-    if (snapshot.photos.length === 0 || draftWritesBlocked.current) return Promise.resolve();
-    const project = { ...toProject(snapshot, LOCAL_DRAFT_ID, snapshot.videoLocale ?? locale, Date.now()), draft: true };
+    if ((snapshot.photos.length === 0 && snapshot.incoming.length === 0) || draftWritesBlocked.current) return Promise.resolve();
+    // A single trip to the background can fire both visibilitychange and pagehide.
+    if (lastDraftWrite.current?.snapshot === snapshot) return lastDraftWrite.current.write;
+    // If the page is backgrounded while a progressive import is still running, keep the assets already decoded.
+    const stableSnapshot = snapshot.importStage === 'usable' && snapshot.incoming.length
+      ? { ...snapshot, photos: [...snapshot.photos, ...snapshot.incoming] }
+      : snapshot;
+    const project = { ...toProject(stableSnapshot, LOCAL_DRAFT_ID, stableSnapshot.videoLocale ?? locale, Date.now()), draft: true };
     const epoch = draftWriteEpoch.current;
     const baseline = getDraftBaseline();
     pendingDraftWrites.current++;
@@ -138,9 +164,12 @@ export default function AppShell({ locale }: { locale: Locale }) {
     const write = draftQueue.current.catch(() => {}).then(async () => {
       await baseline;
       if (epoch !== draftWriteEpoch.current || draftWritesBlocked.current) return;
-      await saveLocalDraft(project, snapshot.photos);
+      await saveLocalDraft(project, stableSnapshot.photos);
     });
-    draftQueue.current = write.catch(() => {});
+    lastDraftWrite.current = { snapshot, write };
+    draftQueue.current = write.catch(() => {
+      if (lastDraftWrite.current?.write === write) lastDraftWrite.current = null;
+    });
     void write.then(() => {
       if (epoch === draftWriteEpoch.current && !draftWritesBlocked.current) {
         localDraftRef.current = project;
@@ -178,12 +207,21 @@ export default function AppShell({ locale }: { locale: Locale }) {
   }, [url]);
   useEffect(() => {
     let live = true;
-    void loadLocalDraftInfo().then((project) => {
-      if (live) {
-        localDraftRef.current = project;
-        setLocalDraft(project);
-        setDraftReady(true);
+    const resumeAfterReload = readActiveEditorSession() && !['#ai', '#import'].includes(location.hash);
+    const turn = opening.current;
+    const load = resumeAfterReload
+      ? loadProject(LOCAL_DRAFT_ID).then(saved => ({ project: saved?.project ?? null, saved }))
+      : loadLocalDraftInfo().then(project => ({ project, saved: null }));
+    void load.then(({ project, saved }) => {
+      if (!live) return;
+      localDraftRef.current = project;
+      setLocalDraft(project);
+      if (saved?.project.draft && turn === opening.current) {
+        draftBaselineLoad.current = Promise.resolve(saved);
+        const restored = saved.photos.map(photo => ({ ...photo, thumb: URL.createObjectURL(photo.small) }));
+        dispatch({ type: 'restored', project: saved.project, photos: restored });
       }
+      setDraftReady(true);
     }).catch((error: unknown) => {
       console.warn(error);
       if (live) {
@@ -194,15 +232,24 @@ export default function AppShell({ locale }: { locale: Locale }) {
     });
     return () => { live = false; };
   }, []);
+  const previousDraftPhotos = useRef(state.photos);
   useEffect(() => {
-    if (state.phase !== 'edit' || state.photos.length === 0 || state.samplePreview) return;
+    if (state.phase === 'home') previousDraftPhotos.current = state.photos;
+    if (state.phase !== 'edit' || state.photos.length === 0 || state.samplePreview || state.importStage === 'usable') return;
+    // Save discrete media changes immediately, including completed imports and applied crops.
+    if (previousDraftPhotos.current !== state.photos) {
+      previousDraftPhotos.current = state.photos;
+      void saveDraft(state).catch(() => {});
+      return;
+    }
     const timer = window.setTimeout(() => { void saveDraft(state).catch(() => {}); }, 900);
     return () => window.clearTimeout(timer);
   }, [state, saveDraft]);
   useEffect(() => {
-    const saveWhenHidden = () => {
+    const saveWhenHidden = (event: Event) => {
       const latest = currentState.current;
-      if (!draftWritesBlocked.current && document.visibilityState === 'hidden' && latest.phase === 'edit' && latest.photos.length > 0 && !latest.samplePreview) {
+      const hidden = event.type === 'pagehide' || document.visibilityState === 'hidden';
+      if (!draftWritesBlocked.current && hidden && (latest.phase === 'edit' || latest.phase === 'exporting') && (latest.photos.length > 0 || latest.incoming.length > 0) && !latest.samplePreview) {
         void saveDraft(latest).catch(() => {});
       }
     };
@@ -213,6 +260,10 @@ export default function AppShell({ locale }: { locale: Locale }) {
       window.removeEventListener('pagehide', saveWhenHidden);
     };
   }, [saveDraft]);
+  useEffect(() => {
+    if (state.phase === 'edit' && !state.samplePreview) writeActiveEditorSession(true);
+    else if (state.phase === 'done') writeActiveEditorSession(false);
+  }, [state.phase, state.samplePreview]);
 
   // A browser Back should ask the same question as the editor's back button.
   const editorUrl = useRef<string | null>(null);
@@ -234,6 +285,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
       if (latest.phase !== 'edit' || latest.samplePreview || editorUrl.current === null) return;
       const previous = window.history.state;
       window.history.pushState({ ...(previous && typeof previous === 'object' ? previous : {}), __recapStudioEditor: true }, '', editorUrl.current);
+      if (latest.importStage === 'usable') return;
       if (!leavingRef.current) setLeaving({ trigger: null });
     };
     window.addEventListener('popstate', trapBack);
@@ -293,6 +345,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   }, [draftReady, draftCheckFailed, pendingDraftCheckAction]);
 
   function launchPicker(templateId?: TemplateId) {
+    if (state.importStage === 'usable') return;
     wanted.current = templateId;
     replacement.current = null;
     if (input.current) input.current.multiple = true;
@@ -304,6 +357,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   }
   const pick = () => openPicker();
   function launchReplacement(index?: number) {
+    if (state.importStage === 'usable') return;
     wanted.current = undefined;
     replacement.current = index ?? 'all';
     if (input.current) {
@@ -339,6 +393,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     const target = replacement.current;
     replacement.current = null;
     const replacing = target !== null;
+    const progressive = !replacing && state.photos.length === 0 && !samplePreview;
     const updates = new Map<number, Photo>();
     const existingCount = replacing ? 0 : state.photos.length;
     setAppended(existingCount > 0);
@@ -368,6 +423,9 @@ export default function AppShell({ locale }: { locale: Locale }) {
       pendingDone = 0;
       const photos = pendingPhotos.splice(0);
       dispatch({ type: 'photosRead', done, photos });
+      if (progressive) {
+        for (const photo of photos) thumbUrls.delete(photo.thumb);
+      }
     };
     const discardProgress = () => {
       if (progressClosed) return;
@@ -377,8 +435,12 @@ export default function AppShell({ locale }: { locale: Locale }) {
       for (const thumb of thumbUrls) URL.revokeObjectURL(thumb);
       thumbUrls.clear();
     };
-    cleanupReading.current = discardProgress;
-    dispatch({ type: 'ingestStarted', total, seed: seed! });
+    const cleanup = () => {
+      if (progressive) flushProgress();
+      discardProgress();
+    };
+    cleanupReading.current = cleanup;
+    dispatch({ type: 'ingestStarted', total, seed: seed!, progressive, templateId: progressive ? selected : undefined });
     try {
       const { failed, truncated, duplicates } = await ingestFiles(files, {
         limit, existingCount, distinct: selected === 'timeline',
@@ -417,10 +479,10 @@ export default function AppShell({ locale }: { locale: Locale }) {
       progressClosed = true;
       clearProgressTimer();
       thumbUrls.clear();
-      if (cleanupReading.current === discardProgress) cleanupReading.current = null;
+      if (cleanupReading.current === cleanup) cleanupReading.current = null;
     } catch (error) {
       discardProgress();
-      if (cleanupReading.current === discardProgress) cleanupReading.current = null;
+      if (cleanupReading.current === cleanup) cleanupReading.current = null;
       if (!controller.signal.aborted) {
         dispatch({ type: 'ingestCancelled' });
         throw error;
@@ -443,7 +505,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     // A second tap can arrive before the button is gone.
     const value = state.adjustments[templateId];
     const outputScene = editorScene(scene, value);
-    if (exporting.current || state.photos.length < requiredMedia(outputScene, state.samplePreview)) return;
+    if (exporting.current || state.importStage === 'usable' || state.photos.length < requiredMedia(outputScene, state.samplePreview)) return;
     if (templateId === 'pairs' && pairGroups?.some(group => !group.length)) {
       setPairsOpen(true);
       return;
@@ -471,7 +533,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
 
     const byId = new Map(state.photos.map((photo) => [photo.id, photo]));
     const assets = new BitmapCache(
-      (id, tier, sample) => blobOfTier(byId.get(id)!, tier, sample, quality === 2160),
+      (id, tier, sample) => blobOfTier(byId.get(id)!, tier, sample, true),
       (id) => byId.get(id),
       quality,
     );
@@ -556,9 +618,11 @@ export default function AppShell({ locale }: { locale: Locale }) {
   }
 
   function startOver() {
+    writeActiveEditorSession(false);
     draftWritesBlocked.current = false;
     draftWriteEpoch.current++;
     draftBaselineLoad.current = null;
+    lastDraftWrite.current = null;
     setDraftDiscarding(false);
     setDraftDiscardFailed(false);
     setAppended(false);
@@ -572,6 +636,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     const turn = ++opening.current;
     const saved = await history.load(LOCAL_DRAFT_ID);
     if (!saved || turn !== opening.current) return;
+    draftBaselineLoad.current = Promise.resolve(saved);
     const restored = saved.photos.map((photo) => ({ ...photo, thumb: URL.createObjectURL(photo.small) }));
     dispatch({ type: 'restored', project: saved.project, photos: restored });
   }
@@ -641,7 +706,10 @@ export default function AppShell({ locale }: { locale: Locale }) {
   if (!swapped && state.phase !== 'home') setSwapped(true);
 
   return (
-    <main lang={locale} data-swapped={swapped || undefined}>
+    <main lang={locale} data-swapped={swapped || undefined}
+      data-import-state={state.importStage === 'none' ? undefined : state.importStage}
+      data-import-progress-done={state.importStage === 'usable' ? state.progress.done : undefined}
+      data-import-progress-total={state.importStage === 'usable' ? state.progress.total : undefined}>
       {ready && !inProject && (
         <input
           ref={input}
@@ -713,6 +781,9 @@ export default function AppShell({ locale }: { locale: Locale }) {
               onQualityChange={setExportQuality}
               appended={appended}
               samplePreview={state.samplePreview}
+              importing={state.importStage === 'usable'}
+              importProgress={state.importStage === 'usable' ? state.progress : null}
+              onCancelImport={cancelReading}
               scene={scene}
               onAudio={setLocalAudio}
               adjustments={state.adjustments}
@@ -730,7 +801,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               onUndoRemoval={() => dispatch({ type: 'removalUndone' })}
               onRemovalExpire={dropRemoval}
               onOpenPairs={() => setPairsOpen(true)}
-              onFramePhoto={(id, framing) => dispatch({ type: 'framingSet', id, framing })}
+              onFramePhoto={(id, framing: PhotoFraming) => dispatch({ type: 'framingSet', id, framing })}
               onOpenPhotos={() => setSheetOpen(true)}
               onSetText={(title, subtitle) => dispatch({ type: 'textSet', title, subtitle })}
               onSetCinemaCopy={value => dispatch({ type: 'cinemaCopySet', value })}
@@ -747,7 +818,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
                 if (year !== scene.title) dispatch({ type: 'textSet', title: year, subtitle: scene.subtitle });
               }}
               onTemplate={(templateId) => dispatch({ type: 'templateSet', templateId })}
-              onClose={button => state.samplePreview ? startOver() : setLeaving({ trigger: button })}
+              onClose={button => state.importStage === 'usable' ? undefined : state.samplePreview ? startOver() : setLeaving({ trigger: button })}
               onMake={make}
               onCancel={cancelExport}
             />

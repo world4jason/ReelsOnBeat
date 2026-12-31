@@ -24,7 +24,9 @@ export interface AssetProvider {
 /** `cutout`: the picked file had transparent parts, as a subject lifted out of a photo has. */
 /** Normalized point in the source image to keep near the centre of a cover crop. */
 export type FocalPoint = { x: number; y: number };
-export type ScenePhoto = { id: PhotoId; aspect: number; caption: string; cutout: boolean; framing?: FocalPoint; samples?: number; videoSeconds?: number; detail?: Uint8Array };
+/** User crop framing. Older projects omit zoom and keep the default 1× scale. */
+export type PhotoFraming = FocalPoint & { zoom?: number };
+export type ScenePhoto = { id: PhotoId; aspect: number; caption: string; cutout: boolean; framing?: PhotoFraming; samples?: number; videoSeconds?: number; detail?: Uint8Array };
 
 /** Independently editable text used by the Netflix-style Annual Movie template. */
 export type CinemaCopy = {

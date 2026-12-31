@@ -14,7 +14,7 @@ export function coverPhoto(
 ) {
   const h = Math.max(height, width / photo.aspect) * zoom;
   const w = h * photo.aspect;
-  if (photo.framing && zoom >= 1) {
+  if (photo.framing && zoom * (photo.framing.zoom ?? 1) >= 1) {
     const crop = coverCrop(photo.aspect, width, height, zoom, photo.framing);
     const drawWidth = width / crop.width;
     const drawHeight = height / crop.height;

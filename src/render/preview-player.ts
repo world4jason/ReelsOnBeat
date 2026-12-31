@@ -11,6 +11,9 @@ import { renderFrame } from './compositor';
  */
 export type Hold = 'none' | 'covered' | 'frozen';
 
+// A lost decoder callback must not own the only preview draw indefinitely.
+const PREVIEW_DECODE_TIMEOUT_MS = 1500;
+
 /** Plays a scene on a canvas at half the logical size. Frames may be dropped here; the export drops none. */
 export class PreviewPlayer {
   private ctx: CanvasRenderingContext2D;
@@ -27,6 +30,7 @@ export class PreviewPlayer {
   private generation = 0;
   /** Ends the wait of the draw in flight: a decode that never settles must not stop every later draw. */
   private pending: AbortController | null = null;
+  private pendingVideoIds?: Set<PhotoId>;
   private busy = false;
   private again = false;
   private raf = 0;
@@ -51,7 +55,7 @@ export class PreviewPlayer {
   setScene(scene: Scene, tpl: Template) {
     this.scene = scene;
     this.tpl = tpl;
-    this.schedule = assetSchedule(tpl, scene, true);
+    this.schedule = assetSchedule(tpl, scene, this.looping);
     this.drop();
     this.cache.retain(new Set(scene.photos.map((photo) => photo.id)));
     this.moveTo(this.frame % this.total);
@@ -65,7 +69,9 @@ export class PreviewPlayer {
   }
 
   setLooping(looping: boolean) {
+    if (this.looping === looping) return;
     this.looping = looping;
+    if (this.tpl && this.scene) this.schedule = assetSchedule(this.tpl, this.scene, looping);
   }
 
   /** Follows a synchronized media clock while it is playing, then falls back to RAF. */
@@ -104,6 +110,11 @@ export class PreviewPlayer {
   }
 
   private moveTo(frame: number) {
+    // A slow 4K frame must not hold up a later cut. Keep continuous reads
+    // within the same clip so a decoder slower than display refresh can finish.
+    if (this.pendingVideoIds && !this.schedule?.at(frame).some(req => this.pendingVideoIds!.has(req.id))) {
+      this.drop();
+    }
     this.frame = frame;
     this.onFrame(frame, this.total);
     void this.draw();
@@ -150,18 +161,32 @@ export class PreviewPlayer {
       return;
     }
     this.busy = true;
+    let retried = false;
     do {
       this.again = false;
       const { scene, tpl, schedule, frame, generation } = this;
       if (!scene || !tpl || !schedule || this.hold === 'frozen' || scene.photos.length === 0) break;
       const pending = (this.pending = new AbortController());
+      let timer: number | undefined;
+      let timedOut = false;
       try {
         // Text measured before its font arrives would differ from the export.
         if (!this.fontReady) {
           await untilAborted(document.fonts.load('400 120px Anton'), pending.signal);
           this.fontReady = true;
         }
-        const assets = await this.cache.ensure(schedule.at(frame), pending.signal);
+        const requests = schedule.at(frame);
+        if (requests.some(req => req.sample !== undefined)) {
+          this.pendingVideoIds = new Set(requests.filter(req => req.sample !== undefined).map(req => req.id));
+        }
+        timer = window.setTimeout(() => {
+          if (pending.signal.aborted) return;
+          timedOut = true;
+          pending.abort();
+          // A stalled prefetch can also block a seek on the same reader.
+          this.cache.clear();
+        }, PREVIEW_DECODE_TIMEOUT_MS);
+        const assets = await this.cache.ensure(requests, pending.signal);
         if (generation !== this.generation) {
           this.again = true;
           continue;
@@ -170,11 +195,20 @@ export class PreviewPlayer {
         this.canvas.dataset.frame = String(frame);
         this.canvas.dataset.template = tpl.id;
         this.onDrawn?.(frame);
-        this.cache.prefetch(schedule.upcoming(frame));
+        // During import, pause or a slow draw the next request may already
+        // have changed. Never queue a speculative decode behind the playhead.
+        this.cache.prefetch(this.playing && this.hold === 'none' && !this.again ? schedule.upcoming(frame) : []);
       } catch (error) {
         // Dropped on purpose: go round again with what is current.
-        if (pending.signal.aborted) this.again = true;
+        if (timedOut) {
+          this.again ||= !retried;
+          retried = true;
+        } else if (pending.signal.aborted) this.again = true;
         else console.error(error);
+      } finally {
+        window.clearTimeout(timer);
+        this.pendingVideoIds = undefined;
+        this.pending = null;
       }
     } while (this.again);
     this.busy = false;

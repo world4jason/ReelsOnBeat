@@ -1,5 +1,4 @@
 import { BRAND, YEAR } from '../config/brand';
-import { EXPORT_SIZE } from '../core/export-size';
 import { MIN_PHOTOS } from '../core/timeline';
 import type { zhHant } from './zh-Hant';
 
@@ -101,7 +100,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   // Beside the word «Photos», which already says what is counted.
   sheetCount: '{n}',
   photoCount: '{n} photo{s}',
-  length: `About {n}s · ${EXPORT_SIZE.width}p`,
+  length: `About {n}s`,
   atLeast: `At least ${MIN_PHOTOS} photos`,
   needMore: '{n} more to go',
   needMoreToPreview: 'Add {n} more photo{s} to preview',
@@ -193,6 +192,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   templatePicker: 'Templates',
   pause: 'Pause',
   scrubber: 'Preview position',
+  previewQuality: 'Preview may look blurry. Export resolution is {quality}.',
   preview: 'Video preview',
 
   make: 'Make video',

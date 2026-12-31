@@ -1,5 +1,4 @@
 import { BRAND, YEAR } from '../config/brand';
-import { EXPORT_SIZE } from '../core/export-size';
 import { MIN_PHOTOS } from '../core/timeline';
 import type { zhHant } from './zh-Hant';
 
@@ -97,7 +96,7 @@ export const ja: Record<keyof typeof zhHant, string> = {
   photosCount: '写真{n}枚',
   sheetCount: '{n}枚',
   photoCount: '写真{n}枚',
-  length: `約{n}秒 · ${EXPORT_SIZE.width}p`,
+  length: `約{n}秒`,
   atLeast: `写真は${MIN_PHOTOS}枚以上`,
   needMore: 'あと{n}枚',
   needMoreToPreview: 'あと{n}枚追加するとプレビューできます',
@@ -189,6 +188,7 @@ export const ja: Record<keyof typeof zhHant, string> = {
   templatePicker: 'テンプレート',
   pause: '一時停止',
   scrubber: '再生位置',
+  previewQuality: '低解像度のプレビューです。書き出しは {quality}',
   preview: '動画のプレビュー',
 
   make: '動画を作る',

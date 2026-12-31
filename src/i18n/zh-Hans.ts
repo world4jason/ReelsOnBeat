@@ -1,5 +1,4 @@
 import { BRAND, YEAR } from '../config/brand';
-import { EXPORT_SIZE } from '../core/export-size';
 import { MIN_PHOTOS } from '../core/timeline';
 import type { zhHant } from './zh-Hant';
 
@@ -100,7 +99,7 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   // Beside the word «Photos», which already says what is counted.
   sheetCount: '{n} 张',
   photoCount: '{n} 张照片',
-  length: `约 {n} 秒 · ${EXPORT_SIZE.width}p`,
+  length: `约 {n} 秒`,
   atLeast: `至少要 ${MIN_PHOTOS} 张`,
   needMore: '还差 {n} 张',
   needMoreToPreview: '再选 {n} 张就能预览',
@@ -192,6 +191,7 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   templatePicker: '模板',
   pause: '暂停',
   scrubber: '预览进度',
+  previewQuality: '预览分辨率较低，画面可能较模糊。导出 {quality}',
   preview: '视频预览',
 
   make: '制作视频',

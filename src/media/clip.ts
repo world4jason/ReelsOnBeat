@@ -31,7 +31,7 @@ function compositionOf(source: HTMLCanvasElement | OffscreenCanvas) {
 
 /** Read only metadata and one small poster. Keep the source file for on-demand playback and export. */
 export async function readClip(file: File, signal: AbortSignal, reuseFirstFrame = false): Promise<ClipPreview> {
-  const { Input, BlobSource, ALL_FORMATS, CanvasSink } = await import('mediabunny');
+  const { Input, BlobSource, ALL_FORMATS, VideoSampleSink } = await import('mediabunny');
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
   const dispose = () => input.dispose();
   signal.addEventListener('abort', dispose, { once: true });
@@ -41,7 +41,7 @@ export async function readClip(file: File, signal: AbortSignal, reuseFirstFrame 
     signal.throwIfAborted();
     const track = await input.getPrimaryVideoTrack();
     if (!track) throw new Error('Unsupported video track');
-    // CanvasSink checks decoder support when it creates its decoder, so a separate
+    // VideoSampleSink checks decoder support when it creates its decoder, so a separate
     // canDecode() here would run VideoDecoder.isConfigSupported twice.
     const [width, height, start, end] = await Promise.all([
       track.getDisplayWidth(),
@@ -58,12 +58,20 @@ export async function readClip(file: File, signal: AbortSignal, reuseFirstFrame 
       height: Math.max(1, Math.round(height * posterScale)),
     };
     const size = reuseFirstFrame ? previewCanvasSize(width, height) : posterSize;
-    const sink = new CanvasSink(track, { ...size, fit: 'fill', poolSize: 1 });
-    // A single timestamp closes the decoder before encoding the poster.
-    sample = await sink.getCanvas(start) ?? undefined;
-    signal.throwIfAborted();
-    if (!sample) throw new Error('No video frames');
-    const canvas = sample.canvas as HTMLCanvasElement;
+    // Draw directly at poster size, without a chain of larger intermediate canvases.
+    const frame = await new VideoSampleSink(track).getSample(start);
+    if (!frame) throw new Error('No video frames');
+    const canvas = document.createElement('canvas');
+    try {
+      signal.throwIfAborted();
+      canvas.width = size.width;
+      canvas.height = size.height;
+      sample = { canvas, timestamp: frame.timestamp, duration: frame.duration };
+      const context = canvas.getContext('2d', { alpha: false })!;
+      frame.drawWithFit(context, { fit: 'fill' });
+    } finally {
+      frame.close();
+    }
     const poster = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Cannot save video poster')), 'image/jpeg', 0.85);
     });

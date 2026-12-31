@@ -1,5 +1,4 @@
 import { BRAND, YEAR } from '../config/brand';
-import { EXPORT_SIZE } from '../core/export-size';
 import { MIN_PHOTOS } from '../core/timeline';
 
 export const zhHant = {
@@ -99,7 +98,7 @@ export const zhHant = {
   // Beside the word «Photos», which already says what is counted.
   sheetCount: '{n} 張',
   photoCount: '{n} 張照片',
-  length: `約 {n} 秒 · ${EXPORT_SIZE.width}p`,
+  length: `約 {n} 秒`,
   atLeast: `至少要 ${MIN_PHOTOS} 張`,
   needMore: '還差 {n} 張',
   needMoreToPreview: '再選 {n} 張就能預覽',
@@ -191,6 +190,7 @@ export const zhHant = {
   templatePicker: '模板',
   pause: '暫停',
   scrubber: '預覽進度',
+  previewQuality: '預覽解析度較低，畫面可能較模糊。匯出 {quality}',
   preview: '影片預覽',
 
   make: '製作影片',

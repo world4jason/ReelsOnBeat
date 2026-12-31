@@ -3,7 +3,7 @@ import { DETAIL_HEIGHT, DETAIL_WIDTH, photoDetail } from '../core/photo-detail';
 import { MAX_PHOTOS } from '../core/timeline';
 import { readClip } from './clip';
 import type { Tier } from '../templates/contract';
-import type { FocalPoint } from '../templates/contract';
+import type { PhotoFraming } from '../templates/contract';
 
 /** Long edge of the two JPEG tiers kept for each photo. */
 const LARGE_EDGE = 1600;
@@ -14,9 +14,8 @@ const MAX_PARALLEL_STILL_PIXELS = 1024 * 1024;
 const CUTOUT_EDGE = 800;
 /** Of the pixels, how many must be see-through for the photo to count as a cut-out. */
 const CUTOUT_SHARE = 0.02;
-// Keep only compressed source files for high-resolution still exports. The WeakMap
-// entry disappears with its large-tier Blob, and the originals are never decoded
-// or persisted with browser history unless an export asks for one.
+// Keep compressed still sources attached to their preview tier without decoding or
+// copying them during import. History saves this Blob for later full-resolution export.
 const originalStillByLargeTier = new WeakMap<Blob, Blob>();
 
 export type PhotoAsset = {
@@ -35,7 +34,7 @@ export type PhotoAsset = {
   videoSeconds?: number;
   detail?: Uint8Array;
   /** A normalized source point to keep near the centre of cropped placements. */
-  framing?: FocalPoint;
+  framing?: PhotoFraming;
   /** The photo with its transparency. Absent for a photo that has none. */
   cutout?: Blob;
 };
@@ -50,6 +49,16 @@ export const blobOfTier = (asset: PhotoAsset, tier: Tier, sample?: number, fullR
     (tier === 'L' ? asset.large : asset.cutout ?? asset.small);
   return tier === 'L' ? asset.large : tier === 'C' ? (asset.cutout ?? asset.small) : asset.small;
 };
+
+/** Original still source retained for a full-resolution export. */
+export function originalStillSource(asset: PhotoAsset): Blob | undefined {
+  return originalStillByLargeTier.get(asset.large);
+}
+
+/** Reconnect a persisted source file to its preview tier after history is loaded. */
+export function restoreOriginalStillSource(asset: PhotoAsset, original: Blob) {
+  originalStillByLargeTier.set(asset.large, original);
+}
 
 export class PhotoDecodeError extends Error {
   constructor(
@@ -128,8 +137,8 @@ const encode = (canvas: HTMLCanvasElement, type: 'image/jpeg' | 'image/png') =>
 type StillHeader = { width: number; height: number; metadataFree: boolean; orientation?: number };
 
 /** Read dimensions even when a JPEG has metadata, so large images can be decoded at tier size. */
-async function inspectStillHeader(file: File): Promise<StillHeader | null> {
-  if (file.type === 'image/webp' || /\.webp$/iu.test(file.name)) {
+async function inspectStillHeader(file: Blob & { name?: string }): Promise<StillHeader | null> {
+  if (file.type === 'image/webp' || /\.webp$/iu.test(file.name ?? '')) {
     const bytes = new Uint8Array(await file.slice(0, 32).arrayBuffer());
     if (bytes.length < 20 || String.fromCharCode(...bytes.subarray(0, 4)) !== 'RIFF' ||
       String.fromCharCode(...bytes.subarray(8, 12)) !== 'WEBP' ||
@@ -142,7 +151,7 @@ async function inspectStillHeader(file: File): Promise<StillHeader | null> {
     const height = (bytes[28]! | (bytes[29]! << 8)) & 0x3fff;
     return width && height ? { width, height, metadataFree: true } : null;
   }
-  if (file.type !== 'image/jpeg' && !/\.jpe?g$/iu.test(file.name)) return null;
+  if (file.type !== 'image/jpeg' && !/\.jpe?g$/iu.test(file.name ?? '')) return null;
   const bytes = new Uint8Array(await file.slice(0, 64 * 1024).arrayBuffer());
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
   let width = 0;
@@ -199,6 +208,26 @@ async function inspectStillHeader(file: File): Promise<StillHeader | null> {
     offset += length;
   }
   return null;
+}
+
+/** Decode from source, with enough pixels for a landscape-to-portrait cover crop. */
+export async function exportStillBitmap(blob: Blob, quality: number, zoom: number) {
+  const header = quality < 2160 ? await inspectStillHeader(blob) : null;
+  if (header) {
+    const { width, height } = header;
+    const scale = Math.min(1, Math.ceil(quality * 16 / 9) * zoom / Math.min(width, height));
+    if (scale < 1) {
+      try {
+        return await createImageBitmap(blob, {
+          resizeWidth: Math.round(width * scale), resizeHeight: Math.round(height * scale),
+          imageOrientation: 'from-image', resizeQuality: 'high',
+        });
+      } catch {
+        // Older WebKit versions can reject bitmap resize options.
+      }
+    }
+  }
+  return createImageBitmap(blob);
 }
 
 function read16(bytes: Uint8Array, offset: number, little: boolean) {

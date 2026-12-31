@@ -6,15 +6,16 @@ import { TEMPLATE_IDS as TEMPLATES } from '../core/template-ids';
 import { LIMITS, sanitizeLine, sanitizeMultiline } from '../core/text';
 import { mediaLimit, MIN_PHOTOS } from '../core/timeline';
 import { dictionaries, type Locale } from '../i18n';
-import type { PhotoAsset } from '../media/photo-pipeline';
-import { CINEMA_COPY_LIMIT, CINEMA_DESCRIPTION_LIMIT, type CinemaCopy, type TemplateId } from '../templates/contract';
+import { originalStillSource, restoreOriginalStillSource, type PhotoAsset } from '../media/photo-pipeline';
+import { CINEMA_COPY_LIMIT, CINEMA_DESCRIPTION_LIMIT, type CinemaCopy, type PhotoFraming, type TemplateId } from '../templates/contract';
 import { FPS } from '../core/timeline';
+
+export type { PhotoFraming };
 
 const DB_NAME = STORAGE_NS;
 export const HISTORY_CAP = 10;
 export const LOCAL_DRAFT_ID = '__recap_studio_local_draft__';
 
-export type PhotoFraming = { x: number; y: number };
 export type ProjectPhoto = { id: string; name: string; width: number; height: number; caption: string; videoSeconds?: number; framing?: PhotoFraming };
 export type CopyDraft = { title: string | null; subtitle: string | null; credits: string | null; cinemaCopy?: CinemaCopy | null };
 
@@ -56,6 +57,9 @@ type PhotoRow = {
   /** Original video file, retained as a Blob except on WebKit's unsupported-Blob fallback. */
   videoOriginal?: StoredBytes;
   videoOriginalType?: string;
+  /** Original still file, retained for full-resolution exports. */
+  originalStill?: StoredBytes;
+  originalStillType?: string;
   videoSamples?: number;
   videoSeconds?: number;
   detail?: Uint8Array;
@@ -81,9 +85,11 @@ function parsePhoto(value: unknown): ProjectPhoto | null {
   const { id, name, width, height, caption, framing } = (value ?? {}) as Partial<Record<keyof ProjectPhoto, unknown>>;
   if (!isText(id) || !isText(name) || !isText(caption) || !isSize(width) || !isSize(height)) return null;
   const videoSeconds = (value as { videoSeconds?: unknown } | null)?.videoSeconds;
-  const point = framing as { x?: unknown; y?: unknown } | undefined;
+  const point = framing as { x?: unknown; y?: unknown; zoom?: unknown } | undefined;
+  const zoom = typeof point?.zoom === 'number' && Number.isFinite(point.zoom)
+    ? Math.max(1, Math.min(5, point.zoom)) : undefined;
   const parsedFraming = point && Number.isFinite(point.x) && Number.isFinite(point.y)
-    ? { x: Math.max(0, Math.min(1, point.x as number)), y: Math.max(0, Math.min(1, point.y as number)) }
+    ? { x: Math.max(0, Math.min(1, point.x as number)), y: Math.max(0, Math.min(1, point.y as number)), ...(zoom !== undefined && { zoom }) }
     : undefined;
   return {
     id, name, width, height, caption: sanitizeLine(caption, LIMITS.caption),
@@ -187,19 +193,20 @@ function photoIdsFor(projectId: string): Promise<Set<string>> {
   });
 }
 
-async function rowFor(projectId: string, asset: PhotoAsset): Promise<PhotoRow> {
+function rowFor(projectId: string, asset: PhotoAsset): PhotoRow {
   const { id, large, small, cutout, motion, videoOriginal, videoSamples, videoSeconds, detail } = asset;
+  const originalStill = originalStillSource(asset);
   return {
     projectId,
     photoId: id,
     detail,
     ...(videoSeconds !== undefined && { videoSeconds }),
     ...(videoSamples !== undefined && { videoSamples }),
-    large: await large.arrayBuffer(),
-    small: await small.arrayBuffer(),
-    ...(motion && { motion: await Promise.all(motion.map(frame => frame.arrayBuffer())) }),
+    large, small,
+    ...(motion && { motion }),
     ...(videoOriginal && { videoOriginal }),
-    ...(cutout && { cutout: await cutout.arrayBuffer() }),
+    ...(originalStill && { originalStill, originalStillType: originalStill.type }),
+    ...(cutout && { cutout }),
   };
 }
 
@@ -210,17 +217,17 @@ const blobStorageUnsupported = (error: unknown) => error instanceof StorageError
   ['UnknownError', 'NotSupportedError', 'DataCloneError'].includes((error.cause as DOMException | null)?.name ?? '');
 
 // WebKit private storage can stall an entire batch when a Blob write fails
-// between other requests. Test one tiny value in isolation before the first clip.
-let videoBlobSupport: Promise<boolean> | undefined;
-function canStoreVideoBlob() {
-  return videoBlobSupport ??= transact('readwrite', (_, photos) => {
+// between other requests. Test one tiny value in isolation before the first batch.
+let mediaBlobSupport: Promise<boolean> | undefined;
+function canStoreMediaBlob() {
+  return mediaBlobSupport ??= transact('readwrite', (_, photos) => {
     const key = crypto.randomUUID();
     const probe = photos.put({ projectId: key, photoId: key, probe: new Blob(['1']) });
     probe.onsuccess = () => { photos.delete([key, key]); };
     return () => true;
   }).catch(error => {
     if (blobStorageUnsupported(error)) return false;
-    videoBlobSupport = undefined;
+    mediaBlobSupport = undefined;
     throw error;
   });
 }
@@ -303,7 +310,7 @@ export function loadProject(id: string): Promise<SavedProject | null> {
           : isSize(row.videoSeconds) ? row.videoSeconds
             : isSize(row.videoSamples) ? row.videoSamples / FPS
               : Array.isArray(row.motion) && row.motion.length ? row.motion.length / FPS : undefined;
-        assets.push({
+        const asset: PhotoAsset & { caption: string } = {
           ...photo,
           large: storedBlob(row.large, 'image/jpeg'),
           small: storedBlob(row.small, 'image/jpeg'),
@@ -315,7 +322,11 @@ export function loadProject(id: string): Promise<SavedProject | null> {
           ...(videoSeconds !== undefined && { videoSeconds: Math.min(60, videoSeconds) }),
           ...(row.detail instanceof Uint8Array && { detail: row.detail }),
           ...(isStoredBytes(row.cutout) && { cutout: storedBlob(row.cutout, 'image/png') }),
-        });
+        };
+        if (isStoredBytes(row.originalStill)) {
+          restoreOriginalStillSource(asset, storedBlob(row.originalStill, row.originalStillType || 'image/jpeg'));
+        }
+        assets.push(asset);
       }
       return { project, photos: assets };
     };
@@ -332,7 +343,7 @@ export async function saveProject(project: Project, assets: readonly PhotoAsset[
   // a Blob to avoid materializing the entire original file in a JS ArrayBuffer.
   const existingIds = await photoIdsFor(project.id);
   const newAssets = assets.filter(asset => !existingIds.has(asset.id));
-  const rows: PhotoRow[] = await Promise.all(newAssets.map(asset => rowFor(project.id, asset)));
+  const rows = newAssets.map(asset => rowFor(project.id, asset));
   let writeFailure: StorageError | undefined;
   const commit = (records: PhotoRow[]) => transact('readwrite', (projects, photos) => {
     projects.put(project);
@@ -391,30 +402,31 @@ export async function saveProject(project: Project, assets: readonly PhotoAsset[
     };
     return () => !project.draft && retainedNonDraftCount === 1;
   });
-  if (!rows.some(row => row.videoOriginal instanceof Blob)) return commit(rows);
-  if (await canStoreVideoBlob()) {
+  if (!rows.length) return commit(rows);
+  if (await canStoreMediaBlob()) {
     try {
       return await commit(rows);
     } catch (error) {
       if (!blobStorageUnsupported(writeFailure ?? error)) throw writeFailure ?? error;
-      videoBlobSupport = Promise.resolve(false);
+      mediaBlobSupport = Promise.resolve(false);
     }
   }
-  {
-    const fallbackRows: PhotoRow[] = [];
-    for (const row of rows) {
-      if (!(row.videoOriginal instanceof Blob)) {
-        fallbackRows.push(row);
-        continue;
-      }
-      fallbackRows.push({
-        ...row,
-        videoOriginalType: row.videoOriginal.type,
-        videoOriginal: await row.videoOriginal.arrayBuffer(),
-      });
+  // Older WebKit cannot clone Blobs into IndexedDB. Convert one asset at a
+  // time so fallback reads do not compete with playback across the entire batch.
+  const bytes = (value: StoredBytes) => value instanceof Blob ? value.arrayBuffer() : value;
+  for (const row of rows) {
+    const large = await bytes(row.large);
+    row.small = row.small === row.large ? large : await bytes(row.small);
+    row.large = large;
+    if (row.motion) row.motion = await Promise.all(row.motion.map(bytes));
+    if (row.cutout) row.cutout = await bytes(row.cutout);
+    if (row.videoOriginal instanceof Blob) {
+      row.videoOriginalType = row.videoOriginal.type;
+      row.videoOriginal = await row.videoOriginal.arrayBuffer();
     }
-    return commit(fallbackRows);
+    if (row.originalStill) row.originalStill = await bytes(row.originalStill);
   }
+  return commit(rows);
 }
 
 export function deleteProject(id: string): Promise<void> {

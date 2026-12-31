@@ -12,7 +12,7 @@ import type { PhotoAsset } from '../media/photo-pipeline';
 import { matchedMusicFor } from '../media/matched-music';
 import type { Draft } from '../projects/import';
 import type { Project } from '../storage/history';
-import { CINEMA_COPY_LIMIT, CINEMA_DESCRIPTION_LIMIT, type CinemaCopy, type FocalPoint, type Scene, type TemplateId } from '../templates/contract';
+import { CINEMA_COPY_LIMIT, CINEMA_DESCRIPTION_LIMIT, type CinemaCopy, type PhotoFraming, type Scene, type TemplateId } from '../templates/contract';
 import type { ExportQuality } from '../core/export-size';
 
 /**
@@ -60,6 +60,8 @@ export type EditorState = {
   /** The language of the video's words when it was reopened from history; `null` means the page's. */
   videoLocale: Locale | null;
   samplePreview: boolean;
+  /** A first import can become editable while later files are still decoding. */
+  importStage: 'none' | 'processing' | 'usable' | 'completed' | 'cancelled';
   /** The batch being read. It joins `photos` only when the whole batch is done. */
   incoming: readonly Photo[];
   progress: { done: number; total: number };
@@ -69,10 +71,10 @@ export type EditorState = {
 
 export type Action =
   /** `templateId` is set where the picker was opened for one template; otherwise the chosen one stays. */
-  | { type: 'ingestStarted'; total: number; seed: number }
+  | { type: 'ingestStarted'; total: number; seed: number; progressive?: boolean; templateId?: TemplateId }
   | { type: 'reordered'; from: string; to: string }
   | { type: 'captionSet'; id: string; caption: string }
-  | { type: 'framingSet'; id: string; framing: FocalPoint }
+  | { type: 'framingSet'; id: string; framing: PhotoFraming }
   | { type: 'textSet'; title: string; subtitle: string }
   | { type: 'creditsSet'; title: string; credits: string }
   | { type: 'cinemaCopySet'; value: CinemaCopy }
@@ -154,6 +156,7 @@ export const initialState: EditorState = {
   projectId: null,
   videoLocale: null,
   samplePreview: false,
+  importStage: 'none',
   incoming: [],
   progress: { done: 0, total: 0 },
   toasts: [],
@@ -189,7 +192,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
   switch (action.type) {
     case 'ingestStarted':
       return {
-        ...state,
+        ...(action.progressive && action.templateId ? switchCopy(state, action.templateId) : state),
         // Commit preview mode only after at least one asset was actually read.
         // This keeps cancelled or wholly unreadable imports from changing it.
         phase: 'preparing',
@@ -201,6 +204,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
         videoLocale: state.photos.length > 0 ? state.videoLocale : null,
         incoming: [],
         progress: { done: 0, total: action.total },
+        importStage: action.progressive ? 'processing' : 'none',
         toasts: [],
       };
     case 'reordered': {
@@ -223,9 +227,12 @@ export function reducer(state: EditorState, action: Action): EditorState {
         ),
       };
     case 'framingSet': {
+      const zoom = typeof action.framing.zoom === 'number' && Number.isFinite(action.framing.zoom)
+        ? action.framing.zoom : 1;
       const framing = {
         x: Math.max(0, Math.min(1, Number.isFinite(action.framing.x) ? action.framing.x : 0.5)),
         y: Math.max(0, Math.min(1, Number.isFinite(action.framing.y) ? action.framing.y : 0.5)),
+        zoom: Math.max(1, Math.min(5, zoom)),
       };
       return { ...state, photos: state.photos.map(photo => photo.id === action.id ? { ...photo, framing } : photo) };
     }
@@ -253,6 +260,17 @@ export function reducer(state: EditorState, action: Action): EditorState {
     case 'templateSet':
       return switchCopy(state, action.templateId);
     case 'photosRead':
+      if (state.importStage === 'processing' || state.importStage === 'usable') {
+        const firstUsableBatch = state.importStage === 'processing' && action.photos.length > 0;
+        return {
+          ...state,
+          phase: firstUsableBatch ? 'edit' : state.phase,
+          importStage: firstUsableBatch ? 'usable' : state.importStage,
+          photos: firstUsableBatch ? [...state.photos, ...action.photos] : state.photos,
+          incoming: !firstUsableBatch && action.photos.length ? [...state.incoming, ...action.photos] : state.incoming,
+          progress: { ...state.progress, done: action.done },
+        };
+      }
       return {
         ...state,
         incoming: action.photos.length ? [...state.incoming, ...action.photos] : state.incoming,
@@ -279,10 +297,11 @@ export function reducer(state: EditorState, action: Action): EditorState {
       const added = action.updates
         ? Array.from(action.updates).filter(([index]) => index >= photos.length).map(([, photo]) => photo)
         : state.incoming;
-      const hasImportedAssets = state.incoming.length > 0 || Boolean(action.updates?.size);
+      const hasImportedAssets = state.importStage === 'usable' || state.incoming.length > 0 || Boolean(action.updates?.size);
       return {
         ...state,
         phase: 'edit',
+        importStage: state.importStage === 'processing' || state.importStage === 'usable' ? 'completed' : 'none',
         templateId: action.templateId ?? state.templateId,
         ...(hasImportedAssets ? {
           samplePreview: action.samplePreview ?? false,
@@ -294,18 +313,30 @@ export function reducer(state: EditorState, action: Action): EditorState {
           return i === 5 ? [...ids, ...added.map(photo => photo.id)] : ids;
         }) : undefined,
         incoming: [],
+        progress: { done: state.progress.total, total: state.progress.total },
         toasts,
         nextToastId: id,
       };
     }
     case 'ingestCancelled': {
-      if (state.photos.length > 0) return { ...state, phase: 'edit', incoming: [] };
+      const progressive = state.importStage === 'processing' || state.importStage === 'usable';
+      const keptPhotos = progressive ? [...state.photos, ...state.incoming] : state.photos;
+      if (keptPhotos.length > 0) return {
+        ...state,
+        phase: 'edit',
+        photos: keptPhotos,
+        incoming: [],
+        importStage: progressive ? 'cancelled' : state.importStage,
+        progress: { done: 0, total: 0 },
+      };
       // Back home, where the main button gives the default template, whichever card was tapped.
       return {
         ...state,
         phase: 'home',
         templateId: initialState.templateId,
         incoming: [],
+        importStage: 'none',
+        progress: { done: 0, total: 0 },
       };
     }
     case 'removed': {

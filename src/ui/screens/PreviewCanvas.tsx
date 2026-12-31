@@ -26,6 +26,7 @@ export default function PreviewCanvas({
   tpl,
   photos,
   hold,
+  importing = false,
   onCompare,
   onSwipe,
   onCinemaYear,
@@ -36,6 +37,7 @@ export default function PreviewCanvas({
   tpl: Template;
   photos: readonly PhotoAsset[];
   hold: Hold;
+  importing?: boolean;
   onCompare?: (original: boolean) => void;
   onSwipe?: (step: number) => void;
   onCinemaYear?: (year: string) => void;
@@ -72,7 +74,22 @@ export default function PreviewCanvas({
   const scrubber = useRef<HTMLInputElement>(null);
   const segments = useRef<HTMLDivElement>(null);
   const [reduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)'));
-  const [playing, setPlaying] = useState(() => !reduced.matches);
+  const [playing, setPlaying] = useState(() => !reduced.matches && !importing);
+  const [hidden, setHidden] = useState(() => document.hidden);
+  useEffect(() => {
+    const visibility = () => {
+      if (document.hidden) {
+        // Release decoder surfaces before the browser suspends this tab.
+        player.current?.setHold('frozen');
+        music.current?.pause();
+      } else {
+        player.current?.setHold(hold);
+      }
+      setHidden(document.hidden);
+    };
+    document.addEventListener('visibilitychange', visibility);
+    return () => document.removeEventListener('visibilitychange', visibility);
+  }, [hold]);
   const [showCinemaProfiles, setShowCinemaProfiles] = useState(false);
   const showCinemaProfilesRef = useRef(false);
   const templateId = useRef(tpl.id);
@@ -144,7 +161,7 @@ export default function PreviewCanvas({
     player.current = created;
     return () => { created.destroy(); previousId.current = undefined; };
   }, []);
-  useEffect(() => player.current!.setHold(hold), [hold]);
+  useEffect(() => player.current!.setHold(hidden ? 'frozen' : hold), [hidden, hold]);
   useEffect(() => {
     byId.current = new Map(photos.map((photo) => [photo.id, photo]));
     const previous = playback.current;
@@ -154,7 +171,7 @@ export default function PreviewCanvas({
     let target: number | undefined;
     if (changed && reduced.matches && paused()) target = representativeFrame(tpl.id, scene.adjustment?.speed);
     else if (changed) target = 0;
-    else if (!changed && (previous.speed !== speed || previous.total !== total) && previous.total > 1)
+    else if (!changed && !importing && (previous.speed !== speed || previous.total !== total) && previous.total > 1)
       // All Cinema lengths share the first 15 seconds, including the profile picker.
       target = tpl.id === 'cinema' && previous.frame <= 15 * FPS
         ? previous.frame : Math.round(previous.frame * (total - 1) / (previous.total - 1));
@@ -164,9 +181,13 @@ export default function PreviewCanvas({
     // there, and pressing play from the last frame starts a fresh preview.
     player.current!.setLooping(false);
     player.current!.setScene(scene, tpl);
-    if (target !== undefined) player.current!.seek(target);
-  }, [scene, tpl, photos, speed, audioSpeed, total, reduced]);
+    if (target !== undefined && target !== previous.frame) player.current!.seek(target);
+  }, [scene, tpl, photos, speed, audioSpeed, total, reduced, importing]);
   useEffect(() => player.current!.setPlaying(playing), [playing]);
+  useEffect(() => {
+    if (importing) setPlaying(false);
+    else if (!reduced.matches) setPlaying(true);
+  }, [importing, reduced]);
   useEffect(() => {
     onPlayingChange?.(playing);
     if (!playing) reportFrame(playback.current.frame, playback.current.total);
@@ -177,15 +198,15 @@ export default function PreviewCanvas({
     player.current?.seek(Math.round(seekRequest.frame));
   }, [seekRequest]);
   useEffect(() => {
-    if (toggleRequest) setPlaying(current => !current);
-  }, [toggleRequest]);
+    if (toggleRequest && !importing) setPlaying(current => !current);
+  }, [toggleRequest, importing]);
   useEffect(() => {
     if (tpl.id === 'cinema' && profileSeek > 0) player.current?.seek(176);
   }, [profileSeek, tpl.id]);
 
   useEffect(() => {
     const audio = music.current;
-    if (!audio || !trackName || !trackAvailable) {
+    if (importing || !audio || !trackName || !trackAvailable) {
       setLoadedTrack(undefined);
       return;
     }
@@ -203,7 +224,7 @@ export default function PreviewCanvas({
       audio.pause();
       if (localUrl) URL.revokeObjectURL(localUrl);
     };
-  }, [trackName, trackOption, trackVariant, trackAvailable, total, localSpeed, countdown, celebration]);
+  }, [trackName, trackOption, trackVariant, trackAvailable, total, localSpeed, countdown, celebration, importing]);
 
   useEffect(() => {
     const audio = music.current;
@@ -211,7 +232,7 @@ export default function PreviewCanvas({
       setAudible(false);
       return;
     }
-    if (ready && audible && playing && hold === 'none') {
+    if (!hidden && ready && audible && playing && hold === 'none') {
       let finished = false;
       const stopAudioAtEnd = () => {
         if (finished) return false;
@@ -272,7 +293,7 @@ export default function PreviewCanvas({
       };
     }
     return () => audio.pause();
-  }, [ready, audible, playing, hold, tpl.id, trackName, audioSpeed, total, profileSeek, repeatAudio]);
+  }, [hidden, ready, audible, playing, hold, tpl.id, trackName, audioSpeed, total, profileSeek, repeatAudio]);
 
   return (
     <>
@@ -284,7 +305,7 @@ export default function PreviewCanvas({
         height={stage.height / 2}
         onContextMenu={e => e.preventDefault()}
         onPointerDown={e => {
-          if (!e.isPrimary || e.button !== 0) return;
+          if (importing || !e.isPrimary || e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           const timer = window.setTimeout(() => {
             if (!gesture.current) return;
@@ -354,6 +375,7 @@ export default function PreviewCanvas({
         <button
           type="button"
           aria-label={playing ? t.pause : t.play}
+          disabled={importing}
           onClick={() => setPlaying(!playing)}
           className="grid size-11 shrink-0 place-items-center rounded-full"
         >
@@ -366,6 +388,7 @@ export default function PreviewCanvas({
         <input
           type="range"
           aria-label={t.scrubber}
+          disabled={importing}
           min={0}
           max={total - 1}
           ref={scrubber}
@@ -382,7 +405,7 @@ export default function PreviewCanvas({
             <audio ref={music} preload="auto" loop={repeatAudio} />
             <button
               type="button"
-              disabled={!ready}
+              disabled={importing || !ready}
               aria-label={audible ? t.mute : t.listen}
               className="grid size-11 shrink-0 place-items-center rounded-full"
               onClick={() => {

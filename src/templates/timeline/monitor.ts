@@ -170,7 +170,7 @@ export function referenceFrames(photos: ScenePhoto[], length: number) {
         if (film || border) frame(c, film);
         const tile = (i: number, x: number, y: number, w: number, h: number) => {
           const { p, age, sample, crop, path } = slots[i];
-          const zoom = p.samples ? 1 : (crop?.zoom ?? 1) * (short ? 1 + 0.13 * (1 - Math.exp(-age / 44)) : 1 + 0.0025 * age);
+          const zoom = (p.samples ? 1 : (crop?.zoom ?? 1) * (short ? 1 + 0.13 * (1 - Math.exp(-age / 44)) : 1 + 0.0025 * age)) * (p.framing?.zoom ?? 1);
           const height = Math.max(h, w / p.aspect) * zoom,
             width = height * p.aspect;
           c.save();

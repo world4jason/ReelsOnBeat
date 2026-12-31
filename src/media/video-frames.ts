@@ -1,37 +1,90 @@
-import { FPS } from '../core/timeline';
 import { previewCanvasSize, takeFirstPreviewFrame } from './preview-frame';
+
+type VideoSample = import('mediabunny').VideoSample;
 
 /** Sequential, bounded-memory decoding of one source video. */
 export class VideoFrameReader {
   private input?: import('mediabunny').Input;
-  private sink?: import('mediabunny').CanvasSink;
+  private sink?: import('mediabunny').VideoSampleSink;
   private firstTimestamp = 0;
   private duration = 0;
-  private iterator?: AsyncGenerator<import('mediabunny').WrappedCanvas, void, unknown>;
-  private sparseIterator?: AsyncGenerator<import('mediabunny').WrappedCanvas | null, void, unknown>;
-  private sparseSampleIndex = -1;
-  private current?: import('mediabunny').WrappedCanvas;
-  private pending?: import('mediabunny').WrappedCanvas;
+  private iterator?: AsyncGenerator<VideoSample, void, unknown>;
+  private pending?: VideoSample;
+  private canvas?: HTMLCanvasElement;
+  private context?: CanvasRenderingContext2D;
+  private lastSampleTimestamp = -Infinity;
+  private lastSampleDuration = 0;
   private lastTime = -Infinity;
-  private highRatePreview = false;
-  private queue: Promise<void> = Promise.resolve();
-  private active = 0;
+  /** One decoder operation may be in flight and one speculative request may wait. */
+  private queued: {
+    sample: number;
+    signal?: AbortSignal;
+    speculative: boolean;
+    resolve: (bitmap: ImageBitmap) => void;
+    reject: (error: unknown) => void;
+  }[] = [];
+  private reading = false;
   private closed = false;
 
   constructor(
     private readonly source: Blob,
     private readonly samples: number,
     private readonly sourceSeconds: number,
-    private readonly maxShortEdge?: number,
   ) {}
 
-  get busy() { return this.active > 0; }
+  get busy() { return this.reading || this.queued.length > 0; }
 
-  getFrame(sample: number, signal?: AbortSignal): Promise<ImageBitmap> {
-    this.active++;
-    const result = this.queue.then(() => this.readFrame(sample, signal));
-    this.queue = result.then(() => undefined, () => undefined);
-    return result.finally(() => { this.active--; });
+  getFrame(sample: number, signal?: AbortSignal, isUpcoming?: (sample: number) => boolean): Promise<ImageBitmap> {
+    if (this.closed) return Promise.reject(new Error('Video decoder was closed'));
+    if (signal?.aborted) return Promise.reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+    return new Promise((resolve, reject) => {
+      // A seek can be cancelled while waiting behind an in-flight decode. Drop
+      // those no-longer-needed samples before admitting newer current work.
+      this.queued = this.queued.filter((waiting) => {
+        if (!waiting.signal?.aborted) return true;
+        waiting.reject(waiting.signal.reason ?? new DOMException('Aborted', 'AbortError'));
+        return false;
+      });
+      const request = { sample, signal, speculative: !!isUpcoming, resolve, reject };
+      if (!isUpcoming) {
+        // Preserve a prefetched frame when ensure promotes it to current work.
+        // Keep current-frame samples together and ahead of speculative work.
+        const firstPrefetch = this.queued.findIndex((waiting) => waiting.speculative);
+        if (firstPrefetch < 0) this.queued.push(request);
+        else this.queued.splice(firstPrefetch, 0, request);
+      } else {
+        // One upcoming frame can request multiple samples from this same video.
+        // Keep overlapping samples because the cache reuses their promises.
+        for (let index = this.queued.length - 1; index >= 0; index--) {
+          const waiting = this.queued[index]!;
+          if (!waiting.speculative || isUpcoming(waiting.sample)) continue;
+          this.queued.splice(index, 1);
+          waiting.reject(new DOMException('Video frame request superseded', 'AbortError'));
+        }
+        this.queued.push(request);
+      }
+      void this.drain();
+    });
+  }
+
+  private async drain() {
+    if (this.reading) return;
+    this.reading = true;
+    try {
+      while (this.queued.length) {
+        const request = this.queued.shift()!;
+        try {
+          this.check(request.signal);
+          request.resolve(await this.readFrame(request.sample, request.signal));
+        } catch (error) {
+          request.reject(error);
+        }
+      }
+    } finally {
+      this.reading = false;
+      // A request can arrive in the same turn that the active read finishes.
+      if (this.queued.length) void this.drain();
+    }
   }
 
   private check(signal?: AbortSignal) {
@@ -42,7 +95,7 @@ export class VideoFrameReader {
   private async open(signal?: AbortSignal) {
     if (this.sink) return;
     this.check(signal);
-    const { Input, BlobSource, ALL_FORMATS, CanvasSink } = await import('mediabunny');
+    const { Input, BlobSource, ALL_FORMATS, VideoSampleSink } = await import('mediabunny');
     this.check(signal);
     const input = new Input({ source: new BlobSource(this.source), formats: ALL_FORMATS });
     this.input = input;
@@ -56,43 +109,25 @@ export class VideoFrameReader {
         track.getDisplayWidth(),
         track.getDisplayHeight(),
       ]);
+      this.check(signal);
       this.firstTimestamp = firstTimestamp;
       this.duration = Math.min(duration, this.sourceSeconds);
       if (!(this.duration > 0)) throw new Error('Video has no duration');
-      // High-rate preview clips need only the sampled 30 fps frames. Mediabunny's
-      // sparse timestamp iterator skips Canvas conversion for the intervening frames.
-      if (this.maxShortEdge === undefined) {
-        const metrics = await track.computeFrameRateMetrics({ targetPacketCount: 32 }).catch(() => undefined);
-        this.highRatePreview = !!metrics && metrics.bestGuessFrameRate > FPS;
+      // Match the preview canvas size so decoded source pixels are never copied
+      // through a large intermediate before drawing the current sample.
+      const size = previewCanvasSize(width, height);
+      const canvas = document.createElement('canvas');
+      canvas.width = size.width;
+      canvas.height = size.height;
+      const context = canvas.getContext('2d', { alpha: false });
+      if (!context) {
+        canvas.width = canvas.height = 0;
+        throw new Error('Cannot create preview canvas');
       }
-      this.check(signal);
-      // Export crops can rotate a landscape source into a portrait canvas. Keeping only
-      // 1920x1080 pixels for a 1080x1920 export throws away the source height needed by
-      // that crop. Decode exports at up to a 1920 short edge (2160 for 4K), while keeping
-      // the decoder surface within a 4K pixel budget. Portrait preview matches its
-      // 540x960 canvas; landscape preview retains its smaller 480-pixel short edge.
-      let size: { width: number; height: number };
-      if (this.maxShortEdge === undefined) {
-        size = previewCanvasSize(width, height);
-      } else {
-        const shortEdge = Math.min(2160, Math.max(1920, this.maxShortEdge));
-        const scale = Math.min(
-          1,
-          shortEdge / Math.min(width, height),
-          3840 / Math.max(width, height),
-          Math.sqrt((3840 * 2160) / (width * height)),
-        );
-        size = {
-          width: Math.max(1, Math.round(width * scale)),
-          height: Math.max(1, Math.round(height * scale)),
-        };
-      }
-      this.sink = new CanvasSink(track, {
-        width: size.width,
-        height: size.height,
-        fit: 'fill',
-        poolSize: 2,
-      });
+      context.imageSmoothingQuality = 'high';
+      this.canvas = canvas;
+      this.context = context;
+      this.sink = new VideoSampleSink(track, { optimizeForLatency: true });
     } catch (error) {
       input.dispose();
       if (this.input === input) this.input = undefined;
@@ -100,89 +135,28 @@ export class VideoFrameReader {
     }
   }
 
-  private async reset(timestamp: number, signal?: AbortSignal, firstFrame = false): Promise<boolean> {
-    const sink = this.sink!;
-    const prior = this.iterator;
-    this.iterator = undefined;
-    this.pending = undefined;
-    this.current = undefined;
-    this.lastTime = -Infinity;
-    if (prior) void prior.return().catch(() => {});
+  private hasValidDuration(sample: VideoSample) {
+    return Number.isFinite(sample.duration) && sample.duration > 0;
+  }
 
-    // The first requested sample is exactly the track's first timestamp. One sequential
-    // cursor can provide it directly, without a getCanvas seek followed by a lookahead.
-    if (firstFrame && Math.abs(timestamp - this.firstTimestamp) <= 0.0001) {
-      const iterator = sink.canvases(this.firstTimestamp, this.firstTimestamp + this.duration);
-      this.iterator = iterator;
-      const item = await iterator.next();
-      this.check(signal);
-      if (!item.done && Math.abs(item.value.timestamp - timestamp) <= 0.0001) {
-        this.current = item.value;
-        return true;
-      }
-      void iterator.return().catch(() => {});
-      this.iterator = undefined;
-    }
+  private frameDuration(sample: VideoSample) {
+    return this.hasValidDuration(sample) ? sample.duration : this.duration / this.samples;
+  }
 
-    // Keep the seek path for non-first frames; getCanvas supplies the closest frame at
-    // the target, and the range cursor then advances sequentially for later samples.
-    const frame = await sink.getCanvas(timestamp);
+  private covers(sample: VideoSample, time: number) {
+    return time + 0.0001 >= sample.timestamp && time < sample.timestamp + this.frameDuration(sample);
+  }
+
+  private lastFrameCovers(time: number) {
+    return this.lastSampleTimestamp > -Infinity
+      && time + 0.0001 >= this.lastSampleTimestamp
+      && time < this.lastSampleTimestamp + this.lastSampleDuration;
+  }
+
+  private async snapshotCanvas(signal?: AbortSignal): Promise<ImageBitmap> {
     this.check(signal);
-    this.iterator = sink.canvases(timestamp + 0.00001, this.firstTimestamp + this.duration);
-    this.current = frame ?? undefined;
-    return false;
-  }
-
-  private *sampleTimestamps(startSample: number): Iterable<number> {
-    for (let sample = startSample; sample < this.samples; sample++) {
-      yield this.firstTimestamp + Math.min(
-        this.duration - 0.00001,
-        sample * this.duration / this.samples,
-      );
-    }
-  }
-
-  private resetSparse(startSample: number) {
-    const prior = this.sparseIterator;
-    this.sparseIterator = this.sink!.canvasesAtTimestamps(this.sampleTimestamps(startSample));
-    this.sparseSampleIndex = startSample - 1;
-    this.current = undefined;
-    this.lastTime = -Infinity;
-    if (prior) void prior.return().catch(() => {});
-  }
-
-  private async readSparseFrame(sample: number, time: number, signal?: AbortSignal): Promise<ImageBitmap> {
-    if (
-      !this.sparseIterator
-      || sample < this.sparseSampleIndex
-      || time - this.lastTime > 1
-    ) {
-      this.resetSparse(sample);
-    }
-
-    while (this.sparseSampleIndex < sample) {
-      this.check(signal);
-      const item = await this.sparseIterator!.next();
-      // A seek can cancel a pending draw after the cursor already advanced.
-      // Commit its position before honouring cancellation so the next read stays aligned.
-      if (item.done || !item.value) {
-        this.check(signal);
-        this.resetSparse(sample);
-        throw new Error('Cannot decode video frame');
-      }
-      this.current = item.value;
-      this.sparseSampleIndex++;
-      this.check(signal);
-    }
-
-    this.lastTime = time;
-    if (!this.current) throw new Error('Cannot decode video frame');
-    return this.snapshotCurrent(signal);
-  }
-
-  private async snapshotCurrent(signal?: AbortSignal, frame = this.current!): Promise<ImageBitmap> {
-    this.check(signal);
-    const bitmap = await createImageBitmap(frame.canvas);
+    if (!this.canvas) throw new Error('Cannot decode video frame');
+    const bitmap = await createImageBitmap(this.canvas);
     try {
       this.check(signal);
       return bitmap;
@@ -192,15 +166,107 @@ export class VideoFrameReader {
     }
   }
 
+  private async drawAndClose(sample: VideoSample, time: number, signal?: AbortSignal) {
+    let closed = false;
+    try {
+      this.check(signal);
+      if (!this.covers(sample, time)) throw new Error('Video frame does not cover requested time');
+      sample.drawWithFit(this.context!, { fit: 'fill' });
+      this.lastSampleTimestamp = sample.timestamp;
+      this.lastSampleDuration = this.frameDuration(sample);
+      this.lastTime = time;
+      sample.close();
+      closed = true;
+      return await this.snapshotCanvas(signal);
+    } finally {
+      if (!closed) sample.close();
+    }
+  }
+
+  private async resetIterator() {
+    const previous = this.iterator;
+    this.iterator = undefined;
+    this.pending?.close();
+    this.pending = undefined;
+    if (previous) await previous.return();
+    this.lastSampleTimestamp = -Infinity;
+    this.lastSampleDuration = 0;
+    this.lastTime = -Infinity;
+  }
+
+  private async seekTo(time: number, signal?: AbortSignal): Promise<ImageBitmap> {
+    await this.resetIterator();
+    this.check(signal);
+    this.iterator = this.sink!.samples(time, this.firstTimestamp + this.duration);
+    return this.readSequential(time, signal);
+  }
+
+  private async nextSample(signal?: AbortSignal) {
+    const next = await this.iterator!.next();
+    if (next.done) {
+      this.check(signal);
+      return undefined;
+    }
+    try {
+      this.check(signal);
+      return next.value;
+    } catch (error) {
+      next.value.close();
+      throw error;
+    }
+  }
+
+  private async readSequential(time: number, signal?: AbortSignal): Promise<ImageBitmap> {
+    let selected: VideoSample | undefined;
+    let candidate: VideoSample | undefined;
+    try {
+      candidate = this.pending;
+      this.pending = undefined;
+      if (!candidate) candidate = await this.nextSample(signal);
+      while (candidate) {
+        this.check(signal);
+        if (candidate.timestamp > time + 0.0001) {
+          this.pending = candidate;
+          candidate = undefined;
+          break;
+        }
+        selected?.close();
+        selected = candidate;
+        candidate = undefined;
+        candidate = await this.nextSample(signal);
+      }
+      if (selected) {
+        const frame = selected;
+        selected = undefined;
+        return await this.drawAndClose(frame, time, signal);
+      }
+      if (this.lastFrameCovers(time)) {
+        this.lastTime = time;
+        return await this.snapshotCanvas(signal);
+      }
+      throw new Error('Cannot decode video frame');
+    } catch (error) {
+      candidate?.close();
+      selected?.close();
+      throw error;
+    }
+  }
+
   private async readFrame(sample: number, signal?: AbortSignal): Promise<ImageBitmap> {
     this.check(signal);
-    // Only satisfy the first preview read. Seeking and export must retain
-    // the normal decoder state, including pending frames and timestamps.
-    if (!this.sink && sample === 0 && this.maxShortEdge === undefined) {
+    // Only satisfy the first preview read. It was decoded during import already.
+    if (!this.sink && sample === 0) {
       const cached = takeFirstPreviewFrame(this.source);
       if (cached) {
         try {
-          return await this.snapshotCurrent(signal, cached);
+          const bitmap = await createImageBitmap(cached.canvas);
+          try {
+            this.check(signal);
+            return bitmap;
+          } catch (error) {
+            bitmap.close();
+            throw error;
+          }
         } finally {
           cached.canvas.width = cached.canvas.height = 0;
         }
@@ -210,60 +276,30 @@ export class VideoFrameReader {
     this.check(signal);
     const bounded = Math.max(0, Math.min(this.samples - 1, Math.floor(sample)));
     const time = this.firstTimestamp + Math.min(this.duration - 0.00001, bounded * this.duration / this.samples);
-    if (this.highRatePreview) return this.readSparseFrame(bounded, time, signal);
-    // After a cached poster, initial playback can start one sample in.
-    // Use one sequential cursor instead of seeking and then decoding again.
-    if (!this.current && this.maxShortEdge === undefined && bounded === 1) {
-      await this.reset(this.firstTimestamp, signal, true);
-      this.lastTime = this.firstTimestamp;
-    }
-    const firstFrame = bounded === 0 && Math.abs(time - this.firstTimestamp) <= 0.0001;
-    const initializedAtFirstFrame = !this.current && firstFrame;
-    const exactInitialFrame = initializedAtFirstFrame && await this.reset(time, signal, true);
-    if (exactInitialFrame) {
-      this.check(signal);
-      this.lastTime = time;
-      return this.snapshotCurrent(signal);
-    }
-    if (!initializedAtFirstFrame && (!this.current || time < this.lastTime - 0.0001 || time - this.lastTime > 1)) {
-      await this.reset(time, signal);
-    }
-
-    while (true) {
-      this.check(signal);
-      let next = this.pending;
-      if (!next) {
-        const item = await this.iterator!.next();
-        if (item.done) break;
-        next = item.value;
+    if (this.iterator && time >= this.lastTime && time - this.lastTime <= 1) {
+      if (this.lastFrameCovers(time) && (!this.pending || this.pending.timestamp > time)) {
+        return this.snapshotCanvas(signal);
       }
-      if (next.timestamp > time + 0.0001) {
-        this.pending = next;
-        break;
-      }
-      this.current = next;
-      this.pending = undefined;
+      return this.readSequential(time, signal);
     }
-
-    this.check(signal);
-    this.lastTime = time;
-    if (!this.current) throw new Error('Cannot decode video frame');
-    return this.snapshotCurrent(signal);
+    return this.seekTo(time, signal);
   }
 
   close() {
     if (this.closed) return;
     this.closed = true;
+    for (const request of this.queued) request.reject(new DOMException('Video decoder closed', 'AbortError'));
+    this.queued = [];
     const iterator = this.iterator;
     this.iterator = undefined;
     if (iterator) void iterator.return().catch(() => {});
-    const sparseIterator = this.sparseIterator;
-    this.sparseIterator = undefined;
-    if (sparseIterator) void sparseIterator.return().catch(() => {});
     this.input?.dispose();
     this.input = undefined;
     this.sink = undefined;
-    this.current = undefined;
+    this.pending?.close();
     this.pending = undefined;
+    if (this.canvas) this.canvas.width = this.canvas.height = 0;
+    this.canvas = undefined;
+    this.context = undefined;
   }
 }

@@ -1,24 +1,29 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import type { Photo } from '../editor-state';
-import type { Stage } from '../../templates/contract';
+import type { PhotoFraming, Stage } from '../../templates/contract';
 import css from './framing-dialog.module.css';
 
-type FocalPoint = { x: number; y: number };
+type Point = { x: number; y: number };
 type Props = {
   photo: Photo;
   stage: Stage;
   onClose: () => void;
-  onSet: (framing: FocalPoint) => void;
+  onSet: (framing: PhotoFraming) => void;
 };
 
 type Drag = { pointer: number; x: number; y: number; startX: number; startY: number };
+type Pinch = { distance: number; zoom: number; anchorX: number; anchorY: number };
+const MAX_ZOOM = 5;
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 export default function FramingDialog({ photo, stage, onClose, onSet }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | undefined>(undefined);
+  const pinch = useRef<Pinch | undefined>(undefined);
+  const pointers = useRef(new Map<number, Point>());
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const [framing, setFraming] = useState<FocalPoint>(photo.framing ?? { x: 0.5, y: 0.5 });
+  const [framing, setFraming] = useState<Point>(photo.framing ?? { x: 0.5, y: 0.5 });
+  const [zoom, setZoom] = useState(photo.framing?.zoom ?? 1);
 
   useLayoutEffect(() => {
     const element = frame.current;
@@ -43,7 +48,8 @@ export default function FramingDialog({ photo, stage, onClose, onSet }: Props) {
   }, [onClose]);
 
   const aspect = photo.width / photo.height;
-  const imageWidth = Math.max(1, size.width, size.height * aspect);
+  const baseImageWidth = Math.max(1, size.width, size.height * aspect);
+  const imageWidth = baseImageWidth * zoom;
   const imageHeight = imageWidth / aspect;
   const visibleX = Math.min(1, size.width / imageWidth);
   const visibleY = Math.min(1, size.height / imageHeight);
@@ -55,14 +61,56 @@ export default function FramingDialog({ photo, stage, onClose, onSet }: Props) {
   function start(event: PointerEvent<HTMLDivElement>) {
     if (!size.width || !size.height) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { pointer: event.pointerId, x: focusX, y: focusY, startX: event.clientX, startY: event.clientY };
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.current.size === 2) {
+      const [first, second] = Array.from(pointers.current.values());
+      const bounds = frame.current?.getBoundingClientRect();
+      if (!first || !second || !bounds) return;
+      const centerX = (first.x + second.x) / 2 - bounds.left;
+      const centerY = (first.y + second.y) / 2 - bounds.top;
+      pinch.current = {
+        distance: Math.max(1, Math.hypot(first.x - second.x, first.y - second.y)),
+        zoom,
+        anchorX: (centerX - imageLeft) / imageWidth,
+        anchorY: (centerY - imageTop) / imageHeight,
+      };
+      drag.current = undefined;
+      return;
+    }
+    if (pointers.current.size === 1) {
+      drag.current = { pointer: event.pointerId, x: focusX, y: focusY, startX: event.clientX, startY: event.clientY };
+    } else {
+      drag.current = undefined;
+      pinch.current = undefined;
+    }
   }
 
   function move(event: PointerEvent<HTMLDivElement>) {
+    if (!pointers.current.has(event.pointerId)) return;
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const bounds = frame.current?.getBoundingClientRect();
+    const activePointers = Array.from(pointers.current.values());
+    const initialPinch = pinch.current;
+    if (initialPinch && activePointers.length === 2 && bounds) {
+      const [first, second] = activePointers;
+      if (!first || !second) return;
+      const distance = Math.max(1, Math.hypot(first.x - second.x, first.y - second.y));
+      const nextZoom = clamp(initialPinch.zoom * distance / initialPinch.distance, 1, MAX_ZOOM);
+      const nextWidth = baseImageWidth * nextZoom;
+      const nextHeight = nextWidth / aspect;
+      const nextVisibleX = Math.min(1, size.width / nextWidth);
+      const nextVisibleY = Math.min(1, size.height / nextHeight);
+      const centerX = (first.x + second.x) / 2 - bounds.left;
+      const centerY = (first.y + second.y) / 2 - bounds.top;
+      setZoom(nextZoom);
+      setFraming({
+        x: clamp(initialPinch.anchorX - (centerX - size.width / 2) / nextWidth, nextVisibleX / 2, 1 - nextVisibleX / 2),
+        y: clamp(initialPinch.anchorY - (centerY - size.height / 2) / nextHeight, nextVisibleY / 2, 1 - nextVisibleY / 2),
+      });
+      return;
+    }
     const initial = drag.current;
     if (!initial || initial.pointer !== event.pointerId) return;
-    const visibleX = Math.min(1, size.width / imageWidth);
-    const visibleY = Math.min(1, size.height / imageHeight);
     setFraming({
       x: clamp(initial.x - (event.clientX - initial.startX) / imageWidth, visibleX / 2, 1 - visibleX / 2),
       y: clamp(initial.y - (event.clientY - initial.startY) / imageHeight, visibleY / 2, 1 - visibleY / 2),
@@ -70,7 +118,15 @@ export default function FramingDialog({ photo, stage, onClose, onSet }: Props) {
   }
 
   function end(event: PointerEvent<HTMLDivElement>) {
-    if (drag.current?.pointer === event.pointerId) drag.current = undefined;
+    if (!pointers.current.has(event.pointerId)) return;
+    pointers.current.delete(event.pointerId);
+    pinch.current = undefined;
+    if (pointers.current.size === 1) {
+      const [remainingId, point] = Array.from(pointers.current.entries())[0]!;
+      drag.current = { pointer: remainingId, x: focusX, y: focusY, startX: point.x, startY: point.y };
+    } else {
+      drag.current = undefined;
+    }
   }
 
   const stageAspect = stage.width / stage.height;
@@ -86,7 +142,7 @@ export default function FramingDialog({ photo, stage, onClose, onSet }: Props) {
           </div>
           <button type="button" className={css.close} onClick={onClose} aria-label="關閉">×</button>
         </header>
-        <p className={css.hint}>拖動照片，調整模板畫面要保留的位置。</p>
+        <p className={css.hint}>拖動照片調整位置，雙指縮放調整大小。</p>
         <div className={css.workArea}>
           <div
             ref={frame}
@@ -112,8 +168,8 @@ export default function FramingDialog({ photo, stage, onClose, onSet }: Props) {
           </div>
         </div>
         <footer className={css.footer}>
-          <button type="button" className={css.reset} onClick={() => setFraming({ x: 0.5, y: 0.5 })}>置中</button>
-          <button type="button" className={css.apply} onClick={() => onSet({ x: focusX, y: focusY })}>套用構圖</button>
+          <button type="button" className={css.reset} onClick={() => { setFraming({ x: 0.5, y: 0.5 }); setZoom(1); }}>置中</button>
+          <button type="button" className={css.apply} onClick={() => onSet({ x: focusX, y: focusY, zoom })}>套用構圖</button>
         </footer>
       </dialog>
     </div>

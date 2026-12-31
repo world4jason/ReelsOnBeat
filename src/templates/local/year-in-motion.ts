@@ -64,7 +64,7 @@ function collagePhotos(scene: Scene): ScenePhoto[] {
 
 function layersFor(ctx: Ctx2D, scene: Scene, assets: Parameters<Template['draw']>[3]): CachedLayers {
   const photos = collagePhotos(scene);
-  const signature = photos.map((photo) => [photo.id, photo.aspect, photo.framing?.x, photo.framing?.y].join(':')).join('|');
+  const signature = photos.map((photo) => [photo.id, photo.aspect, photo.framing?.x, photo.framing?.y, photo.framing?.zoom].join(':')).join('|');
   let value = layers.get(ctx);
   if (!value || value.signature !== signature) {
     const collage = createCanvas();

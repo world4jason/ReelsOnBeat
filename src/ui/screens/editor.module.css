@@ -198,9 +198,24 @@
 .batchReplace svg { width: 15px; height: 15px; }
 .textInspector { display: none; }
 .desktopTopbar { display: none; }
+.importProgress {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px 10px;
+  margin: 4px 10px 8px; padding: 7px 10px; border-radius: 9px;
+  background: #17352f; color: #e1fff5; font-size: 12px;
+}
+.importProgressCopy { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.importProgressCount { color: #b8dcd1; font-variant-numeric: tabular-nums; }
+.importProgressTrack { grid-column: 1; height: 3px; overflow: hidden; border-radius: 3px; background: #ffffff30; }
+.importProgressTrack > span { display: block; height: 100%; border-radius: inherit; background: #7ce1c6; transition: width 120ms linear; }
+.importProgress button { grid-column: 2; grid-row: 1 / span 2; padding: 0 8px; border-radius: 7px; background: #294d44; color: white; font-size: 12px; }
+.frame[data-importing=true] :is(.durationChoice, .dockContent, .bottom, .mediaDock, .desktopExport) { display: none !important; }
 
 @media (min-width: 951px) {
   .editor { padding: 12px 16px; background: #e9edf0; color: #17191c; }
+  .frame[data-importing=true] {
+    grid-template-rows: 48px minmax(0, 1fr);
+    grid-template-areas: "top top" "preview inspector";
+  }
   .frame {
     width: 100%; height: 100%; padding-top: 0; margin: 0; overflow: hidden;
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
@@ -244,6 +259,7 @@
   .desktopInspector {
     grid-area: inspector; min-width: 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 9px;
   }
+  .frame[data-importing=true] .desktopInspector .dock { display: none; }
   .textInspector {
     display: block; flex: none; padding: 14px 15px 15px; border: 1px solid #e3e6e9; border-radius: 10px; background: white;
   }
@@ -261,6 +277,7 @@
     flex: none; border: 1px solid #e3e6e9; border-radius: 10px;
     padding: 12px 0; background: white; color: #191b1e; scrollbar-width: thin;
   }
+  .importProgress { margin: 0; }
   .desktopInspector .dock[hidden] { display: none !important; }
   .desktopInspector .tools { padding-inline: 12px; }
   .desktopInspector .tools button { background: #f1f3f5; color: #303438; }
@@ -449,4 +466,9 @@
   .movie .transport audio + button { background: #10121688; border-radius: 50%; }
   .mobileTabs { flex: none; }
   .mobileTabs button[aria-pressed=true] { color: #98ebd5; box-shadow: inset 0 -2px #7adcc3; }
+}
+
+.previewHint { color: #b8b8be; font-size: 12px; line-height: 16px; text-align: center; margin: 2px 8px; }
+@media (min-width: 951px) {
+  .frame > .previewHint { display: none; }
 }

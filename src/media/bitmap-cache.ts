@@ -1,15 +1,19 @@
 import { untilAborted } from '../core/abort';
 import type { AssetLookup, AssetProvider, AssetReq, PhotoId, Tier } from '../templates/contract';
+import { exportStillBitmap } from './photo-pipeline';
+import { ExportVideoFrameReader } from './export-video-frames';
 import { VideoFrameReader } from './video-frames';
 
 /** Decoded large photos and cut-outs kept at once: up to 4 in one frame and 4 prefetched. */
 const LARGE_LIMIT = 8;
+// A 187-item edit can otherwise retain more than 120 MiB of decoded thumbnails.
+const PREVIEW_THUMB_LIMIT = 12;
 /** Decoded video frames share one global budget across every uploaded clip. */
 const VIDEO_BITMAP_LIMIT = 2;
 /** At most two idle video demuxers/decoders are retained between frames. */
 const VIDEO_READER_LIMIT = 2;
 
-type SourceVideo = { videoOriginal?: Blob; videoSamples?: number; videoSeconds?: number };
+type SourceVideo = { framing?: { zoom?: number }; videoOriginal?: Blob; videoSamples?: number; videoSeconds?: number };
 
 const keyOf = (id: PhotoId, tier: Tier, sample?: number) =>
   sample === undefined ? `${tier}:${id}` : `V${sample}:${id}`;
@@ -21,7 +25,7 @@ const keyOf = (id: PhotoId, tier: Tier, sample?: number) =>
 export class BitmapCache implements AssetProvider {
   /** A Map iterates in insertion order, so re-inserting on use makes it the LRU list. */
   private entries = new Map<string, Promise<ImageBitmap>>();
-  private readers = new Map<PhotoId, { source: Blob; samples: number; seconds: number; reader: VideoFrameReader }>();
+  private readers = new Map<PhotoId, { source: Blob; samples: number; seconds: number; reader: VideoFrameReader | ExportVideoFrameReader }>();
   private currentKeys?: ReadonlySet<string>;
   private currentIds?: ReadonlySet<PhotoId>;
   private upcomingKeys = new Set<string>();
@@ -49,7 +53,9 @@ export class BitmapCache implements AssetProvider {
       this.readers.delete(id);
       this.obsoleteReaders.delete(id);
     }
-    const reader = new VideoFrameReader(video, samples, seconds, this.quality);
+    const reader = this.quality === undefined
+      ? new VideoFrameReader(video, samples, seconds)
+      : new ExportVideoFrameReader(video, samples, seconds, this.quality);
     this.readers.set(id, { source: video, samples, seconds, reader });
     this.evictReaders(protectedIds);
     return reader;
@@ -73,7 +79,7 @@ export class BitmapCache implements AssetProvider {
     }
   }
 
-  private async load(req: AssetReq, protectedKeys: ReadonlySet<string>, protectedIds: ReadonlySet<PhotoId>, signal?: AbortSignal) {
+  private async load(req: AssetReq, protectedKeys: ReadonlySet<string>, protectedIds: ReadonlySet<PhotoId>, signal?: AbortSignal, prefetch = false) {
     const key = keyOf(req.id, req.tier, req.sample);
     let bitmap = this.entries.get(key);
     if (bitmap) {
@@ -82,10 +88,16 @@ export class BitmapCache implements AssetProvider {
       const decoding = (async (): Promise<ImageBitmap> => {
         const source = req.sample === undefined ? undefined : this.sourceOf?.(req.id);
         if (source?.videoOriginal && source.videoSamples !== undefined && source.videoSeconds !== undefined) {
-          return this.readerFor(req.id, source, protectedIds).getFrame(req.sample!, signal);
+          const isUpcoming = prefetch
+            ? (sample: number) => this.upcomingKeys.has(keyOf(req.id, req.tier, sample))
+            : undefined;
+          return this.readerFor(req.id, source, protectedIds).getFrame(req.sample!, signal, isUpcoming);
         }
         const blob = this.blobOf(req.id, req.tier, req.sample);
         if (signal?.aborted) throw signal.reason ?? new DOMException('Aborted', 'AbortError');
+        if (this.quality && req.sample === undefined && req.tier !== 'S') {
+          return exportStillBitmap(blob, this.quality, this.sourceOf?.(req.id)?.framing?.zoom ?? 1);
+        }
         return createImageBitmap(blob);
       })();
       // A failed decode is not kept: the next frame asks again.
@@ -109,6 +121,16 @@ export class BitmapCache implements AssetProvider {
       if (!key.startsWith('V') || protectedKeys.has(key)) continue;
       this.drop(key);
       videos--;
+    }
+    if (this.quality === undefined && this.entries.size > PREVIEW_THUMB_LIMIT) {
+      const thumbs = [...this.entries.keys()].filter(key => key.startsWith('S:'));
+      let excess = thumbs.length - PREVIEW_THUMB_LIMIT;
+      for (const key of thumbs) {
+        if (excess <= 0) break;
+        if (protectedKeys.has(key)) continue;
+        this.drop(key);
+        excess--;
+      }
     }
     const large = [...this.entries.keys()].filter((key) => !key.startsWith('S:') && !key.startsWith('V'));
     for (const key of large.slice(0, Math.max(0, large.length - LARGE_LIMIT))) {
@@ -167,9 +189,12 @@ export class BitmapCache implements AssetProvider {
     this.upcomingIds = new Set(reqs.map(({ id }) => id));
     const protectedKeys = new Set([...(this.currentKeys ?? []), ...this.upcomingKeys]);
     const protectedIds = new Set([...(this.currentIds ?? []), ...this.upcomingIds]);
+    // A whole prefetch window may contain multiple samples from one source.
+    // Keep the batch together, while letting a later window replace stale work.
+    const preview = this.quality === undefined;
     // Called after drawing: release stale large stills and video frames, plus
-    // idle decoders outside the current and prefetched window. Keep S-tier
-    // thumbnails because they are small and reused broadly by the preview.
+    // idle decoders outside the current and prefetched window. Small images
+    // can be reused across cuts within the thumbnail budget.
     for (const key of this.entries.keys()) {
       if (!key.startsWith('S:') && !protectedKeys.has(key)) this.drop(key);
     }
@@ -179,7 +204,7 @@ export class BitmapCache implements AssetProvider {
       this.readers.delete(id);
       this.obsoleteReaders.delete(id);
     }
-    for (const req of reqs) void this.load(req, protectedKeys, protectedIds)
+    for (const req of reqs) void this.load(req, protectedKeys, protectedIds, undefined, preview)
       .finally(() => this.evictReaders(protectedIds)).catch(() => {});
   }
 
