@@ -111,6 +111,7 @@ export function mixedPhotoCapacity(id: TemplateId, scene: Scene, adjustment?: Sc
   ];
   const mixedScene: Scene = { ...scene, adjustment: selected, localAudio: undefined, photos };
   const cut = editorTemplate(base, mixedScene);
+  if (!cut.paced) return undefined;
   const frameLimit = Math.max(60 * FPS, base.frames(sourceMediaCount(id, selected.variant) ?? 6));
   const frameCount = Math.min(frameLimit, Math.max(0, Math.ceil(cut.frames(photos.length))));
   const visible = new Set<string>();
