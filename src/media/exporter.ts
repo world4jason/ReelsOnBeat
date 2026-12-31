@@ -192,6 +192,9 @@ function summarizeFrameTimes(values: number[]) {
   };
 }
 
+// The 10–16 Mbps working range includes audio. The hard ceiling applies to video alone.
+const MAX_1080_VIDEO_RATE = 18_000_000;
+
 function averageBitrateRange(quality: ExportQuality) {
   if (quality === 1080) return { min: 10_000_000, max: EXPORT_1080_AVERAGE_BITRATE_LIMIT };
   if (quality === 2160) return { min: 30_000_000, max: 45_000_000 };
@@ -356,9 +359,24 @@ export async function exportVideo(request: ExportRequest): Promise<ExportOutcome
       const feedbackBitrate = Math.round(initialBitrate * desiredAverage / Math.max(1, result.averageBitrate));
       const adjustedBitrate = Math.max(1_000_000, Math.min(probe.maxSupportedBitrate, feedbackBitrate));
       if (adjustedBitrate !== initialBitrate) {
-        const retry = await encodeWithStallRetry(request, fullRange, adjustedBitrate);
-        if (Math.abs(retry.averageBitrate - desiredAverage) < Math.abs(result.averageBitrate - desiredAverage)) result = retry;
+        // A quality adjustment is optional. Keep the completed file if this
+        // extra pass stalls, and always honour an explicit cancellation.
+        try {
+          const retry = await encodeOnce(request, fullRange, adjustedBitrate);
+          const allowed = quality !== 1080 || retry.averageVideoBitrate <= MAX_1080_VIDEO_RATE;
+          const firstOverLimit = quality === 1080 && result.averageVideoBitrate > MAX_1080_VIDEO_RATE;
+          const inRange = retry.averageBitrate >= range.min && retry.averageBitrate <= range.max;
+          const nearer = Math.abs(retry.averageBitrate - desiredAverage) < Math.abs(result.averageBitrate - desiredAverage);
+          if (allowed && (firstOverLimit || inRange || nearer)) result = retry;
+        } catch (error) {
+          if (signal.aborted) throw error;
+          console.warn('Retaining the completed export after bitrate adjustment failed', error);
+        }
       }
+    }
+    if (signal.aborted) return { kind: 'cancelled' };
+    if (quality === 1080 && result.averageVideoBitrate > MAX_1080_VIDEO_RATE) {
+      throw new Error('Video encoder could not meet the 18 Mbps video limit');
     }
     const bitrateRangeMet = range
       ? result.averageBitrate >= range.min && result.averageBitrate <= range.max
