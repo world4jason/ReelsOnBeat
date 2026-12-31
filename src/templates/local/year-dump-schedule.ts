@@ -62,10 +62,9 @@ export function nextDistinctSlot(slot: number) {
   return SOURCE_FRAMES;
 }
 
-// Reserve one input per panel for grids and the new closing effects.
-const distinctPatterns = new Set([clockwiseMerge, diagonalMerge, bottomMerge, centerExpand,
-  heldDiagonal, closingStack, closingSplit]);
-const panelGroups = schedule.groups.filter((_, index) => distinctPatterns.has(cues[index]![2]));
+// Every authored panel group reserves its inputs so a long clip cannot consume
+// a later cell and make a fixed pattern reuse the same input twice.
+const panelGroups = schedule.groups;
 
 /**
  * The opening cuts have already used up to 22 inputs. The main schedule starts
