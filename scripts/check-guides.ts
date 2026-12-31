@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { zhHant } from '../src/i18n/zh-Hant';
-import { effects, parseManifest } from '../src/projects/format';
+import { effects, parseManifest, ProjectError, zipTemplateIds } from '../src/projects/format';
 import { minimumMedia } from '../src/templates/media-requirements';
 import { mediaCapacity } from '../src/templates/media-capacity';
 import { offered } from '../src/templates/registry';
@@ -16,10 +16,38 @@ const actual = offered.map(({ id }) => `${templateName('zh-Hant', zhHant, id)} $
 assert.deepEqual(documented.sort(), actual.sort(), 'docs/usage.zh-TW.md must list every template and its minimum');
 
 const agent = read('public/agent.md');
-const zipRows = [...agent.matchAll(/^\| (\w+) \| (\d+) \| (\d+) \|/gm)].map(([, id, min, max]) => `${id} ${min} ${max}`);
-const zipLimits = (Object.keys(effects) as (keyof typeof effects)[])
-  .map(id => `${id} ${minimumMedia(id)} ${mediaCapacity(id, initialState.adjustments[id])}`);
+const zipRows = [...agent.matchAll(/^\| ([\w-]+) \| (\d+) \| (\d+) \|/gm)].map(([, id, min, max]) => `${id} ${min} ${max}`);
+assert.deepEqual([...zipTemplateIds].sort(), offered.map(({ id }) => id).sort(), 'ZIP imports must cover the public gallery');
+const zipLimits = offered.map(({ id }) => `${id} ${minimumMedia(id)} ${mediaCapacity(id, initialState.adjustments[id])}`);
 assert.deepEqual(zipRows.sort(), zipLimits.sort(), 'public/agent.md must list the limits of every ZIP template');
+
+// Every offered ID is valid. Unsupported controls on non-adjustable templates
+// must fail before a project is accepted or its media is decoded.
+const media = Array.from({ length: 6 }, (_, index) => `media/${index}.jpg`);
+for (const id of zipTemplateIds) {
+  const raw = { version: 1, template: id, media };
+  assert.equal(parseManifest(raw).templateId, id);
+  if (Object.hasOwn(effects, id)) continue;
+  for (const invalid of [
+    { effects: { photoSize: 90 } }, { preset: 'soft' }, { shuffle: true }, { speed: 125 },
+  ]) assert.throws(() => parseManifest({ ...raw, ...invalid }), ProjectError);
+}
+for (const id of ['timeline', 'flash', 'not-a-template']) {
+  assert.throws(() => parseManifest({ version: 1, template: id, media }), ProjectError);
+}
+
+// The editor no longer exposes the old effect sliders. Keep checking the
+// documented v1 controls as well as the IDs accepted by the import screen.
+const controls = [
+  ['portal', { effects: { drift: 'still', photoSize: 90 } }, 90, 1],
+  ['rollover', { effects: { shade: 'off', yearSize: 130 } }, 130, 1],
+  ['mosaic', { effects: { sweep: 'mirror' }, shuffle: true }, undefined, 2],
+] as const;
+for (const [template, settings, amount, option] of controls) {
+  const { adjustment } = parseManifest({ version: 1, template, media, ...settings });
+  assert.equal(adjustment.option, option);
+  if (amount !== undefined) assert.equal(adjustment.amount, amount);
+}
 
 const example = agent.match(/```json\n([\s\S]*?)\n```/)?.[1];
 assert.ok(example, 'public/agent.md needs a project.json example');

@@ -1,4 +1,5 @@
 import { LIMITS, sanitizeLine } from '../core/text';
+import { localIds } from '../core/local-names';
 import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
 import { controls, preset, readAdjustments, reshuffle } from '../templates/adjustments';
 import type { TemplateId } from '../templates/contract';
@@ -13,6 +14,12 @@ export const effects = {
   portal: ['photoSize', 'drift', ['default', 'still', 'wide']],
   mosaic: ['gridWeight', 'sweep', ['original', 'mirror', 'flip']],
 } satisfies Partial<Record<TemplateId, [string, string, string[]]>>;
+
+/** The public gallery's ZIP IDs, without importing rendering code into the parser. */
+export const zipTemplateIds: readonly TemplateId[] = [
+  'cinema', 'calling', ...localIds.filter(id => id !== 'year-finale' && id !== 'wild-travel'),
+  ...Object.keys(effects) as (keyof typeof effects)[],
+];
 
 export const mediaPath = /^media\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp|mp4|mov)$/;
 export const presets = ['original', 'soft', 'dynamic'] as const;
@@ -42,15 +49,25 @@ export function parseManifest(raw: unknown) {
   const fields = ['version', 'style', 'template', 'title', 'subtitle', 'preset', 'speed', 'effects', 'shuffle', 'media'];
   if (!record(raw) || raw.version !== 1 || Object.keys(raw).some(key => !fields.includes(key))) return invalid();
   const { media, template, preset: mode = 'original', effects: edits = {}, shuffle = false } = raw;
-  if (typeof template !== 'string' || !Object.hasOwn(effects, template) || !record(edits)) return invalid();
+  if (typeof template !== 'string' || !zipTemplateIds.includes(template as TemplateId) || !record(edits)) return invalid();
   if (!Array.isArray(media) || media.length < MIN_PHOTOS || media.length > MAX_PHOTOS) throw new ProjectError('projectCount');
   if (new Set(media).size !== media.length || !media.every(item => typeof item === 'string' && mediaPath.test(item))) return invalid();
 
-  const id = template as keyof typeof effects;
-  const [amount, choice, options] = effects[id];
+  const id = template as TemplateId;
   const style = presets.find(item => item === mode);
-  if (!style || Object.keys(edits).some(key => key !== amount && key !== choice)) return invalid();
-  if (typeof shuffle !== 'boolean' || (raw.shuffle !== undefined && !controls[id]!.shuffle)) return invalid();
+  if (!style || typeof shuffle !== 'boolean') return invalid();
+  if (!Object.hasOwn(effects, id)) {
+    // These templates expose no ZIP effect controls. Reject settings that the
+    // editor would silently discard or interpret as a different cut.
+    if (style !== 'original' || Object.keys(edits).length || shuffle || raw.speed !== undefined) return invalid();
+    return {
+      templateId: id, adjustment: preset(id), media: media as string[],
+      style: line(raw.style, styleLimit), title: line(raw.title, LIMITS.title), subtitle: line(raw.subtitle, LIMITS.subtitle),
+    };
+  }
+  const [amount, choice, options] = effects[id as keyof typeof effects];
+  if (Object.keys(edits).some(key => key !== amount && key !== choice)) return invalid();
+  if (raw.shuffle !== undefined && !controls[id]!.shuffle) return invalid();
   const base = preset(id, style);
   const option = edits[choice];
   const value = readAdjustments({ [id]: {

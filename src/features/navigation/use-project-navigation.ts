@@ -12,6 +12,7 @@ export function useProjectNavigation({ state, openingRef, onBackAttempt }: Optio
   const [ready, setReady] = useState(false);
   const [projectPage, setProjectPage] = useState('');
   const editorUrl = useRef<string | null>(null);
+  const keepCompletedProjectEntry = useRef(false);
   const currentStateRef = useRef(state);
   currentStateRef.current = state;
   const backAttemptRef = useRef(onBackAttempt);
@@ -29,6 +30,7 @@ export function useProjectNavigation({ state, openingRef, onBackAttempt }: Optio
   }, [openingRef]);
 
   useEffect(() => {
+    if (state.phase === 'home') keepCompletedProjectEntry.current = false;
     if (state.phase === 'edit' && !state.samplePreview && editorUrl.current === null) {
       editorUrl.current = location.href;
       const previous = window.history.state;
@@ -37,9 +39,19 @@ export function useProjectNavigation({ state, openingRef, onBackAttempt }: Optio
     } else if (state.phase !== 'edit' && state.phase !== 'exporting' && editorUrl.current !== null) {
       // Keep the editor entry during encoding. A failed capability probe may
       // return to edit before history.back() delivers its asynchronous popstate.
+      const url = editorUrl.current;
       editorUrl.current = null;
       const current = window.history.state;
-      if (current && typeof current === 'object' && '__recapStudioEditor' in current) window.history.back();
+      const keepCompletedEntry = state.phase === 'done' && keepCompletedProjectEntry.current;
+      if (!keepCompletedEntry) keepCompletedProjectEntry.current = false;
+      if (current && typeof current === 'object' && '__recapStudioEditor' in current) {
+        if (keepCompletedEntry) {
+          const { __recapStudioEditor: _marker, ...next } = current;
+          window.history.replaceState(next, '', url);
+        } else {
+          window.history.back();
+        }
+      }
     }
   }, [state.phase, state.samplePreview]);
 
@@ -56,10 +68,20 @@ export function useProjectNavigation({ state, openingRef, onBackAttempt }: Optio
     return () => window.removeEventListener('popstate', trapBack);
   }, []);
 
-  function leaveProject() {
+  function removeProjectHash() {
     window.history.replaceState(window.history.state, '', location.pathname + location.search);
     setProjectPage('');
   }
 
-  return { ready, projectPage, leaveProject };
+  function leaveProject() {
+    keepCompletedProjectEntry.current = false;
+    removeProjectHash();
+  }
+
+  function leaveProjectForEditor() {
+    keepCompletedProjectEntry.current = true;
+    removeProjectHash();
+  }
+
+  return { ready, projectPage, leaveProject, leaveProjectForEditor };
 }

@@ -1,6 +1,6 @@
 import { LIMITS } from '../../src/core/text';
 import { MAX_PHOTOS, MIN_PHOTOS } from '../../src/core/timeline';
-import { effects, mediaPath, presets, styleLimit } from '../../src/projects/format';
+import { effects, mediaPath, presets, styleLimit, zipTemplateIds } from '../../src/projects/format';
 import { controls, SPEED } from '../../src/templates/adjustments';
 
 export const dynamic = 'force-static';
@@ -16,7 +16,7 @@ export function GET() {
     required: ['version', 'template', 'media'],
     additionalProperties: false,
     properties: {
-      version: { const: 1 }, template: { enum: Object.keys(effects) }, style: line(styleLimit),
+      version: { const: 1 }, template: { enum: zipTemplateIds }, style: line(styleLimit),
       title: line(LIMITS.title), subtitle: line(LIMITS.subtitle), preset: { enum: presets },
       speed: { type: 'integer', minimum: SPEED.min, maximum: SPEED.max, multipleOf: SPEED.step },
       effects: { type: 'object' }, shuffle: { type: 'boolean' },
@@ -25,12 +25,12 @@ export function GET() {
         uniqueItems: true, minItems: MIN_PHOTOS, maxItems: MAX_PHOTOS,
       },
     },
-    oneOf: Object.entries(effects).map(([id, [amount, choice, options]]) => {
+    oneOf: [...Object.entries(effects).map(([id, [amount, choice, options]]) => {
       const limits = controls[id as keyof typeof effects]!;
       return {
         properties: {
           template: { const: id },
-          shuffle: !!limits.shuffle,
+          shuffle: limits.shuffle ? { type: 'boolean' } : { const: false },
           effects: {
             additionalProperties: false,
             properties: {
@@ -40,6 +40,14 @@ export function GET() {
           },
         },
       };
-    }),
+    }), ...zipTemplateIds.filter(id => !Object.hasOwn(effects, id)).map(id => ({
+      properties: {
+        template: { const: id },
+        preset: { const: 'original' },
+        shuffle: { const: false },
+        effects: { type: 'object', maxProperties: 0 },
+      },
+      not: { required: ['speed'] },
+    }))],
   });
 }

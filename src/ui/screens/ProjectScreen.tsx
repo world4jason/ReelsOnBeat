@@ -6,7 +6,7 @@ import { ProjectError } from '../../projects/format';
 import type { Draft } from '../../projects/import';
 import { editorScene } from '../editor-scene';
 import { templates } from '../../templates/registry';
-import { buildScene } from '../editor-state';
+import { buildScene, importedAdjustment } from '../editor-state';
 import Icon from '../Icon';
 import InAppBanner from '../InAppBanner';
 import { templateName } from '../template-names';
@@ -61,7 +61,8 @@ type Props = { locale: Locale; onDone: (draft: Draft) => void; onCancel: () => v
 
 function Review({ locale, draft, onDone, onCancel }: Props & { draft: Draft }) {
   const t = dictionaries[locale];
-  const scene = useMemo(() => editorScene(buildScene(draft, locale), draft.adjustment), [draft, locale]);
+  const adjustment = useMemo(() => importedAdjustment(draft.templateId, draft.adjustment), [draft]);
+  const scene = useMemo(() => editorScene(buildScene(draft, locale), adjustment), [draft, locale, adjustment]);
   const tpl = useMemo(() => editorTemplate(templates[draft.templateId], scene), [draft.templateId, scene]);
   return (
     <div className={css.editor}>

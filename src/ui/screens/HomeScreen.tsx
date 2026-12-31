@@ -19,6 +19,7 @@ const FEATURED_IDS: readonly TemplateId[] = ['cinema', 'calling'];
 
 const studioCopy = {
   'zh-Hant': {
+    projectActions: '專案入口', importZip: '匯入 ZIP',
     eyebrow: '你的私人剪輯工作台',
     title: '選一個模板，剪出你的回憶。',
     featured: '精選模板',
@@ -35,6 +36,7 @@ const studioCopy = {
     saved: '我的作品', draftHeading: '繼續編輯草稿', resumeDraft: '繼續編輯', draftSaved: '草稿只保存在這台裝置', draftError: '草稿儲存失敗，請確認裝置有足夠空間。', templateCount: (n: number) => `${n} 個模板`,
   },
   'zh-Hans': {
+    projectActions: '项目入口', importZip: '导入 ZIP',
     eyebrow: '你的私人剪辑工作台',
     title: '选一个模板，剪出你的回忆。',
     featured: '精选模板', collection: '模板库',
@@ -45,6 +47,7 @@ const studioCopy = {
     local: '照片和视频只在这台设备处理', start: '选照片或视频开始', saved: '我的作品', draftHeading: '继续编辑草稿', resumeDraft: '继续编辑', draftSaved: '草稿只保存在这台设备', draftError: '草稿保存失败，请确认设备有足够空间。', templateCount: (n: number) => `${n} 个模板`,
   },
   en: {
+    projectActions: 'Project actions', importZip: 'Import ZIP',
     eyebrow: 'Your personal video studio',
     title: 'Choose a template and cut your memories.',
     featured: 'Featured templates', collection: 'Template library',
@@ -55,6 +58,7 @@ const studioCopy = {
     local: 'Your photos and clips stay on this device', start: 'Choose photos or clips to start', saved: 'Your projects', draftHeading: 'Continue your draft', resumeDraft: 'Resume editing', draftSaved: 'Saved on this device', draftError: 'Could not save the draft. Check available storage.', templateCount: (n: number) => `${n} templates`,
   },
   ja: {
+    projectActions: 'プロジェクト操作', importZip: 'ZIP を読み込む',
     eyebrow: '自分だけの動画スタジオ',
     title: 'テンプレートを選んで、思い出を映像に。',
     featured: 'おすすめテンプレート', collection: 'テンプレート',
@@ -259,6 +263,14 @@ export default function HomeScreen({
               <p className={css.introMeta}>
                 {t.noSignup}<i /><Icon name="lock" className="size-3.5" />{t.noUpload}
               </p>
+              <nav aria-label={copy.projectActions} className="mt-5 grid gap-2 sm:grid-cols-2">
+                <a href="#import" className="kit-button kit-primary flex min-h-11 items-center justify-center gap-2 px-4">
+                  <Icon name="folder" className="size-4" />{copy.importZip}
+                </a>
+                <a href="#ai" className="kit-button flex min-h-11 items-center justify-center gap-2 border border-kit-line bg-kit-surface px-4 font-semibold text-kit-text hover:bg-kit-surface-2">
+                  <Icon name="sparkle" className="size-4" />{t.createAI}
+                </a>
+              </nav>
             </div>
           </section>
 

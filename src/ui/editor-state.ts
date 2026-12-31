@@ -124,6 +124,12 @@ function newMixes(samplePreview = false): Adjustments {
   return mixes;
 }
 
+/** Match the settings used when an imported project enters the editor. */
+export function importedAdjustment(templateId: TemplateId, adjustment?: Adjustment): Adjustment {
+  const defaults = newMixes()[templateId] ?? preset(templateId);
+  return { ...defaults, ...adjustment, music: defaults.music };
+}
+
 function restoredMixes(saved: Adjustments): Adjustments {
   const defaults = newMixes();
   const result = { ...defaults, ...saved };
@@ -387,11 +393,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
       const { templateId, seed, title, subtitle, adjustment } = action.draft;
       return {
         ...initialState, phase: 'edit', photos: action.photos, templateId, seed, title, subtitle,
-        adjustments: { [templateId]: {
-          ...newMixes()[templateId],
-          ...adjustment,
-          music: newMixes()[templateId]?.music,
-        } },
+        adjustments: { [templateId]: importedAdjustment(templateId, adjustment) },
       };
     }
     case 'restored': {

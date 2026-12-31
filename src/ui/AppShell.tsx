@@ -252,7 +252,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     newProjectGuard.requestNewProject(() => {
       const photos = draft.photos.map(asset => ({ ...asset, thumb: URL.createObjectURL(asset.small) }));
       dispatch({ type: 'imported', draft, photos });
-      navigation.leaveProject();
+      navigation.leaveProjectForEditor();
     });
   }
 

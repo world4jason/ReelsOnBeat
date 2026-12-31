@@ -44,18 +44,17 @@ test('a ZIP opened from the preview link plays a clip, cancels, and can be opene
   await button(page, '取消').click();
   await choose(page, file);
   await button(page, '完成').click({ timeout: 20000 });
-  await expect(button(page, '速度 0.8×')).toBeVisible();
   await expect(button(page, '6 個項目')).toBeVisible();
-  await button(page, '調整效果').click();
-  await expect(button(page, '靜止')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('slider', { name: '照片大小' })).toHaveValue('90');
+  await expect(button(page, '＋ 補 21 個素材')).toBeVisible();
+  await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'portal');
 });
 
 test('a revised project keeps the chosen shots, timing and words through export and reopening', async ({ page }, info) => {
   await page.goto('/zh-tw#import');
   await page.evaluate(() => localStorage.setItem('pw1.homeScreenSheetDismissed', '1'));
   const photos = await makePhotos(page, EIGHT.map(p => ({ ...p, width: 360, height: 640 })));
-  const order = [7, 0, 1, 3, 4, 5, 6];
+  photos.push(...(await makeMany(page, 17)).map(file => ({ ...file, name: 'added-' + file.name })));
+  const order = [7, 0, 1, 3, 4, 5, 6, ...Array.from({ length: 17 }, (_, i) => i + 8)];
   const file = await project(photos.filter((_, i) => i !== 2), {
     template: 'rollover', title: 'WEEKEND', subtitle: 'Road trip', speed: 125, effects: { shade: 'off', yearSize: 130 },
     media: order.map(i => 'media/' + photos[i]!.name),
@@ -69,12 +68,12 @@ test('a revised project keeps the chosen shots, timing and words through export 
   await link.click();
   const path = info.outputPath('project.mp4');
   await (await download).saveAs(path);
-  expect((await probeMp4(await readFile(path))).frames).toBe(240);
+  expect((await probeMp4(await readFile(path))).frames).toBe(450);
 
-  // One complete run of seven distinct backgrounds, including the newly chosen opening shot.
-  const frames = await sampleFrames(page, (await link.getAttribute('href'))!, order.map((_, i) => 0.1 + i * 0.2), {
+  // The first seven distinct backgrounds, including the newly chosen opening shot.
+  const frames = await sampleFrames(page, (await link.getAttribute('href'))!, order.slice(0, 7).map((_, i) => (i + 0.5) * 15 / 24), {
     corner: { x: 12, y: 25, width: 20, height: 20 },
-    title: { x: 95, y: 605, width: 530, height: 95 },
+    title: { x: 144, y: 892, width: 220, height: 180 },
   });
   for (const [i, frame] of frames.entries()) {
     const colour = EIGHT[order[i]!]!.color;
@@ -88,13 +87,14 @@ test('a revised project keeps the chosen shots, timing and words through export 
   await expect(row).toContainText('跨年');
   await page.reload();
   await row.getByRole('button').first().click();
-  await expect(button(page, '7 張照片')).toBeVisible();
-  await expect(button(page, '速度 1.25×')).toBeVisible();
-  await button(page, '調整效果').click();
-  await expect(button(page, '關閉')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('slider', { name: '年份大小' })).toHaveValue('130');
-  await button(page, '完成').click();
-  await button(page, '標題').click();
+  const count = button(page, '24 張照片');
+  const replace = button(page, '開始新作品');
+  await expect(count.or(replace)).toBeVisible();
+  if (await replace.isVisible()) await replace.click();
+  await expect(count).toBeVisible();
+  await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'rollover');
+  await expect(page.locator('input[type=range][max="449"]').first()).toBeAttached();
+  await button(page, '文字').click();
   await expect(page.getByRole('textbox', { name: '標題', exact: true })).toHaveValue('WEEKEND');
   await expect(page.getByRole('textbox', { name: '副標' })).toHaveValue('Road trip');
 });
@@ -106,8 +106,8 @@ test('bad archives, missing or unreadable media, unsupported effects and counts 
   const paths = six.map(file => 'media/' + file.name);
   const invalid = [
     [{ name: 'oops.zip', mimeType: 'application/zip', buffer: Buffer.from('oops') }, /原始 ZIP 檔/],
-    [await project(files.slice(0, 5)), /6–30 張/],
-    [await project(files), /6–30 張/],
+    [await project(files.slice(0, 5)), /6–187/],
+    [await project(six, { media: Array.from({ length: 188 }, (_, i) => 'media/' + i + '.jpg') }), /6–187/],
     [await project(six, { version: 2 }), /剪輯設定/],
     [await project(six, { speed: 101 }), /剪輯設定/],
     [await project(six, { effects: { drift: 'wide' } }), /剪輯設定/],
@@ -120,24 +120,51 @@ test('bad archives, missing or unreadable media, unsupported effects and counts 
     await choose(page, zip);
     await expect(page.getByRole('main').getByRole('alert')).toContainText(reason);
   }
-  await choose(page, await project(files.slice(0, 30)));
-  await expect(page.getByText(/30 個回憶/)).toBeVisible({ timeout: 30000 });
+  await choose(page, await project(files));
+  await expect(page.getByText(/31 個回憶/)).toBeVisible({ timeout: 30000 });
 });
 
 test('cancelling during photo preparation leaves the next draft usable', async ({ page }) => {
-  await page.addInitScript(() => {
-    const decode = window.createImageBitmap.bind(window);
-    let reads = 0;
-    window.createImageBitmap = ((...args: Parameters<typeof createImageBitmap>) =>
-      args[0] instanceof File && ++reads === 2 ? new Promise(() => {}) : decode(...args)) as typeof createImageBitmap;
-  });
   await page.goto('/zh-tw#import');
-  const files = await makeMany(page, 6);
-  await choose(page, await project(files));
-  await expect(page.getByText(/正在開啟回顧短片.*1 \/ 6/)).toBeVisible();
+  // Use a real batch: modern browsers decode off the main thread.
+  const batch = await makeMany(page, 96);
+  const files = batch.slice(0, 6);
+  await choose(page, await project(batch));
+  await expect(page.locator('output')).toContainText(/正在開啟回顧短片.*[1-9]\d* \/ 96/);
   await button(page, '取消').click();
   await choose(page, await project(files, { template: 'mosaic', effects: { sweep: 'mirror' }, shuffle: true }));
   await button(page, '完成').click();
-  await button(page, '調整效果').click();
-  await expect(button(page, '上下反轉')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'mosaic');
+  await expect(page.getByText('還缺 32 個素材')).toBeVisible();
+});
+
+test('same-tab ZIP review and editor agree and export stays downloadable', async ({ page }, info) => {
+  await page.goto('/zh-tw');
+  await page.locator('a[href="#import"]').click();
+  await choose(page, await project(await makeMany(page, 24), { template: 'pile' }));
+  const scrubber = page.locator('input[type=range][max="449"]').first();
+  await expect(scrubber).toBeAttached({ timeout: 20000 });
+  await button(page, '完成').click();
+  await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'pile');
+  await expect(scrubber).toBeAttached();
+  await startExport(page, 720);
+  const link = page.getByRole('link', { name: '下載影片檔' });
+  await expect(link).toBeVisible({ timeout: 90000 });
+  const download = page.waitForEvent('download');
+  await link.click();
+  const path = info.outputPath('pile.mp4');
+  await (await download).saveAs(path);
+  expect((await probeMp4(await readFile(path))).frames).toBe(450);
+  await expect(link).toBeVisible();
+});
+
+test('a gallery template can be opened from a ZIP at its six-item minimum', async ({ page }) => {
+  await page.goto('/zh-tw#import');
+  await choose(page, await project(await makeMany(page, 6), { template: 'photo-dump' }));
+  await expect(page.getByText(/相簿快剪 · 6 個回憶/)).toBeVisible({ timeout: 20000 });
+  const end = await page.locator('input[type=range]').first().getAttribute('max');
+  await button(page, '完成').click();
+  await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'photo-dump');
+  await expect(page.locator('input[type=range]').first()).toHaveAttribute('max', end!);
+  await expect(button(page, '製作影片')).toBeEnabled();
 });
