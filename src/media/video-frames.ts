@@ -233,6 +233,10 @@ export class VideoFrameReader {
         selected?.close();
         selected = candidate;
         candidate = undefined;
+        // On an exact timestamp we already have the requested picture. Don't
+        // stall the first draw or keep another 4K decoder surface for lookahead.
+        // Between timestamps retain the normal VFR / discontinuity handling.
+        if (Math.abs(selected.timestamp - time) < 1e-6 && this.covers(selected, time)) break;
         candidate = await this.nextSample(signal);
       }
       if (selected) {
