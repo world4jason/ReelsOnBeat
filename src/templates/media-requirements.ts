@@ -52,7 +52,7 @@ const followMinimum: Partial<Record<TemplateId, number>> = {
   'dtmf-grid': 6,
   'year-dump': 20,
   'end-roll': 17,
-  'travel-record': 7,
+  'travel-record': 12,
   'season-end': 17,
   'film-trip': 7,
   'pop-grid': 18,
