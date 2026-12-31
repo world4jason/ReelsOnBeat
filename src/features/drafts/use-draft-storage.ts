@@ -101,7 +101,7 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
 
   useEffect(() => {
     let live = true;
-    const resumeAfterReload = readSession() && !['#guide', '#help', '#media', '#ai', '#import', '#drafts'].includes(location.hash);
+    const resumeAfterReload = readSession() && !['#guide', '#help', '#media', '#ai', '#drafts'].includes(location.hash);
     const turn = openingRef.current;
     const load = loadLocalDraftInfo().then(async (project) => {
       if (!resumeAfterReload || project?.locale !== locale) return { project, saved: null };

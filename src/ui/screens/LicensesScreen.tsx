@@ -98,11 +98,6 @@ export default function LicensesScreen({ locale }: { locale: Locale }) {
         </section>
 
         <section className={section}>
-          <h2 className={heading}>zip.js</h2>
-          <pre className={full}>{notice('@zip.js/zip.js/LICENSE')}</pre>
-        </section>
-
-        <section className={section}>
           <h2 className={heading}>Unsplash</h2>
           <p><a className="text-kit-blue hover:underline" href={SAMPLE_LICENCE}>Unsplash License</a></p>
           <ul className="pt-2 text-sm">

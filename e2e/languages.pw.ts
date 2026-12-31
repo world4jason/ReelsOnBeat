@@ -176,35 +176,29 @@ test('the XML sitemap lists the canonical home pages', async ({ page }) => {
   expect(urls.sort()).toEqual(homes.map(([path]) => `https://${DOMAIN}${path}`).sort());
 });
 
-test('llms.txt leads agents to the project guide, schema and localized ZIP import screens', async ({ page }) => {
+test('llms.txt leads agents to the assistant guide and support links', async ({ page }) => {
   const response = await page.request.get('/llms.txt');
   expect(response.status()).toBe(200);
   expect(response.headers()['content-type']).toContain('text/plain');
   const text = await response.text();
   expect(text).toMatch(/^# ReelsOnBeat\s+> .+MP4/);
+  expect(text).not.toContain('project-v1.schema.json');
+  expect(text).not.toContain('#import');
   const links = Array.from(text.matchAll(/\[[^\]]+\]\(([^)]+)\)/g), match => match[1]);
   const site = `https://${DOMAIN}`;
   expect(links).toEqual(expect.arrayContaining([
-    `${site}/agent.md`, `${site}/project-v1.schema.json`, `${site}/en/licenses`, SOURCE,
+    `${site}/agent.md`, `${site}/en/licenses`, SOURCE,
     AGENT_GUIDE_URL, BUGFIX_TEMPLATE_URL, INSTAGRAM_URL, ISSUES_URL,
   ]));
 
   const guide = await page.request.get('/agent.md');
   expect(guide.status()).toBe(200);
   const guideText = await guide.text();
-  for (const part of ['project.json', 'Discuss the edit before you build', ISSUES_URL, INSTAGRAM_URL, BUGFIX_TEMPLATE_URL]) {
+  for (const part of ['Discuss the edit before you build', 'Operate the website', ISSUES_URL, INSTAGRAM_URL, BUGFIX_TEMPLATE_URL]) {
     expect(guideText).toContain(part);
   }
-  const schema = await page.request.get('/project-v1.schema.json');
-  expect(schema.status()).toBe(200);
-  expect(await schema.json()).toMatchObject({ properties: { version: { const: 1 } } });
-
-  for (const [path, locale] of homes) {
-    const preview = `${path}#import`;
-    expect(links).toContain(site + preview);
-    await page.goto(preview);
-    await expect(page.getByRole('button', { name: dictionaries[locale].chooseZip })).toBeVisible();
-  }
+  expect(guideText).not.toContain('project.json');
+  expect(guideText).not.toContain('project-v1.schema.json');
 });
 
 test('the 404 page links to all four languages', async ({ page }) => {

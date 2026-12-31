@@ -12,7 +12,6 @@ import { type Locale, videoStrings } from '../i18n';
 import type { UnsupportedReason } from '../media/exporter';
 import type { PhotoAsset } from '../media/photo-pipeline';
 import { matchedMusicFor } from '../media/matched-music';
-import type { Draft } from '../projects/import';
 import type { Project } from '../storage/history';
 import { CINEMA_COPY_LIMIT, CINEMA_DESCRIPTION_LIMIT, readVideoEdit, type CinemaCopy, type PhotoFraming, type Scene, type TemplateId, type VideoEdit } from '../templates/contract';
 import type { ExportQuality } from '../core/export-size';
@@ -95,7 +94,6 @@ export type Action =
   | { type: 'exportStarted' }
   | { type: 'exportProgressed'; percent: number }
   | { type: 'exportSucceeded'; result: Result; projectId: string }
-  | { type: 'imported'; draft: Draft; photos: Photo[] }
   | { type: 'startedFromLibrary'; photos: readonly Photo[]; seed: number; templateId?: TemplateId; locale: Locale }
   | { type: 'restored'; project: Project; photos: readonly Photo[] }
   | { type: 'exportFailed'; failure: Failure }
@@ -125,12 +123,6 @@ function newMixes(samplePreview = false): Adjustments {
     mixes[id] = { ...adjustment, ...(music === undefined ? {} : { music }) };
   }
   return mixes;
-}
-
-/** Match the settings used when an imported project enters the editor. */
-export function importedAdjustment(templateId: TemplateId, adjustment?: Adjustment): Adjustment {
-  const defaults = newMixes()[templateId] ?? preset(templateId);
-  return { ...defaults, ...adjustment, music: defaults.music };
 }
 
 function restoredMixes(saved: Adjustments): Adjustments {
@@ -403,13 +395,6 @@ export function reducer(state: EditorState, action: Action): EditorState {
       return { ...state, percent: Math.max(state.percent, action.percent) };
     case 'exportSucceeded':
       return { ...state, phase: 'done', result: action.result, projectId: action.projectId };
-    case 'imported': {
-      const { templateId, seed, title, subtitle, adjustment } = action.draft;
-      return {
-        ...initialState, phase: 'edit', photos: action.photos, templateId, seed, title, subtitle,
-        adjustments: { [templateId]: importedAdjustment(templateId, adjustment) },
-      };
-    }
     case 'startedFromLibrary': {
       const requested = action.templateId && isTemplateReleased(action.templateId) ? action.templateId : undefined;
       const compatible = !requested && action.photos.length > 0

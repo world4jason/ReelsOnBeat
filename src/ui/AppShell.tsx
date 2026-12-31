@@ -13,7 +13,6 @@ import { isRecap } from '../templates/adjustments';
 import { requiredMedia } from '../templates/media-requirements';
 import { getTemplateLimit } from './template-limits';
 import type { PhotoFraming, TemplateId, VideoEdit } from '../templates/contract';
-import type { Draft } from '../projects/import';
 import { drawsCaption, templates } from '../templates/registry';
 import AlertDialog, { ALERT_ROW, returnTarget } from './AlertDialog';
 import { fieldLabels } from './field-labels';
@@ -94,7 +93,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     openingRef: opening,
     onBackAttempt: () => { if (!leavingRef.current) setLeaving({ trigger: null }); },
   });
-  const { ready, tab, importFocused } = navigation;
+  const { ready, tab } = navigation;
   const draftStorage = useDraftStorage({ state, dispatch, locale, openingRef: opening });
   const {
     localDraft, localDraftRef, draftReady, draftCheckFailed, draftSaving, draftFailed,
@@ -181,7 +180,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
       setExportName('');
       setExportQuality(defaultExportQuality());
       setLocalAudio(undefined);
-      navigation.clearHashForEditor(false);
+      navigation.clearHashForEditor();
       dispatch({ type: 'startedFromLibrary', photos: editorPhotos, seed: nextSeed!, templateId: wantedTemplate, locale });
     });
   }
@@ -243,7 +242,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     if (!saved || turn !== opening.current) return;
     draftStorage.restoreBaseline(saved);
     const restored = saved.photos.map((photo) => ({ ...photo, thumb: URL.createObjectURL(photo.small) }));
-    navigation.clearHashForEditor(false);
+    navigation.clearHashForEditor();
     dispatch({ type: 'restored', project: saved.project, photos: restored });
   }
 
@@ -267,20 +266,12 @@ export default function AppShell({ locale }: { locale: Locale }) {
     // Asked before any thumbnail URL is made: a record that is not shown must leave none behind.
     if (!saved || turn !== opening.current) return;
     const restored = saved.photos.map((photo) => ({ ...photo, thumb: URL.createObjectURL(photo.small) }));
-    navigation.clearHashForEditor(false);
+    navigation.clearHashForEditor();
     dispatch({ type: 'restored', project: saved.project, photos: restored });
   }
 
   function reopen(id: string) {
     newProjectGuard.requestNewProject(() => { void reopenSavedProject(id); });
-  }
-
-  function importProject(draft: Draft) {
-    newProjectGuard.requestNewProject(() => {
-      const photos = draft.photos.map(asset => ({ ...asset, thumb: URL.createObjectURL(asset.small) }));
-      dispatch({ type: 'imported', draft, photos });
-      navigation.leaveProjectForEditor();
-    });
   }
 
   const historyNotice = history.unavailable
@@ -380,17 +371,14 @@ export default function AppShell({ locale }: { locale: Locale }) {
                   onStartNow={() => startFromLibrary()}
                 />
               )}
-              {(tab === 'ai' || importFocused) && (
+              {tab === 'ai' && (
                 <ProjectScreen
-                  key={importFocused ? '#import' : '#ai'}
                   locale={locale}
-                  importing={importFocused}
                   embedded
                   onCancel={navigation.leaveProject}
-                  onDone={importProject}
                 />
               )}
-              {tab === 'drafts' && !importFocused && (
+              {tab === 'drafts' && (
                 <DraftsTab
                   locale={locale}
                   t={t}
