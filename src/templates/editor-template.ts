@@ -67,7 +67,7 @@ function montageTiming(id: TemplateId, key: string, limit: number, alternateBpm?
   if (!map) return undefined;
   const sourceIntro = key === 'year-finale:1' ? 112 : openings[id] ?? 0;
   // Grid reveals have their own music cues before the first full-screen shot.
-  const gridIntro = !alternateBpm && ['dtmf-grid', 'pop-grid'].includes(id);
+  const gridIntro = !alternateBpm && id === 'pop-grid';
   const intro = gridIntro ? map.find(([,src]) => src === sourceIntro)?.[0] ?? sourceIntro : sourceIntro;
   const skipped = new Set(skippedOpeningCues[id] ?? []);
   const cues = map.filter(([out, src]) => src > sourceIntro && out > intro + 4
