@@ -20,23 +20,19 @@ const plan = (scene: Scene) => {
 };
 
 function writeTitle(ctx: Ctx2D, frame: number, scene: Scene) {
-  // The reference types the greeting, then the year on its own line.
-  // Hold both lines without a cursor until the first montage cut.
-  const year = Array.from(scene.title);
-  const greeting = 'Thank you';
-  const written = Math.min(greeting.length, Math.floor(frame / 6));
-  const digits = Math.min(year.length, Math.floor(Math.max(0, frame - 54) / 5));
-  const writingYear = written === greeting.length && year.length > 0;
-  const cursor = frame < 54 + year.length * 5 + 5 ? '│' : '';
+  const p = ease.smooth(frame / (TITLE_END - 28));
+  const message = scene.title ? `THANK YOU · ${scene.title}` : 'THANK YOU';
+  const visible = Math.min(message.length, Math.floor(p * (message.length + 5)));
   ctx.save();
-  ctx.fillStyle = '#fff';
-  ctx.shadowColor = '#422b2077';
-  ctx.shadowBlur = 8;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `italic 400 ${Math.round(W * .14)}px "Wr Serif", Georgia, serif`;
-  ctx.fillText(greeting.slice(0, written) + (writingYear ? '' : cursor), W / 2, H * .43, W * .86);
-  if (writingYear) ctx.fillText(year.slice(0, digits).join('') + cursor, W / 2, H * .55, W * .78);
+  ctx.fillStyle = 'rgba(255,231,184,.96)';
+  ctx.shadowColor = '#552e1599'; ctx.shadowBlur = 11;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `italic 500 ${Math.round(W * 0.071)}px Georgia, serif`;
+  ctx.fillText(message.slice(0, visible), W / 2, H * 0.46, W * 0.88);
+  ctx.shadowBlur = 0;
+  fitText(ctx, scene.subtitle, W / 2, H * 0.518, {
+    size: 22, family: 'Georgia, serif', color: 'rgba(255,246,222,.94)', maxWidth: W * 0.78, weight: 400,
+  });
   ctx.restore();
 }
 
