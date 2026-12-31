@@ -51,7 +51,8 @@ for (const count of [minimum, 20, capacity]) {
   const usage = mediaUsage(template, scene, renderedTimeline(template, scene));
   assert.deepEqual([usage.used, usage.repeats], [count, 0], 'the opening flash is not a reuse');
 }
-assert.equal(cut(capacity).frames, 1800);
+// A full set runs the native 61-second reference cut.
+assert.equal(cut(capacity).frames, 1830);
 
 // Shorter cuts keep the opening on the original beats.
 for (const lengthMode of ['30', '45']) {
