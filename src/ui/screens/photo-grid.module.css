@@ -135,6 +135,28 @@
   pointer-events: none;
 }
 
+.videoHint {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  right: 3px;
+  left: 3px;
+  max-height: 2.35em;
+  overflow: hidden;
+  padding: 3px 4px;
+  border: 1px solid rgb(255 226 153 / 35%);
+  border-radius: 5px;
+  background: rgb(12 14 17 / 91%);
+  color: #ffe5a5;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
 .omitted {
   color: #ffdf9f;
 }

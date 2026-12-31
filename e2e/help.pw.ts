@@ -1,0 +1,60 @@
+import { expect, test } from '@playwright/test';
+import { makeMany, pickPhotos } from './fixtures/photos';
+import { colourClip } from './helpers/mp4';
+
+test('help and local feedback are reachable on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/zh-tw');
+  const how = page.getByRole('link', { name: '怎麼玩' });
+  await expect(how).toBeInViewport();
+  await expect(page.getByRole('link', { name: '給 AI agent 的操作指南' })).toHaveAttribute('href', '/llms.txt');
+  await expect(page.getByRole('link', { name: '使用說明' })).toHaveAttribute('href', '/zh-tw/help');
+  await how.click();
+  const guide = page.locator('article');
+  await expect(guide).toContainText('最少 6 個');
+  await expect(guide).toContainText('5–10 秒');
+  expect(await page.evaluate(() => document.body.scrollHeight / innerHeight)).toBeLessThanOrEqual(1.5);
+  await page.goBack();
+  await page.getByRole('link', { name: '回報問題' }).click();
+  await expect(page.getByRole('textbox')).toHaveValue(/裝置型號[\s\S]+重現步驟[\s\S]+草稿/);
+  await page.getByRole('button', { name: '複製回報範本' }).click();
+  await expect(page.getByRole('status')).toContainText(/已複製|手動複製/);
+});
+
+test('agent table, gallery and editor use the same photo limits', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  const guide = await page.request.get('/llms.txt');
+  expect(guide.headers()['content-type']).toContain('text/plain');
+  const rows = [...(await guide.text()).matchAll(/^\| [^|]+ \| ([\w-]+) \| (?:固定 )?(\d+)(?:–(\d+))? \|$/gm)];
+  await page.goto('/zh-tw');
+  await expect(page.getByTestId('template-card')).toHaveCount(rows.length);
+  for (const [, id, min, max] of rows) {
+    const card = page.locator('[data-testid="template-card"][data-id="' + id + '"]');
+    const range = await card.getByTestId('template-media-range').textContent();
+    const counts = range?.match(/\d+/g);
+    expect(counts, id).toEqual(max ? [min, max] : counts?.length === 2 ? [min, min] : [min]);
+  }
+  await pickPhotos(page, await makeMany(page, 30), '選取照片或影片');
+  for (const id of ['nest', 'pile', 'rollover', 'sticker']) {
+    const row = rows.find(r => r[1] === id)!;
+    await page.locator('[data-template-id="' + id + '"]').click();
+    await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', id);
+    await expect(page.getByTestId('cut-length')).toContainText('最多 ' + row[3] + ' 張');
+  }
+});
+
+test('love-film shows clip cuts and holds without blocking export', async ({ page }) => {
+  await page.goto('/zh-tw');
+  const long = await colourClip(page, 30, 45);
+  const short = { ...await colourClip(page, 30, 3), name: 'short.mp4' };
+  const photos = await makeMany(page, 6);
+  await page.locator('[data-testid="template-card"][data-id="love-film"] button').first().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('5–10 秒');
+  const chooser = page.waitForEvent('filechooser');
+  await dialog.getByRole('button', { name: /選取照片或影片|模板選素材/ }).click();
+  await (await chooser).setFiles([long, short, ...photos]);
+  await expect(page.locator('[data-photo-index="0"]')).toContainText('只用前 8.9 秒');
+  await expect(page.locator('[data-photo-index="1"]')).toContainText('不足將定格補滿');
+  await expect(page.getByRole('button', { name: '製作影片', exact: true })).toBeEnabled();
+});

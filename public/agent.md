@@ -50,25 +50,25 @@ editor blocks export until the minimum is met. Never repeat media to reach it.
 | --- | ---: | ---: | --- |
 | cinema | 36 | 97 | About 0.5 seconds |
 | calling | 61 | 115 | About 0.4 seconds |
-| credits | 12 | 60 | Play at their own length |
+| credits | 12 | 60 | Varies by slot and clip |
 | dtmf-grid | 25 | 74 | About 1.7 seconds |
-| camera-roll | 15 | 28 | Play at their own length |
+| camera-roll | 15 | 28 | Varies by slot and clip |
 | year-dump | 20 | 133 | Up to about 0.5 seconds |
 | end-roll | 36 | 121 | About 0.6 seconds |
-| travel-record | 7 | 32 | Play at their own length |
-| photo-dump | 6 | 91 | Play at their own length |
-| love-film | 6 | 25 | Play at their own length |
+| travel-record | 7 | 32 | Varies by slot and clip |
+| photo-dump | 6 | 91 | Varies by slot and clip |
+| love-film | 6 | 25 | Varies by slot and clip |
 | season-end | 35 | 107 | About 0.5 seconds |
-| film-trip | 7 | 35 | Play at their own length |
+| film-trip | 7 | 35 | Varies by slot and clip |
 | pop-grid | 8 | 95 | About 2.3 seconds |
 | here-with-me | 8 | 16 | About 4.7 seconds |
-| travel-2025 | 9 | 43 | Play at their own length |
-| city-moments | 12 | 34 | Play at their own length |
-| thank-year | 13 | 61 | Play at their own length |
-| plane-window | 8 | 82 | Play at their own length |
+| travel-2025 | 9 | 43 | Varies by slot and clip |
+| city-moments | 12 | 34 | Varies by slot and clip |
+| thank-year | 13 | 61 | Varies by slot and clip |
+| plane-window | 8 | 82 | Varies by slot and clip |
 | month-book | 12 | 84 | About 6.8 seconds |
-| retro-play | 6 | 26 | Play at their own length |
-| city-recap | 12 | 66 | Play at their own length |
+| retro-play | 6 | 26 | Varies by slot and clip |
+| city-recap | 12 | 66 | Varies by slot and clip |
 | keep-smiling | 8 | 24 | About 2.3 seconds |
 | cinema-memories | 27 | 37 | About 1.0 seconds |
 | cinema-2026 | 60 | 94 | About 0.5 seconds |
@@ -89,16 +89,16 @@ editor blocks export until the minimum is met. Never repeat media to reach it.
 | year-in-motion | 35 | 35 | About 7.8 seconds |
 | platform-diary | 29 | 29 | About 0.5 seconds |
 | year-laurels | 42 | 42 | About 0.8 seconds |
-| nest | 30 | 118 | Play at their own length |
+| nest | 30 | 118 | Varies by slot and clip |
 | pairs | 38 | 164 | Use photos, slots can be 0.1 seconds |
-| pile | 24 | 96 | Play at their own length |
-| rollover | 24 | 96 | Play at their own length |
-| sticker | 24 | 96 | Play at their own length |
+| pile | 24 | 96 | Varies by slot and clip |
+| rollover | 24 | 96 | Varies by slot and clip |
+| sticker | 24 | 96 | Varies by slot and clip |
 | portal | 27 | 27 | First item spans 13.3 seconds, others 2.5–5.9 seconds (median 3.7 seconds). Short clips loop |
 | mosaic | 38 | 38 | About 0.6 seconds |
 
-Maximums are for photos. Clips that play at their own length share a 60-second video,
-so one long clip can push later items out. Trim clips to 2–5 seconds with the best
+Maximums are for photos. Check each slot in the editor. Fixed slots may trim long clips or hold or loop short ones. For example, the first love-film slot with eight items lasts about 8.9 seconds. Extendable slots share a time budget,
+so one long clip can push later items out. Trim clips to 5–10 seconds (3–5 seconds for 20 or more items) with the best
 moment first. Only the first 60 seconds of a clip are read. Every ZIP template
 adds its own bundled music. Leave out extra soundtracks and overlays.
 

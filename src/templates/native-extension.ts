@@ -96,7 +96,7 @@ export function appendNativeBeats(base: Template, scene: Scene, sourceCount: num
       const { native, view, id, sample } = position(frame);
       const display = base.id === 'end-roll' || base.id === 'season-end'
         ? { ...view, creditFrame: frame * (nativeFrames - 1) / (total - 1), remainingFrames: total - frame }
-        : view;
+        : base.id === 'cinema' ? { ...view, outputFrame: frame, remainingFrames: total - frame } : view;
       base.draw(ctx, native, display, (key, tier, requested) =>
         get(key, tier, key === id && sample !== undefined ? sample : requested), pixelScale);
     },

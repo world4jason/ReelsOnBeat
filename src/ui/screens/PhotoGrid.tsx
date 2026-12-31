@@ -5,7 +5,7 @@ import { FPS } from '../../core/timeline';
 import { type Dictionary, fill } from '../../i18n';
 import type { Photo } from '../editor-state';
 import Icon from '../Icon';
-import { renderedTimeline } from './timeline-model';
+import { renderedTimeline, type VideoSlotHint } from './timeline-model';
 import { usePhotoDrag } from './use-photo-drag';
 import css from './photo-grid.module.css';
 
@@ -23,6 +23,7 @@ type PhotoGridProps = {
   onAdd: () => void;
   canAdd: boolean;
   spans: ReturnType<typeof renderedTimeline>;
+  videoHints: ReadonlyMap<string, VideoSlotHint>;
 };
 
 type PhotoTileProps = {
@@ -33,17 +34,22 @@ type PhotoTileProps = {
   removable: boolean;
   disabled: boolean;
   t: Dictionary;
+  videoHint?: VideoSlotHint;
   onReplace: (index?: number) => void;
   onRemove: (id: string) => void;
   onFrame: (id: string) => void;
 };
 
-function PhotoTile({ photo, index, duration, included, removable, disabled, t, onReplace, onRemove, onFrame }: PhotoTileProps) {
+function PhotoTile({ photo, index, duration, included, removable, disabled, t, videoHint, onReplace, onRemove, onFrame }: PhotoTileProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: photo.id,
     disabled,
   });
   const label = fill(t.photoTile, index + 1);
+  const hintText = videoHint?.kind === 'trimmed'
+    ? t.videoTrimmedHint.replace('{seconds}', videoHint.seconds)
+    : videoHint?.kind === 'freeze' ? t.videoFreezeHint : undefined;
+  const replaceLabel = fill(photo.videoOriginal || photo.motion ? t.replaceMediaItem : t.replacePhoto, index + 1);
 
   return (
     <article
@@ -64,7 +70,7 @@ function PhotoTile({ photo, index, duration, included, removable, disabled, t, o
         disabled={disabled}
         onClick={() => onReplace(index)}
         onContextMenu={event => event.preventDefault()}
-        aria-label={fill(photo.videoOriginal || photo.motion ? t.replaceMediaItem : t.replacePhoto, index + 1)}
+        aria-label={`${replaceLabel}${included && hintText ? `. ${hintText}` : ''}`}
         title={t.replaceDragHelp}
       >
         {/* oxlint-disable-next-line nextjs/no-img-element -- the shell owns these local blob thumbnails. */}
@@ -83,6 +89,7 @@ function PhotoTile({ photo, index, duration, included, removable, disabled, t, o
         {included
           ? <span className={css.duration}>{duration.toFixed(1)}s</span>
           : <span className={css.omitted}>{t.notIncluded}</span>}
+        {included && hintText && <span className={css.videoHint} data-testid="video-timing-hint" data-kind={videoHint?.kind} title={hintText}>{hintText}</span>}
       </button>
 
       <button
@@ -114,13 +121,17 @@ function PhotoTile({ photo, index, duration, included, removable, disabled, t, o
   );
 }
 
-function LiftedTile({ photo, index, duration, included, t }: {
+function LiftedTile({ photo, index, duration, included, t, videoHint }: {
   photo: Photo;
   index: number;
   duration: number;
   included: boolean;
   t: Dictionary;
+  videoHint?: VideoSlotHint;
 }) {
+  const hintText = videoHint?.kind === 'trimmed'
+    ? t.videoTrimmedHint.replace('{seconds}', videoHint.seconds)
+    : videoHint?.kind === 'freeze' ? t.videoFreezeHint : undefined;
   return (
     <div className={css.liftedTile} aria-hidden="true" data-omitted={!included || undefined}>
       {/* oxlint-disable-next-line nextjs/no-img-element -- already decoded local thumbnail. */}
@@ -130,11 +141,12 @@ function LiftedTile({ photo, index, duration, included, t }: {
           {(photo.videoOriginal || photo.motion) && <Icon name="play" filled className="mr-1 size-3" />}
       </span>
       {included ? <span className={css.duration}>{duration.toFixed(1)}s</span> : <span className={css.omitted}>{t.notIncluded}</span>}
+      {included && hintText && <span className={css.videoHint} data-kind={videoHint?.kind}>{hintText}</span>}
     </div>
   );
 }
 
-export default function PhotoGrid({ t, photos, included, minimum, lockAtMinimum, disabled, onReplace, onReorder, onRemove, onFrame, onAdd, canAdd, spans }: PhotoGridProps) {
+export default function PhotoGrid({ t, photos, included, minimum, lockAtMinimum, disabled, onReplace, onReorder, onRemove, onFrame, onAdd, canAdd, spans, videoHints }: PhotoGridProps) {
   const [dragging, setDragging] = useState<string | null>(null);
   const ids = useMemo(() => photos.map(photo => photo.id), [photos]);
   const durations = useMemo(() => {
@@ -173,6 +185,7 @@ export default function PhotoGrid({ t, photos, included, minimum, lockAtMinimum,
                 index={index}
                 duration={(durations.get(photo.id) ?? 0) / FPS}
                 included={included.has(index)}
+                videoHint={videoHints.get(photo.id)}
                 removable={!lockAtMinimum || photos.length > minimum}
                 disabled={disabled}
                 t={t}
@@ -228,6 +241,7 @@ export default function PhotoGrid({ t, photos, included, minimum, lockAtMinimum,
             index={photos.indexOf(held)}
             duration={(durations.get(held.id) ?? 0) / FPS}
             included={included.has(photos.indexOf(held))}
+            videoHint={videoHints.get(held.id)}
             t={t}
           />
         )}

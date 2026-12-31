@@ -157,3 +157,15 @@
   .footer { padding-bottom: 66px; font-size: 9px; }
   .footer nav { gap: 7px; }
 }
+
+.clipHint { font-size: 12px; line-height: 1.4; color: #c4c6cb; max-width: 40em; }
+@media (max-width: 950px) {
+  .pickBar { flex-wrap: wrap; }
+  .clipHint { order: -1; flex: 1 0 100%; max-width: none; text-align: center; }
+  .pickHint { flex: 1; }
+}
+@media (max-width: 600px) {
+  .footer { flex-direction: column; font-size: 12px; gap: 8px; padding-bottom: 28px; }
+  .footer nav { flex-wrap: wrap; gap: 0 14px; color: #b7bac2; }
+  .footer nav a { display: inline-flex; min-height: 40px; align-items: center; }
+}
