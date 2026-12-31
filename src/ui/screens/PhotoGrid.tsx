@@ -1,9 +1,11 @@
 import { closestCenter, DndContext, DragOverlay, type DragEndEvent } from '@dnd-kit/core';
 import { rectSortingStrategy, SortableContext, useSortable } from '@dnd-kit/sortable';
 import { useMemo, useState } from 'react';
+import { FPS } from '../../core/timeline';
 import { type Dictionary, fill } from '../../i18n';
 import type { Photo } from '../editor-state';
 import Icon from '../Icon';
+import { renderedTimeline } from './timeline-model';
 import { usePhotoDrag } from './use-photo-drag';
 import css from './photo-grid.module.css';
 
@@ -20,11 +22,13 @@ type PhotoGridProps = {
   onFrame: (id: string) => void;
   onAdd: () => void;
   canAdd: boolean;
+  spans: ReturnType<typeof renderedTimeline>;
 };
 
 type PhotoTileProps = {
   photo: Photo;
   index: number;
+  duration: number;
   included: boolean;
   removable: boolean;
   disabled: boolean;
@@ -34,7 +38,7 @@ type PhotoTileProps = {
   onFrame: (id: string) => void;
 };
 
-function PhotoTile({ photo, index, included, removable, disabled, t, onReplace, onRemove, onFrame }: PhotoTileProps) {
+function PhotoTile({ photo, index, duration, included, removable, disabled, t, onReplace, onRemove, onFrame }: PhotoTileProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: photo.id,
     disabled,
@@ -60,8 +64,8 @@ function PhotoTile({ photo, index, included, removable, disabled, t, onReplace, 
         disabled={disabled}
         onClick={() => onReplace(index)}
         onContextMenu={event => event.preventDefault()}
-        aria-label={fill(t.replaceMedia, index + 1)}
-        title="點擊替換，長按可拖曳排序"
+        aria-label={fill(photo.videoOriginal || photo.motion ? t.replaceMediaItem : t.replacePhoto, index + 1)}
+        title={t.replaceDragHelp}
       >
         {/* oxlint-disable-next-line nextjs/no-img-element -- the shell owns these local blob thumbnails. */}
         <img className={css.thumbnail} draggable={false} src={photo.thumb} alt="" />
@@ -76,7 +80,9 @@ function PhotoTile({ photo, index, included, removable, disabled, t, onReplace, 
           <span className={css.number}>{index + 1}</span>
           {(photo.videoOriginal || photo.motion) && <Icon name="play" filled className="mr-1 size-3" />}
         </span>
-        {!included && <span className={css.omitted}>未排入</span>}
+        {included
+          ? <span className={css.duration}>{duration.toFixed(1)}s</span>
+          : <span className={css.omitted}>{t.notIncluded}</span>}
       </button>
 
       <button
@@ -84,8 +90,8 @@ function PhotoTile({ photo, index, included, removable, disabled, t, onReplace, 
         className={css.frame}
         disabled={disabled}
         onClick={() => onFrame(photo.id)}
-        aria-label={`調整${label}構圖`}
-        title="調整構圖"
+        aria-label={t.adjustComposition.replace("{label}", label)}
+        title={t.compositionTitle}
       >
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14M10 14l4-4" />
@@ -98,7 +104,7 @@ function PhotoTile({ photo, index, included, removable, disabled, t, onReplace, 
           className={css.remove}
           disabled={disabled}
           onClick={() => onRemove(photo.id)}
-          aria-label={fill(t.removePhoto, index + 1)}
+          aria-label={fill(photo.videoOriginal || photo.motion ? t.removeMediaItem : t.removePhoto, index + 1)}
           title={t.delete}
         >
           <Icon name="cross" className="size-4" />
@@ -108,10 +114,12 @@ function PhotoTile({ photo, index, included, removable, disabled, t, onReplace, 
   );
 }
 
-function LiftedTile({ photo, index, included }: {
+function LiftedTile({ photo, index, duration, included, t }: {
   photo: Photo;
   index: number;
+  duration: number;
   included: boolean;
+  t: Dictionary;
 }) {
   return (
     <div className={css.liftedTile} aria-hidden="true" data-omitted={!included || undefined}>
@@ -121,14 +129,19 @@ function LiftedTile({ photo, index, included }: {
         <span className={css.number}>{index + 1}</span>
           {(photo.videoOriginal || photo.motion) && <Icon name="play" filled className="mr-1 size-3" />}
       </span>
-      {!included && <span className={css.omitted}>未排入</span>}
+      {included ? <span className={css.duration}>{duration.toFixed(1)}s</span> : <span className={css.omitted}>{t.notIncluded}</span>}
     </div>
   );
 }
 
-export default function PhotoGrid({ t, photos, included, minimum, lockAtMinimum, disabled, onReplace, onReorder, onRemove, onFrame, onAdd, canAdd }: PhotoGridProps) {
+export default function PhotoGrid({ t, photos, included, minimum, lockAtMinimum, disabled, onReplace, onReorder, onRemove, onFrame, onAdd, canAdd, spans }: PhotoGridProps) {
   const [dragging, setDragging] = useState<string | null>(null);
   const ids = useMemo(() => photos.map(photo => photo.id), [photos]);
+  const durations = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const span of spans) totals.set(span.id, (totals.get(span.id) ?? 0) + span.end - span.start);
+    return totals;
+  }, [spans]);
   const { grid, sensors, accessibility } = usePhotoDrag<HTMLUListElement>(t, ids);
   const held = photos.find(photo => photo.id === dragging);
   const vacancies = Math.max(0, minimum - photos.length);
@@ -155,6 +168,7 @@ export default function PhotoGrid({ t, photos, included, minimum, lockAtMinimum,
               <PhotoTile
                 photo={photo}
                 index={index}
+                duration={(durations.get(photo.id) ?? 0) / FPS}
                 included={included.has(index)}
                 removable={!lockAtMinimum || photos.length > minimum}
                 disabled={disabled}
@@ -177,7 +191,7 @@ export default function PhotoGrid({ t, photos, included, minimum, lockAtMinimum,
                 disabled={disabled || !canAdd}
                 onClick={onAdd}
                 data-empty-slot={number}
-                aria-label={`第 ${number} 格待補，${t.addPhotos}`}
+                aria-label={t.fillSlot.replace("{n}", String(number))}
                 title={t.addPhotos}
               >
                 <span className={css.vacancyNumber}>{number}</span>
@@ -209,7 +223,9 @@ export default function PhotoGrid({ t, photos, included, minimum, lockAtMinimum,
           <LiftedTile
             photo={held}
             index={photos.indexOf(held)}
+            duration={(durations.get(held.id) ?? 0) / FPS}
             included={included.has(photos.indexOf(held))}
+            t={t}
           />
         )}
       </DragOverlay>

@@ -32,22 +32,17 @@ const studioCopy = {
     aspectPortrait: '直式短片 · 9:16',
     local: '照片和影片只在這台裝置處理',
     start: '選照片或影片開始',
-    saved: '我的作品',
-    draftHeading: '繼續編輯草稿',
-    resumeDraft: '繼續編輯',
-    draftSaved: '草稿只保存在這台裝置',
-    draftError: '草稿儲存失敗，請確認裝置有足夠空間。',
-    templateCount: (n: number) => `${n} 個模板`,
+    saved: '我的作品', draftHeading: '繼續編輯草稿', resumeDraft: '繼續編輯', draftSaved: '草稿只保存在這台裝置', draftError: '草稿儲存失敗，請確認裝置有足夠空間。', templateCount: (n: number) => `${n} 個模板`,
   },
   'zh-Hans': {
     eyebrow: '你的私人剪辑工作台',
     title: '选一个模板，剪出你的回忆。',
     featured: '精选模板', collection: '模板库',
-    maxLength: '添加素材可延长 · 最长 60 秒', original: '参考片长', aspectFilm: '电影横版 · 16:9', aspectPortrait: '竖版短片 · 9:16',
     timingNote: '可延长的模板最长 60 秒，原片更长时保留原片长度。固定格数的模板可逐格替换照片或短片。',
     noResults: '没有符合条件的模板，请调整或清除筛选。',
     filteredCount: (shown: number, total: number) => `显示 ${shown}／${total} 个模板`,
-    local: '照片和视频只在这台设备处理', start: '选择照片或视频开始', saved: '我的作品', draftHeading: '继续编辑草稿', resumeDraft: '继续编辑', draftSaved: '草稿只保存在这台设备', draftError: '草稿保存失败，请确认设备有足够空间。', templateCount: (n: number) => `${n} 个模板`,
+    maxLength: '加入素材可延长 · 最长 60 秒', original: '参考片长', aspectFilm: '电影横式 · 16:9', aspectPortrait: '竖式短片 · 9:16',
+    local: '照片和视频只在这台设备处理', start: '选照片或视频开始', saved: '我的作品', draftHeading: '继续编辑草稿', resumeDraft: '继续编辑', draftSaved: '草稿只保存在这台设备', draftError: '草稿保存失败，请确认设备有足够空间。', templateCount: (n: number) => `${n} 个模板`,
   },
   en: {
     eyebrow: 'Your personal video studio',
@@ -251,12 +246,12 @@ export default function HomeScreen({
             <span><b>{BRAND}</b></span>
           </a>
           <div className={css.headerEnd}>
-            <span className={css.localBadge}><span />{copy.local}</span>
+            <span className={css.localBadge}><span />{t.localMedia}</span>
             <LanguageSwitch t={t} locale={locale} ready={ready} />
           </div>
         </header>
 
-        <main>
+        <div>
           <section className={css.intro}>
             <div className={css.introCopy}>
               <p className={css.eyebrow}><span />{copy.eyebrow}</p>
@@ -304,7 +299,7 @@ export default function HomeScreen({
           </section>
 
           {history && <section className={css.savedSection} aria-label={copy.saved}>{history}</section>}
-        </main>
+        </div>
 
         <footer className={css.footer}>
           <div><b>{BRAND}</b><span>Made on this device</span></div>
@@ -312,9 +307,9 @@ export default function HomeScreen({
         </footer>
 
         <div className={`pick-bar ${css.pickBar}`}>
-          <span className={css.pickHint}>{copy.local}</span>
+          <span className={css.pickHint}>{t.localMedia}</span>
           <button type="button" aria-label={t.pickFromAlbum} data-return="pick" disabled={!ready} onClick={() => onPick()} className={`kit-button kit-primary ${css.pickButton}`}>
-            <Icon name="plus" className="size-4.5" />{copy.start}
+            <Icon name="plus" className="size-4.5" />{t.startWithMedia}
           </button>
         </div>
       </div>

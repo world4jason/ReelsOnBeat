@@ -205,7 +205,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
             const scale = Math.max(canvas.width / stage.width, canvas.height / stage.height);
             ctx.translate((canvas.width - stage.width * scale) / 2, (canvas.height - stage.height * scale) / 2);
             ctx.scale(scale, scale);
-            tpl.draw(ctx, frame, stillScene, id => images.get(id)!);
+            tpl.draw(ctx, frame, stillScene, id => images.get(id)!, scale);
           } finally {
             ctx.restore();
           }
@@ -268,7 +268,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
   return (
     <>
     <p className={css.selectedName} aria-live="polite">
-      <span>{locale === 'en' ? 'Selected template' : locale === 'ja' ? '選択中のテンプレート' : locale === 'zh-Hans' ? '当前模板' : '目前選擇'}</span>
+      <span>{t.selectedTemplateLabel}</span>
       <strong>{templateName(locale, t, selected)}</strong>
       <span className={css.limits}>{rangeLabel(locale, selectedLimits.minimum, selectedLimits.maximum, isFixedMusicTemplate(selected, (adjustments?.[selected] ?? scene.adjustment)?.variant))}</span>
       {selectedStatus && <span className={css.status}>{selectedStatus}</span>}
@@ -281,14 +281,14 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
         className={css.arrow}
         type="button"
         disabled={disabled || !edges.left}
-        aria-label="向左查看更多模板"
-        title="向左查看更多模板"
+        aria-label={t.previousTemplates}
+        title={t.previousTemplates}
         onClick={() => scrollRow(-1)}
       >
         ‹
       </button>
       <div ref={row} role="group" aria-label={t.templatePicker} className={css.rail}>
-        {!choices.length && <output>沒有符合的模板，請清除篩選</output>}
+        {!choices.length && <output>{t.noTemplateResults}</output>}
         {choices.map(tpl => {
           const { id } = tpl;
           const stage = stageFor(tpl);
@@ -330,13 +330,13 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
         className={css.arrow}
         type="button"
         disabled={disabled || !edges.right}
-        aria-label="向右查看更多模板"
-        title="向右查看更多模板"
+        aria-label={t.nextTemplates}
+        title={t.nextTemplates}
         onClick={() => scrollRow(1)}
       >
         ›
       </button>
-      <span className={css.hint} aria-hidden="true">{edges.left || edges.right ? '可左右滑動查看更多模板' : ''}</span>
+      <span className={css.hint} aria-hidden="true">{edges.left || edges.right ? t.scrollTemplatesHint : ''}</span>
     </div>
     </>
   );

@@ -5,7 +5,7 @@ import { mediaUsage } from '../templates/media-usage';
 import { editorTemplate } from '../templates/editor-template';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { mediaCapacity } from '../templates/media-capacity';
-import { dictionaries, type Locale } from '../i18n';
+import { dictionaries, fill, type Locale } from '../i18n';
 import type { TimelineAudio } from '../media/timeline-audio';
 import type { ExportQuality } from '../core/export-size';
 import { exportFileName } from '../core/export-filename';
@@ -16,7 +16,7 @@ import type { PhotoFraming, TemplateId } from '../templates/contract';
 import type { Draft } from '../projects/import';
 import { drawsCaption, templates } from '../templates/registry';
 import AlertDialog, { ALERT_ROW, returnTarget } from './AlertDialog';
-import { editableCopy } from '../templates/local-copy';
+import { fieldLabels } from './field-labels';
 import { loadSamples } from './sample-photos';
 import { buildScene, initialState, reducer } from './editor-state';
 import DoneScreen from './screens/DoneScreen';
@@ -456,7 +456,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
                 }} />
             ) : (
               <TitleMode
-                fields={editableCopy[templateId]}
+                fields={fieldLabels(templateId, t)}
                 t={t}
                 initialTitle={scene.title}
                 initialSubtitle={scene.subtitle}
@@ -497,17 +497,17 @@ export default function AppShell({ locale }: { locale: Locale }) {
           )}
           {state.phase === 'edit' && partialExport && (
             <AlertDialog
-              title={`有 ${photos.length - partialExport.used} 個素材未排入`}
-              body={`目前片長與節奏只排入 ${partialExport.used}／${photos.length} 個素材。你可以返回調整順序或刪除素材，原始素材都會保留。`}
+              title={fill(t.partialTitle, photos.length - partialExport.used)}
+              body={fill(t.partialBody, partialExport.used).replace('{total}', String(photos.length))}
               home={() => partialExport.trigger}
               onCancel={() => setPartialExport(null)}
             >
               <div className="grid">
-                <button type="button" className={ALERT_ROW} onClick={() => setPartialExport(null)}>返回調整</button>
+                <button type="button" className={ALERT_ROW} onClick={() => setPartialExport(null)}>{t.partialBack}</button>
                 <button type="button" className={ALERT_ROW} onClick={() => {
                   setPartialExport(null);
                   void make(partialExport.quality, partialExport.fileName, true);
-                }}>只匯出已排入的 {partialExport.used} 個素材</button>
+                }}>{fill(t.partialConfirm, partialExport.used)}</button>
               </div>
             </AlertDialog>
           )}
