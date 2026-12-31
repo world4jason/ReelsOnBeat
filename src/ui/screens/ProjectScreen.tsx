@@ -1,17 +1,9 @@
-import { editorTemplate } from '../../templates/editor-template';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AGENT_GUIDE_PATH, BRAND } from '../../config/brand';
 import { dictionaries, fill, type Dictionary, type Locale } from '../../i18n';
-import { ProjectError, zipTemplateIds } from '../../projects/format';
-import type { Draft } from '../../projects/import';
-import { editorScene } from '../editor-scene';
-import { templates } from '../../templates/registry';
-import { buildScene, importedAdjustment } from '../editor-state';
+import { offered } from '../../templates/registry';
 import Icon from '../Icon';
 import InAppBanner from '../InAppBanner';
-import { templateName } from '../template-names';
-import PreviewCanvas from './PreviewCanvas';
-import css from './editor.module.css';
 import tabCss from './studio-tabs.module.css';
 
 const primary = 'flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-kit-blue px-4 font-semibold text-white hover:bg-kit-blue-hi';
@@ -39,7 +31,7 @@ function Prompts({ t }: { t: Dictionary }) {
 
   return (
     <>
-      <p className="mb-5 text-sm leading-relaxed text-kit-text-2">{fill(t.aiIntro, zipTemplateIds.length)}</p>
+      <p className="mb-5 text-sm leading-relaxed text-kit-text-2">{fill(t.aiIntro, offered.length)}</p>
       <button type="button" className={primary} onClick={copy}>
         <Icon name={status === 'copied' ? 'check' : 'copy'} className="size-5" />
         <span aria-live="polite">{status === 'copied' ? t.copied : t.copyPrompt}</span>
@@ -65,126 +57,18 @@ function Prompts({ t }: { t: Dictionary }) {
   );
 }
 
-type Props = { locale: Locale; onDone: (draft: Draft) => void; onCancel: () => void };
-
-function Review({ locale, draft, onDone, onCancel }: Props & { draft: Draft }) {
-  const t = dictionaries[locale];
-  const adjustment = useMemo(() => importedAdjustment(draft.templateId, draft.adjustment), [draft]);
-  const scene = useMemo(() => editorScene(buildScene(draft, locale), adjustment), [draft, locale, adjustment]);
-  const tpl = useMemo(() => editorTemplate(templates[draft.templateId], scene), [draft.templateId, scene]);
-  return (
-    <div className={`${css.editor} z-40`}>
-      <div className={css.frame}>
-        <h1 className="py-3 text-center text-base font-semibold">{t.projectPreview}</h1>
-        <div className={css.stage}>
-          <div className={css.movie} data-landscape={(tpl.stage && tpl.stage.width > tpl.stage.height) || undefined}>
-            <PreviewCanvas t={t} scene={scene} tpl={tpl} photos={draft.photos} hold="none" />
-          </div>
-        </div>
-        <p className="truncate px-4 py-4 text-center text-sm">
-          <span className="capitalize">{draft.style || templateName(locale, t, draft.templateId)}</span> · {fill(t.memories, draft.photos.length)}
-        </p>
-        <div className="grid grid-cols-2 gap-3 px-4 pb-4">
-          <button type="button" className="rounded-xl bg-kit-surface font-semibold" onClick={onCancel}>
-            {t.cancel}
-          </button>
-          <button type="button" className={primary} onClick={() => onDone(draft)}>
-            {t.sheetDone}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function ProjectScreen({
   locale,
-  onDone,
   onCancel,
-  importing,
   embedded = false,
-}: Props & { importing: boolean; embedded?: boolean }) {
+}: {
+  locale: Locale;
+  onCancel: () => void;
+  embedded?: boolean;
+}) {
   const t = dictionaries[locale];
-  const picker = useRef<HTMLInputElement>(null);
-  const reading = useRef<AbortController | null>(null);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [error, setError] = useState('');
-  const [draft, setDraft] = useState<Draft | null>(null);
-
-  useEffect(() => () => reading.current?.abort(), []);
-  function cancel() {
-    reading.current?.abort();
-    reading.current = null;
-    setProgress(null);
-    setDraft(null);
-  }
-  async function read(file: File) {
-    if (reading.current) return;
-    const controller = new AbortController();
-    reading.current = controller;
-    setProgress({ done: 0, total: 0 });
-    setError('');
-    try {
-      const { readProject } = await import('../../projects/import');
-      const result = await readProject(file, controller.signal, (done, total) => {
-        if (!controller.signal.aborted) setProgress({ done, total });
-      });
-      if (!controller.signal.aborted) setDraft(result);
-    } catch (err) {
-      if (!controller.signal.aborted) setError(err instanceof ProjectError ? t[err.key] : t.loadFailedTitle);
-    } finally {
-      if (reading.current === controller) {
-        reading.current = null;
-        setProgress(null);
-      }
-    }
-  }
-
-  if (draft) return <Review locale={locale} draft={draft} onDone={onDone} onCancel={cancel} />;
-
-  const filePicker = (
-    <input
-      type="file"
-      className="sr-only"
-      tabIndex={-1}
-      aria-hidden="true"
-      ref={picker}
-      accept=".zip,application/zip,application/x-zip-compressed"
-      onChange={(e) => {
-        const file = e.target.files?.[0];
-        e.target.value = '';
-        if (file) void read(file);
-      }}
-    />
-  );
 
   if (embedded) {
-    const promptCard = (
-      <section className={tabCss.aiCard}>
-        <Prompts t={t} />
-      </section>
-    );
-
-    const importCard = (
-      <section className={tabCss.aiCard}>
-        <p className="mb-5 text-sm leading-relaxed text-kit-text-2">{t.importHint}</p>
-        {filePicker}
-        <button type="button" className={primary} onClick={() => picker.current?.click()}>
-          <Icon name="folder" className="size-5" />
-          {t.chooseZip}
-        </button>
-        {error && (
-          <p role="alert" className="mt-4 rounded-xl bg-kit-surface p-3 text-sm">
-            {error}
-          </p>
-        )}
-        <p className="mt-4 flex items-center gap-2 text-xs text-kit-text-2">
-          <Icon name="lock" className="size-4 shrink-0" />
-          {t.preparingPrivacy}
-        </p>
-      </section>
-    );
-
     return (
       <section className={tabCss.section} aria-labelledby="ai-tab-heading">
         <button
@@ -201,33 +85,19 @@ export default function ProjectScreen({
           <div>
             <p className={tabCss.eyebrow}>
               <span />
-              {importing ? 'ZIP' : 'AI STUDIO'}
+              AI STUDIO
             </p>
             <h1 id="ai-tab-heading" className={tabCss.title}>
-              {importing ? t.openProject : t.createAI}
+              {t.createAI}
             </h1>
           </div>
         </div>
 
-        {progress ? (
-          <div className="mx-auto my-12 max-w-md rounded-2xl border border-white/10 bg-[#111216] p-8 text-center">
-            <output className="font-semibold">
-              {t.openingProject} {progress.total > 0 && `${progress.done} / ${progress.total}`}
-            </output>
-            <progress
-              className="my-5 h-1.5 w-full accent-kit-blue"
-              max={progress.total || 1}
-              value={progress.total ? progress.done : undefined}
-            />
-            <button type="button" className="kit-button kit-secondary w-full" onClick={cancel}>
-              {t.cancel}
-            </button>
-          </div>
-        ) : (
-          <div className="max-w-xl">
-            {importing ? importCard : promptCard}
-          </div>
-        )}
+        <div className="max-w-xl">
+          <section className={tabCss.aiCard}>
+            <Prompts t={t} />
+          </section>
+        </div>
       </section>
     );
   }
@@ -247,41 +117,11 @@ export default function ProjectScreen({
           </button>
           <span className="font-serif text-[27px] italic">{BRAND}</span>
         </header>
-        {progress ? (
-          <div className="mt-[25dvh] text-center">
-            <output className="font-semibold">
-              {t.openingProject} {progress.total > 0 && `${progress.done} / ${progress.total}`}
-            </output>
-            <progress
-              className="my-5 h-1 w-full accent-kit-blue"
-              max={progress.total || 1}
-              value={progress.total ? progress.done : undefined}
-            />
-            <button type="button" className="block min-h-11 w-full font-semibold" onClick={cancel}>
-              {t.cancel}
-            </button>
-          </div>
-        ) : (
-          <>
-            <h1 className="mb-2 mt-7 flex items-center gap-2 text-2xl font-bold">
-              <Icon name={importing ? 'folder' : 'sparkle'} />
-              {importing ? t.openProject : t.createAI}
-            </h1>
-            {!importing ? <Prompts t={t} /> : (
-              <>
-                <p className="mb-5 text-kit-text-2">{t.importHint}</p>
-                {filePicker}
-                <button type="button" className={primary} onClick={() => picker.current?.click()}>
-                  <Icon name="folder" className="size-5" />{t.chooseZip}
-                </button>
-                {error && <p role="alert" className="mt-4 rounded-xl bg-kit-surface p-3">{error}</p>}
-                <p className="mt-3 flex items-center justify-center gap-2 text-sm text-kit-text-2">
-                  <Icon name="lock" className="size-4" />{t.preparingPrivacy}
-                </p>
-              </>
-            )}
-          </>
-        )}
+        <h1 className="mb-2 mt-7 flex items-center gap-2 text-2xl font-bold">
+          <Icon name="sparkle" />
+          {t.createAI}
+        </h1>
+        <Prompts t={t} />
       </div>
     </div>
   );

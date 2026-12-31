@@ -52,7 +52,7 @@ ${tables}
 
 ## 專案與回報
 
-AI 請直接操作[網站](${site}/zh-tw)並交付 MP4。若無法操作瀏覽器或選取素材，請說明限制，勿改交 ZIP。
+AI 請直接操作[網站](${site}/zh-tw)並交付 MP4。若無法操作瀏覽器或選取素材，請說明限制。
 回報前移除私人資訊。
 遇到問題時，主動依回報範本整理草稿，已知的先填，只問缺少的內容。使用者確認後，再由 GitHub 或 Instagram 私訊 @${INSTAGRAM} 送出。
 
@@ -63,14 +63,6 @@ AI 請直接操作[網站](${site}/zh-tw)並交付 MP4。若無法操作瀏覽�
 - [修 bug 範本，給改程式碼的 agent](${BUGFIX_TEMPLATE_URL})
 - [Agent guide](${site}/agent.md)
 - [Agent guide，免登入](${AGENT_GUIDE_URL})
-
-使用者手動匯入既有專案時，可直接選擇 ReelsOnBeat 專案 ZIP，無須解壓縮。
-
-- [Project schema v1](${site}/project-v1.schema.json)
-- [繁體中文](${site}/zh-tw#import)
-- [简体中文](${site}/zh-cn#import)
-- [English](${site}/en#import)
-- [日本語](${site}/ja#import)
 - [Licenses and privacy](${site}/en/licenses)
 - [Source code](${SOURCE_URL})
 `, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });

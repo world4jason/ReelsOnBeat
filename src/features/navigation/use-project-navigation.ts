@@ -3,11 +3,6 @@ import type { EditorState } from '../../ui/editor-state';
 
 export type StudioTab = 'home' | 'guide' | 'media' | 'ai' | 'drafts';
 
-type RouteState = {
-  tab: StudioTab;
-  importFocused: boolean;
-};
-
 const TAB_HASH: Record<StudioTab, string> = {
   home: '',
   guide: '#guide',
@@ -16,21 +11,19 @@ const TAB_HASH: Record<StudioTab, string> = {
   drafts: '#drafts',
 };
 
-function parseHash(hash: string): RouteState {
+function parseHash(hash: string): StudioTab {
   switch (hash) {
     case '#guide':
     case '#help':
-      return { tab: 'guide', importFocused: false };
+      return 'guide';
     case '#media':
-      return { tab: 'media', importFocused: false };
+      return 'media';
     case '#ai':
-      return { tab: 'ai', importFocused: false };
-    case '#import':
-      return { tab: 'drafts', importFocused: true };
+      return 'ai';
     case '#drafts':
-      return { tab: 'drafts', importFocused: false };
+      return 'drafts';
     default:
-      return { tab: 'home', importFocused: false };
+      return 'home';
   }
 }
 
@@ -43,9 +36,8 @@ type Options = {
 /** Owns hash-based studio tabs and the editor's browser Back confirmation. */
 export function useProjectNavigation({ state, openingRef, onBackAttempt }: Options) {
   const [ready, setReady] = useState(false);
-  const [route, setRoute] = useState<RouteState>({ tab: 'home', importFocused: false });
+  const [tab, setTab] = useState<StudioTab>('home');
   const editorUrl = useRef<string | null>(null);
-  const keepCompletedProjectEntry = useRef(false);
   const pendingReturnTab = useRef<StudioTab | null>(null);
   const currentStateRef = useRef(state);
   currentStateRef.current = state;
@@ -56,7 +48,7 @@ export function useProjectNavigation({ state, openingRef, onBackAttempt }: Optio
     function syncFromLocation() {
       if (currentStateRef.current.phase !== 'home') return;
       openingRef.current += 1;
-      setRoute(parseHash(location.hash));
+      setTab(parseHash(location.hash));
     }
     syncFromLocation();
     window.addEventListener('hashchange', syncFromLocation);
@@ -69,7 +61,6 @@ export function useProjectNavigation({ state, openingRef, onBackAttempt }: Optio
   }, [openingRef]);
 
   useEffect(() => {
-    if (state.phase === 'home') keepCompletedProjectEntry.current = false;
     if (state.phase === 'edit' && !state.samplePreview && editorUrl.current === null) {
       editorUrl.current = location.href;
       const previous = window.history.state;
@@ -78,13 +69,10 @@ export function useProjectNavigation({ state, openingRef, onBackAttempt }: Optio
     } else if (state.phase !== 'edit' && state.phase !== 'exporting' && editorUrl.current !== null) {
       // Keep the editor entry during encoding. A failed capability probe may
       // return to edit before history.back() delivers its asynchronous popstate.
-      const url = editorUrl.current;
       editorUrl.current = null;
       const targetTab = pendingReturnTab.current;
       pendingReturnTab.current = null;
       const current = window.history.state;
-      const keepCompletedEntry = state.phase === 'done' && keepCompletedProjectEntry.current;
-      if (!keepCompletedEntry) keepCompletedProjectEntry.current = false;
       if (targetTab !== null) {
         const nextState = current && typeof current === 'object' && '__recapStudioEditor' in current
           ? (() => {
@@ -93,20 +81,15 @@ export function useProjectNavigation({ state, openingRef, onBackAttempt }: Optio
             })()
           : current;
         window.history.replaceState(nextState, '', location.pathname + location.search + TAB_HASH[targetTab]);
-        setRoute({ tab: targetTab, importFocused: false });
+        setTab(targetTab);
       } else if (current && typeof current === 'object' && '__recapStudioEditor' in current) {
-        if (keepCompletedEntry) {
-          const { __recapStudioEditor: _marker, ...next } = current;
-          window.history.replaceState(next, '', url);
-        } else {
-          window.history.back();
-        }
+        window.history.back();
       }
     } else if (state.phase === 'home' && pendingReturnTab.current !== null) {
       const targetTab = pendingReturnTab.current;
       pendingReturnTab.current = null;
       window.history.replaceState(window.history.state, '', location.pathname + location.search + TAB_HASH[targetTab]);
-      setRoute({ tab: targetTab, importFocused: false });
+      setTab(targetTab);
     }
   }, [state.phase, state.samplePreview]);
 
@@ -127,47 +110,39 @@ export function useProjectNavigation({ state, openingRef, onBackAttempt }: Optio
     return () => window.removeEventListener('popstate', trapBack);
   }, []);
 
-  const openTab = useCallback((tab: StudioTab, options?: { replace?: boolean; importFocused?: boolean }) => {
-    const nextHash = options?.importFocused && tab === 'drafts' ? '#import' : TAB_HASH[tab];
+  const openTab = useCallback((nextTab: StudioTab, options?: { replace?: boolean }) => {
+    const nextHash = TAB_HASH[nextTab];
     const nextUrl = location.pathname + location.search + nextHash;
     if (options?.replace || location.hash === nextHash) {
       window.history.replaceState(window.history.state, '', nextUrl);
     } else {
       window.history.pushState(null, '', nextUrl);
     }
-    setRoute({ tab, importFocused: Boolean(options?.importFocused && tab === 'drafts') });
+    setTab(nextTab);
     window.scrollTo({ top: 0 });
   }, []);
 
-  const clearHashForEditor = useCallback((keepOnComplete = false) => {
-    keepCompletedProjectEntry.current = keepOnComplete;
-    if (['#guide', '#help', '#media', '#ai', '#import', '#drafts'].includes(location.hash)) {
+  const clearHashForEditor = useCallback(() => {
+    if (['#guide', '#help', '#media', '#ai', '#drafts'].includes(location.hash)) {
       window.history.replaceState(window.history.state, '', location.pathname + location.search);
     }
-    setRoute({ tab: 'home', importFocused: false });
+    setTab('home');
   }, []);
 
-  const returnToTab = useCallback((tab: StudioTab) => {
-    pendingReturnTab.current = tab;
+  const returnToTab = useCallback((nextTab: StudioTab) => {
+    pendingReturnTab.current = nextTab;
   }, []);
 
   const leaveProject = useCallback(() => {
-    keepCompletedProjectEntry.current = false;
     openTab('home', { replace: true });
   }, [openTab]);
 
-  const leaveProjectForEditor = useCallback(() => {
-    clearHashForEditor(true);
-  }, [clearHashForEditor]);
-
   return {
     ready,
-    tab: route.tab,
-    importFocused: route.importFocused,
+    tab,
     openTab,
     clearHashForEditor,
     returnToTab,
     leaveProject,
-    leaveProjectForEditor,
   };
 }
