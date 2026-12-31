@@ -10,7 +10,7 @@ type Cue = Readonly<{ start: number; end: number; rect: Rect; fadeIn?: boolean; 
 
 // Everything below is measured from the 569-frame reference.
 // A still of the finished grid flashes before the reveal, frozen at this frame.
-const FLASH_END = 7, FLASH_STILL = 142;
+export const FLASH_END = 7, FLASH_STILL = 142;
 const GRID_END = 147;
 const COLUMNS = [4, 244, 484], ROWS = [8, 434, 861];
 const cell = (start: number, col: number, row: number): Cue =>

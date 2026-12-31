@@ -3,6 +3,7 @@
   inset: 0;
   z-index: 100;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
   background: rgb(0 0 0 / 74%);
@@ -15,10 +16,10 @@
   margin: 0;
   display: flex;
   width: min(100%, 860px);
-  max-height: 100%;
+  max-height: min(100%, calc(100dvh - 32px));
   flex-direction: column;
   gap: 12px;
-  overflow: hidden;
+  overflow: auto;
   padding: 16px;
   border: 1px solid rgb(255 255 255 / 14%);
   border-radius: 18px;
@@ -51,14 +52,32 @@
 }
 .frame:active { cursor: grabbing; }
 .image { position: absolute; max-width: none; max-height: none; user-select: none; pointer-events: none; }
-.footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.footer { position: sticky; bottom: 0; z-index: 1; background: #17181b; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .footer button { min-height: 44px; padding: 0 16px; border-radius: 12px; font-size: 14px; font-weight: 650; }
 .reset { background: #292b30; color: #f7f7f8; }
+.cancel { background: #292b30; color: #f7f7f8; }
 .apply { flex: 1; background: #f5f5f5; color: #141518; }
+
+.videoControls { display: grid; gap: 7px; padding: 10px 12px; border: 1px solid rgb(255 255 255 / 12%); border-radius: 12px; background: #202125; }
+.videoHeading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.videoHeading h3 { margin: 0; font-size: 14px; font-weight: 650; }
+.videoHeading p, .videoActions p, .videoHint { margin: 0; color: #c1c3ca; font-size: 12px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.clipRange { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.clipRange label { display: grid; gap: 2px; min-width: 0; color: #f1f2f4; font-size: 12px; }
+.clipRange input { width: 100%; height: 32px; margin: 0; accent-color: #73e2c3; touch-action: pan-y; }
+.videoActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.videoActions p { flex: 1 0 100%; }
+.videoActions button { min-height: 40px; padding: 0 12px; border-radius: 10px; font-size: 13px; font-weight: 600; }
+.previewButton { background: #35383e; color: white; }
+.extendControl { display: flex; align-items: center; gap: 9px; min-height: 38px; color: #f7f7f8; font-size: 13px; font-weight: 600; }
+.extendControl input { width: 20px; height: 20px; flex: none; accent-color: #73e2c3; }
 
 @media (max-width: 560px) {
   .dialog { gap: 10px; padding: 12px; border-radius: 16px 16px 10px 10px; }
   .workArea { min-height: 100px; }
+  .footer { flex-wrap: wrap; }
+  .footer button { flex: 1; padding: 0 10px; }
+  .clipRange { grid-template-columns: 1fr; gap: 4px; }
 }
 
 .zoom { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 14px; }

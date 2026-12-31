@@ -2,7 +2,6 @@ import { FPS } from '../core/timeline';
 import { DETAIL_HEIGHT, DETAIL_WIDTH, photoDetail } from '../core/photo-detail';
 import { cacheFirstPreviewFrame, previewCanvasSize } from './preview-frame';
 
-const MAX_CLIP_SECONDS = 60;
 const CLIP_IMPORT_TIMEOUT_MS = 30_000;
 
 export type ClipPreview = {
@@ -156,7 +155,7 @@ export async function readClip(file: File, signal: AbortSignal, reuseFirstFrame 
     const end = metadataEnd !== null && Number.isFinite(metadataEnd) && metadataEnd > start
       ? metadataEnd
       : await withinClipDeadline(track.computeDuration(), deadline, signal, dispose);
-    const durationSeconds = Math.min(MAX_CLIP_SECONDS, Math.max(0, end - start));
+    const durationSeconds = Math.max(0, end - start);
     if (!durationSeconds) throw new Error('Video has no duration');
     const sampleCount = Math.max(1, Math.ceil(durationSeconds * FPS));
     const posterScale = Math.min(1, 480 / Math.max(width, height));

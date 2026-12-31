@@ -50,7 +50,7 @@ if (synthetic ? (count < 6 || count > 187 || media.length > 0) : (media.length <
 }
 const fileStats = synthetic ? [] : await Promise.all(media.map((file) => stat(file)));
 
-await enterQueue('media-benchmark');
+await enterQueue('media-benchmark', { kind: 'solo' });
 const runId = new Date().toISOString().replaceAll(':', '-');
 const outputDir = resolve(options.get('output') ?? join(project, 'work', 'benchmarks', runId));
 await mkdir(outputDir, { recursive: true });

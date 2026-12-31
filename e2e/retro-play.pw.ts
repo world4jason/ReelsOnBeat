@@ -50,11 +50,13 @@ const nearestPhoto = (pixel: number[]) => {
 };
 const isRed = ([r, g, b]: number[]) => r! > 150 && g! < 70 && b! < 80;
 
-test('retro-play follows the reference: lights, four profiles, series page, then the player', async ({ page }) => {
+test('retro-play follows the reference: N assembly, lights, four profiles, series page, then the player', async ({ page }) => {
   await open(page, 8);
 
-  // The first photo opens the film, then gives way to the light streaks.
-  expect(near(await colourAt(page, 5, 100, 100), rgb(COLOURS[0]!), 40)).toBe(true);
+  // The source assembles the red N on black before transitioning into light streaks.
+  expect(near(await colourAt(page, 5, 100, 100), [0, 0, 0], 12)).toBe(true);
+  expect(near(await colourAt(page, 5, 600, 360), [129, 0, 5], 30)).toBe(true);
+  expect(near(await colourAt(page, 25, 640, 360), [229, 9, 20], 45)).toBe(true);
   expect(near(await colourAt(page, 119, 640, 360), [0, 0, 0], 12)).toBe(true);
 
   // Four profile tiles on black, one photo each.
@@ -88,18 +90,16 @@ test('retro-play keeps its player moving forward through a full 60-second cut', 
   expect(isRed(await colourAt(page, 1799, 1125, 648, 2))).toBe(true);
 });
 
-test('retro-play selects the first profile when it is a clip', async ({ page }) => {
+test('retro-play keeps the second profile selected when the first item is a clip', async ({ page }) => {
   await open(page, 8, true);
-  // The clip is plain green, unlike the blue second photo.
-  const [r, g, b] = await colourAt(page, 240, 1000, 300);
-  expect(g! > r! + 40 && g! > b! + 40, `series page ${[r, g, b]}`).toBe(true);
+  expect(nearestPhoto(await colourAt(page, 240, 1000, 300))).toBe(1);
   expect(near(await colourAt(page, 135, 446, 270), rgb(COLOURS[1]!))).toBe(true);
 });
 
-test('retro-play gives the photo after a four-second opening clip at least one beat', async ({ page }) => {
+test('retro-play keeps the series and player cuts after a four-second opening clip', async ({ page }) => {
   await open(page, 8, true, 4);
-  const spans = await page.getByTestId('rendered-timeline').locator('[data-photo-index="1"]').evaluateAll(nodes =>
-    nodes.map(node => [Number(node.getAttribute('data-start-frame')), Number(node.getAttribute('data-end-frame'))]));
-  const shot = spans.find(([start]) => start! > 293)!;
-  expect(shot[1]! - shot[0]!, `player shot ${shot}`).toBeGreaterThanOrEqual(15);
+  expect(await page.getByTestId('cut-length').getAttribute('data-frames')).toBe('675');
+  for (const [frame, index] of [[240, 1], [293, 2], [361, 2], [362, 3], [429, 3], [430, 4]] as const) {
+    expect(nearestPhoto(await colourAt(page, frame, 1000, 300)), 'frame ' + frame).toBe(index);
+  }
 });

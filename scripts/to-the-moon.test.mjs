@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { editorTemplate } from '../src/templates/editor-template.ts';
+import { ALL_CAPTIONS } from '../src/templates/local/to-the-moon/captions.ts';
 import { beatFrame, planFor, repriseFrame } from '../src/templates/local/to-the-moon/storyboard.ts';
 import { mediaCapacity } from '../src/templates/media-capacity.ts';
 import { minimumMedia } from '../src/templates/media-requirements.ts';
@@ -74,10 +75,19 @@ for (const shot of bridge) assert.ok(halfBeats.has(shot.start), `${shot.start} i
 for (const [frame] of reference.filter(([frame]) => frame < 436))
   assert.ok(full.some(shot => shot.start === repriseFrame(frame)), `the returning hook misses the cut at ${frame}`);
 
-// Clips run at their own speed, and a returning clip goes on from where it stopped.
+// Clips run at their own speed, and start over each time they return, as in every template.
 const clip = cut(28, [7]);
 assert.equal(clip.at(63).sample, 0);
 assert.equal(clip.at(78).sample, 15);
-assert.equal(clip.at(85).sample, 16);
-assert.equal(clip.at(212).sample, 18);
+assert.equal(clip.at(85).sample, 0);
+assert.equal(clip.at(212).sample, 0);
+
+// The sung verse between the reference and the returning hook has words too, with no caption cut short by the next.
+const verse = ALL_CAPTIONS.filter(caption => caption.from >= 470 && caption.from < 1270);
+assert.equal(verse[0].text, 'Alive');
+assert.equal(verse.at(-1).to, 1270);
+verse.forEach((caption, i) => {
+  assert.ok(caption.to - caption.from >= 9, `${caption.text} at ${caption.from} is too short to read`);
+  if (i) assert.ok(caption.from >= verse[i - 1].to && caption.from - verse[i - 1].to <= 32, `gap or overlap before ${caption.text} at ${caption.from}`);
+});
 console.log(`to-the-moon: 28–${capacity} photos, 17.1–60 s, cuts on the beat.`);

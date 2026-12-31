@@ -2,7 +2,7 @@ import { ease, FPS } from '../../../core/timeline';
 import { STAGE, type AssetReq, type Ctx2D, type Scene, type ScenePhoto, type Template } from '../../contract';
 import { coverPhoto } from '../../shared/draw';
 import { smear } from '../../shared/photo-wipes';
-import { sampleAtVideoFrame, videoDurationFrames } from '../../shared/video-timing';
+import { sampleAtVideoFrame } from '../../shared/video-timing';
 import { drawCaptions, drawMark } from './captions';
 import { drawBurn, drawTracker, LEAK_BEFORE } from './effects';
 import { NATIVE_FRAMES, planFor, referenceShots, type Plan, type Shot } from './storyboard';
@@ -16,23 +16,12 @@ const shotIndexAt = (plan: Plan, frame: number) => {
 /** Gallery previews hold fewer photos than the storyboard. They come round again. */
 const photoFor = (scene: Scene, shot: Shot): ScenePhoto | undefined => scene.photos[shot.photo % scene.photos.length];
 
-/** A clip that returns continues where it stopped, unless too little of it is left for the shot. */
-function sampleFor(plan: Plan, index: number, frame: number, scene: Scene, photo: ScenePhoto) {
-  const length = videoDurationFrames(photo);
-  if (!length) return undefined;
-  const shot = plan.shots[index]!;
-  const seen = plan.shots.slice(0, index)
-    .reduce((sum, item) => photoFor(scene, item) === photo ? sum + item.end - item.start : sum, 0);
-  const offset = seen + shot.end - shot.start <= length ? seen : 0;
-  return sampleAtVideoFrame(photo, offset + frame - shot.start);
-}
-
 function visible(plan: Plan, frame: number, scene: Scene) {
   if (!scene.photos.length) return undefined;
   const index = shotIndexAt(plan, frame);
   const shot = plan.shots[index]!;
   const photo = photoFor(scene, shot)!;
-  return { index, shot, photo, sample: sampleFor(plan, index, frame, scene, photo) };
+  return { index, shot, photo, sample: photo.samples ? sampleAtVideoFrame(photo, frame - shot.start) : undefined };
 }
 
 /** Picture kept outside the frame on every side, so a moving camera never uncovers an edge. */

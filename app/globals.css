@@ -90,8 +90,9 @@
 
 /* The pick button's bar covers the foot of a phone's window, so what takes the focus is scrolled clear of it. */
 @media (max-width: 1023px) {
-  html:has(.pick-bar) {
-    scroll-padding-bottom: 5rem;
+  html:has(.pick-bar),
+  html:has(.mobile-tab-bar) {
+    scroll-padding-bottom: 5.5rem;
   }
 }
 

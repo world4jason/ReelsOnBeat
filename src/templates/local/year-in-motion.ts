@@ -1,7 +1,8 @@
 import { ease, FPS } from '../../core/timeline';
 import type { AssetReq, Ctx2D, Scene, ScenePhoto, Template } from '../contract';
-import { coverPhoto, fitText } from '../shared/draw';
+import { coverPhoto } from '../shared/draw';
 import { sampleAtVideoFrame } from '../shared/video-timing';
+import { clipMotionDigit, MOTION_TILES } from './motion-tiles';
 
 const WIDTH = 1280;
 const HEIGHT = 720;
@@ -16,16 +17,15 @@ const BOUNDARIES = [
   566, 580, 608, 621, 636, 650, TOTAL_FRAMES,
 ];
 
-/** The opener previews the same 35 photos as the montage. */
+/** The montage uses 35 photos, of which the opening previews the first 25. */
 export const slots = BOUNDARIES.length - 1;
 /** Mean length of the 35 main-montage shots, in 30 fps frames. */
 export const step = (TOTAL_FRAMES - INTRO_END) / slots;
 
-type CanvasLayer = HTMLCanvasElement | OffscreenCanvas;
-type CachedLayers = { signature: string; pixelScale: number; collage: CanvasLayer; mask: CanvasLayer };
 type Panel = { photo: number; x: number; y: number; width: number; height: number; delay: number; dx: number; dy: number };
 
-const layers = new WeakMap<Ctx2D, CachedLayers>();
+// Only custom lettering needs a temporary surface. Reuse one digit at a time.
+const scratch = new WeakMap<Ctx2D, HTMLCanvasElement | OffscreenCanvas>();
 
 // The source uses two moving image collages: the airplane montage and the
 // Colosseum inset. Their panels reuse later user-selected photos as posters.
@@ -42,61 +42,16 @@ const COLLAGES: Readonly<Record<number, readonly Panel[]>> = {
 
 const clamp = (value: number, min = 0, max = 1) => Math.max(min, Math.min(max, value));
 
-function createCanvas(pixelScale: number): CanvasLayer {
-  const width = Math.round(WIDTH * pixelScale);
-  const height = Math.round(HEIGHT * pixelScale);
-  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(width, height);
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  return canvas;
-}
-
-/** Return the first 35 distinct IDs in order; the opener never cycles them. */
-function collagePhotos(scene: Scene): ScenePhoto[] {
-  const result: ScenePhoto[] = [];
-  const seen = new Set<string>();
-  for (const photo of scene.photos) {
-    if (result.length >= slots) break;
-    if (seen.has(photo.id)) continue;
-    seen.add(photo.id);
-    result.push(photo);
-  }
-  return result;
-}
-
-function layersFor(ctx: Ctx2D, frame: number, scene: Scene, assets: Parameters<Template['draw']>[3], outputScale: number): CachedLayers {
-  const pixelScale = Math.max(1, outputScale);
-  const photos = collagePhotos(scene);
-  const signature = photos.map((photo) => [photo.id, photo.aspect, photo.framing?.x, photo.framing?.y, photo.framing?.zoom,
-    sampleAt(photo, frame, 0)].join(':')).join('|');
-  let value = layers.get(ctx);
-  if (!value || value.signature !== signature || value.pixelScale !== pixelScale) {
-    const collage = createCanvas(pixelScale);
-    const collageContext = collage.getContext('2d') as Ctx2D | null;
-    if (collageContext) {
-      collageContext.setTransform(pixelScale, 0, 0, pixelScale, 0, 0);
-      collageContext.imageSmoothingQuality = 'high';
-      collageContext.fillStyle = '#08090c';
-      collageContext.fillRect(0, 0, WIDTH, HEIGHT);
-      const columns = Math.min(6, photos.length);
-      const rows = Math.max(1, Math.ceil(photos.length / columns));
-      const cellWidth = WIDTH / columns;
-      const cellHeight = HEIGHT / rows;
-      photos.forEach((photo, index) => {
-        const x = (index % columns) * cellWidth;
-        const y = Math.floor(index / columns) * cellHeight;
-        coverPhoto(collageContext, assets(photo.id, 'S', sampleAt(photo, frame, 0)), photo, x, y, cellWidth, cellHeight, 1.035);
-      });
-    }
-    value = { signature, pixelScale, collage, mask: createCanvas(pixelScale) };
-    layers.set(ctx, value);
-  }
-  return value;
+function activeTiles(frame: number, scene: Scene) {
+  return MOTION_TILES.flatMap((tile, index) => {
+    const photo = scene.photos[index];
+    if (frame < tile.start || !photo) return [];
+    return [{ tile, photo, sample: sampleAt(photo, frame, tile.start) }];
+  });
 }
 
 function introAssets(frame: number, scene: Scene): AssetReq[] {
-  return collagePhotos(scene).map((photo) => requestFor(photo, 'S', sampleAt(photo, frame, 0)));
+  return activeTiles(frame, scene).map(({ photo, sample }) => requestFor(photo, 'S', sample));
 }
 
 function sampleAt(photo: ScenePhoto, frame: number, start: number): number | undefined {
@@ -126,52 +81,84 @@ function uniqueRequests(requests: readonly AssetReq[]): AssetReq[] {
   });
 }
 
+const digitBounds = [[202, 191], [415, 212], [649, 213], [882, 212]] as const;
+
 function drawIntro(ctx: Ctx2D, frame: number, scene: Scene, assets: Parameters<Template['draw']>[3], outputScale: number) {
-  ctx.fillStyle = '#030405';
+  ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  if (!scene.photos.length) return;
-
-  const cached = layersFor(ctx, frame, scene, assets, outputScale);
-  const maskContext = cached.mask.getContext('2d') as Ctx2D | null;
-  if (!maskContext) return;
-  maskContext.setTransform(cached.pixelScale, 0, 0, cached.pixelScale, 0, 0);
-  maskContext.imageSmoothingQuality = 'high';
-  maskContext.clearRect(0, 0, WIDTH, HEIGHT);
-
-  const driftX = Math.sin(frame / FPS * 0.32) * 18;
-  const driftY = Math.cos(frame / FPS * 0.27) * 10;
-  const zoom = 1.06 + 0.035 * ease.inOutCubic(frame / INTRO_END);
-  const collageWidth = WIDTH * zoom;
-  const collageHeight = HEIGHT * zoom;
-  const chars = Array.from(scene.title.trim() || '2026');
-  const gap = Math.min(10, WIDTH * 0.012);
-  const charWidth = Math.min(HEIGHT * 0.78, (WIDTH * 0.84 - gap * (chars.length - 1)) / Math.max(1, chars.length));
-  const lineWidth = chars.length * charWidth + Math.max(0, chars.length - 1) * gap;
-  const startX = (WIDTH - lineWidth) / 2;
-  const titleY = HEIGHT * 0.49;
-
-  chars.forEach((char, index) => {
-    const appearAt = index * 180 / chars.length;
-    const alpha = ease.smooth((frame + 2 - appearAt) / 18);
-    if (alpha <= 0) return;
-    const lift = (1 - alpha) * HEIGHT * 0.035;
-    maskContext.save();
-    maskContext.globalAlpha = alpha;
-    fitText(maskContext, char, startX + index * (charWidth + gap) + charWidth / 2, titleY + lift, {
-      size: HEIGHT * 0.98,
-      family: 'Anton, Impact, "Arial Black", sans-serif',
-      color: '#fff',
-      maxWidth: charWidth * 0.98,
-      weight: 800,
-    });
-    maskContext.restore();
-  });
-  maskContext.globalCompositeOperation = 'source-in';
-  maskContext.drawImage(cached.collage, (WIDTH - collageWidth) / 2 + driftX,
-    (HEIGHT - collageHeight) / 2 + driftY, collageWidth, collageHeight);
-
-  maskContext.globalCompositeOperation = 'source-over';
-  ctx.drawImage(cached.mask, 0, 0, WIDTH, HEIGHT);
+  const visible = activeTiles(frame, scene);
+  const year = Array.from(scene.title.trim() || '2026');
+  ctx.save();
+  ctx.scale(WIDTH / 1276, HEIGHT / 718);
+  const paint = (target: Ctx2D, digit: number) => {
+    for (const { tile, photo, sample } of visible) {
+      if (tile.digit !== digit) continue;
+      const image = assets(photo.id, 'S', sample);
+      // The diagonal on each 2 curls back under its left stem. Its little
+      // triangular tip belongs to the third reveal, not the first one.
+      if (target === ctx && tile.part) {
+        if (tile.part === 'stem') {
+          coverPhoto(target, image, photo, tile.x, tile.y, tile.width, 311 - tile.y, 1);
+        } else {
+          const left = digit === 0 ? 260 : 700;
+          target.save();
+          target.beginPath();
+          target.rect(tile.x, tile.y, tile.width, tile.height);
+          target.rect(left, 311, tile.x - left, tile.y + tile.height - 311);
+          target.clip();
+          coverPhoto(target, image, photo, left, tile.y, tile.x + tile.width - left, tile.height, 1);
+          target.restore();
+        }
+      } else {
+        coverPhoto(target, image, photo, tile.x, tile.y, tile.width, tile.height, 1);
+      }
+    }
+  };
+  for (const [digit, char] of year.entries()) {
+    const group = Math.floor(digit * 4 / year.length);
+    if (!visible.some(({ tile }) => tile.digit === group)) continue;
+    if (year.length === 4 && char === '2026'[digit]) {
+      ctx.save();
+      clipMotionDigit(ctx, digit);
+      paint(ctx, digit);
+      ctx.restore();
+      continue;
+    }
+    // Fit the actual ink bounds of an edited character into its reveal area.
+    const [left, width] = digitBounds[group]!;
+    const scale = Math.max(1, outputScale);
+    let canvas = scratch.get(ctx);
+    if (!canvas) {
+      canvas = typeof OffscreenCanvas === 'undefined' ? document.createElement('canvas') : new OffscreenCanvas(1, 1);
+      scratch.set(ctx, canvas);
+    }
+    const w = Math.ceil(213 * scale), h = Math.ceil(530 * scale);
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    const layer = canvas.getContext('2d') as Ctx2D;
+    layer.save();
+    layer.clearRect(0, 0, w, h);
+    layer.scale(scale, scale);
+    layer.font = '900 500px Anton, Impact, "Arial Black", sans-serif';
+    const metrics = layer.measureText(char);
+    const inkWidth = metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight;
+    const inkHeight = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
+    if (inkWidth && inkHeight) {
+      layer.save();
+      layer.translate(-left, -87);
+      paint(layer, group);
+      layer.restore();
+      layer.globalCompositeOperation = 'destination-in';
+      layer.scale(width / inkWidth, 529 / inkHeight);
+      layer.fillText(char, metrics.actualBoundingBoxLeft, metrics.actualBoundingBoxAscent);
+    }
+    layer.restore();
+    const stride = 892 / year.length;
+    const x = year.length === 4 ? left : 202 + digit * stride;
+    const targetWidth = year.length === 4 ? width : stride * .91;
+    ctx.drawImage(canvas, 0, 0, width * scale, 530 * scale, x, 87, targetWidth, 530);
+  }
+  ctx.restore();
 }
 
 function drawPhoto(ctx: Ctx2D, frame: number, slot: number, scene: Scene, assets: Parameters<Template['draw']>[3]) {

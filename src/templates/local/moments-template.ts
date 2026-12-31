@@ -1,6 +1,7 @@
 import { ease, FPS } from '../../core/timeline';
 import type { AssetLookup, AssetReq, Ctx2D, Scene, ScenePhoto, Template, TemplateId } from '../contract';
 import { coverPhoto, fitText } from '../shared/draw';
+import { drawRecapLettering } from './recap-lettering';
 
 const W = 1080;
 const H = 1920;
@@ -13,7 +14,9 @@ type Options = {
   durationFrames: number;
   cutsSeconds: readonly number[];
   openingGrid?: Grid;
-  openingCells?: readonly { start: number; cell: number }[];
+  openingCells?: readonly { start: number; cell: number; photo?: number }[];
+  openingBasePhoto?: number;
+  omitLastCutWhenPhotoCount?: number;
   copyStyle: CopyStyle;
 };
 
@@ -27,7 +30,7 @@ function sampleAt(photo: ScenePhoto, start: number, end: number, frame: number) 
   return Math.min(photo.samples - 1, Math.floor(progress * photo.samples));
 }
 
-function copy(ctx: Ctx2D, frame: number, scene: Scene, style: CopyStyle, openingEnd: number) {
+function copy(ctx: Ctx2D, frame: number, scene: Scene, style: CopyStyle) {
   if (style === 'little') {
     if (frame < 61) return;
     ctx.save();
@@ -38,22 +41,6 @@ function copy(ctx: Ctx2D, frame: number, scene: Scene, style: CopyStyle, opening
     });
     fitText(ctx, scene.subtitle, W / 2, H * 0.52, {
       size: 108, family: 'Segoe Script, Brush Script MT, cursive', color: '#fff', maxWidth: W * 0.86, weight: 500,
-    });
-    ctx.restore();
-    return;
-  }
-
-  if (style === 'recap') {
-    const enter = ease.outCubic(clamp((frame - openingEnd * 0.12) / (openingEnd * 0.2)));
-    ctx.save();
-    ctx.globalAlpha *= enter;
-    ctx.shadowColor = 'rgba(0,0,0,.42)';
-    ctx.shadowBlur = 10;
-    fitText(ctx, scene.title, W / 2, H * 0.48, {
-      size: 164, family: 'Georgia, "Times New Roman", serif', color: '#fff', maxWidth: W * 0.9, weight: 700,
-    });
-    fitText(ctx, scene.subtitle, W / 2, H * 0.515, {
-      size: 72, family: 'Segoe Script, Brush Script MT, cursive', color: '#fff', maxWidth: W * 0.84, weight: 400,
     });
     ctx.restore();
     return;
@@ -83,18 +70,21 @@ function copy(ctx: Ctx2D, frame: number, scene: Scene, style: CopyStyle, opening
 
 type OpeningCell = { index: number; photo: ScenePhoto; start: number };
 
-function visibleOpeningCells(frame: number, scene: Scene, grid: Grid, sequence?: readonly { start: number; cell: number }[]): OpeningCell[] {
+function visibleOpeningCells(frame: number, scene: Scene, grid: Grid, sequence?: readonly { start: number; cell: number; photo?: number }[]): OpeningCell[] {
   const cells: OpeningCell[] = [];
-  const reveals = sequence ?? Array.from({ length: grid.columns * grid.rows }, (_, cell) => ({ start: 0, cell }));
+  const reveals: readonly { start: number; cell: number; photo?: number }[] = sequence ?? Array.from({ length: grid.columns * grid.rows }, (_, cell) => ({ start: 0, cell }));
   for (let photoIndex = 0; photoIndex < reveals.length && photoIndex < scene.photos.length; photoIndex++) {
-    const { start, cell } = reveals[photoIndex]!;
-    const photo = scene.photos[photoIndex]!;
+    const reveal = reveals[photoIndex]!;
+    const { start, cell } = reveal;
+    const sourceIndex = reveal.photo ?? photoIndex;
+    const photo = scene.photos[sourceIndex];
+    if (!photo) continue;
     if (frame >= start) cells.push({ index: cell, photo, start });
   }
   return cells;
 }
 
-function drawGrid(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup, grid: Grid, end: number, sequence?: readonly { start: number; cell: number }[]) {
+function drawGrid(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup, grid: Grid, end: number, sequence?: readonly { start: number; cell: number; photo?: number }[]) {
   const cellWidth = W / grid.columns;
   const cellHeight = H / grid.rows;
   for (const { index, photo, start } of visibleOpeningCells(frame, scene, grid, sequence)) {
@@ -109,37 +99,44 @@ export function createMomentsTemplate(options: Options): Template {
   const total = options.durationFrames;
   const cuts = options.cutsSeconds.map(seconds => Math.max(0, Math.min(total, Math.round(seconds * FPS))));
   const openingEnd = options.openingGrid ? cuts[0] ?? total : 0;
-  const mainBoundaries = options.openingGrid
-    ? [openingEnd, ...cuts.slice(1), total]
-    : [0, ...cuts, total];
-  const mainSegments: Segment[] = mainBoundaries.slice(1).map((end, index) => ({
-    start: mainBoundaries[index]!,
-    end,
-    photo: (options.openingGrid?.columns ?? 0) * (options.openingGrid?.rows ?? 0) + index,
-  }));
-  const openingSlots = options.openingGrid ? options.openingGrid.columns * options.openingGrid.rows : 0;
-  const sourceSlots = openingSlots + mainSegments.length;
+  const openingSlots = (options.openingGrid ? options.openingGrid.columns * options.openingGrid.rows : 0) + (options.openingBasePhoto === undefined ? 0 : 1);
 
-  function segmentAt(frame: number) {
+  function createMainSegments(omitTail = false): Segment[] {
+    const mainCuts = omitTail ? cuts.slice(1, -1) : cuts.slice(1);
+    const boundaries = options.openingGrid ? [openingEnd, ...mainCuts, total] : [0, ...cuts, total];
+    return boundaries.slice(1).map((end, index) => ({
+      start: boundaries[index]!,
+      end,
+      photo: openingSlots + index,
+    }));
+  }
+  const fullMainSegments = createMainSegments();
+  const shortenedMainSegments = createMainSegments(true);
+  const mainSegments = (photoCount: number) => photoCount === options.omitLastCutWhenPhotoCount ? shortenedMainSegments : fullMainSegments;
+
+  function segmentAt(frame: number, scene: Scene) {
+    const segments = mainSegments(scene.photos.length);
     const at = Math.max(0, Math.min(total - 1, frame));
     let low = 0;
-    let high = mainSegments.length - 1;
+    let high = segments.length - 1;
     while (low < high) {
       const mid = Math.ceil((low + high) / 2);
-      if (at >= mainSegments[mid]!.start) low = mid;
+      if (at >= segments[mid]!.start) low = mid;
       else high = mid - 1;
     }
-    return mainSegments[low]!;
+    return segments[low]!;
   }
 
   function partialFrames(count: number) {
+    const segments = mainSegments(count);
+    const sourceSlots = openingSlots + segments.length;
     if (count >= sourceSlots) return undefined;
     if (openingSlots) {
       if (count <= openingSlots) return Math.max(1, openingEnd);
-      const usedMain = Math.min(mainSegments.length, count - openingSlots);
-      return mainSegments[Math.max(0, usedMain - 1)]?.end ?? Math.max(1, openingEnd);
+      const usedMain = Math.min(segments.length, count - openingSlots);
+      return segments[Math.max(0, usedMain - 1)]?.end ?? Math.max(1, openingEnd);
     }
-    return mainSegments[Math.max(0, Math.min(mainSegments.length - 1, count - 1))]?.end;
+    return segments[Math.max(0, Math.min(segments.length - 1, count - 1))]?.end;
   }
 
   return {
@@ -151,12 +148,18 @@ export function createMomentsTemplate(options: Options): Template {
     partialFrames,
     assetsAt(frame, scene): AssetReq[] {
       if (options.openingGrid && frame < openingEnd) {
-        return visibleOpeningCells(frame, scene, options.openingGrid, options.openingCells).map(({ photo, start }) => {
+        const backgroundVisible = !options.openingCells?.length || frame < options.openingCells.at(-1)!.start;
+        const backgroundPhoto = options.openingBasePhoto === undefined ? undefined : scene.photos[options.openingBasePhoto];
+        const backgroundSample = backgroundPhoto && sampleAt(backgroundPhoto, 0, openingEnd, frame);
+        const background: AssetReq[] = !backgroundVisible || !backgroundPhoto
+          ? []
+          : [{ id: backgroundPhoto.id, tier: 'L', ...(backgroundSample === undefined ? {} : { sample: backgroundSample }) }];
+        return [...background, ...visibleOpeningCells(frame, scene, options.openingGrid, options.openingCells).map(({ photo, start }) => {
           const sample = sampleAt(photo, start, openingEnd, frame);
-          return { id: photo.id, tier: 'L', ...(sample === undefined ? {} : { sample }) };
-        });
+          return { id: photo.id, tier: 'L' as const, ...(sample === undefined ? {} : { sample }) };
+        })];
       }
-      const segment = segmentAt(frame);
+      const segment = segmentAt(frame, scene);
       const photo = scene.photos[segment.photo];
       if (!photo) return [];
       const sample = sampleAt(photo, segment.start, segment.end, frame);
@@ -166,17 +169,23 @@ export function createMomentsTemplate(options: Options): Template {
       ctx.fillStyle = options.id === 'little-moments' && options.openingGrid && frame < openingEnd ? '#000' : '#050506';
       ctx.fillRect(0, 0, W, H);
       if (options.openingGrid && frame < openingEnd) {
+        const backgroundVisible = !options.openingCells?.length || frame < options.openingCells.at(-1)!.start;
+        if (options.openingBasePhoto !== undefined && backgroundVisible) {
+          const photo = scene.photos[options.openingBasePhoto];
+          if (photo) coverPhoto(ctx, get(photo.id, 'L', sampleAt(photo, 0, openingEnd, frame)), photo, 0, 0, W, H, 1);
+        }
         drawGrid(ctx, frame, scene, get, options.openingGrid, openingEnd, options.openingCells);
-        copy(ctx, frame, scene, options.copyStyle, openingEnd);
+        if (options.copyStyle === 'recap') drawRecapLettering(ctx, scene);
+        else copy(ctx, frame, scene, options.copyStyle);
         return;
       }
-      const segment = segmentAt(frame);
+      const segment = segmentAt(frame, scene);
       const photo = scene.photos[segment.photo];
       if (!photo) return;
       const progress = clamp((frame - segment.start) / Math.max(1, segment.end - segment.start - 1));
       coverPhoto(ctx, get(photo.id, 'L', sampleAt(photo, segment.start, segment.end, frame)), photo, 0, 0, W, H,
         photo.samples ? 1 : 1.025 + 0.045 * ease.inOutCubic(progress));
-      if (options.copyStyle === 'chapter' && frame < Math.min(segment.end, 100)) copy(ctx, frame, scene, options.copyStyle, openingEnd);
+      if (options.copyStyle === 'chapter' && frame < Math.min(segment.end, 100)) copy(ctx, frame, scene, options.copyStyle);
     },
   };
 }

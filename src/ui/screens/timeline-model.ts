@@ -1,5 +1,5 @@
 import { FPS } from '../../core/timeline';
-import type { Scene, Template } from '../../templates/contract';
+import type { Scene, Template, VideoEdit } from '../../templates/contract';
 
 export type TimelineSpan = {
   id: string;
@@ -46,6 +46,8 @@ export function frameTimecode(frame: number) {
 
 export type VideoSlotHint = { kind: 'trimmed'; seconds: string } | { kind: 'freeze' };
 
+type VideoSlot = { slotSeconds: number; extraSeconds: number; canExtend: boolean };
+
 type VideoRun = {
   min: number;
   max: number;
@@ -64,6 +66,31 @@ export function videoSlotHints(template: Template, scene: Scene): ReadonlyMap<st
     .filter(photo => (photo.videoSeconds ?? 0) > 0 && (photo.samples ?? 0) > 1)
     .map(photo => [photo.id, photo] as const));
   if (!videos.size) return new Map();
+
+  // editorTemplate supplies the actual per-photo shot length. Use it instead
+  // of inferring a slot from its rendered samples, which can now start at a
+  // user-selected source offset and continue with the selected segment's tail.
+  const suppliedSlots: ReadonlyMap<string, VideoSlot> | undefined = template.videoSlots;
+  if (suppliedSlots?.size) {
+    const hints = new Map<string, VideoSlotHint>();
+    for (const [id, photo] of videos) {
+      const slot = suppliedSlots.get(id);
+      if (!slot || !Number.isFinite(slot.slotSeconds) || slot.slotSeconds <= 0) continue;
+      const sourceSeconds = photo.videoSeconds ?? 0;
+      const edit: VideoEdit | undefined = photo.videoEdit;
+      const startSeconds = edit ? Math.max(0, Math.min(sourceSeconds, edit.startSeconds)) : 0;
+      const endSeconds = edit ? Math.max(startSeconds, Math.min(sourceSeconds, edit.endSeconds)) : sourceSeconds;
+      const segmentSeconds = endSeconds - startSeconds;
+      const tolerance = 1 / FPS;
+      if (segmentSeconds > slot.slotSeconds + tolerance) {
+        const seconds = slot.slotSeconds < 0.05 ? '<0.1' : Number(slot.slotSeconds.toFixed(1)).toString();
+        hints.set(id, { kind: 'trimmed', seconds });
+      } else if (segmentSeconds + tolerance < slot.slotSeconds) {
+        hints.set(id, { kind: 'freeze' });
+      }
+    }
+    return hints;
+  }
 
   const runs = new Map<string, VideoRun>();
   const finished = new Map<string, VideoRun[]>();

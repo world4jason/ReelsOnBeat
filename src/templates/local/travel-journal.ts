@@ -7,7 +7,19 @@ export const step = 69;
 const W = 1080;
 const H = 1920;
 const FRAMES = 2058;
-const BOUNDARIES = [0, 72, 141, 208, 272, 336, 405, 471, 539, 608, 677, 745, 823, 958, 1027, 1095, 1163, 1232, 1435, 1503, 1572, 1640, 1709, 1778, 1844, 1981, FRAMES];
+const LEGACY_BOUNDARIES = [0, 72, 141, 208, 272, 336, 405, 471, 539, 608, 677, 745, 823, 958, 1027, 1095, 1163, 1232, 1435, 1503, 1572, 1640, 1709, 1778, 1844, 1981, FRAMES];
+const FULL_BOUNDARIES = [0, 72, 141, 208, 272, 336, 405, 471, 539, 608, 677, 745, 823, 958, 1027, 1095, 1163, 1232, 1298, 1367, 1435, 1503, 1572, 1640, 1709, 1778, 1844, 1981, FRAMES];
+
+function boundariesFor(count: number) {
+  if (count < slots) return LEGACY_BOUNDARIES;
+  const boundaries = FULL_BOUNDARIES.slice();
+  // At 26 photos, group two adjacent underwater/boat cuts. At 27, group only
+  // the underwater pair. This keeps every supplied asset unique and the full
+  // 68.6 second source runtime intact while allowing 28 separate positions.
+  if (count <= 27) boundaries.splice(boundaries.indexOf(1640), 1);
+  if (count === 26) boundaries.splice(boundaries.indexOf(1778), 1);
+  return boundaries;
+}
 
 function sample(photo: ScenePhoto, start: number, end: number, frame: number) {
   if (!photo.samples) return undefined;
@@ -15,13 +27,14 @@ function sample(photo: ScenePhoto, start: number, end: number, frame: number) {
   return Math.min(photo.samples - 1, Math.floor(progress * photo.samples));
 }
 
-function slotAt(frame: number) {
-  const found = BOUNDARIES.findIndex((end, index) => index > 0 && frame < end);
-  return Math.max(0, Math.min(slots - 1, found < 0 ? slots - 1 : found - 1));
+function slotAt(frame: number, boundaries: readonly number[]) {
+  const lastSlot = boundaries.length - 2;
+  const found = boundaries.findIndex((end, index) => index > 0 && frame < end);
+  return Math.max(0, Math.min(lastSlot, found < 0 ? lastSlot : found - 1));
 }
 
 function drawTitle(ctx: Ctx2D, frame: number, scene: Scene) {
-  const titleEnd = BOUNDARIES[1]!;
+  const titleEnd = LEGACY_BOUNDARIES[1]!;
   if (frame >= titleEnd) return;
   ctx.save();
   const shade = ctx.createLinearGradient(0, 0, 0, 870);
@@ -48,23 +61,25 @@ export const template: Template = {
   durationFor: () => FRAMES / FPS,
   partialFrames(count) {
     if (count >= slots) return undefined;
-    return BOUNDARIES[Math.max(0, Math.min(slots, Math.floor(count)))]!;
+    return LEGACY_BOUNDARIES[Math.max(0, Math.min(slots, Math.floor(count)))]!;
   },
   assetsAt(frame, scene): AssetReq[] {
     if (!scene.photos.length) return [];
-    const index = Math.min(slotAt(frame), scene.photos.length - 1);
+    const boundaries = boundariesFor(scene.photos.length);
+    const index = Math.min(slotAt(frame, boundaries), scene.photos.length - 1);
     const photo = scene.photos[index]!;
-    const sampleIndex = sample(photo, BOUNDARIES[index]!, BOUNDARIES[index + 1]!, frame);
+    const sampleIndex = sample(photo, boundaries[index]!, boundaries[index + 1]!, frame);
     return [{ id: photo.id, tier: 'L', ...(sampleIndex === undefined ? {} : { sample: sampleIndex }) }];
   },
   draw(ctx, frame, scene, get) {
     ctx.fillStyle = '#071521';
     ctx.fillRect(0, 0, W, H);
     if (!scene.photos.length) return;
-    const index = Math.min(slotAt(frame), scene.photos.length - 1);
+    const boundaries = boundariesFor(scene.photos.length);
+    const index = Math.min(slotAt(frame, boundaries), scene.photos.length - 1);
     const photo = scene.photos[index]!;
-    const start = BOUNDARIES[index]!;
-    const end = BOUNDARIES[index + 1]!;
+    const start = boundaries[index]!;
+    const end = boundaries[index + 1]!;
     const progress = Math.max(0, Math.min(1, (frame - start) / Math.max(1, end - start - 1)));
     coverPhoto(ctx, get(photo.id, 'L', sample(photo, start, end, frame)), photo, 0, 0, W, H,
       1.035 + 0.025 * ease.inOutCubic(progress));

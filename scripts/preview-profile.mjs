@@ -6,7 +6,7 @@ import { enterQueue } from './verification/queue.mjs';
 
 const [template, seconds, ...files] = process.argv.slice(2);
 if (!template || !(Number(seconds) > 0) || !files.length) throw Error('Expected template, seconds, and media paths');
-await enterQueue('preview-profile');
+await enterQueue('preview-profile', { kind: 'solo' });
 await assertStudioIdentity(process.env.PORT ? Number(process.env.PORT) : undefined);
 const browser = await (process.env.WEBKIT ? webkit : chromium).launch();
 try {

@@ -11,6 +11,8 @@ type Plan = ReturnType<typeof planYearDump>;
 
 // The first photo stays put until every title letter is in.
 const TITLE_END = 76, TITLE_OUT = 124;
+// The zoom moves toward the stem of the P in RECAP, gradually filling the frame.
+const MASK_END = 168;
 const LETTER_IN = 14, ROW_DELAY = 38;
 
 /** The frame on which each of the 22 opening photos starts. */
@@ -107,7 +109,7 @@ export const template: Template = {
   assetsAt(f, scene) { return assets(f, scene); },
   draw(ctx,f,scene,get,outputScale = 1) {
     const panels = layout(f);
-    if (f < TITLE_OUT) {
+    if (f < MASK_END) {
       ctx.fillStyle = '#000';
       ctx.fillRect(0,0,width,height);
       let layer = masks.get(ctx);
@@ -124,13 +126,23 @@ export const template: Template = {
       mask.imageSmoothingQuality = 'high';
       mask.clearRect(0,0,width,height);
       mask.save();
-      mask.translate(360,570);
-      const zoom = 1 + 14 * ease.inOutCubic((f - 75)/49);
+      const elapsed = Math.max(0, f - TITLE_END);
+      const zoom = 1 + elapsed * .19 + .0054 * Math.max(0, elapsed - 16) ** 2;
+      const recap = scene.subtitle.trim().toUpperCase() === 'RECAP';
+      const focus = recap ? 217 : 0;
+      // Bring the stem over the subject during the rapid cuts, then let the zoom fill the screen.
+      const push = ease.smooth((elapsed - 9) / 12) * (1 - ease.smooth((elapsed - 25) / 19));
+      mask.translate(360 - focus * (zoom - 1 + ease.smooth(elapsed / 60) * .8 + push * .66),
+        602 - 150 * (zoom - 1));
       mask.scale(zoom,zoom);
       const words = [scene.title, scene.subtitle];
       words.forEach((word, row) => {
+        mask.save();
+        if (row && recap) {
+          mask.scale(1.18, 1);
+        }
         const chars = Array.from(word);
-        const step = 608 / chars.length;
+        const step = 608 / chars.length / (row && recap ? 1.18 : 1);
         // Long copy enters faster so it also finishes by TITLE_END.
         const stagger = Math.min(6, (TITLE_END - LETTER_IN - row * ROW_DELAY) / Math.max(1, chars.length - 1));
         chars.forEach((char,i) => {
@@ -140,9 +152,13 @@ export const template: Template = {
           fitText(mask, char, (i - (chars.length-1)/2) * step, (row ? 158 : -49) + 65*(1-a),
             { size: row ? 190 : 278, family:'Anton, Impact, sans-serif', color:'#fff', weight:400, maxWidth:step*.99 });
         });
+        mask.restore();
       });
-      mask.globalAlpha = ease.smooth((f-112)/12);
-      mask.fillRect(-width,-height,width*2,height*2);
+      mask.restore();
+      // Personalised text may have a gap at the focus, so release its mask earlier.
+      mask.save();
+      mask.globalAlpha = recap ? ease.smooth((f-124)/44) : ease.smooth((f-83)/18);
+      mask.fillRect(0, 0, width, height);
       mask.restore();
       mask.save();
       mask.globalCompositeOperation = 'source-in';

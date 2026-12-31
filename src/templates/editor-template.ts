@@ -1,12 +1,14 @@
+import { templates } from './registry';
+import { videoLayout } from './video-slots';
 import { smilingCut } from './local/keep-smiling';
 import { moonCut } from './local/to-the-moon/template';
 import { CAPACITY as MOON_CAPACITY } from './local/to-the-moon/storyboard';
 import { FPS } from '../core/timeline';
 import { availableMatchedMusic } from '../media/matched-music';
 import { atSpeed } from './adjustments';
-import { matchedCameraRollPhotoCapacity } from './camera-roll-pace';
+import { isMatchedCameraRoll, matchedCameraRollPhotoCapacity } from './camera-roll-pace';
 import { callingExtended, callingOnBeat, callingPhotoCapacity } from './calling';
-import type { Scene, ScenePhoto, Template, TemplateId } from './contract';
+import type { Scene, ScenePhoto, Template, TemplateId, VideoEdit } from './contract';
 import { layoutCapacity, layoutOnBeat, songPulse } from './layout-beats';
 import { cameraRollOnBeat } from './local/camera-roll';
 import { monthBookOnBeat, monthBookPhotoCapacity } from './local/month-book';
@@ -32,7 +34,7 @@ const nativeOverMinuteMediaCounts: Partial<Record<TemplateId, number>> = {
 const openings: Partial<Record<TemplateId, number>> = {
   cinema: 446, credits: 151, 'love-film': 267, 'wild-travel': 198,
   'travel-record': 148, 'photo-dump': 186, 'film-trip': 162, 'pop-grid': 147,
-  'travel-2025': 120, 'plane-window': 259, 'city-recap': 155, 'city-moments': 140, 'year-finale': 116,
+  'travel-2025': 120, 'plane-window': 259, 'city-recap': 180, 'city-moments': 140, 'year-finale': 116,
   'season-end': 170, 'thank-year': 164, 'retro-play': RETRO_SERIES_START, 'end-roll': 171,
 };
 const heroOpener = new Set(['credits', 'year-finale', 'retro-play', 'thank-year']);
@@ -42,12 +44,12 @@ const credits = new Set(['credits', 'year-finale', 'end-roll']);
 // Start the editable sequence after those opening appearances so a still is
 // not shown twice at the cut from title card to montage.
 const openingPhotos: Partial<Record<TemplateId, number>> = {
-  'city-recap': 7, 'wild-travel': 3, 'love-film': 3, 'film-trip': 3,
+  'city-recap': 9, 'wild-travel': 3, 'love-film': 3, 'film-trip': 3,
   'travel-record': RECORD_OPENING_PHOTOS,
   'city-moments': 7, 'end-roll': 1, 'plane-window': 1, 'travel-2025': 5,
 };
 const skippedOpeningCues: Partial<Record<TemplateId, readonly number[]>> = {
-  'city-recap': [287, 301, 386],
+  'city-recap': [187, 287, 301, 386],
   'wild-travel': [297, 374, 447],
   'film-trip': [231, 394, 448],
   'travel-2025': [728, 1283],
@@ -110,6 +112,8 @@ function trackFor(id: TemplateId, a: NonNullable<Scene['adjustment']>) {
 export function photoCapacity(base: Template, scene: Scene): number | undefined {
   const a = scene.adjustment;
   if (!a) return undefined;
+  if (base.id === 'travel-journal' &&
+      (a.lengthMode === 'original' || a.lengthMode === 'minute' || (!a.lengthMode && a.option === 3))) return 28;
   const reference = referenceCadenceFor(base.id);
   if (reference) return referencePhotoCapacity(reference, base.frames(reference.slots));
   if (scene.localAudio) return undefined;
@@ -261,7 +265,9 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
     },
     draw(ctx,frame,_scene,get,pixelScale = 1) {
       const {native,view,sample} = position(frame);
-      const display = credits.has(id) && frame >= intro
+      const display = id === 'film-trip'
+        ? { ...view, outputFrame: frame, remainingFrames: total - frame }
+        : credits.has(id) && frame >= intro
         ? {...view, creditFrame:intro + (frame-intro)*(nativeEnd-1-intro)/Math.max(1,total-1-intro)}
         // A clip can lengthen the series page. Count player time from where that page ends.
         : id === 'retro-play' ? {...view, outputFrame:frame - shots[0]!.end + RETRO_PLAYER_START, remainingFrames:total - frame}
@@ -294,7 +300,7 @@ function finishShortTail(base: Template, scene: Scene, cut: Template, fixedCount
 }
 
 /** Use exactly the same ordered material and duration for preview and export. */
-export function editorTemplate(base:Template, scene:Scene):Template {
+function photoTemplate(base:Template, scene:Scene):Template {
   const fixedCount = fixedMusicPhotoCount(base.id, scene.adjustment?.variant);
   if (fixedCount !== undefined && scene.photos.length > fixedCount) {
     scene = { ...scene, photos: scene.photos.slice(0, fixedCount) };
@@ -312,6 +318,11 @@ export function editorTemplate(base:Template, scene:Scene):Template {
     const end = base.partialFrames(count);
     if (end !== undefined) return finishShortTail(base, scene, { ...base, frames: () => end, durationFor: () => end / FPS }, fixedCount);
   }
+  // Travel journal owns a fixed, count-aware 26–28 shot timeline. Its two
+  // internal source cuts cannot use the generic reference extension, which
+  // assumes every photo after the first 26 is appended after the source.
+  if (id === 'travel-journal' &&
+      (a?.lengthMode === 'original' || a?.lengthMode === 'minute' || (!a?.lengthMode && a?.option === 3))) return base;
   // The two vertical cinema references own a precise count-based timeline.
   // Preserve their cut points and appended-photo cadence instead of applying
   // the generic fixed-duration speed mapper.
@@ -344,4 +355,36 @@ export function editorTemplate(base:Template, scene:Scene):Template {
   if (native && id === 'photo-dump') return finishShortTail(base, scene, photoDumpOnBeat(base,scene), fixedCount);
   if (bpm) return finishShortTail(base, scene, layoutOnBeat(base,scene) ?? montage(base,scene,key,bpm) ?? fallback(), fixedCount);
   return finishShortTail(base, scene, montage(base,scene,key) ?? fallback(), fixedCount);
+}
+
+const videoBpm: Partial<Record<TemplateId, number>> = {
+  calling: 134, 'month-book': 100, pairs: 152, 'keep-smiling': 126,
+};
+const layouts = new WeakMap<Scene, ReturnType<typeof videoLayout>>();
+
+function layoutFor(base: Template, scene: Scene) {
+  const cached = layouts.get(scene);
+  if (cached && base === templates[scene.templateId]) return cached;
+  const still = { ...scene, photos: scene.photos.map(p => p.samples
+    ? { ...p, samples: undefined, videoSeconds: undefined, videoEdit: undefined } : p) };
+  const cut = photoTemplate(base, still);
+  const id = base.id;
+  const track = scene.adjustment && trackFor(id, scene.adjustment);
+  const bpm = id === 'camera-roll' && isMatchedCameraRoll(scene.adjustment) ? 116
+    : track?.bpm ?? pulses[track?.key ?? id] ?? videoBpm[id];
+  const beat = bpm ? FPS * 60 / bpm : referenceCadenceFor(id)?.step ?? 0;
+  const fixed = scene.localAudio || fixedMusicPhotoCount(id, scene.adjustment?.variant) !== undefined
+    || ['year-dump', 'travel-journal', 'minute-vlog'].includes(id);
+  const layout = videoLayout(cut, still, scene, beat, fixed ? 0 : MINUTE_LIMIT);
+  if (base === templates[scene.templateId]) layouts.set(scene, layout);
+  return layout;
+}
+
+export function editorTemplate(base: Template, scene: Scene): Template {
+  if (!scene.photos.some(p => p.samples)) return photoTemplate(base, scene);
+  return layoutFor(base, scene).render();
+}
+
+export function videoEditInfo(scene: Scene, id: string, edit?: VideoEdit) {
+  return layoutFor(templates[scene.templateId], scene).info(id, edit);
 }

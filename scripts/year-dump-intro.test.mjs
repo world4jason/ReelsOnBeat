@@ -7,6 +7,7 @@ import { sampleScene } from '../src/ui/sample-photos.ts';
 
 const MAIN_START = 179;
 let glyphs = [];
+let compositeOperations = [];
 const recorder = () => {
   let alpha = 1;
   return new Proxy({}, {
@@ -16,6 +17,7 @@ const recorder = () => {
           : () => undefined,
     set: (_, key, value) => {
       if (key === 'globalAlpha') alpha = value;
+      if (key === 'globalCompositeOperation') compositeOperations.push(value);
       return true;
     },
   });
@@ -56,4 +58,22 @@ for (const [label, count, copy, clips] of [
   assert.ok(complete !== undefined, `${label}: the title finishes`);
   assert.ok(change >= complete, `${label}: the background holds until every letter is in`);
   assert.deepEqual([...new Set(shown)], Array.from({ length: Math.min(22, count) }, (_, i) => String(i)), `${label}: every opening photo appears in order`);
+}
+
+const input = {
+  ...base,
+  photos: Array.from({ length: 133 }, (_, i) => ({ ...base.photos[i % base.photos.length], id: String(i) })),
+  adjustment: { ...initialState.adjustments['year-dump'] },
+};
+const scene = editorScene(input, input.adjustment);
+const template = editorTemplate(yearDump, scene);
+const ctx = recorder();
+for (const frame of [81, 90, 115, 124, 150, 168, 179, 184, 194]) {
+  const active = template.assetsAt(frame, scene);
+  compositeOperations = [];
+  template.draw(ctx, frame, scene, (id, tier, sample) => {
+    assert.ok(active.some(asset => asset.id === id && asset.sample === sample), 'draw uses the scheduled media');
+    return { width: 720, height: 1280 };
+  });
+  assert.equal(compositeOperations.includes('source-in'), frame < 168, 'RECAP remains a photo window until the zoom completes');
 }

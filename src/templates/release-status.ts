@@ -1,7 +1,7 @@
 import type { TemplateId } from './contract';
 
 /** Templates stay registered for existing projects while they are hidden from new work. */
-export const hiddenTemplateIds = ['pairs', 'photo-dump'] satisfies readonly TemplateId[];
+export const hiddenTemplateIds = ['pairs', 'pile', 'sticker'] satisfies readonly TemplateId[];
 
 const hidden = new Set<TemplateId>(hiddenTemplateIds);
 

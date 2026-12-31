@@ -24,7 +24,7 @@ const totalFrames = (photoCount: number) => Math.min(60 * FPS,
 const FEWEST = 6;
 /** Stage units a frame, and how far the photo behind is drawn past each edge so the drift never shows one. */
 const DRIFT = 0.3;
-const BLEED = 12;
+const BLEED = 32;
 /**
  * A sticker's long side runs from `small` to `large`, half of them under `median`. All are shares of the width.
  * `widest` is what stays clear of two words that each take all of `WORDS.widest` beside their inset.
@@ -69,11 +69,23 @@ function momentAt(frame: number, scene: Scene) {
   let cached = casts.get(scene.photos);
   if (!cached) casts.set(scene.photos, (cached = cast(scene.photos, pulseCount(scene.photos.length))));
   const { grounds, stickers } = cached;
-  const shot = Math.max(0, CUTS.findLastIndex((cut, i) => i < SHOTS && cut <= frame));
+  // Stretch the six-shot background pattern across longer beat-paced cuts so
+  // its last photo does not stay behind every remaining sticker.
+  const sourceTotal = totalFrames(scene.photos.length);
+  const backgroundFrame = Math.min(TOTAL - 1,
+    Math.floor(Math.max(0, frame) * TOTAL / sourceTotal));
+  const shot = Math.max(0, CUTS.findLastIndex((cut, i) => i < SHOTS && cut <= backgroundFrame));
   let pulse = -1;
   const pulses = pulseCount(scene.photos.length);
   while (pulse + 1 < pulses && startOf(pulse + 1) <= frame) pulse++;
-  return { shot, pulse, ground: grounds[shot]!, sticker: stickers[pulse] ?? null };
+  return {
+    shot,
+    pulse,
+    backgroundFrame,
+    groundStart: Math.floor(CUTS[shot]! * sourceTotal / TOTAL),
+    ground: grounds[shot]!,
+    sticker: stickers[pulse] ?? null,
+  };
 }
 
 function sampleAt(photo: ScenePhoto, frame: number, start: number) {
@@ -100,8 +112,8 @@ export const sticker: Template = {
   frames: (count) => totalFrames(count),
   durationFor: (count) => totalFrames(count) / FPS,
   assetsAt(frame, scene) {
-    const { shot, pulse, ground, sticker } = momentAt(frame, scene);
-    const groundSample = ground ? sampleAt(ground, frame, CUTS[shot]!) : undefined;
+    const { pulse, ground, groundStart, sticker } = momentAt(frame, scene);
+    const groundSample = ground ? sampleAt(ground, frame, groundStart) : undefined;
     const reqs: AssetReq[] = ground
       ? [{ id: ground.id, tier: 'L', ...(groundSample === undefined ? {} : { sample: groundSample }) }]
       : [];
@@ -111,16 +123,16 @@ export const sticker: Template = {
   },
   draw(ctx, frame, scene, assets) {
     const { width, height } = STAGE;
-    const { shot, pulse, ground, sticker } = momentAt(frame, scene);
+    const { shot, pulse, backgroundFrame, groundStart, ground, sticker } = momentAt(frame, scene);
     ctx.fillStyle = '#efe7da';
     ctx.fillRect(0, 0, width, height);
     if (ground) {
       // One way for the whole shot, passing the middle halfway through it.
       const way = rng(scene.seed + (shot + 1) * 4259)() * 2 * Math.PI;
-      const run = DRIFT * (frame - (CUTS[shot]! + CUTS[shot + 1]! - 1) / 2);
+      const run = DRIFT * (backgroundFrame - (CUTS[shot]! + CUTS[shot + 1]! - 1) / 2);
       const x = Math.cos(way) * run - BLEED;
       const y = Math.sin(way) * run - BLEED;
-      coverPhoto(ctx, assets(ground.id, 'L', sampleAt(ground, frame, CUTS[shot]!)), ground, x, y, width + 2 * BLEED, height + 2 * BLEED);
+      coverPhoto(ctx, assets(ground.id, 'L', sampleAt(ground, frame, groundStart)), ground, x, y, width + 2 * BLEED, height + 2 * BLEED);
     }
 
     if (sticker) {

@@ -14,7 +14,7 @@ import type { PhotoAsset } from '../media/photo-pipeline';
 import { matchedMusicFor } from '../media/matched-music';
 import type { Draft } from '../projects/import';
 import type { Project } from '../storage/history';
-import { CINEMA_COPY_LIMIT, CINEMA_DESCRIPTION_LIMIT, type CinemaCopy, type PhotoFraming, type Scene, type TemplateId } from '../templates/contract';
+import { CINEMA_COPY_LIMIT, CINEMA_DESCRIPTION_LIMIT, readVideoEdit, type CinemaCopy, type PhotoFraming, type Scene, type TemplateId, type VideoEdit } from '../templates/contract';
 import type { ExportQuality } from '../core/export-size';
 
 /**
@@ -77,6 +77,7 @@ export type Action =
   | { type: 'reordered'; from: string; to: string }
   | { type: 'captionSet'; id: string; caption: string }
   | { type: 'framingSet'; id: string; framing: PhotoFraming }
+  | { type: 'videoEditSet'; id: string; videoEdit: VideoEdit }
   | { type: 'textSet'; title: string; subtitle: string }
   | { type: 'creditsSet'; title: string; credits: string }
   | { type: 'cinemaCopySet'; value: CinemaCopy }
@@ -95,6 +96,7 @@ export type Action =
   | { type: 'exportProgressed'; percent: number }
   | { type: 'exportSucceeded'; result: Result; projectId: string }
   | { type: 'imported'; draft: Draft; photos: Photo[] }
+  | { type: 'startedFromLibrary'; photos: readonly Photo[]; seed: number; templateId?: TemplateId; locale: Locale }
   | { type: 'restored'; project: Project; photos: readonly Photo[] }
   | { type: 'exportFailed'; failure: Failure }
   | { type: 'exportCancelled' }
@@ -264,6 +266,12 @@ export function reducer(state: EditorState, action: Action): EditorState {
       };
       return { ...state, photos: state.photos.map(photo => photo.id === action.id ? { ...photo, framing } : photo) };
     }
+    case 'videoEditSet': {
+      const photo = state.photos.find(item => item.id === action.id);
+      const videoEdit = readVideoEdit(action.videoEdit, photo?.videoSeconds);
+      if (!photo || !videoEdit) return state;
+      return { ...state, photos: state.photos.map(item => item.id === action.id ? { ...item, videoEdit } : item) };
+    }
     case 'textSet':
       return {
         ...state,
@@ -402,6 +410,24 @@ export function reducer(state: EditorState, action: Action): EditorState {
         adjustments: { [templateId]: importedAdjustment(templateId, adjustment) },
       };
     }
+    case 'startedFromLibrary': {
+      const requested = action.templateId && isTemplateReleased(action.templateId) ? action.templateId : undefined;
+      const compatible = !requested && action.photos.length > 0
+        ? compatibleTemplate(initialState.templateId, action.photos.length, initialState.adjustments)
+        : undefined;
+      const templateId = requested ?? compatible ?? offered[0]!.id;
+      return {
+        ...initialState,
+        unsupported: state.unsupported,
+        phase: 'edit',
+        photos: action.photos,
+        templateId,
+        seed: action.seed,
+        videoLocale: action.locale,
+        importStage: 'completed',
+        nextToastId: state.nextToastId,
+      };
+    }
     case 'restored': {
       // Only from the home page: a slow read must not replace what was started meanwhile.
       if (state.phase !== 'home') return state;
@@ -454,13 +480,14 @@ export function buildScene(
     subtitle: state.subtitle ?? localCopy[state.templateId]?.subtitle ?? words.subtitle,
     ...(state.cinemaCopy && { cinemaCopy: state.cinemaCopy }),
     ...(state.credits === null || state.credits === undefined ? {} : { credits: sanitizeMultiline(state.credits) }),
-    photos: state.photos.map(({ id, width, height, caption, cutout, motion, videoSamples, videoSeconds, detail, framing }) => ({
+    photos: state.photos.map(({ id, width, height, caption, cutout, motion, videoSamples, videoSeconds, videoEdit, detail, framing }) => ({
       id,
       aspect: width / height,
       caption,
       cutout: !!cutout,
       samples: videoSamples ?? motion?.length,
       videoSeconds,
+      videoEdit,
       detail,
       framing,
     })),
@@ -473,7 +500,7 @@ export function buildScene(
 /** What history keeps of the video just made. */
 export function toProject(state: EditorState, id: string, locale: Locale, updatedAt: number): Project {
   const { templateId, title, subtitle, credits, seed, pairGroups, cinemaCopy } = state;
-  const photos = state.photos.map(({ id, name, width, height, caption, videoSeconds, framing }) => ({ id, name, width, height, caption, videoSeconds, framing }));
+  const photos = state.photos.map(({ id, name, width, height, caption, videoSeconds, videoEdit, framing }) => ({ id, name, width, height, caption, videoSeconds, videoEdit, framing }));
   return { v: 1, id, updatedAt, locale, templateId, title, subtitle, ...(credits !== null && { credits }), seed,
     photos, ...(pairGroups && { pairGroups }), adjustments: state.adjustments,
     ...(Object.keys(state.copyDrafts).length && { copyDrafts: state.copyDrafts }),

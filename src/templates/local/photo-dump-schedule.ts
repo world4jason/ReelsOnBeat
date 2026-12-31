@@ -1,20 +1,21 @@
 import type { ScenePhoto } from '../contract';
 import { videoDurationFrames } from '../shared/video-timing';
-import { COLLAGE_SLOTS } from './photo-dump-opening';
+import { COLLAGE_SLOTS, MAIN_START } from './photo-dump-opening';
 
 export const TOTAL = 1890;
-export const MAIN_START = 186;
 
 // All boundaries are exclusive at the end. The variable-rate source has 1878
 // frames. These are presentation times sampled at 30 fps, not decoder indices.
 // Keep the small offsets from the 108 BPM grid, including the last long hold.
 type Box = readonly [number, number, number, number];
-type Cell = { start: number; end: number; box: Box; fade: number; path?: Path };
+type Cell = { start: number; end: number; box: Box; fade: number; dissolve?: boolean; path?: Path };
 type Path = readonly (readonly [frame: number, top: number])[];
 const full: Box = [0, 0, 720, 1280];
 const cell = (start: number, end: number, box: Box, fade = 0): Cell => ({ start, end, box, fade });
 const windowAt = (start: number, end: number, width: number, height: number, fade = 16) =>
   cell(start, end, [(720 - width) / 2, (1280 - height) / 2, width, height], fade);
+// Fades over the previous picture. Every other fade rises from black.
+const dissolve = (next: Cell): Cell => ({ ...next, dissolve: true });
 
 function sequence(cues: readonly number[], end: number) {
   return cues.map((start, i) => cell(start, cues[i + 1] ?? end, full));
@@ -43,17 +44,17 @@ export function topAt(path: Path, frame: number) {
 
 // Array order is the user's media order. Overlapping cells paint back to front.
 export const storyboard = [
-  cell(186, 270, [0, 0, 720, 410]),
+  cell(MAIN_START, 270, [0, 0, 720, 410]),
   cell(204, 253, [0, 394, 720, 493]),
   cell(220, 286, [0, 887, 720, 393]),
   cell(253, 286, [0, 386, 720, 507]),
   cell(270, 286, [0, 0, 720, 386]),
 
   windowAt(286, 319, 330, 588, 17),
-  windowAt(303, 335, 337, 599),
-  windowAt(320, 351, 461, 819),
-  windowAt(335, 369, 567, 1008, 17),
-  cell(353, 387, full, 16),
+  dissolve(windowAt(303, 335, 337, 599)),
+  dissolve(windowAt(320, 351, 461, 819)),
+  dissolve(windowAt(335, 369, 567, 1008, 17)),
+  dissolve(cell(353, 387, full, 16)),
 
   ...sequence([387, 403, 420, 438, 454, 473, 489, 504, 520, 537], 555),
   grid(2, 620, [[555, 0, 0], [571, 1, 1], [587, 1, 0], [604, 0, 1]]),
@@ -79,6 +80,12 @@ export const storyboard = [
   film(1599, TOTAL, [[1599, 1278], [1720, 885], [1857, 449]], 382, 0),
   film(1733, TOTAL, [[1733, 1278], [1856, 881]], 382, 0),
 ].flat();
+
+/** Opacity after `elapsed` frames. A rise from black starts slower than a dissolve. */
+export function opacityAt({ fade, dissolve }: Cell, elapsed: number) {
+  const t = fade ? Math.min(1, (elapsed + 1) / fade) : 1;
+  return dissolve ? t * (.55 + .45 * t * (3 - 2 * t)) : t ** 1.4;
+}
 
 export const CAPACITY = COLLAGE_SLOTS + storyboard.length;
 

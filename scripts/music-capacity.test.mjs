@@ -89,18 +89,18 @@ assert.ok(popVideoCut.assetsAt(templates['pop-grid'].frames(8), popWithVideo).so
   'pop-grid previews an added video in the first appended beat');
 
 const recapAdjustment = initialState.adjustments['recap-moments'];
-assert.equal(minimumMedia('recap-moments'), 28, 'recap-moments keeps its 28 source cells as the minimum');
+assert.equal(minimumMedia('recap-moments'), 28, 'recap-moments keeps the 28-item minimum for existing drafts');
 const recapCapacity = mediaCapacity('recap-moments', recapAdjustment);
-assert.equal(recapCapacity, 89, 'recap-moments appends every source beat that fits before 60s');
+assert.equal(recapCapacity, 90, 'recap-moments appends every source beat that fits before 60s');
 assert.equal(editorScene(sceneFor('recap-moments', 28), recapAdjustment).adjustment.lengthMode, 'original');
 const recap = editorScene(sceneFor('recap-moments', recapCapacity), recapAdjustment);
 const recapCut = editorTemplate(templates['recap-moments'], recap);
 assert.equal(recapCut.paced?.used, recapCapacity);
 assert.equal(recapCut.frames(recapCapacity), 60 * FPS);
-const recapWithVideo = editorScene(sceneFor('recap-moments', recapCapacity, 28), recapAdjustment);
+const recapWithVideo = editorScene(sceneFor('recap-moments', recapCapacity, 29), recapAdjustment);
 const recapVideoCut = editorTemplate(templates['recap-moments'], recapWithVideo);
 assert.ok(recapVideoCut.frames(recapCapacity) <= 60 * FPS, 'recap-moments never stretches beyond the minute ceiling');
-assert.ok(recapVideoCut.assetsAt(563, recapWithVideo).some(({ id }) => id === recapWithVideo.photos[28]?.id),
+assert.ok(recapVideoCut.assetsAt(563, recapWithVideo).some(({ id }) => id === recapWithVideo.photos[29]?.id),
   'recap-moments previews a video in the first appended beat');
 
 const pairsAdjustment = initialState.adjustments.pairs;

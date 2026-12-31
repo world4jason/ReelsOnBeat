@@ -1,6 +1,6 @@
 import { FPS } from '../../core/timeline';
 import type { AssetLookup, AssetReq, Ctx2D, Scene, Template } from '../contract';
-import { fitText } from '../shared/draw';
+import { TITLE, titleLine } from '../shared/title-line';
 import { paintSlot, requestFor } from './recap-cut-utils';
 
 const W = 1080;
@@ -36,25 +36,19 @@ function titleCard(ctx: Ctx2D, scene: Scene, frame: number, start: number, end: 
   ctx.fillStyle = `rgba(0,0,0,${0.12 + 0.18 * p})`;
   ctx.fillRect(0, 0, W, H);
 
-  ctx.save();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.shadowColor = 'rgba(0,0,0,.55)';
-  ctx.shadowBlur = 14;
-  fitText(ctx, 'MAKE EVERY', W / 2, H * 0.435, {
-    size: 52, family: 'Arial, sans-serif', color: '#fff', maxWidth: W * 0.72, weight: 500,
+  const shadow = { x: 3, y: 3, color: 'rgba(0,0,0,.45)' };
+  const white = { color: '#fff', maxWidth: W * 0.86, shadow };
+  titleLine(ctx, 'MAKE', { ...white, x: 397, y: 877, size: 131, family: TITLE.condensed, weight: 900, stretch: 0.86, tracking: 7 });
+  titleLine(ctx, 'EVERY', { ...white, x: 688, y: 864, size: 75, family: TITLE.sans, weight: 300, stretch: 1.04 });
+  titleLine(ctx, scene.title.toUpperCase(), {
+    ...white, x: 543, y: 1008, size: 147, family: TITLE.poster, weight: 700, stretch: 0.93, color: '#f2d013',
   });
-  fitText(ctx, scene.title.toUpperCase(), W / 2, H * 0.49, {
-    size: 142, family: 'Anton, Impact, sans-serif', color: '#f3d939', maxWidth: W * 0.86, weight: 700,
+  titleLine(ctx, scene.subtitle.toUpperCase(), {
+    ...white, x: 542, y: 1106, size: 88, family: TITLE.sans, weight: 300, stretch: 1.04, tracking: 6,
   });
-  fitText(ctx, scene.subtitle.toUpperCase(), W / 2, H * 0.542, {
-    size: 46, family: 'Arial, sans-serif', color: '#fff', maxWidth: W * 0.82, weight: 500,
-  });
-  ctx.shadowBlur = 0;
-  fitText(ctx, 'ARCHIVE', W / 2, H * 0.79, {
-    size: 19, family: 'Arial, sans-serif', color: 'rgba(255,255,255,.74)', maxWidth: W * 0.28, weight: 600,
-  });
-  ctx.restore();
+  const small = { ...white, size: 30.5, family: TITLE.poster, weight: 700 };
+  titleLine(ctx, 'DAILY CINEMA', { ...small, x: 540, y: 385 });
+  titleLine(ctx, 'ARCHIVE', { ...small, x: 541, y: 1550 });
 }
 
 function draw(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {

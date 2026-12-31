@@ -26,7 +26,17 @@ export interface AssetProvider {
 export type FocalPoint = { x: number; y: number };
 /** User crop framing. Older projects omit zoom and keep the default 1× scale. */
 export type PhotoFraming = FocalPoint & { zoom?: number };
-export type ScenePhoto = { id: PhotoId; aspect: number; caption: string; cutout: boolean; framing?: PhotoFraming; samples?: number; videoSeconds?: number; detail?: Uint8Array };
+/** The selected source interval for a video and whether its shot may outlast the authored slot. */
+export type VideoEdit = { startSeconds: number; endSeconds: number; extend: boolean };
+export function readVideoEdit(value: unknown, sourceSeconds?: number): VideoEdit | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const edit = value as Record<string, unknown>;
+  if (typeof edit.startSeconds !== 'number' || !Number.isFinite(edit.startSeconds) || edit.startSeconds < 0 ||
+    typeof edit.endSeconds !== 'number' || !Number.isFinite(edit.endSeconds) || edit.endSeconds <= edit.startSeconds ||
+    typeof edit.extend !== 'boolean' || (sourceSeconds !== undefined && (!Number.isFinite(sourceSeconds) || edit.endSeconds > sourceSeconds))) return undefined;
+  return { startSeconds: edit.startSeconds, endSeconds: edit.endSeconds, extend: edit.extend };
+}
+export type ScenePhoto = { id: PhotoId; aspect: number; caption: string; cutout: boolean; framing?: PhotoFraming; videoEdit?: VideoEdit; samples?: number; videoSeconds?: number; detail?: Uint8Array };
 
 /** Independently editable text used by the Netflix-style Annual Movie template. */
 export type CinemaCopy = {
@@ -74,6 +84,7 @@ export const stageFor = (tpl: Template): Stage => tpl.stage ?? STAGE;
 export interface Template {
   paced?: { used: number; clipped: boolean };
   id: TemplateId;
+  videoSlots?: ReadonlyMap<string, { slotSeconds: number; extraSeconds: number; canExtend: boolean }>;
   /** Logical drawing space when a template uses a different aspect ratio. */
   stage?: Stage;
   soundtrack?: TemplateId;

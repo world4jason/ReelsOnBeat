@@ -18,7 +18,8 @@ export function usePhotoDrag<T extends HTMLElement = HTMLOListElement>(t: Dictio
   // The drag sensors measure tile positions at pointer-down. Only enable the
   // grid once its sheet has stopped moving, immediately with reduced motion.
   useLayoutEffect(() => {
-    const tiles = grid.current!;
+    const tiles = grid.current;
+    if (!tiles) return;
     const entrance = tiles.closest('[role="dialog"]')?.getAnimations() ?? [];
     if (!entrance.length) return;
     tiles.inert = true;

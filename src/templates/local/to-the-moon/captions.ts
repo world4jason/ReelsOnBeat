@@ -1,5 +1,5 @@
 import type { Ctx2D } from '../../contract';
-import { NATIVE_FRAMES, repriseFrame } from './storyboard';
+import { beatFrame, repriseFrame } from './storyboard';
 
 type Face = 'slab' | 'plain' | 'heavy' | 'uncial' | 'narrow' | 'thin' | 'round';
 type Caption = Readonly<{ text: string; from: number; to: number; x: number; y: number; width: number; color: string; face: Face }>;
@@ -34,7 +34,42 @@ const CAPTIONS: readonly Caption[] = ([
   ['SO', 454, 458, 545, 1415, 116, '#ff3030', 'narrow'], ['So', 458, 470, 530, 1420, 195, '#ff2f92', 'round'],
 ] as const).map(([text, from, to, x, y, width, color, face]) => ({ text, from, to, x, y, width, color, face }));
 
+type Look = readonly [x: number, y: number, size: number, color: string, face: Face];
+/** Where the producer chops one word on every beat, each repeat takes the next look, like "So" in the reference. */
+const CHOPS: readonly Look[] = [
+  [540, 1390, 1, GOLD, 'plain'], [770, 560, 0.95, SNOW, 'slab'], [360, 520, 1.05, INK, 'uncial'], [540, 1395, 1.3, RED, 'heavy'],
+  [540, 1420, 1, '#ff2f92', 'round'], [300, 700, 0.95, ORANGE, 'slab'], [780, 1340, 1.1, YELLOW, 'heavy'], [540, 1400, 0.9, '#ff3030', 'narrow'],
+];
+const chopped = (text: string, width: number, firstBeat: number, lastBeat: number): Caption[] =>
+  Array.from({ length: lastBeat - firstBeat }, (_, i) => {
+    const [x, y, size, color, face] = CHOPS[i % CHOPS.length]!;
+    return { text, from: beatFrame(firstBeat + i), to: beatFrame(firstBeat + i + 1), x, y, width: width * size, color, face };
+  });
+
+/** The verse between the reference and the returning hook. Each word starts where the voice starts in the soundtrack. */
+const VERSE: readonly Caption[] = [
+  { text: 'Alive', from: 477, to: beatFrame(48), x: 540, y: 1400, width: 520, color: '#ff2438', face: 'heavy' },
+  ...chopped('Alive', 330, 48, 59),
+  { text: 'Chasing', from: 612, to: 635, x: 540, y: 1400, width: 640, color: YELLOW, face: 'slab' },
+  { text: 'Chasing', from: 635, to: beatFrame(63), x: 540, y: 560, width: 560, color: ORANGE, face: 'slab' },
+  ...chopped('Chasing', 420, 63, 71),
+  ...([
+    ['Hundred', 754, 797, 540, 1390, 600, SNOW, 'slab'], ['Hands', 797, 832, 540, 1400, 520, GOLD, 'heavy'],
+    ["I'm out of my", 862, 878, 540, 1420, 700, '#fff', 'slab'], ['Damn mind', 878, 910, 540, 1400, 760, RED, 'heavy'],
+    ['Had a rave', 931, 960, 540, 1420, 640, YELLOW, 'slab'], ['Tongue', 960, 970, 330, 620, 400, ORANGE, 'slab'],
+    ['Tied', 970, 997, 760, 760, 330, ORANGE, 'slab'], ['You took', 1015, 1030, 540, 1420, 520, '#fff', 'slab'],
+    ['My breath', 1030, 1049, 540, 1420, 560, '#fff', 'slab'], ['AWAY', 1049, 1090, 540, 560, 480, SNOW, 'round'],
+    ['Fell in love', 1096, 1132, 540, 1425, 600, YELLOW, 'slab'], ['All in a', 1132, 1143, 540, 1425, 420, YELLOW, 'slab'],
+    ['HEART', 1143, 1180, 545, 560, 460, '#ff2438', 'heavy'], ['I lost', 1182, 1195, 330, 1395, 400, SNOW, 'slab'],
+    ['My sight', 1195, 1222, 540, 1420, 560, SNOW, 'slab'], ['In', 1222, 1242, 540, 1400, 150, GOLD, 'plain'],
+    ['Flashing', 1242, 1260, 540, 620, 560, ORANGE, 'slab'], ['Light', 1260, 1270, 720, 780, 420, '#fff', 'heavy'],
+  ] as const).map(([text, from, to, x, y, width, color, face]) => ({ text, from, to, x, y, width, color, face })),
+];
+
 const REPRISED: readonly Caption[] = CAPTIONS.map(item => ({ ...item, from: repriseFrame(item.from), to: repriseFrame(item.to - 1) + 1 }));
+
+/** Every caption of the full minute, in order. */
+export const ALL_CAPTIONS: readonly Caption[] = [...CAPTIONS, ...VERSE, ...REPRISED];
 
 /** Slab captions use small capitals after their first letter, whatever the installed face offers. */
 function pieces(caption: Caption): readonly (readonly [string, number])[] {
@@ -69,7 +104,7 @@ function paint(ctx: Ctx2D, caption: Caption, fontStack: string) {
 export function drawCaptions(ctx: Ctx2D, frame: number, cardStart: number, fontStack: string) {
   if (frame >= cardStart) return;
   ctx.save();
-  for (const caption of frame < NATIVE_FRAMES ? CAPTIONS : REPRISED)
+  for (const caption of ALL_CAPTIONS)
     if (frame >= caption.from && frame < caption.to) paint(ctx, caption, fontStack);
   ctx.restore();
 }

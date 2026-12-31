@@ -76,6 +76,8 @@ const followMinimum: Partial<Record<TemplateId, number>> = {
 export function minimumMedia(id: TemplateId, pace?: CameraRollPace, variant?: 0 | 1): number {
   const fixedCount = fixedMusicPhotoCount(id, variant);
   if (fixedCount !== undefined) return Math.max(MIN_PHOTOS, fixedCount);
+  // Existing 28-item recap projects keep a full native run by merging the final two cuts.
+  if (id === 'recap-moments') return 28;
   const sourceCount = sourceMediaCount(id, variant);
   if (sourceCount !== undefined) return Math.max(MIN_PHOTOS, sourceCount);
   if (id === 'camera-roll') return pace === 2 ? 12 : 7;

@@ -87,6 +87,7 @@ function drawTitle(
   width: number,
   height: number,
 ) {
+  if (!scene.title && !scene.subtitle) return;
   const titleFrames = Math.min(total * 0.38, FPS * 3.2);
   const fadeOutStart = titleFrames - FPS * 0.65;
   const alpha = ease.smooth(frame / Math.max(1, FPS * 0.2)) * (1 - ease.smooth((frame - fadeOutStart) / Math.max(1, titleFrames - fadeOutStart)));

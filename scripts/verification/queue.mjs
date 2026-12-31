@@ -4,17 +4,19 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { startable } from './admission.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 let admission;
 
 // Tickets belong to the process running the browser. SQLite in Git's common
 // directory orders submissions across worktrees, including concurrent starts.
-export function enterQueue(task) {
-  return admission ??= waitForTurn(task);
+// `kind` is 'export' (one at a time), 'light' (shares the machine) or 'solo' (measures speed, so runs alone).
+export function enterQueue(task, { kind = 'export', background = false } = {}) {
+  return admission ??= waitForTurn(task, kind, background);
 }
 
-async function waitForTurn(task) {
+async function waitForTurn(task, kind, background) {
   const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'],
     { cwd: root, encoding: 'utf8' }).trim();
   const dir = join(common, 'reelsonbeat');
@@ -24,15 +26,24 @@ async function waitForTurn(task) {
     CREATE TABLE IF NOT EXISTS tickets (
       id INTEGER PRIMARY KEY AUTOINCREMENT, pid INTEGER, task TEXT, root TEXT
     )`);
-  const first = db.prepare('SELECT * FROM tickets ORDER BY id LIMIT 1');
+  // Older checkouts share this table and ignore the added columns.
+  for (const column of ['kind TEXT', 'started INTEGER DEFAULT 0', 'background INTEGER DEFAULT 0']) {
+    try {
+      db.exec(`ALTER TABLE tickets ADD COLUMN ${column}`);
+    } catch (error) {
+      if (!/duplicate column/.test(error.message)) throw error;
+    }
+  }
+  const all = db.prepare('SELECT * FROM tickets ORDER BY id');
+  const start = db.prepare('UPDATE tickets SET started = 1 WHERE id = ?');
   const remove = db.prepare('DELETE FROM tickets WHERE id = ?');
-  const next = db.prepare('INSERT INTO tickets(pid, task, root) VALUES (?, ?, ?)');
+  const next = db.prepare('INSERT INTO tickets(pid, task, root, kind, background) VALUES (?, ?, ?, ?, ?)');
   const inherited = Number(process.env.ROB_VERIFICATION_TICKET);
-  if (inherited && first.get()?.id === inherited) {
+  if (inherited && all.all().some(ticket => ticket.id === inherited && ticket.started)) {
     db.close();
     return;
   }
-  const { lastInsertRowid: id } = next.run(process.pid, task, root);
+  const { lastInsertRowid: id } = next.run(process.pid, task, root, kind, Number(background));
   const record = (event, code) => appendFileSync(join(dir, 'verification.jsonl'),
     JSON.stringify({ at: new Date().toISOString(), id, task, root, pid: process.pid, event, code }) + '\n');
   process.once('exit', code => {
@@ -43,21 +54,34 @@ async function waitForTurn(task) {
   record('queued');
   let waiting;
   for (;;) {
-    const current = first.get();
-    if (current.id === id) break;
-    try {
-      process.kill(current.pid, 0);
-    } catch (error) {
-      if (error.code !== 'ESRCH') throw error;
-      if (remove.run(current.id).changes) record('recovered', current.id);
-      continue;
+    for (const ticket of all.all()) {
+      if (!alive(ticket.pid) && remove.run(ticket.id).changes) record('recovered', ticket.id);
     }
-    if (waiting !== current.id) {
-      waiting = current.id;
-      console.error('Waiting for', current.task, 'in', current.root, '(pid', current.pid + ')');
+    // Choosing and claiming in one transaction keeps two waiting runs from taking the same slot.
+    db.exec('BEGIN IMMEDIATE');
+    const tickets = all.all();
+    const mine = startable(tickets).includes(Number(id));
+    if (mine) start.run(id);
+    db.exec('COMMIT');
+    if (mine) break;
+    const running = tickets.filter((ticket, index) => ticket.started || (!ticket.kind && index === 0));
+    const names = running.map(ticket => `${ticket.task} in ${ticket.root} (pid ${ticket.pid})`).join(', ');
+    if (waiting !== names) {
+      waiting = names;
+      console.error('Waiting for', names || 'an earlier run');
     }
     await sleep(500);
   }
   process.env.ROB_VERIFICATION_TICKET = String(id);
   record('running');
+}
+
+function alive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error;
+    return false;
+  }
 }
