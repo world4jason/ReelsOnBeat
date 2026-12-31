@@ -1,4 +1,4 @@
-import { AGENT_GUIDE_URL, BRAND, YEAR } from '../config/brand';
+import { AGENT_GUIDE_URL, BRAND, DOMAIN, YEAR } from '../config/brand';
 import { MIN_PHOTOS } from '../core/timeline';
 import type { zhHant } from './zh-Hant';
 
@@ -11,22 +11,22 @@ export const en: Record<keyof typeof zhHant, string> = {
   browserLanguage: 'Use browser language',
 
   createAI: 'Create with AI',
-  aiIntro: 'Paste the prompt into your AI chat and attach the photos and videos you choose. Discuss the order, cuts and which of the {n} templates to use. Approve the plan before the assistant makes the ZIP.',
+  aiIntro: 'Copy the prompt into your AI chat and attach your photos and videos. Discuss the template, order and cuts together. After you approve the plan, the assistant works in ReelsOnBeat and exports an MP4. Choose from {n} templates.',
   agentGuide: 'See the full guide your AI will read',
-  filesPrompt: `Use only the photos and videos I attach. If none are attached, wait for me to upload them. Review them first, then discuss the style with me. Suggest a template, a numbered order, what to keep or drop and the start and end times for clips. Wait for my approval before making a downloadable project ZIP. Use ${AGENT_GUIDE_URL} for the format. Tell me if you cannot read the guide or make a ZIP. Never ask for my password.`,
+  filesPrompt: `Use only the photos and videos I attach. If I have not attached any, wait for me to upload them. Review the media, then discuss the style, template, numbered order, which shots to keep and where to trim each clip with me. After I approve, open https://${DOMAIN}/en in the browser, use my attached media in ReelsOnBeat, review the preview and export an MP4. If the site asks for a sign-in, ask me to sign in myself. Never ask for my password. Follow the operation guide at ${AGENT_GUIDE_URL}. Tell me if you cannot operate the site or select these files.`,
   copyPrompt: 'Copy prompt',
   manualCopy: 'Select and copy the prompt below.',
-  aiAccess: 'Only attach files you want to share with the assistant. Attachment limits and ZIP support depend on your plan and assistant. Choose Import ZIP on the home page to preview and export on this device.',
-  openProject: 'Open a ReelsOnBeat project',
+  aiAccess: 'Use an assistant that can operate a browser and select files. Only attach media you want to share. Sign in yourself if prompted.',
+  openProject: 'Import an existing project',
   videoPickHint: 'Use 5–10 second clips and put highlights first. Clips play at normal speed: long clips are trimmed, short clips freeze on their last frame, and later items keep their timing. Choose a segment for clips over 10 seconds; only a manual extension shifts later beats.',
-  importHint: 'Choose the ZIP you saved from your AI assistant. Keep it zipped. ZIP files accept 6–187 items; the minimum for export depends on the template.',
+  importHint: 'Choose a saved ReelsOnBeat project ZIP. Keep it zipped.',
   chooseZip: 'Choose ZIP file',
   openingProject: 'Opening your ReelsOnBeat project…',
-  badArchive: 'Choose the original project ZIP. Ask your bot to repackage it without extra files or a password.',
-  badProject: 'The editing instructions are missing or invalid. Ask your bot to rebuild the ZIP using the ReelsOnBeat guide.',
-  badMedia: 'A photo or clip is missing or unreadable. Ask your bot to check the files and use JPEG photos or H.264 MP4 clips.',
-  projectSize: 'The project exceeds 500 MB unzipped. Ask your bot for a smaller version.',
-  projectCount: 'The ZIP must contain 6–187 photo or video items. Each template has its own minimum for export.',
+  badArchive: 'Choose a valid ReelsOnBeat project ZIP and make sure it is not damaged or encrypted.',
+  badProject: 'The editing settings are missing or invalid. Import a ZIP that follows the ReelsOnBeat project format.',
+  badMedia: 'A photo or video in the ZIP is missing or unreadable. Check that all media is included and use JPEG photos or H.264 MP4 clips.',
+  projectSize: 'The ZIP expands to more than 500 MB. Import a smaller project file.',
+  projectCount: 'The ZIP must contain between 6 and 187 photos or videos. Each template has its own item limits.',
   projectPreview: 'Preview your ReelsOnBeat project',
   memories: '{n} memories',
 

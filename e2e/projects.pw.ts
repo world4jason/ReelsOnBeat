@@ -26,11 +26,14 @@ test('the shared prompt is selected for manual copying when clipboard access is 
   await page.getByRole('link', { name: '用 AI 做短片' }).click();
   const copy = button(page, '複製提示詞');
   await expect(copy).toHaveCount(1);
+  await expect(page.locator('input[type=file]')).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText('ZIP');
   await expect(page.getByRole('button', { name: /ChatGPT|Claude|Gemini|Codex|Grok Bot|Muse|其他 AI 助理/ })).toHaveCount(0);
   await copy.click();
   const prompt = page.getByRole('textbox');
-  await expect(prompt).toHaveValue(/只用我附上的照片和影片.*等我確認後才製作/);
+  await expect(prompt).toHaveValue(/只使用我附上的照片和影片.*確認.*MP4/);
   await expect(prompt).toHaveValue(new RegExp(AGENT_GUIDE_URL));
+  await expect(prompt).not.toHaveValue(/ZIP/i);
   const length = (await prompt.inputValue()).length;
   const selection = () => prompt.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd]);
   await expect.poll(selection).toEqual([0, length]);
@@ -50,12 +53,14 @@ test('one button copies the shared prompt and confirms success', async ({ page }
   await button(page, '複製提示詞').click();
   await expect(button(page, '已複製')).toBeVisible();
   await expect(page.getByRole('textbox')).toHaveCount(0);
-  await expect(page.locator('html')).toHaveAttribute('data-copied', /只用我附上的照片和影片.*等我確認後才製作/);
+  await expect(page.locator('html')).toHaveAttribute('data-copied', /只使用我附上的照片和影片.*確認.*MP4/);
   await expect(page.locator('html')).toHaveAttribute('data-copied', new RegExp(AGENT_GUIDE_URL));
 });
 
-test('a ZIP opened from the preview link plays a clip, cancels, and can be opened again', async ({ page }) => {
-  await page.goto('/zh-tw#import');
+test('a ZIP opened from the manual import link plays a clip, cancels, and can be opened again', async ({ page }) => {
+  await page.goto('/zh-tw');
+  await page.getByRole('link', { name: '匯入 ZIP' }).click();
+  await expect(page.locator('main')).not.toContainText(/AI 助理|6–187|複製提示詞/);
   const file = await project([await colourClip(page), ...await makeMany(page, 5)], {
     template: 'portal', style: 'Cinematic', preset: 'soft', effects: { drift: 'still', photoSize: 90 },
   });
@@ -126,7 +131,7 @@ test('bad archives, missing or unreadable media, unsupported effects and counts 
   const six = files.slice(0, 6);
   const paths = six.map(file => 'media/' + file.name);
   const invalid = [
-    [{ name: 'oops.zip', mimeType: 'application/zip', buffer: Buffer.from('oops') }, /原始 ZIP 檔/],
+    [{ name: 'oops.zip', mimeType: 'application/zip', buffer: Buffer.from('oops') }, /有效的 ReelsOnBeat 專案 ZIP/],
     [await project(files.slice(0, 5)), /6–187/],
     [await project(six, { media: Array.from({ length: 188 }, (_, i) => 'media/' + i + '.jpg') }), /6–187/],
     [await project(files.slice(0, 24), { template: 'pile' }), /剪輯設定/],
@@ -136,7 +141,7 @@ test('bad archives, missing or unreadable media, unsupported effects and counts 
     [await project(six, { media: [...paths.slice(1), paths[1]] }), /剪輯設定/],
     [await project(six, { media: [...paths.slice(1), 'media/missing.jpg'] }), /遺失或無法讀取/],
     [await project([{ ...files[0]!, buffer: Buffer.from('oops') }, ...six.slice(1)]), /遺失或無法讀取/],
-    [await project([...six, { ...files[0]!, name: 'extra.txt' }]), /原始 ZIP 檔/],
+    [await project([...six, { ...files[0]!, name: 'extra.txt' }]), /有效的 ReelsOnBeat 專案 ZIP/],
   ] as const;
   for (const [zip, reason] of invalid) {
     await choose(page, zip);

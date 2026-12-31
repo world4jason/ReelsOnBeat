@@ -1,4 +1,4 @@
-import { AGENT_GUIDE_URL, BRAND, YEAR } from '../config/brand';
+import { AGENT_GUIDE_URL, BRAND, DOMAIN, YEAR } from '../config/brand';
 import { MIN_PHOTOS } from '../core/timeline';
 
 export const zhHant = {
@@ -9,22 +9,22 @@ export const zhHant = {
   browserLanguage: '使用瀏覽器語言',
 
   createAI: '用 AI 做短片',
-  aiIntro: '複製提示詞貼到 AI 對話，附上你選的照片和影片。一起討論模板、順序和剪法，確認後再請 AI 製作 ZIP。可選 {n} 款模板。',
+  aiIntro: '複製提示詞貼到 AI 對話並附上照片和影片。先一起討論模板、順序和剪法。確認後由 AI 操作 ReelsOnBeat 網站並匯出 MP4。可選 {n} 款模板。',
   agentGuide: '查看 AI 會讀的完整指南',
-  filesPrompt: `請只用我附上的照片和影片做回顧短片。若還沒收到素材，請等我上傳。先看素材，再跟我討論風格，推薦合適的模板，列出編號順序、取捨和影片剪輯秒數。等我確認後才製作可下載的專案 ZIP。格式請參考 ${AGENT_GUIDE_URL}。無法讀取指南或製作 ZIP 時請告訴我，不要索取密碼。`,
+  filesPrompt: `請只使用我附上的照片和影片。若還沒收到素材，請等我上傳。先檢視素材，再和我討論風格、模板、編號順序、取捨和影片剪輯起訖秒數。等我確認後，在瀏覽器開啟 https://${DOMAIN}/zh-tw，使用我附上的素材操作 ReelsOnBeat、預覽並匯出 MP4。若網站要求登入，請提醒我自行登入，不要索取密碼。請依照操作指南 ${AGENT_GUIDE_URL}。如果你無法操作網站或選取這些素材，請告訴我。`,
   copyPrompt: '複製提示詞',
   manualCopy: '請選取並複製下方的提示詞。',
-  aiAccess: '只附上願意分享給 AI 的素材。附件上限和 ZIP 支援依助理與方案而異。收到 ZIP 後，回首頁選「匯入 ZIP」，在這台裝置上預覽和匯出。',
-  openProject: '開啟回顧短片',
+  aiAccess: '請使用能操作瀏覽器及選取檔案的 AI。只附上願意分享的素材。遇到登入頁面時，請自行輸入密碼。',
+  openProject: '匯入現有專案',
   videoPickHint: '影片建議 5–10 秒，精華放開頭。預設原速，長片裁切、短片最後一幀定格，後續素材照原時間進場。超過 10 秒可選片段；手動延長才會改拍點。',
-  importHint: '選擇從 AI 助理存下的 ZIP 檔，不用解壓縮。可匯入 6–187 個素材；各模板的最低數量不同。',
+  importHint: '選擇已存好的 ReelsOnBeat 專案 ZIP，不用解壓縮。',
   chooseZip: '選擇 ZIP 檔',
   openingProject: '正在開啟回顧短片…',
-  badArchive: '請選擇原始 ZIP 檔，或請助理重新打包，不要加入其他檔案或密碼。',
-  badProject: '缺少剪輯設定或格式錯誤。請助理依照 ReelsOnBeat 指南重新製作 ZIP 檔。',
-  badMedia: '有照片或影片遺失或無法讀取。請助理檢查檔案，使用 JPEG 照片或 H.264 MP4 影片。',
-  projectSize: '解壓縮後超過 500 MB，請助理縮小檔案。',
-  projectCount: 'ZIP 檔需包含 6–187 個照片或影片素材；每款模板可匯出的最低素材數不同。',
+  badArchive: '請選擇有效的 ReelsOnBeat 專案 ZIP，確認檔案沒有損壞或加密。',
+  badProject: '缺少剪輯設定或格式錯誤。請匯入符合 ReelsOnBeat 專案格式的 ZIP。',
+  badMedia: 'ZIP 中有照片或影片遺失或無法讀取。請確認素材完整，使用 JPEG 照片或 H.264 MP4 影片。',
+  projectSize: 'ZIP 解壓縮後超過 500 MB，請匯入較小的專案檔。',
+  projectCount: 'ZIP 檔的照片或影片數量需介於 6–187 個。各模板另有自己的素材數量限制。',
   projectPreview: '預覽你的回顧短片',
   memories: '{n} 個回憶',
 

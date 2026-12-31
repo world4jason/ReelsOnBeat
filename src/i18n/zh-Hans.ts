@@ -1,4 +1,4 @@
-import { AGENT_GUIDE_URL, BRAND, YEAR } from '../config/brand';
+import { AGENT_GUIDE_URL, BRAND, DOMAIN, YEAR } from '../config/brand';
 import { MIN_PHOTOS } from '../core/timeline';
 import type { zhHant } from './zh-Hant';
 
@@ -10,22 +10,22 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   browserLanguage: '使用浏览器语言',
 
   createAI: '用 AI 做短片',
-  aiIntro: '复制提示词到 AI 对话，附上你选择的照片和视频。一起讨论模板、顺序和剪法，确认后再让 AI 制作 ZIP。可选 {n} 款模板。',
+  aiIntro: '复制提示词到 AI 对话并附上照片和视频。先一起讨论模板、顺序和剪法。确认后由 AI 操作 ReelsOnBeat 网站并导出 MP4。可选 {n} 款模板。',
   agentGuide: '查看 AI 会读的完整指南',
-  filesPrompt: `请只用我附上的照片和视频制作回顾短片。如果还没收到素材，请等我上传。先看素材，再和我讨论风格，推荐合适的模板，列出编号顺序、取舍和视频剪辑秒数。等我确认后才制作可下载的项目 ZIP。格式请参考 ${AGENT_GUIDE_URL}。如果无法读取指南或制作 ZIP，请告诉我，不要索取密码。`,
+  filesPrompt: `请只使用我附上的照片和视频。如果还没收到素材，请等我上传。先查看素材，再和我讨论风格、模板、编号顺序、取舍和视频剪辑起止秒数。等我确认后，在浏览器打开 https://${DOMAIN}/zh-cn，使用我附上的素材操作 ReelsOnBeat、预览并导出 MP4。如果网站要求登录，请提醒我自行登录，不要索取密码。请按照操作指南 ${AGENT_GUIDE_URL}。如果你无法操作网站或选择这些素材，请告诉我。`,
   copyPrompt: '复制提示词',
   manualCopy: '请选择并复制下方的提示词。',
-  aiAccess: '只附上愿意分享给 AI 的素材。附件上限和 ZIP 支持取决于助手和方案。收到 ZIP 后，回首页选择「导入 ZIP」，在这台设备上预览和导出。',
-  openProject: '打开回顾短片',
+  aiAccess: '请使用能操作浏览器和选择文件的 AI。只附上愿意分享的素材。遇到登录页面时，请自行输入密码。',
+  openProject: '导入现有项目',
   videoPickHint: '视频建议 5–10 秒，精华放开头。默认原速，长片裁切、短片最后一帧定格，后续素材按原时间进场。超过 10 秒可选片段；手动延长才会改变拍点。',
-  importHint: '选择从 AI 助手保存的 ZIP 文件，无需解压。可导入 6–187 个素材；各模板的最低数量不同。',
+  importHint: '选择已保存的 ReelsOnBeat 项目 ZIP，无需解压。',
   chooseZip: '选择 ZIP 文件',
   openingProject: '正在打开回顾短片…',
-  badArchive: '请选择原始 ZIP 文件，或请助手重新打包，不要加入其他文件或密码。',
-  badProject: '缺少剪辑设置或格式错误。请助手按照 ReelsOnBeat 指南重新制作 ZIP 文件。',
-  badMedia: '有照片或视频缺失或无法读取。请助手检查文件，使用 JPEG 照片或 H.264 MP4 视频。',
-  projectSize: '解压后超过 500 MB，请助手缩小文件。',
-  projectCount: 'ZIP 文件需要包含 6–187 个照片或视频素材；每款模板可导出的最低素材数不同。',
+  badArchive: '请选择有效的 ReelsOnBeat 项目 ZIP，并确认文件未损坏或加密。',
+  badProject: '缺少剪辑设置或格式错误。请导入符合 ReelsOnBeat 项目格式的 ZIP。',
+  badMedia: 'ZIP 中有照片或视频缺失或无法读取。请确认素材完整，使用 JPEG 照片或 H.264 MP4 视频。',
+  projectSize: 'ZIP 解压后超过 500 MB，请导入较小的项目文件。',
+  projectCount: 'ZIP 中的照片或视频数量需要在 6–187 个之间。各模板另有自己的素材数量限制。',
   projectPreview: '预览你的回顾短片',
   memories: '{n} 个回忆',
 

@@ -141,25 +141,22 @@ export default function ProjectScreen({ locale, onDone, onCancel, importing }: P
             <h1 className="mb-2 mt-7 flex items-center gap-2 text-2xl font-bold">
               <Icon name={importing ? 'folder' : 'sparkle'} />{importing ? t.openProject : t.createAI}
             </h1>
-            {!importing && <Prompts t={t} />}
-            {!importing && <h2 className="mb-2 mt-8 border-t border-kit-line pt-6 text-lg font-semibold">{t.openProject}</h2>}
-            <p className="mb-5 text-kit-text-2">{t.importHint}</p>
-            <input type="file" className="sr-only" tabIndex={-1} aria-hidden="true" ref={picker}
-              accept=".zip,application/zip,application/x-zip-compressed" onChange={e => {
-                const file = e.target.files?.[0];
-                e.target.value = '';
-                if (file) void read(file);
-              }} />
-            <button className={primary} onClick={() => picker.current?.click()}>
-              <Icon name="folder" className="size-5" />{t.chooseZip}
-            </button>
-            {error && <p role="alert" className="mt-4 rounded-xl bg-kit-surface p-3">{error}</p>}
-            {importing && (
+            {!importing ? <Prompts t={t} /> : (
               <>
+                <p className="mb-5 text-kit-text-2">{t.importHint}</p>
+                <input type="file" className="sr-only" tabIndex={-1} aria-hidden="true" ref={picker}
+                  accept=".zip,application/zip,application/x-zip-compressed" onChange={e => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (file) void read(file);
+                  }} />
+                <button className={primary} onClick={() => picker.current?.click()}>
+                  <Icon name="folder" className="size-5" />{t.chooseZip}
+                </button>
+                {error && <p role="alert" className="mt-4 rounded-xl bg-kit-surface p-3">{error}</p>}
                 <p className="mt-3 flex items-center justify-center gap-2 text-sm text-kit-text-2">
                   <Icon name="lock" className="size-4" />{t.preparingPrivacy}
                 </p>
-                <a className="mt-8 block border-t border-kit-line py-5 text-center font-semibold" href="#ai">{t.createAI}</a>
               </>
             )}
           </>
