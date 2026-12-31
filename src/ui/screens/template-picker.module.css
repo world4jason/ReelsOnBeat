@@ -184,6 +184,7 @@
   .rail button[aria-pressed="true"] canvas { border-color: transparent; }
   .rail button[aria-pressed="true"] .cardStatus { color: #ffc97a; }
   .selectedName { margin-top: 4px; }
+  .selectedName :is(.limits, .mix, .caveat) { display: none; }
   .selectedName strong { color: #93e6ce; }
 }
 

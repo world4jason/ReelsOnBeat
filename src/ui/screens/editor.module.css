@@ -92,7 +92,6 @@
 .exportMediaSummary { display: grid; gap: 3px; padding: 10px 11px; margin: 0 0 4px; border: 1px solid #414141; border-radius: 9px; background: #282828; color: #f5f5f5; }
 .exportMediaSummary h2 { margin: 0 0 2px; font-size: 13px; font-weight: 700; }
 .exportMediaSummary p { margin: 0; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
-.desktopMediaSummary { display: none; }
 .exportSummary { display: none; }
 .cinemaYears img { width: 28px; height: 28px; flex: none; border-radius: 5px; object-fit: cover; }
 .tools button, .sheetHead button, .choices button, .sheetFoot button {
@@ -307,7 +306,6 @@
   .exportSummary dt { color: #666e75; }
   .exportSummary dd { font-weight: 550; }
   .desktopInspector .minimum { color: #6d7276; }
-  .desktopMediaSummary { display: grid; margin: 16px 14px 0; border-color: #363636; background: #282828; color: #f5f5f5; }
 }
   .timelineDivider { color: #a2a6aa; }
   .pauseGlyph { width: 10px; height: 12px; border-right: 3px solid currentColor; border-left: 3px solid currentColor; }
@@ -380,7 +378,7 @@
 }
 .durationChoice strong, .durationChoice span { display: block; }
 .durationChoice strong { font-size: 13px; font-weight: 650; }
-.durationChoice span { font-size: 11px; line-height: 16px; margin-top: 2px; }
+.durationChoice span, .durationChoice p { font-size: 12px; line-height: 16px; margin-top: 2px; }
 .durationChoice button {
   flex: none; padding: 0 9px; background: white; color: #143e39; font-size: 12px; font-weight: 600;
   border-radius: 7px; border: 1px solid #c9dbd8; min-height: 36px; cursor: pointer;

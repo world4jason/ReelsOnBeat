@@ -678,10 +678,10 @@ export default function EditorScreen({
             {!importing && <button type="button" aria-pressed={settingsOpen} onClick={() => { setPickerMounted(true); setSettingsOpen(true); }}>模板與配樂</button>}
           </div>
           <div className={css.durationChoice} data-testid="media-range-summary" data-short={shortfall > 0 || !!usageNotice}>
-            <div aria-live="polite">
+            <div aria-live="polite" data-testid="media-range-desktop-summary" aria-label={t.mediaRangeSummary}>
               <strong data-testid="cut-length" data-frames={totalFrames}>{(totalFrames / FPS).toFixed(2)} 秒 · {samplePreview ? '範例試編' : rangeHint}</strong>
-              <span>{selectedCountHint}</span>
-              <span>{usedCountHint}</span>
+              <p>{selectedCountHint}</p>
+              <p>{usedCountHint}</p>
               {shortfall > 0 && <span>{outputRequirement}</span>}
               {usageNotice && <span data-testid="usage-notice">已排入 {used}／{photos.length} · {usageNotice}</span>}
               {!shortfall && !usageNotice && selectedVideoCount === 0 && <span>{fixedMusic ? `固定 ${photoLimit} 個素材，可替換或調整順序` : photos.length >= photoLimit ? '已達此模板張數上限，可替換或調整順序' : totalFrames >= FPS * maxSeconds ? `已達 ${maxSeconds} 秒上限` : `增加素材，依節奏延長至最多 ${maxSeconds} 秒`}</span>}
@@ -771,12 +771,6 @@ export default function EditorScreen({
                 onClick={() => { onAudio(undefined); setAudioError(false); }}><Icon name="cross" className="size-4" /></button>
             </div>
           )}
-          <section className={`${css.exportMediaSummary} ${css.desktopMediaSummary}`} data-testid="media-range-desktop-summary" aria-label={t.mediaRangeSummary}>
-            <h2>{t.mediaRangeSummary}</h2>
-            <p>{rangeHint}</p>
-            <p>{selectedCountHint}</p>
-            <p>{usedCountHint}</p>
-          </section>
           <section className={css.exportSummary} aria-label="影片資訊">
             <h2>影片資訊</h2>
             <dl>
