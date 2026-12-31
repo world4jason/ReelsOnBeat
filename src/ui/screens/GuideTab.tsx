@@ -1,6 +1,5 @@
 import { LOCALE_PATH, type Locale } from '../../i18n';
 import Icon from '../Icon';
-import { guideStats } from '../template-limits';
 import css from './studio-tabs.module.css';
 
 const copy = {
@@ -13,9 +12,9 @@ const copy = {
     step1: '在「素材」頁加入照片和影片並拖曳排好順序，或直接從首頁挑一款模板選檔。',
     step2: '預覽效果、微調標題、構圖與片段起點，配樂都已自動對拍。',
     step3: '選擇畫質（1080p 或 4K），等待匯出並下載 MP4。',
-    preparation: '準備多少素材？',
-    minimum: `全站共 ${guideStats.total} 款模板。一張照片或一支影片算一個素材；最少 6 個就能做，有 ${guideStats.six} 款可選。`,
-    twelve: `準備 12 個可選 ${guideStats.twelve} 款；準備 30 個可達 ${guideStats.thirtyMinimum} 款最低門檻，其中 ${guideStats.thirty} 款能放入全部 30 張照片。`,
+    preparation: '要準備幾個素材？',
+    minimum: '照片和影片都能混用，最少 6 個就能開始做。',
+    twelve: '一般抓 12～30 個最剛好，大部分模板都能直接套用；每張模板卡片左上角都有標「至少幾個」，直接看最準。',
     video: '影片建議幾秒？',
     videoCopy: '每支建議 5–10 秒，把精華放開頭。預設原速播放，長於格位會裁切，短於格位以最後一幀定格補滿；超過 10 秒可在編輯器挑選片段。素材 20 個以上時，3–5 秒也夠。',
     quality: '畫質、保存與草稿',
@@ -34,9 +33,9 @@ const copy = {
     step1: '在「素材」页加入照片和视频并拖动排好顺序，或直接从首页选一款模板挑文件。',
     step2: '预览效果、微调标题、构图与片段起点，配乐都已自动卡点。',
     step3: '选择画质（1080p 或 4K），导出并下载 MP4。',
-    preparation: '准备多少素材？',
-    minimum: `全站共 ${guideStats.total} 款模板。一张照片或一支视频算一个素材；最少 6 个可以开始，有 ${guideStats.six} 款可选。`,
-    twelve: `准备 12 个可选 ${guideStats.twelve} 款；准备 30 个可达 ${guideStats.thirtyMinimum} 款最低门槛，其中 ${guideStats.thirty} 款能放入全部 30 张照片。`,
+    preparation: '要准备几个素材？',
+    minimum: '照片和视频都能混用，最少 6 个就能开始做。',
+    twelve: '一般准备 12～30 个最顺手，大多数模板都能直接套用；每张模板卡片左上角都标了「至少几个」，直接看最准。',
     video: '视频建议多长？',
     videoCopy: '每支建议 5–10 秒，精华放开头。默认原速播放，长于格位会裁切，短于格位用最后一帧定格补满；超过 10 秒可在编辑器挑选片段。素材 20 个以上时，3–5 秒也够。',
     quality: '画质、保存与草稿',
@@ -55,9 +54,9 @@ const copy = {
     step1: 'Add and reorder photos or clips in Media, or pick files straight from any template on Home.',
     step2: 'Preview the cut, adjust titles, framing, and clip start points. Music is already timed to the beat.',
     step3: 'Pick 1080p or 4K, export, and download your MP4.',
-    preparation: 'How much media?',
-    minimum: `There are ${guideStats.total} templates. Each photo or clip counts as one item. Six items unlocks ${guideStats.six} templates.`,
-    twelve: `With 12 items, ${guideStats.twelve} templates fit. Around 30 items meets the minimum for ${guideStats.thirtyMinimum} templates, and ${guideStats.thirty} use all 30 photos.`,
+    preparation: 'How much media do I need?',
+    minimum: 'Mix photos and clips freely—you can start with as few as 6 items.',
+    twelve: 'Around 12–30 items works nicely with most templates. Each template card shows its minimum count right on its badge.',
     video: 'How long should clips be?',
     videoCopy: 'Aim for 5–10 seconds with the best moment first. Clips play at normal speed, trim when longer than a slot, and freeze the last frame when shorter. For clips over 10 seconds, pick a segment in the editor.',
     quality: 'Quality, saving & drafts',
@@ -77,8 +76,8 @@ const copy = {
     step2: 'プレビューを見ながらタイトルや構図、動画の開始位置を調整します。音楽は自動で合います。',
     step3: '画質（1080p または 4K）を選んで書き出し、MP4 を保存します。',
     preparation: '素材はいくつ必要？',
-    minimum: `全 ${guideStats.total} 種類です。写真または動画が 1 素材で、最少 6 件から ${guideStats.six} 種類が使えます。`,
-    twelve: `12 件なら ${guideStats.twelve} 種類、30 件なら ${guideStats.thirtyMinimum} 種類の最少数を満たし、そのうち ${guideStats.thirty} 種類は 30 枚すべて配置できます。`,
+    minimum: '写真と動画は混ぜて使えて、最少 6 件から作れます。',
+    twelve: '12〜30 件ほどあるとほとんどのテンプレートにそのまま合います。各カード左上の「最低〇件」バッジを目安にしてください。',
     video: '動画の長さは？',
     videoCopy: '1 本 5〜10 秒を目安に見せ場を先頭に置いてください。通常速度で再生され、長い動画はカット、短い動画は最後のコマで止めて補います。10 秒超は編集画面で区間を選べます。',
     quality: '画質・保存・下書き',

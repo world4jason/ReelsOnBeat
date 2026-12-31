@@ -6,6 +6,7 @@ import type { Photo } from '../editor-state';
 import { mediaRangeHint, referenceSeconds } from './media-hint';
 import TemplateArt from '../TemplateArt';
 import Icon from '../Icon';
+import { getTemplateLimit } from '../template-limits';
 import { templateName } from '../template-names';
 import StoryViewer from './StoryViewer';
 import TemplatePreview from './TemplatePreview';
@@ -114,19 +115,36 @@ function durationLabel(tpl: Template) {
   return clock(referenceSeconds(tpl));
 }
 
+function minBadgeLabel(locale: Locale, min: number, fixed: boolean) {
+  if (fixed) {
+    if (locale === 'en') return `Fixed ${min}`;
+    if (locale === 'ja') return `固定 ${min} 件`;
+    if (locale === 'zh-Hans') return `固定 ${min} 个`;
+    return `固定 ${min} 個`;
+  }
+  if (locale === 'en') return `Min ${min}`;
+  if (locale === 'ja') return `最低 ${min} 件`;
+  if (locale === 'zh-Hans') return `至少 ${min} 个`;
+  return `至少 ${min} 個`;
+}
+
 function FeatureCard({
-  tpl, index, t, locale, mode, onOpen,
+  tpl, index, t, locale, mode, poolCount, onOpen,
 }: {
   tpl: Template;
   index: number;
   t: Dictionary;
   locale: Locale;
   mode: 'off' | 'still' | 'play';
+  poolCount: number;
   onOpen: (event: MouseEvent<HTMLButtonElement>, index: number) => void;
 }) {
   const copy = studioCopy[locale];
   const name = templateName(locale, t, tpl.id);
   const aspect = tpl.id === 'cinema' ? copy.aspectFilm : copy.aspectPortrait;
+  const { min, max } = getTemplateLimit(tpl.id);
+  const fixed = min === max;
+  const poolReady = poolCount > 0 && poolCount >= min;
   return (
     <li className={css.feature} data-testid="template-card" data-id={tpl.id}>
       <button
@@ -140,6 +158,15 @@ function FeatureCard({
           <TemplateArt index={index} lazy={index > 1} />
           <TemplatePreview tpl={tpl} locale={locale} size="card" mode={mode} className={css.previewCanvas} />
           <span className={css.previewTop}>
+            <span
+              className={css.minBadge}
+              data-testid="template-min-badge"
+              data-min={min}
+              data-ready={poolReady || undefined}
+            >
+              {poolReady && <i className={css.minDot} aria-hidden="true" />}
+              {minBadgeLabel(locale, min, fixed)}
+            </span>
             <span className={css.duration}>
               {copy.original} · {durationLabel(tpl)}
             </span>
@@ -167,17 +194,21 @@ function FeatureCard({
 }
 
 function TemplateCard({
-  tpl, index, t, locale, mode, onOpen,
+  tpl, index, t, locale, mode, poolCount, onOpen,
 }: {
   tpl: Template;
   index: number;
   t: Dictionary;
   locale: Locale;
   mode: 'off' | 'still' | 'play';
+  poolCount: number;
   onOpen: (event: MouseEvent<HTMLButtonElement>, index: number) => void;
 }) {
   const name = templateName(locale, t, tpl.id);
   const copy = studioCopy[locale];
+  const { min, max } = getTemplateLimit(tpl.id);
+  const fixed = min === max;
+  const poolReady = poolCount > 0 && poolCount >= min;
   return (
     <li className={css.libraryCard} data-testid="template-card" data-id={tpl.id}>
       <button
@@ -190,6 +221,15 @@ function TemplateCard({
         <span className={css.libraryVisual}>
           <TemplateArt index={index} lazy />
           <TemplatePreview tpl={tpl} locale={locale} size="card" mode={mode} className={css.libraryCanvas} />
+          <span
+            className={css.libraryMinBadge}
+            data-testid="template-min-badge"
+            data-min={min}
+            data-ready={poolReady || undefined}
+          >
+            {poolReady && <i className={css.minDot} aria-hidden="true" />}
+            {minBadgeLabel(locale, min, fixed)}
+          </span>
           <span className={css.libraryTime}>
             <Icon name="play" className="size-3.5" />
             {copy.original} · {durationLabel(tpl)}
@@ -417,7 +457,16 @@ export default function HomeScreen({
           </div>
           <ul className={css.featuredGrid}>
             {featured.map(({ tpl, index }) => (
-              <FeatureCard key={tpl.id} tpl={tpl} index={index} t={t} locale={locale} mode={modeFor(index)} onOpen={openStory} />
+              <FeatureCard
+                key={tpl.id}
+                tpl={tpl}
+                index={index}
+                t={t}
+                locale={locale}
+                mode={modeFor(index)}
+                poolCount={libraryPhotos.length}
+                onOpen={openStory}
+              />
             ))}
           </ul>
         </section>
@@ -437,7 +486,16 @@ export default function HomeScreen({
         <TemplateFilters value={filters} onChange={setFilters} locale={locale} />
         <ul className={css.libraryGrid}>
           {(filtering ? filtered : library).map(({ tpl, index }) => (
-            <TemplateCard key={tpl.id} tpl={tpl} index={index} t={t} locale={locale} mode={modeFor(index)} onOpen={openStory} />
+            <TemplateCard
+              key={tpl.id}
+              tpl={tpl}
+              index={index}
+              t={t}
+              locale={locale}
+              mode={modeFor(index)}
+              poolCount={libraryPhotos.length}
+              onOpen={openStory}
+            />
           ))}
         </ul>
         {filtering && filtered.length === 0 && <p className={css.noResults}>{copy.noResults}</p>}

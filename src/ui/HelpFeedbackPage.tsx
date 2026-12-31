@@ -3,7 +3,6 @@
 import { useRef, useState } from 'react';
 import { BRAND, INSTAGRAM, INSTAGRAM_URL, ISSUES_URL } from '../config/brand';
 import { LOCALE_PATH, type Locale } from '../i18n';
-import { guideStats } from './template-limits';
 import css from './HelpFeedbackPage.module.css';
 
 type Props = { locale: Locale; page: 'help' | 'feedback' };
@@ -11,8 +10,8 @@ type Props = { locale: Locale; page: 'help' | 'feedback' };
 const copy = {
   'zh-Hant': {
     help: '怎麼玩', feedback: '回報問題', back: '回到 ReelsOnBeat', steps: '三步驟', preparation: '準備多少？',
-    minimum: () => `一張照片或一支影片算一個素材。最少 6 個就能做，有 ${guideStats.six} 款可選。`,
-    twelve: (n: number) => `12 個可選 ${n} 款。30 個可達 ${guideStats.thirtyMinimum} 款的最低門檻，其中 ${guideStats.thirty} 款能放入全部 30 張照片。素材不夠時會顯示還差幾個。`,
+    minimum: () => '照片和影片都能混用，最少 6 個就能開始做。',
+    twelve: () => '一般抓 12～30 個最剛好，大部分模板都能直接套用；每張模板卡片左上角都有標「至少幾個」，不夠時也會提醒還差幾個。',
     step1: '選照片和影片，素材只在你的裝置處理，不會上傳。',
     step2: '選模板、改標題和順序，配樂都配好了。',
     step3: '選畫質、匯出並下載。',
@@ -26,8 +25,8 @@ const copy = {
   },
   'zh-Hans': {
     help: '怎么玩', feedback: '反馈问题', back: '返回 ReelsOnBeat', steps: '三步完成', preparation: '准备多少素材？',
-    minimum: () => `全站共 ${guideStats.total} 款模板。素材就是照片或视频，视频算一个。最少 6 个素材可以开始，但只有 ${guideStats.six} 款模板可选。`,
-    twelve: (n: number) => `准备 12 个可选 ${n} 款模板；准备约 30 个可达到 ${guideStats.thirtyMinimum} 款模板的最低数，其中 ${guideStats.thirty} 款能放入全部 30 张照片。素材不足时，页面会显示还差几个。`,
+    minimum: () => '照片和视频都能混用，最少 6 个就能开始做。',
+    twelve: () => '一般准备 12～30 个最顺手，大多数模板都能直接套用；每张模板卡片左上角都标了「至少几个」，不够时也会提醒还差几个。',
     step1: '选择照片和视频，素材只在你的设备处理，不会上传。',
     step2: '选模板、改标题和顺序，配乐都已配好。',
     step3: '选画质、导出并下载。',
@@ -41,8 +40,8 @@ const copy = {
   },
   en: {
     help: 'How it works', feedback: 'Report a problem', back: 'Back to ReelsOnBeat', steps: 'Three steps', preparation: 'How much media?',
-    minimum: () => `There are ${guideStats.total} templates. A photo or video is one item. You can start with 6 items, but only ${guideStats.six} templates accept that few.`,
-    twelve: (n: number) => `With 12 items, ${n} templates meet their minimum. Around 30 items meets the minimum for ${guideStats.thirtyMinimum} templates, and ${guideStats.thirty} can use all 30 photos. The editor says how many more you need.`,
+    minimum: () => 'Mix photos and clips freely—you can start with as few as 6 items.',
+    twelve: () => 'Around 12–30 items works nicely with most templates. Each template card shows its minimum count on the badge, and the editor tells you if you need a few more.',
     step1: 'Choose photos and clips. They stay on your device and are not uploaded.',
     step2: 'Choose a template, edit the title and order. The music is already set.',
     step3: 'Choose quality, export and download.',
@@ -56,8 +55,8 @@ const copy = {
   },
   ja: {
     help: '使い方', feedback: '問題を報告', back: 'ReelsOnBeat に戻る', steps: '3 ステップ', preparation: '素材はいくつ必要？',
-    minimum: () => `全 ${guideStats.total} 種類です。写真または動画が 1 素材です。最少 6 個から作れますが、その数に対応するテンプレートは ${guideStats.six} 種類です。`,
-    twelve: (n: number) => `12 個なら ${n} 種類、約 30 個なら ${guideStats.thirtyMinimum} 種類の最低数を満たし、そのうち ${guideStats.thirty} 種類は 写真 30 枚すべてを配置できます。不足数は画面に表示されます。`,
+    minimum: () => '写真と動画は混ぜて使えて、最少 6 件から作れます。',
+    twelve: () => '12〜30 件ほどあるとほとんどのテンプレートにそのまま合います。各カード左上の「最低〇件」バッジを目安にしてください。不足数も画面に表示されます。',
     step1: '写真と動画を選択します。素材は端末内で処理され、アップロードされません。',
     step2: 'テンプレート、タイトル、順序を選びます。音楽は設定済みです。',
     step3: '画質を選び、書き出して保存します。',
@@ -98,7 +97,7 @@ export default function HelpFeedbackPage({ locale, page }: Props) {
         <article className={css.article}>
           <h1>{t.help}</h1>
           <section><h2>{t.steps}</h2><ol className={css.steps}><li>{t.step1}</li><li>{t.step2}</li><li>{t.step3}</li></ol></section>
-          <section><h2>{t.preparation}</h2><p>{t.minimum()}</p><p>{t.twelve(guideStats.twelve)}</p></section>
+          <section><h2>{t.preparation}</h2><p>{t.minimum()}</p><p>{t.twelve()}</p></section>
           <section><h2>{t.video}</h2><p>{t.videoCopy}</p></section>
           <section><h2>{t.quality}</h2><p>{t.qualityCopy}</p></section>
           <p className={css.note}>{t.private}</p>
