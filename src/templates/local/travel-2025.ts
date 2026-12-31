@@ -214,7 +214,7 @@ const SCRIPT = '"Brush Script MT", "Snell Roundhand", "Segoe Script", cursive';
 
 function drawTitle(ctx: Ctx2D, frame: number, scene: Scene) {
   // The card flashes once before the shutter; then the letters blur in from the left.
-  const at = frame < 3 ? INTRO : frame;
+  const at = frame < 3 ? BRUSH_FROM - 1 : frame;
   if (at < 13 || at >= BRUSH_FROM) return;
   ctx.save();
   ctx.translate(W / 2, H * 0.488);
