@@ -10,6 +10,17 @@ export const FIRST_BEAT_FRAME = Math.round(5.95 * FPS);
 // Half-frame ties round toward the previous frame. Beat 50 therefore cuts on frame 933.
 const frameAt = (beat: number) => FIRST_BEAT_FRAME + Math.ceil(beat * .503 * FPS - .5);
 
+// Hold the four new photos for two beats before the diagonal reveal.
+// Four beats here plus six for centerExpand keep the ten original slots in time.
+const heldDiagonal = {
+  ...diagonalMerge,
+  steps: 4,
+  layers: (step: number, progress: number) => diagonalMerge.layers(Math.max(0, step - 1), progress),
+};
+
+const closingStack = diagonal();
+const closingSplit = split('top');
+
 const cues = [
   [6, 8, clockwiseMerge],
   [18, 3, diagonal()],
@@ -20,6 +31,10 @@ const cues = [
   [54, 2, split('top')],
   [58, 2, revealLeft],
   [61, 3, centerStack],
+  [77, 4, heldDiagonal], // 96–100
+  [86, 3, closingStack],   // 106–108
+  [94, 6, centerExpand], // 114–118
+  [105, 2, closingSplit], // 124–125
 ] as const;
 
 // Gaps are consecutive full-screen shots between the authored beat patterns.
@@ -46,8 +61,10 @@ export function nextDistinctSlot(slot: number) {
   return SOURCE_FRAMES;
 }
 
-const gridPatterns = new Set([clockwiseMerge, diagonalMerge, bottomMerge, centerExpand]);
-const grids = schedule.groups.filter((_, index) => gridPatterns.has(cues[index]![2]));
+// Reserve one input per panel for grids and the new closing effects.
+const distinctPatterns = new Set([clockwiseMerge, diagonalMerge, bottomMerge, centerExpand,
+  heldDiagonal, closingStack, closingSplit]);
+const panelGroups = schedule.groups.filter((_, index) => distinctPatterns.has(cues[index]![2]));
 
 /**
  * The opening cuts have already used up to 22 inputs. The main schedule starts
@@ -79,8 +96,8 @@ export function planYearDump(photos: readonly ScenePhoto[]): YearDumpPlan {
     if (seconds > 0 && index + 1 < photos.length) {
       // Let the clip play for the lifetime of its panel, without reserving
       // later cells. A preceding clip can still play underneath the grid.
-      const grid = grids.find(group => slot < group.first + group.count);
-      if (grid) end = slot < grid.first ? Math.min(end, grid.start) : start;
+      const panel = panelGroups.find(group => slot < group.first + group.count);
+      if (panel) end = slot < panel.first ? Math.min(end, panel.start) : start;
     }
     used++;
 
@@ -113,8 +130,8 @@ export function planYearDump(photos: readonly ScenePhoto[]): YearDumpPlan {
       }
     }
     if (distinctSlots.length >= group.count) {
-      if (grids.includes(group)) {
-        // Keep the complete four-panel animation when the final input ends early.
+      if (panelGroups.includes(group)) {
+        // Keep the complete panel animation when the final input ends early.
         plan.total = Math.max(plan.total, Math.min(SOURCE_FRAMES, group.end));
       }
       continue;
