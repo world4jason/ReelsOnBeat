@@ -201,7 +201,7 @@ function switchCopy(state: EditorState, next: TemplateId, variant = state.adjust
 export function reducer(state: EditorState, action: Action): EditorState {
   switch (action.type) {
     case 'ingestStarted': {
-      const compatible = action.progressive && !state.photos.length && !action.templateId && action.total > 0
+      const compatible = state.phase === 'home' && action.progressive && !state.photos.length && !action.templateId && action.total > 0
         ? compatibleTemplate(state.templateId, action.total, state.adjustments)
         : undefined;
       const nextTemplate = action.templateId ?? compatible;

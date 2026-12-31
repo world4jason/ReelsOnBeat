@@ -74,7 +74,7 @@ export function useMediaImport({ state, locale, dispatch, openingRef, onAppended
       : undefined;
     const limit = typeof target === 'number' ? 1 : Math.min(mediaLimit(selected), fixedCount ?? mediaLimit(selected));
     const total = Math.max(0, Math.min(files.length, limit - existingCount));
-    if (state.photos.length === 0) onResetQuality();
+    if (state.phase === 'home' && state.photos.length === 0) onResetQuality();
     let hasReadableAsset = false;
     const pendingPhotos: Photo[] = [];
     const thumbUrls = new Set<string>();

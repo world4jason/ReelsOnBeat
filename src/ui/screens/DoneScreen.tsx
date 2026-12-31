@@ -202,13 +202,13 @@ export default function DoneScreen({
         <p className="px-4 py-3 text-center text-[13px] text-kit-text-2 tabular-nums">
           {t.actualFileInfo
             .replace('{resolution}', `${result.quality === 2160 ? '4K' : `${result.quality}p`}${result.width && result.height ? ` (${result.width} × ${result.height})` : ''}`)
-            .replace('{duration}', `${result.seconds.toFixed(1)} 秒`)
+            .replace('{duration}', t.durationLabel.replace('{n}', result.seconds.toFixed(1)))
             .replace('{size}', sizeLabel(result.outputBytes ?? result.blob.size))
             .replace('{bitrate}', bitrateLabel(result.averageBitrate ?? (result.blob.size * 8 / Math.max(0.001, result.seconds))))}
         </p>
-        {result.bitrateRangeMet === false && <p role="status" className="mx-4 mb-2 rounded-lg bg-amber-100 px-3 py-2 text-xs font-semibold text-amber-900">
+        {result.bitrateRangeMet === false && <output className="mx-4 mb-2 rounded-lg bg-amber-100 px-3 py-2 text-xs font-semibold text-amber-900">
           {t.bitrateRangeNotice}
-        </p>}
+        </output>}
         <p className="mx-4 mb-3 text-center text-xs leading-5 text-kit-text-2">{t.shareCompressionNotice}</p>
 
         {notice && (

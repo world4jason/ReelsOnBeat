@@ -19,20 +19,24 @@ export default function ExportQualityEstimate({
   stage,
   quality,
   durationSeconds,
+  withAudio,
   has4KSource,
 }: {
   t: Dictionary;
   stage: { width: number; height: number };
   quality: ExportQuality;
   durationSeconds: number;
+  withAudio: boolean;
   has4KSource: boolean;
 }) {
   const [support, setSupport] = useState<{ targetSupported: boolean; maxSupportedBitrate: number } | null>(null);
+  const stageWidth = stage.width;
+  const stageHeight = stage.height;
 
   useEffect(() => {
     let live = true;
     setSupport(null);
-    void probeExport(quality, stage).then((probe) => {
+    void probeExport(quality, { width: stageWidth, height: stageHeight }).then((probe) => {
       if (!live) return;
       setSupport({
         targetSupported: probe.ok && probe.targetSupported,
@@ -40,7 +44,7 @@ export default function ExportQualityEstimate({
       });
     });
     return () => { live = false; };
-  }, [quality, stage.width, stage.height]);
+  }, [quality, stageWidth, stageHeight]);
 
   const target = exportVideoBitrate(quality);
   const estimate = exportQualityEstimate(
@@ -48,20 +52,21 @@ export default function ExportQualityEstimate({
     quality,
     durationSeconds,
     support ? support.maxSupportedBitrate : target,
+    withAudio,
   );
   const qualityName = quality === 2160 ? '4K' : `${quality}p`;
-  const hasWarning = support !== null && (!support.targetSupported || !estimate.canMeetTarget);
+  const hasWarning = support !== null && support.maxSupportedBitrate > 0 && (!support.targetSupported || !estimate.canMeetTarget);
   const unavailable = support !== null && support.maxSupportedBitrate === 0;
 
   return (
     <div className="max-w-[260px] text-[11px] leading-4 text-kit-text-2" aria-live="polite">
       {unavailable
-        ? <p role="status" className={css.warning}>{t.exportEstimateUnavailable}</p>
+        ? <output className={css.warning}>{t.exportEstimateUnavailable}</output>
         : <p>{t.exportEstimate.replace('{bitrate}', bitrateLabel(estimate.estimatedBitrate)).replace('{size}', sizeLabel(estimate.estimatedBytes))}</p>}
-      {hasWarning && <p role="status" className={css.warning}>{t.exportEstimateUnsupported}</p>}
-      {has4KSource && quality < 2160 && <p role="status" className={css.warning}>
+      {hasWarning && <output className={css.warning}>{t.exportEstimateUnsupported}</output>}
+      {has4KSource && quality < 2160 && <output className={css.warning}>
         {t.sourceDownscale.replace('{quality}', qualityName)}
-      </p>}
+      </output>}
     </div>
   );
 }

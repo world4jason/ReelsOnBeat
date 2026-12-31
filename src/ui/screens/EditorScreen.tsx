@@ -497,7 +497,7 @@ export default function EditorScreen({
   const outputSize = exportDimensions(stageFor(tpl), quality);
   const has4KSource = photos.some(photo => Math.max(photo.width, photo.height) >= 3840);
   const qualityEstimate = <ExportQualityEstimate t={t} stage={stageFor(tpl)} quality={quality}
-    durationSeconds={totalFrames / FPS} has4KSource={has4KSource} />;
+    durationSeconds={totalFrames / FPS} withAudio={!!timelineTrack} has4KSource={has4KSource} />;
   const qualityPicker = (
     <label className={css.quality}>
       畫質
@@ -679,7 +679,7 @@ export default function EditorScreen({
           )}
         <div className={css.dock} hidden={!!panel}>
           <div className={css.mobileTabs}>
-            {!importing && <button type="button" aria-pressed={!settingsOpen} onClick={() => setSettingsOpen(false)}>{t.photos}</button>}
+            {!importing && <button type="button" aria-pressed={!settingsOpen} onClick={() => setSettingsOpen(false)}>{t.mediaGrid}</button>}
             {showTitleTool && <button type="button" disabled={exporting} onClick={onEditTitle}>文字</button>}
             {!importing && <button type="button" aria-pressed={settingsOpen} onClick={() => { setPickerMounted(true); setSettingsOpen(true); }}>模板與配樂</button>}
           </div>
@@ -786,8 +786,6 @@ export default function EditorScreen({
               <div><dt>畫面</dt><dd>{landscape ? '橫式 16:9' : '直式 9:16'} · {outputSize.width} × {outputSize.height}</dd></div>
               <div><dt>格式</dt><dd>MP4 · {FPS} fps</dd></div>
             </dl>
-            {qualityEstimate}
-            {tpl.soundtrack && !musicDisabled && soundtrackIsAvailable && <p className="mt-2 text-xs leading-5 text-kit-text-2">{t.musicRightsNotice}</p>}
           </section>
           </div>
           </div>
@@ -857,7 +855,7 @@ export default function EditorScreen({
           <div className={css.desktopQualityInfo}>
             {previewHint}
             {qualityEstimate}
-            {tpl.soundtrack && !musicDisabled && soundtrackIsAvailable && <p className="text-[11px] leading-[14px] text-kit-text-2">{t.musicRightsNotice}</p>}
+            {timelineTrack && !preview.localAudio && <p className="text-[11px] leading-[14px] text-kit-text-2">{t.musicRightsNotice}</p>}
           </div>
           {!exporting && empty < 0 && qualityPicker}
           {exporting ? <ExportBar t={t} percent={percent} onCancel={onCancel} /> : empty >= 0 ? (
@@ -903,7 +901,7 @@ export default function EditorScreen({
           <option value="2160">4K</option>
         </select>
         <div id="export-estimate">{qualityEstimate}</div>
-        {tpl.soundtrack && !musicDisabled && soundtrackIsAvailable && <p className="text-xs leading-5 text-kit-text-2">{t.musicRightsNotice}</p>}
+        {timelineTrack && !preview.localAudio && <p className="text-xs leading-5 text-kit-text-2">{t.musicRightsNotice}</p>}
       </div>
     </EditorSheet>}
     {framingPhoto && <FramingDialog photo={framingPhoto} stage={stageFor(tpl)}

@@ -33,13 +33,14 @@ export function exportQualityEstimate(
   quality: ExportQuality,
   durationSec: number,
   maxSupportedBitrate = exportVideoBitrate(quality),
+  withAudio = true,
 ): ExportQualityEstimate {
   // Validate the dimensions here so callers cannot accidentally estimate for an unusable frame size.
   exportDimensions(stage, quality);
   const targetBitrate = exportVideoBitrate(quality);
   const supportedBitrate = Math.max(0, Number.isFinite(maxSupportedBitrate) ? maxSupportedBitrate : 0);
   const estimatedVideoBitrate = Math.min(targetBitrate, supportedBitrate);
-  const estimatedBitrate = supportedBitrate > 0 ? estimatedVideoBitrate + EXPORT_AUDIO_ESTIMATED_BITRATE : 0;
+  const estimatedBitrate = supportedBitrate > 0 ? estimatedVideoBitrate + (withAudio ? EXPORT_AUDIO_ESTIMATED_BITRATE : 0) : 0;
   const safeDuration = Math.max(0, Number.isFinite(durationSec) ? durationSec : 0);
   return {
     targetBitrate,
