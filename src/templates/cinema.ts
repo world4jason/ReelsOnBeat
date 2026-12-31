@@ -4,6 +4,7 @@ import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, type Template 
 import { coverPhoto, fitText } from './shared/draw';
 import { sampleAtVideoFrame } from './shared/video-timing';
 import { drawMovieControls } from './movie-controls';
+import { drawCinemaBrand } from './cinema-brand';
 
 const TOTAL = 963;
 const W = 1280;
@@ -23,7 +24,7 @@ function sampleAt(photo: Scene['photos'][number], frame: number, start: number) 
   return sampleAtVideoFrame(photo, frame - start);
 }
 
-const PROFILES = 138;
+const PROFILES = 135;
 // Mouse-down transients in the shared 30 fps soundtrack intro.
 const LOADING = 187;
 const DETAIL = 282;
@@ -117,6 +118,18 @@ export function intro(ctx: Ctx2D, f: number) {
   ctx.fillStyle = light;
   ctx.fillRect(0, 0, W, H);
   ctx.restore();
+}
+
+function drawCinemaLights(ctx: Ctx2D, decodedFrame: number) {
+  const strip = motion.lights[Math.floor(decodedFrame) - 70];
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+  if (!strip) return;
+  const light = ctx.createLinearGradient(0, 0, W, 0);
+  for (let i = 0; i < strip.length; i += 6)
+    light.addColorStop(i / (strip.length - 6), '#' + strip.slice(i, i + 6));
+  ctx.fillStyle = light;
+  ctx.fillRect(0, 0, W, H);
 }
 
 function cursor(ctx: Ctx2D, x: number, y: number, click: number) {
@@ -335,10 +348,6 @@ function montageAt(f: number, scene: Scene) {
 }
 
 function requests(f: number, scene: Scene): AssetReq[] {
-  if (f < 70 && scene.photos[0]) {
-    const photo = scene.photos[0];
-    return [{ id: photo.id, tier: 'L', sample: photo.samples ? Math.min(photo.samples - 1, Math.floor(f / 70 * photo.samples)) : undefined }];
-  }
   if (f < PROFILES) return [];
   if (f < LOADING) return scene.photos.slice(0, 4).map(p => {
     const sample = sampleAt(p, f, PROFILES);
@@ -370,13 +379,11 @@ export const cinema: Template = {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
     if (f < PROFILES) {
-      intro(ctx, f);
-      if (f < 70 && scene.photos[0]) {
-        const photo = scene.photos[0];
-        ctx.save();
-        ctx.globalAlpha = 1 - smooth(f, 35, 70);
-        coverPhoto(ctx, get(photo.id, 'L', photo.samples ? Math.floor(f / 70 * photo.samples) : undefined), photo, 0, 0, W, H, 1.025);
-        ctx.restore();
+      const decodedFrame = f - 1;
+      if (decodedFrame >= 0 && decodedFrame < 70) {
+        if (decodedFrame >= 2) drawCinemaBrand(ctx, W / 2, H / 2, 244, decodedFrame);
+      } else if (decodedFrame >= 70 && decodedFrame < 120) {
+        drawCinemaLights(ctx, decodedFrame);
       }
       return;
     }

@@ -1,4 +1,6 @@
 import { intro } from './cinema';
+import { drawCinemaBrand as brand } from './cinema-brand';
+import { drawPortraitLights } from './shared/portrait-lights';
 import { ease, FPS } from '../core/timeline';
 import type { AssetLookup, AssetReq, Ctx2D, Scene, ScenePhoto, Template, TemplateId } from './contract';
 import { coverPhoto, fitText } from './shared/draw';
@@ -71,34 +73,6 @@ function sampleRequest(p: ScenePhoto, start: number, end: number, frame: number)
   return { id: p.id, tier: 'L', ...(sample === undefined ? {} : { sample }) };
 }
 
-// Paint only the folded N so the same mark can sit over a shot or title card.
-function brand(ctx: Ctx2D, x: number, y: number, height: number, frame = 28) {
-  const zoom = 1 + 0.38 * smooth((frame - 34) / 28) + 1.8 * clamp((frame - 61) / 9) ** 3;
-  const scale = height * zoom / 244;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(scale * (1 - 0.75 * smooth((frame - 64) / 6)), scale);
-  ctx.globalAlpha *= 1 - smooth((frame - 66) / 4);
-  ctx.fillStyle = '#b00810';
-  ctx.fillRect(-66, 122, 43, -244 * ease.outCubic(frame / 12));
-  ctx.fillRect(23, -122, 43, 244 * ease.outCubic((frame - 10) / 10));
-  const fold = ctx.createLinearGradient(-66, -122, 66, 122);
-  fold.addColorStop(0, '#e10512');
-  fold.addColorStop(0.55, '#fa0714');
-  fold.addColorStop(1, '#bd0209');
-  ctx.fillStyle = fold;
-  ctx.shadowColor = '#450000a0';
-  ctx.shadowBlur = 10;
-  const reveal = ease.outCubic((frame - 4) / 11);
-  ctx.beginPath();
-  ctx.moveTo(-66, -122);
-  ctx.lineTo(-23, -122);
-  ctx.lineTo(-23 + 89 * reveal, -122 + 244 * reveal);
-  ctx.lineTo(-66 + 89 * reveal, -122 + 244 * reveal);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-}
 const center = (
   ctx: Ctx2D,
   s: string,
@@ -341,7 +315,7 @@ function makeTemplate(
   logoEnd: number,
 ): Template {
   const page = variant === 'memories' ? memoriesPage : recapPage;
-  const pageStart = logoEnd;
+  const pageStart = variant === 'memories' ? logoEnd : 130;
   const photoFadeEnd = variant === 'memories' ? MEMORIES_PHOTO_FADE_END : 70;
   return {
     id,
@@ -352,9 +326,12 @@ function makeTemplate(
     assetsAt(frame, scene) {
       if (!scene.photos.length) return [];
       if (frame < pageStart) {
-        const sourceFrame = Math.floor((frame * 138) / pageStart);
-        const photo = scene.photos[0]!;
-        return sourceFrame < photoFadeEnd ? [sampleRequest(photo, 0, 70, sourceFrame)] : [];
+        if (variant === 'memories') {
+          const sourceFrame = Math.floor((frame * 138) / pageStart);
+          const photo = scene.photos[0]!;
+          return sourceFrame < photoFadeEnd ? [sampleRequest(photo, 0, 70, sourceFrame)] : [];
+        }
+        return [];
       }
       const starts = plannedStarts(cuts, scene.photos.length),
         total = durationFor(cuts, scene.photos.length);
@@ -380,32 +357,41 @@ function makeTemplate(
       return [sampleRequest(photo, starts[index]!, starts[index + 1] ?? total, frame)];
     },
     draw(ctx, frame, scene, get) {
-      ctx.fillStyle = '#030304';
+      ctx.fillStyle = variant === 'memories' ? '#030304' : '#000';
       ctx.fillRect(0, 0, W, H);
       const starts = plannedStarts(cuts, scene.photos.length),
         total = durationFor(cuts, scene.photos.length);
       if (frame < pageStart) {
-        const sourceFrame = Math.floor((frame * 138) / pageStart);
-        const showRibbon = variant === 'memories' && sourceFrame < 70;
-        if (!showRibbon) {
-          ctx.save();
-          ctx.translate(W / 2, H / 2);
-          const scale = sourceFrame < 70 ? 3.08 : H / 720;
-          ctx.scale(sourceFrame < 70 ? scale : W / 1280, scale);
-          ctx.translate(-640, -360);
-          intro(ctx, sourceFrame);
-          ctx.restore();
-        }
-        if (sourceFrame < photoFadeEnd) {
-          const photo = scene.photos[0];
-          if (photo) {
+        if (variant === 'memories') {
+          const sourceFrame = Math.floor((frame * 138) / pageStart);
+          const showRibbon = sourceFrame < 70;
+          if (!showRibbon) {
             ctx.save();
-            ctx.globalAlpha *= 0.92 * (1 - smooth(sourceFrame / photoFadeEnd));
-            coverPhoto(ctx, get(photo.id, 'L', sampleAt(photo, 0, 70, sourceFrame)), photo, 0, 0, W, H, 1.025);
+            ctx.translate(W / 2, H / 2);
+            const scale = sourceFrame < 70 ? 3.08 : H / 720;
+            ctx.scale(sourceFrame < 70 ? scale : W / 1280, scale);
+            ctx.translate(-640, -360);
+            intro(ctx, sourceFrame);
             ctx.restore();
           }
+          if (sourceFrame < photoFadeEnd) {
+            const photo = scene.photos[0];
+            if (photo) {
+              ctx.save();
+              ctx.globalAlpha *= 0.92 * (1 - smooth(sourceFrame / photoFadeEnd));
+              coverPhoto(ctx, get(photo.id, 'L', sampleAt(photo, 0, 70, sourceFrame)), photo, 0, 0, W, H, 1.025);
+              ctx.restore();
+            }
+          }
+          if (showRibbon) brand(ctx, W / 2, H / 2, 244 * 3.08, sourceFrame);
+        } else {
+          const decodedFrame = frame - 1;
+          if (decodedFrame >= 0 && decodedFrame < 70) {
+            if (decodedFrame >= 3) brand(ctx, W / 2, H / 2, 244 * 3.08, decodedFrame);
+          } else if (decodedFrame >= 70 && decodedFrame < 120) {
+            drawPortraitLights(ctx, decodedFrame);
+          }
         }
-        if (showRibbon) brand(ctx, W / 2, H / 2, 244 * 3.08, sourceFrame);
         return;
       }
       if (frame < cuts.mediaStarts[0]!) {
