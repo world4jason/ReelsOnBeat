@@ -66,7 +66,7 @@ export function LengthMusic({ id, count, duration, capacity, maxSeconds, paced, 
       </p>}
       {(paced.used < count || paced.clipped) && <output className={styles.cap}>
         {paced.used < count && `本次使用 ${paced.used}／${count} 個素材，尚有 ${count - paced.used} 個未排入。`}
-        {paced.clipped && `片長已達 ${maxSeconds} 秒上限，最後一段素材會提早結束。`}
+        {paced.clipped && id !== 'photo-dump' && `片長已達 ${maxSeconds} 秒上限，最後一段素材會提早結束。`}
         {pastLives && pace === 4 && '可選 2 拍以容納更多素材。'}
       </output>}
     </>}
