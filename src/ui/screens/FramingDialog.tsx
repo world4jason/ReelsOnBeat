@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { originalStillSource } from '../../media/photo-pipeline';
 import type { Photo } from '../editor-state';
 import type { PhotoFraming, Stage } from '../../templates/contract';
 import css from './framing-dialog.module.css';
@@ -47,6 +48,14 @@ export default function FramingDialog({ photo, stage, onClose, onSet }: Props) {
     return () => window.removeEventListener('keydown', key);
   }, [onClose]);
 
+  const source = photo.videoOriginal ?? originalStillSource(photo) ?? photo.large;
+  const [sourceUrl, setSourceUrl] = useState<string>();
+  useEffect(() => {
+    const url = URL.createObjectURL(source);
+    setSourceUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [source]);
+
   const aspect = photo.width / photo.height;
   const baseImageWidth = Math.max(1, size.width, size.height * aspect);
   const imageWidth = baseImageWidth * zoom;
@@ -57,6 +66,8 @@ export default function FramingDialog({ photo, stage, onClose, onSet }: Props) {
   const focusY = clamp(framing.y, visibleY / 2, 1 - visibleY / 2);
   const imageLeft = size.width / 2 - focusX * imageWidth;
   const imageTop = size.height / 2 - focusY * imageHeight;
+
+  const imageStyle = { width: imageWidth, height: imageHeight, left: imageLeft, top: imageTop };
 
   function start(event: PointerEvent<HTMLDivElement>) {
     if (!size.width || !size.height) return;
@@ -156,15 +167,14 @@ export default function FramingDialog({ photo, stage, onClose, onSet }: Props) {
             onPointerUp={end}
             onPointerCancel={end}
           >
-            {/* Local blob URL supplied by the editor, so next/image cannot optimise it. */}
-            {/* oxlint-disable-next-line nextjs/no-img-element */}
-            <img
-              src={photo.thumb}
-              alt="照片構圖預覽"
-              draggable={false}
-              className={css.image}
-              style={{ width: imageWidth, height: imageHeight, left: imageLeft, top: imageTop }}
-            />
+            {photo.videoOriginal && sourceUrl ? (
+              <video src={sourceUrl} muted playsInline preload="auto" className={css.image}
+                style={imageStyle} onError={() => setSourceUrl(undefined)} />
+            ) : (
+              // oxlint-disable-next-line nextjs/no-img-element -- local source, released on close
+              <img src={sourceUrl ?? photo.thumb} alt="" draggable={false} className={css.image}
+                style={imageStyle} onError={() => setSourceUrl(undefined)} />
+            )}
           </div>
         </div>
         <footer className={css.footer}>

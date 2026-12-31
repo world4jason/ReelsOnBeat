@@ -225,7 +225,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   failedError: 'Your photos and settings are still here. You can try again, or open this page in Safari or Chrome.',
   failedStalled: 'Your photos and settings are still here, and we already retried once. You can try again, or open this page in Safari or Chrome.',
   failedRestart: 'You switched to another screen, so the video wasn’t finished. Your photos and settings are still here. Stay on this page and make it again.',
-  failedQuality: 'This browser cannot make the selected resolution right now. Your photos and settings are still here. Close this message, choose a lower resolution, and try again.',
+  failedQuality: 'This browser cannot export at the selected resolution. You can retry at a lower resolution or close this message to keep editing.',
   retry: 'Try again',
   copyLink: 'Copy link',
   copied: 'Copied',

@@ -77,6 +77,7 @@ function PhotoTile({ photo, index, duration, included, removable, disabled, t, o
             </svg>
           </span>
           <span className={css.number}>{index + 1}</span>
+          {(photo.videoOriginal || photo.motion) && <Icon name="play" filled className="mr-1 size-3" />}
         </span>
         {included
           ? <span className={css.duration}>{duration.toFixed(1)}s</span>
@@ -124,6 +125,7 @@ function LiftedTile({ photo, index, duration, included }: {
       <img src={photo.thumb} alt="" draggable={false} />
       <span className={css.metadata}>
         <span className={css.number}>{index + 1}</span>
+          {(photo.videoOriginal || photo.motion) && <Icon name="play" filled className="mr-1 size-3" />}
       </span>
       {included ? <span className={css.duration}>{duration.toFixed(1)}s</span> : <span className={css.omitted}>未排入</span>}
     </div>

@@ -223,7 +223,7 @@ export const zhHant = {
   failedError: '照片和設定都還在。可以再試一次，或改用 Safari 或 Chrome 打開。',
   failedStalled: '照片和設定都還在，我們也自動重試過一次。可以再試一次，或改用 Safari 或 Chrome 打開。',
   failedRestart: '剛才切到別的畫面，影片沒做完。照片和設定都還在，請停在這一頁，再做一次。',
-  failedQuality: '這個瀏覽器目前無法製作你選的畫質。照片和設定都還在，請關閉提示、改選較低畫質再試一次。',
+  failedQuality: '瀏覽器無法以目前畫質匯出。可改用較低畫質重試，或關閉提示繼續編輯。',
   retry: '再試一次',
   copyLink: '複製網址',
   copied: '已複製',
