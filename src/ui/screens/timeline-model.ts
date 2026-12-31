@@ -43,3 +43,109 @@ export function frameTimecode(frame: number) {
   const seconds = wholeSeconds % 60;
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
+
+export type VideoSlotHint = { kind: 'trimmed'; seconds: string } | { kind: 'freeze' };
+
+type VideoRun = {
+  min: number;
+  max: number;
+  previousMax: number;
+  explicit: boolean;
+  sawBeforeEnd: boolean;
+  tail: number;
+  maxTail: number;
+};
+
+type VideoRequest = { samples: number[]; explicit: boolean };
+
+/** Analyze the real video samples requested by a template, including loops and resets. */
+export function videoSlotHints(template: Template, scene: Scene): ReadonlyMap<string, VideoSlotHint> {
+  const videos = new Map<string, Scene['photos'][number]>(scene.photos
+    .filter(photo => (photo.videoSeconds ?? 0) > 0 && (photo.samples ?? 0) > 1)
+    .map(photo => [photo.id, photo] as const));
+  if (!videos.size) return new Map();
+
+  const runs = new Map<string, VideoRun>();
+  const finished = new Map<string, VideoRun[]>();
+  const store = (id: string, run: VideoRun) => {
+    const items = finished.get(id) ?? [];
+    items.push(run);
+    finished.set(id, items);
+  };
+  const makeRun = (request: VideoRequest): VideoRun => {
+    const min = Math.min(...request.samples);
+    const max = Math.max(...request.samples);
+    return { min, max, previousMax: max, explicit: request.explicit, sawBeforeEnd: false, tail: 0, maxTail: 0 };
+  };
+
+  for (let frame = 0; frame < template.frames(scene.photos.length); frame++) {
+    const requested = new Map<string, VideoRequest>();
+    for (const asset of template.assetsAt(frame, scene)) {
+      const photo = videos.get(asset.id);
+      if (!photo) continue;
+      const count = Math.max(1, photo.samples ?? 0);
+      const item = requested.get(asset.id) ?? { samples: [], explicit: false };
+      item.samples.push(Math.max(0, Math.min(count - 1, Math.trunc(asset.sample ?? 0))));
+      item.explicit ||= asset.sample !== undefined;
+      requested.set(asset.id, item);
+    }
+
+    for (const [id, run] of runs) {
+      const next = requested.get(id);
+      if (!next) {
+        store(id, run);
+        runs.delete(id);
+        continue;
+      }
+      const photo = videos.get(id)!;
+      const finalSample = (photo.samples ?? 1) - 1;
+      const min = Math.min(...next.samples);
+      const max = Math.max(...next.samples);
+      if (run.previousMax >= finalSample - 1 && min <= 1) {
+        store(id, run);
+        const restarted = makeRun(next);
+        restarted.sawBeforeEnd = min < finalSample;
+        restarted.tail = min === finalSample ? 1 : 0;
+        restarted.maxTail = restarted.tail;
+        runs.set(id, restarted);
+      } else {
+        run.min = Math.min(run.min, min);
+        run.max = Math.max(run.max, max);
+        run.previousMax = max;
+        run.explicit ||= next.explicit;
+        run.sawBeforeEnd ||= min < finalSample;
+        run.tail = min === finalSample ? run.tail + 1 : 0;
+        run.maxTail = Math.max(run.maxTail, run.tail);
+      }
+      requested.delete(id);
+    }
+    for (const [id, request] of requested) {
+      const run = makeRun(request);
+      const finalSample = (videos.get(id)?.samples ?? 1) - 1;
+      run.sawBeforeEnd = Math.min(...request.samples) < finalSample;
+      run.tail = Math.min(...request.samples) === finalSample ? 1 : 0;
+      run.maxTail = run.tail;
+      runs.set(id, run);
+    }
+  }
+  for (const [id, run] of runs) store(id, run);
+
+  const hints = new Map<string, VideoSlotHint>();
+  for (const [id, allRuns] of finished) {
+    const photo = videos.get(id);
+    if (!photo) continue;
+    const finalSample = (photo.samples ?? 1) - 1;
+    const sampled = allRuns.filter(run => run.explicit);
+    if (!sampled.length) continue;
+    if (sampled.some(run => run.min <= 1 && run.sawBeforeEnd && run.maxTail > 3)) {
+      hints.set(id, { kind: 'freeze' });
+      continue;
+    }
+    if (sampled.some(run => run.min > 1 || run.max >= finalSample - 1)) continue;
+    const sourceSeconds = photo.videoSeconds ?? 0;
+    const used = Math.max(...sampled.map(run => run.max / finalSample * sourceSeconds));
+    if (sourceSeconds - used <= sourceSeconds / finalSample * 2) continue;
+    hints.set(id, { kind: 'trimmed', seconds: used < 0.05 ? '<0.1' : Number(used.toFixed(1)).toString() });
+  }
+  return hints;
+}

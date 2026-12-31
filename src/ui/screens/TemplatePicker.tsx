@@ -8,9 +8,8 @@ import { representativeFrame } from '../../templates/adjustments';
 import type { Adjustments } from '../../templates/adjustments';
 import { type Scene, stageFor, type TemplateId } from '../../templates/contract';
 import { offered } from '../../templates/registry';
-import { minimumMedia } from '../../templates/media-requirements';
-import { mediaCapacity } from '../../templates/media-capacity';
 import { isFixedMusicTemplate } from '../../templates/fixed-music';
+import { getTemplateLimit } from '../template-limits';
 import type { Photo } from '../editor-state';
 import { templateName } from '../template-names';
 import css from './template-picker.module.css';
@@ -83,8 +82,8 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
   const videoCount = photos.filter(photo => (photo.videoSeconds ?? 0) > 0).length;
   const limits = (id: TemplateId) => {
     const adjustment = adjustments?.[id] ?? (id === selected ? scene.adjustment : undefined);
-    const minimum = minimumMedia(id, adjustment?.cameraPace, adjustment?.variant);
-    return { minimum, maximum: Math.max(minimum, mediaCapacity(id, adjustment)) };
+    const { min: minimum, max: maximum } = getTemplateLimit(id, adjustment);
+    return { minimum, maximum };
   };
   const selectedLimits = limits(selected);
   const selectedStatus = hasClips && photos.length >= selectedLimits.minimum ? '' : rangeStatus(locale, photos.length, selectedLimits.minimum, selectedLimits.maximum);

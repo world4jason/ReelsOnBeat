@@ -1,5 +1,5 @@
 import { type MouseEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { BRAND, SOURCE_URL } from '../../config/brand';
+import { AGENT_GUIDE_PATH, BRAND, SOURCE_URL } from '../../config/brand';
 import { type Dictionary, fill, LOCALE_PATH, type Locale, videoStrings } from '../../i18n';
 import type { Project } from '../../storage/history';
 import { stageFor, type Template, type TemplateId } from '../../templates/contract';
@@ -19,7 +19,8 @@ const FEATURED_IDS: readonly TemplateId[] = ['cinema', 'calling'];
 
 const studioCopy = {
   'zh-Hant': {
-    projectActions: '專案入口', importZip: '匯入 ZIP',
+    projectActions: '專案入口', importZip: '匯入 ZIP', howTo: '怎麼玩',
+    helpLink: '使用說明', feedbackLink: '回報問題', agentLink: '給 AI agent 的操作指南',
     eyebrow: '你的私人剪輯工作台',
     title: '選一個模板，剪出你的回憶。',
     featured: '精選模板',
@@ -36,7 +37,8 @@ const studioCopy = {
     saved: '我的作品', draftHeading: '繼續編輯草稿', resumeDraft: '繼續編輯', draftSaved: '草稿只保存在這台裝置', draftError: '草稿儲存失敗，請確認裝置有足夠空間。', templateCount: (n: number) => `${n} 個模板`,
   },
   'zh-Hans': {
-    projectActions: '项目入口', importZip: '导入 ZIP',
+    projectActions: '项目入口', importZip: '导入 ZIP', howTo: '怎么玩',
+    helpLink: '使用说明', feedbackLink: '反馈问题', agentLink: '给 AI agent 的操作指南',
     eyebrow: '你的私人剪辑工作台',
     title: '选一个模板，剪出你的回忆。',
     featured: '精选模板', collection: '模板库',
@@ -47,7 +49,8 @@ const studioCopy = {
     local: '照片和视频只在这台设备处理', start: '选照片或视频开始', saved: '我的作品', draftHeading: '继续编辑草稿', resumeDraft: '继续编辑', draftSaved: '草稿只保存在这台设备', draftError: '草稿保存失败，请确认设备有足够空间。', templateCount: (n: number) => `${n} 个模板`,
   },
   en: {
-    projectActions: 'Project actions', importZip: 'Import ZIP',
+    projectActions: 'Project actions', importZip: 'Import ZIP', howTo: 'How it works',
+    helpLink: 'User guide', feedbackLink: 'Report a problem', agentLink: 'Guide for AI agents',
     eyebrow: 'Your personal video studio',
     title: 'Choose a template and cut your memories.',
     featured: 'Featured templates', collection: 'Template library',
@@ -58,7 +61,8 @@ const studioCopy = {
     local: 'Your photos and clips stay on this device', start: 'Choose photos or clips to start', saved: 'Your projects', draftHeading: 'Continue your draft', resumeDraft: 'Resume editing', draftSaved: 'Saved on this device', draftError: 'Could not save the draft. Check available storage.', templateCount: (n: number) => `${n} templates`,
   },
   ja: {
-    projectActions: 'プロジェクト操作', importZip: 'ZIP を読み込む',
+    projectActions: 'プロジェクト操作', importZip: 'ZIP を読み込む', howTo: '使い方',
+    helpLink: '使い方ガイド', feedbackLink: '問題を報告', agentLink: 'AI agent 向けガイド',
     eyebrow: '自分だけの動画スタジオ',
     title: 'テンプレートを選んで、思い出を映像に。',
     featured: 'おすすめテンプレート', collection: 'テンプレート',
@@ -271,6 +275,11 @@ export default function HomeScreen({
                   <Icon name="sparkle" className="size-4" />{t.createAI}
                 </a>
               </nav>
+              <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-kit-text-2">
+                <a href={`${LOCALE_PATH[locale]}/help`} className="inline-flex min-h-10 items-center font-semibold text-white underline underline-offset-4">{copy.howTo}</a>
+                <span aria-hidden="true">·</span>
+                <a href={AGENT_GUIDE_PATH} className="underline underline-offset-4">{copy.agentLink}</a>
+              </p>
             </div>
           </section>
 
@@ -315,11 +324,17 @@ export default function HomeScreen({
 
         <footer className={css.footer}>
           <div><b>{BRAND}</b><span>Made on this device</span></div>
-          <nav><a href={`${LOCALE_PATH[locale]}/licenses`} className={footerLink}>{t.licensesLink}</a><a href={SOURCE_URL} target="_blank" rel="noopener" className={footerLink}>{t.sourceLink}</a></nav>
+          <nav className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+            <a href={`${LOCALE_PATH[locale]}/help`} className={footerLink}>{copy.helpLink}</a>
+            <a href={`${LOCALE_PATH[locale]}/feedback`} className={footerLink}>{copy.feedbackLink}</a>
+            <a href={`${LOCALE_PATH[locale]}/licenses`} className={footerLink}>{t.licensesLink}</a>
+            <a href={SOURCE_URL} target="_blank" rel="noopener" className={footerLink}>{t.sourceLink}</a>
+          </nav>
         </footer>
 
         <div className={`pick-bar ${css.pickBar}`}>
           <span className={css.pickHint}>{t.localMedia}</span>
+          <span className={css.clipHint}>{t.videoPickHint}</span>
           <button type="button" aria-label={t.pickFromAlbum} data-return="pick" disabled={!ready} onClick={() => onPick()} className={`kit-button kit-primary ${css.pickButton}`}>
             <Icon name="plus" className="size-4.5" />{t.startWithMedia}
           </button>

@@ -1,0 +1,65 @@
+import { BRAND, DOMAIN, SOURCE_URL } from '../../src/config/brand';
+import { zhHant } from '../../src/i18n/zh-Hant';
+import { templateName } from '../../src/ui/template-names';
+import { guideStats, templateLimits } from '../../src/ui/template-limits';
+
+export const dynamic = 'force-static';
+
+export function GET() {
+  const site = 'https://' + DOMAIN;
+  const { six, twelve, thirty, total } = guideStats;
+  const tables = [false, true].map(landscape => {
+    const list = templateLimits.filter(t => t.landscape === landscape).sort((a, b) => a.min - b.min);
+    const lines = list.map(({ id, min, max }) => {
+      const name = templateName('zh-Hant', zhHant, id);
+      return '| ' + name + ' | ' + id + ' | ' + (min === max ? '固定 ' + min : min + '–' + max) + ' |';
+    });
+    return ['### ' + (landscape ? '橫式' : '直式') + '（' + list.length + ' 款）',
+      '', '| 模板 | ZIP ID | 素材數（純照片） |', '| --- | --- | --- |', ...lines].join('\n');
+  }).join('\n\n');
+  return new Response(`# ${BRAND}
+
+> ${BRAND} 在使用者裝置上將照片和影片剪成 MP4，不上傳素材。親友測試版免費，無須註冊。
+
+## 操作流程
+
+請使用者自行登入。不要索取或轉傳密碼。沒有授權就不要讀取素材。
+1. 從首頁選取本機照片和影片，等待匯入完成。
+2. 核對素材數、模板上下限及實際排入數。混合影片可能降低容量，請看編輯器提示。
+3. 選模板、改可編輯標題、調整順序。方向鍵可能切換模板。切換後確認標題、順序、畫質與預期相符。
+4. 逐支確認影片分配秒數、裁切或補幀提示。預覽開頭、轉場及結尾。
+5. 一般分享選 1080p，保留高畫質選 4K。開始匯出後用真實牆鐘計時，直到出現下載連結。勿用工具等待時間或進度百分比推算。
+6. 下載並播放成品，核對解析度、片長、聲音、大小與碼率。傳 LINE 請用「傳送檔案」，直接傳影片可能壓到 720p。未經同意不要發布。
+
+## 三項限制
+
+- 每張照片或每支影片算一個素材。遵守每款上下限，數量不足請補素材或換模板，不重複湊數。超量請先和使用者確認取捨。
+- 每款固定一首配樂，只能開關，不能換歌。
+- 固定格位由模板節奏與素材數決定，與原影片長度無關。長片只用開頭，短片可能定格或循環。可依影片延長的段落則以實際排程為準。
+
+## 準備素材
+
+6 個可用 ${six} 款，12 個可用 ${twelve} 款。30 個達 ${guideStats.thirtyMinimum} 款的最低門檻，其中 ${thirty} 款能把 30 張照片全部排入。
+影片建議每支 5–10 秒，寧長勿短，精華放開頭。超過 10 秒先剪出精華段，20 個素材以上每支 3–5 秒也夠。
+
+## 模板表（${total} 款模板）
+
+${tables}
+
+## 專案與回報
+
+可直接操作網站或依指南製作 ZIP，沒有自動產片 API。只在私人對話傳送使用者授權的檔案。
+請使用者保留 ZIP 原檔，開啟下方匯入頁，不必解壓縮。回報前移除私人資訊。
+
+- [使用說明](${site}/zh-tw/help)
+- [回報問題，複製範本](${site}/zh-tw/feedback)
+- [Agent guide](${site}/agent.md)
+- [Project schema v1](${site}/project-v1.schema.json)
+- [繁體中文](${site}/zh-tw#import)
+- [简体中文](${site}/zh-cn#import)
+- [English](${site}/en#import)
+- [日本語](${site}/ja#import)
+- [Licenses and privacy](${site}/en/licenses)
+- [Source code](${SOURCE_URL})
+`, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+}

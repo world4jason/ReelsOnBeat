@@ -4,14 +4,14 @@ import { renderedTimeline } from './screens/timeline-model';
 import { mediaUsage } from '../templates/media-usage';
 import { editorTemplate } from '../templates/editor-template';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { mediaCapacity } from '../templates/media-capacity';
 import { dictionaries, fill, type Locale } from '../i18n';
 import type { TimelineAudio } from '../media/timeline-audio';
 import type { ExportQuality } from '../core/export-size';
 import { exportFileName } from '../core/export-filename';
 import { editorScene } from './editor-scene';
 import { isRecap } from '../templates/adjustments';
-import { minimumMedia, requiredMedia } from '../templates/media-requirements';
+import { requiredMedia } from '../templates/media-requirements';
+import { getTemplateLimit } from './template-limits';
 import type { PhotoFraming, TemplateId } from '../templates/contract';
 import type { Draft } from '../projects/import';
 import { drawsCaption, templates } from '../templates/registry';
@@ -107,7 +107,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const history = useHistory(state.phase === 'home' && !inProject);
   const url = state.result?.url;
   const { templateId, subtitle, credits, photos, seed, pairGroups, cinemaCopy } = state;
-  const removalMinimum = minimumMedia(templateId, state.adjustments[templateId]?.cameraPace, state.adjustments[templateId]?.variant);
+  const removalMinimum = getTemplateLimit(templateId, state.adjustments[templateId]).min;
   const alternate = templateId === 'year-finale' && state.adjustments[templateId]?.variant === 1;
   const defaultYear = templateId === 'year-finale' && !alternate ? '2027' : '2026';
   const title = state.title ?? (templateId === 'year-finale' ? defaultYear : null);
@@ -392,7 +392,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
           {state.phase === 'edit' && sheetOpen && (
             <PhotoSheet
               rangeHint={mediaRangeHint(templateId, t, state.adjustments[templateId], photos.some(photo => (photo.videoSeconds ?? 0) > 0))}
-              limit={mediaCapacity(templateId, state.adjustments[templateId])}
+              limit={getTemplateLimit(templateId, state.adjustments[templateId]).max}
               t={t}
               photos={photos}
               covered={captioned >= 0}

@@ -1,3 +1,5 @@
+import { templateLimits } from '../src/ui/template-limits';
+import { GET } from '../app/llms.txt/route';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { zhHant } from '../src/i18n/zh-Hant';
@@ -11,9 +13,9 @@ import { templateName } from '../src/ui/template-names';
 const read = (file: string) => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 
 const usage = read('docs/usage.zh-TW.md');
-const documented = [...usage.matchAll(/^\| ([^|]+) \| (\d+) \|/gm)].map(([, name, count]) => `${name} ${count}`);
-const actual = offered.map(({ id }) => `${templateName('zh-Hant', zhHant, id)} ${minimumMedia(id)}`);
-assert.deepEqual(documented.sort(), actual.sort(), 'docs/usage.zh-TW.md must list every template and its minimum');
+const documented = [...usage.matchAll(/^\| ([^|]+) \| (\d+) \| (\d+) \|/gm)].map(([, name, min, max]) => `${name} ${min} ${max}`);
+const actual = templateLimits.map(({ id, min, max }) => `${templateName('zh-Hant', zhHant, id)} ${min} ${max}`);
+assert.deepEqual(documented.sort(), actual.sort(), 'docs/usage.zh-TW.md must list every template and its limits');
 
 const agent = read('public/agent.md');
 const zipRows = [...agent.matchAll(/^\| ([\w-]+) \| (\d+) \| (\d+) \|/gm)].map(([, id, min, max]) => `${id} ${min} ${max}`);
@@ -54,7 +56,12 @@ assert.ok(example, 'public/agent.md needs a project.json example');
 const project = parseManifest(JSON.parse(example));
 assert.ok(project.media.length >= minimumMedia(project.templateId), 'the example must have enough media to export');
 
-for (const file of ['README.md', 'public/agent.md', 'public/llms.txt']) {
+for (const file of ['README.md', 'public/agent.md']) {
   assert.match(read(file), new RegExp(`\\b${offered.length} (?:款模板|templates)`), `${file} must state the template count`);
 }
 console.log(`Guides match ${offered.length} templates and ${zipLimits.length} ZIP templates.`);
+
+const guide = await GET().text();
+const rows = [...guide.matchAll(/^\| [^|]+ \| ([a-z0-9-]+) \| (?:固定 )?(\d+)(?:–(\d+))? \|$/gm)]
+  .map(([, id, min, max]) => `${id} ${min} ${max ?? min}`);
+assert.deepEqual(rows.sort(), zipLimits.sort(), 'llms.txt must match all editor limits');

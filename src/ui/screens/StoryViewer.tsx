@@ -377,18 +377,19 @@ function MobileStoryViewer({
           );
         })}
       </div>
-      <div className="kit-story-dock flex gap-2 shrink-0 px-4 pt-3.5 pb-[18px] opacity-[var(--dim,1)] desk:px-0 desk:pb-0">
+      <div className="kit-story-dock flex flex-wrap gap-2 shrink-0 px-4 pt-3.5 pb-[18px] opacity-[var(--dim,1)] desk:px-0 desk:pb-0">
+        <p className="w-full text-center text-xs leading-snug text-white drop-shadow-md">{t.videoPickHint}</p>
         <button
           type="button"
           aria-label={t.cardPick.replace('{name}', name)}
           disabled={!ready || closing}
           onClick={() => { if (!busy.current && !drag.current && !leaving.current) onPick(tpl.id); }}
-          className="pointer-events-auto h-11 w-full rounded-full bg-white px-4 text-[15px] font-semibold text-black transition-opacity duration-150 enabled:hover:bg-[#e8e8e8] enabled:active:opacity-70 disabled:opacity-30"
+          className="pointer-events-auto h-11 flex-1 rounded-full bg-white px-4 text-[15px] font-semibold text-black transition-opacity duration-150 enabled:hover:bg-[#e8e8e8] enabled:active:opacity-70 disabled:opacity-30"
         >
           {t.pickFromAlbum}
         </button>
         <button type="button" disabled={!ready || closing} onClick={() => onSamples(tpl.id)}
-          className="pointer-events-auto h-11 w-full rounded-full bg-white/15 px-2 text-sm font-semibold text-white hover:bg-white/25">
+          className="pointer-events-auto h-11 flex-1 rounded-full bg-white/15 px-2 text-sm font-semibold text-white hover:bg-white/25">
           {locale === 'zh-Hant' ? '用範例試編' : locale === 'zh-Hans' ? '用示例试编' : 'Edit sample'}
         </button>
       </div>
@@ -528,6 +529,7 @@ function DesktopTemplateGallery({
           <div className="min-w-0">
             <p className="text-sm font-semibold">{name}</p>
             <p data-testid="story-template-range" className="mt-0.5 text-xs text-white/55" title={mediaRangeHint(tpl.id, t)}>{mediaRangeHint(tpl.id, t)}</p>
+            <p className="mt-1 text-xs text-white/80">{t.videoPickHint}</p>
           </div>
           <div className="flex shrink-0 gap-2">
             <button type="button" disabled={!ready} onClick={() => onSamples(tpl.id)}
