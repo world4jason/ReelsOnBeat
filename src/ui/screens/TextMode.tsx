@@ -214,9 +214,9 @@ function normalizeSignatureName(input: string): string {
 }
 
 function signatureName(current: string, original: string): string {
-  if (!/@Your[\s._-]*Name/iu.test(original) && current.startsWith(`${original}\n\n@`)) {
-    const appended = current.slice(original.length + 2);
-    if (appended.startsWith('@') && !appended.slice(1).includes('\n')) return normalizeSignatureName(appended);
+  if (!/@Your[\s._-]*Name/iu.test(original)) {
+    const appended = /\n\n@([^\n]+)$/u.exec(current)?.[1];
+    if (appended) return normalizeSignatureName(`@${appended}`);
   }
   const currentLines = current.split('\n');
   const names = new Map<string, number>();

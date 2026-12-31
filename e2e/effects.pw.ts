@@ -435,7 +435,7 @@ test('年度片尾字幕 keeps its clean default and supports an optional signat
   await page.goto('/zh-tw');
   await page.locator('[data-testid="template-card"][data-id="credits"]').getByRole('button').first().click();
   await pickPhotos(page, await makePhotos(page, SMALL), '用年度片尾字幕模板選素材');
-  const edit = page.getByRole('button').filter({ hasText: /^Aa$/ });
+  const edit = page.getByRole('button', { name: '文字', exact: true });
   await edit.click();
   const sheet = page.getByRole('dialog');
   const text = sheet.locator('#credits-text');
@@ -463,6 +463,14 @@ test('年度片尾字幕 keeps its clean default and supports an optional signat
   await page.getByRole('dialog').locator('details > summary').click();
   await expect(text).toHaveValue(custom);
   await expect(sheet.locator('#credits-year')).toHaveValue('2028');
+  await sheet.locator('#credits-name').fill('旅人');
+  await expect(text).toHaveValue(`${custom}\n\n@旅人`);
+  await sheet.getByRole('button', { name: '完成' }).click();
+  await edit.click();
+  await expect(sheet.locator('#credits-name')).toHaveValue('旅人');
+  await sheet.locator('#credits-name').fill('');
+  await expect(text).toHaveValue(custom);
+  await sheet.locator('details > summary').click();
   await sheet.getByRole('button', { name: /恢復|還原|重設/ }).click();
   await expect(text).toHaveValue(source);
   await expect(sheet.locator('#credits-year')).toHaveValue('2026');
