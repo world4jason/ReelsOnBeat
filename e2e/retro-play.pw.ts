@@ -6,12 +6,12 @@ import { colourClip } from './helpers/mp4';
 const COLOURS = ['#b03a2e', '#1f618d', '#1e8449', '#7d3c98', '#b9770e', '#18bcd0', '#e0559a', '#d4c21a'];
 const rgb = (hex: string) => [1, 3, 5].map(index => Number.parseInt(hex.slice(index, index + 2), 16));
 
-async function open(page: Page, count: number, clipFirst = false) {
+async function open(page: Page, count: number, clipFirst = false, clipSeconds = 2) {
   await page.goto('/zh-tw');
   const files = await makePhotos(page, Array.from({ length: count }, (_, index) => ({
     ...SMALL[3]!, color: COLOURS[index % COLOURS.length]!,
   })));
-  if (clipFirst) files[0] = await colourClip(page, 0);
+  if (clipFirst) files[0] = await colourClip(page, 0, clipSeconds);
   await page.locator('[data-testid="template-card"][data-id="retro-play"]').getByRole('button').first().click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('dialog').getByRole('button', { name: /選取照片或影片|從相簿選照片|選照片|模板選素材/ }).click();
@@ -94,4 +94,12 @@ test('retro-play selects the first profile when it is a clip', async ({ page }) 
   const [r, g, b] = await colourAt(page, 240, 1000, 300);
   expect(g! > r! + 40 && g! > b! + 40, `series page ${[r, g, b]}`).toBe(true);
   expect(near(await colourAt(page, 135, 446, 270), rgb(COLOURS[1]!))).toBe(true);
+});
+
+test('retro-play gives the photo after a four-second opening clip at least one beat', async ({ page }) => {
+  await open(page, 8, true, 4);
+  const spans = await page.getByTestId('rendered-timeline').locator('[data-photo-index="1"]').evaluateAll(nodes =>
+    nodes.map(node => [Number(node.getAttribute('data-start-frame')), Number(node.getAttribute('data-end-frame'))]));
+  const shot = spans.find(([start]) => start! > 293)!;
+  expect(shot[1]! - shot[0]!, `player shot ${shot}`).toBeGreaterThanOrEqual(15);
 });

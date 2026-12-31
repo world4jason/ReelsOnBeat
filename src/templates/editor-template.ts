@@ -153,7 +153,8 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
     // A clip can finish just before the next authored cue. Skip that cue
     // if it would flash the following still for less than half a beat.
     const afterVideo = index > first && playableFrames(photos[index - 1]!) > 0;
-    const minHold = !length && afterVideo && bpm ? Math.round(FPS * 30 / bpm) : 1;
+    // Retro Play cuts every four beats, so half a beat there reads as a flash.
+    const minHold = !length && afterVideo && bpm ? Math.round(FPS * (id === 'retro-play' ? 60 : 30) / bpm) : 1;
     if (time + minHold > limit || (!length && time >= (cues.at(-1) ?? 0))) break;
     let end = cues.find(t => t >= time + Math.max(minHold, length)) ?? limit;
     if (length && bpm) {
