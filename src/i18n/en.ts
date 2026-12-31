@@ -11,7 +11,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   browserLanguage: 'Use browser language',
 
   createAI: 'Create with AI',
-  aiIntro: 'Copy a prompt and paste it into your bot. ZIP projects can use any of the 48 templates, each with its own minimum item count. Choose a style together, then save the ZIP it sends you.',
+  aiIntro: 'Copy a prompt and paste it into your bot. ZIP projects can use any of the {n} templates, each with its own minimum item count. Choose a style together, then save the ZIP it sends you.',
   grokPrompt: 'Read my X posts from this year and make a year recap video from my photos and videos. Ask what style I prefer or recommend one based on my posts. First read https://recap-studio-private.world4jason.workers.dev/agent.md and follow its steps. If the guide asks for sign-in, remind me to sign in myself. Do not ask me for my password.',
   musePrompt: 'Look through my Instagram and Threads posts from this year and make a recap video of my best memories. Ask what style I prefer or surprise me. First read https://recap-studio-private.world4jason.workers.dev/agent.md and follow its steps. If the guide asks for sign-in, remind me to sign in myself. Do not ask me for my password.',
   copyPrompt: 'Copy prompt',

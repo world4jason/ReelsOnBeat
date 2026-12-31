@@ -19,6 +19,7 @@
     "analyze": "node scripts/analyze.mjs",
     "template:add": "node scripts/add.mjs",
     "sample": "node scripts/sample.mjs",
+    "sync:guides": "node scripts/catalog.mjs && bun scripts/sync-guides.ts && bun scripts/check-guides.ts",
     "check:guides": "node scripts/catalog.mjs && bun scripts/check-guides.ts",
     "workspace:create": "node scripts/workspace/create.mjs",
     "workspace:list": "node scripts/workspace/list.mjs",

@@ -6,6 +6,7 @@ import { zhHant } from '../src/i18n/zh-Hant';
 import { effects, parseManifest, ProjectError, zipTemplateIds } from '../src/projects/format';
 import { minimumMedia } from '../src/templates/media-requirements';
 import { mediaCapacity } from '../src/templates/media-capacity';
+import { hiddenTemplateIds } from '../src/templates/release-status';
 import { offered } from '../src/templates/registry';
 import { initialState } from '../src/ui/editor-state';
 import { templateName } from '../src/ui/template-names';
@@ -34,7 +35,7 @@ for (const id of zipTemplateIds) {
     { effects: { photoSize: 90 } }, { preset: 'soft' }, { shuffle: true }, { speed: 125 },
   ]) assert.throws(() => parseManifest({ ...raw, ...invalid }), ProjectError);
 }
-for (const id of ['timeline', 'flash', 'not-a-template']) {
+for (const id of ['timeline', 'flash', 'not-a-template', ...hiddenTemplateIds]) {
   assert.throws(() => parseManifest({ version: 1, template: id, media }), ProjectError);
 }
 
@@ -46,11 +47,18 @@ const controls = [
   ['mosaic', { effects: { sweep: 'mirror' }, shuffle: true }, undefined, 2],
 ] as const;
 for (const [template, settings, amount, option] of controls) {
+  if (!zipTemplateIds.includes(template)) {
+    assert.throws(() => parseManifest({ version: 1, template, media, ...settings }), ProjectError);
+    continue;
+  }
   const { adjustment } = parseManifest({ version: 1, template, media, ...settings });
   assert.equal(adjustment.option, option);
   if (amount !== undefined) assert.equal(adjustment.amount, amount);
 }
 
+const effectRows = [...agent.matchAll(/^\| ([\w-]+) \| (?:yes|no) \|/gm)].map(([, id]) => id);
+assert.deepEqual(effectRows.sort(), zipTemplateIds.filter(id => Object.hasOwn(effects, id)).sort(),
+  'The agent effects table must only list released templates');
 const example = agent.match(/```json\n([\s\S]*?)\n```/)?.[1];
 assert.ok(example, 'public/agent.md needs a project.json example');
 const project = parseManifest(JSON.parse(example));

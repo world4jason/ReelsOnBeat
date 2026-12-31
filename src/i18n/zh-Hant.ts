@@ -9,7 +9,7 @@ export const zhHant = {
   browserLanguage: '使用瀏覽器語言',
 
   createAI: '用 AI 做短片',
-  aiIntro: '複製提示詞，貼給你的 AI 助理。ZIP 可使用全部 48 款模板，各款所需素材數不同。選好風格後，存下助理傳來的 ZIP 檔。',
+  aiIntro: '複製提示詞，貼給你的 AI 助理。ZIP 可使用全部 {n} 款模板，各款所需素材數不同。選好風格後，存下助理傳來的 ZIP 檔。',
   grokPrompt: '請閱讀我今年在 X 的貼文，用我的照片和影片製作一支年度回顧短片。問我喜歡什麼風格，或根據我的貼文推薦。請先閱讀 https://recap-studio-private.world4jason.workers.dev/agent.md 並遵循步驟。如果指南要求登入，請提醒我自行登入；不要索取密碼。',
   musePrompt: '請看看我今年在 Instagram 和 Threads 的貼文，把最美好的回憶做成一支年度回顧短片。問我喜歡什麼風格，或給我一個驚喜。請先閱讀 https://recap-studio-private.world4jason.workers.dev/agent.md 並遵循步驟。如果指南要求登入，請提醒我自行登入；不要索取密碼。',
   copyPrompt: '複製提示詞',

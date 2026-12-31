@@ -10,7 +10,7 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   browserLanguage: '使用浏览器语言',
 
   createAI: '用 AI 做短片',
-  aiIntro: '复制提示词，粘贴给你的 AI 助手。ZIP 可使用全部 48 款模板，各款所需素材数量不同。选好风格后，保存助手发来的 ZIP 文件。',
+  aiIntro: '复制提示词，粘贴给你的 AI 助手。ZIP 可使用全部 {n} 款模板，各款所需素材数量不同。选好风格后，保存助手发来的 ZIP 文件。',
   grokPrompt: '请阅读我今年在 X 的帖子，用我的照片和视频制作一支年度回顾短片。问我喜欢什么风格，或根据我的帖子推荐。请先阅读 https://recap-studio-private.world4jason.workers.dev/agent.md 并遵循步骤。如果指南要求登录，请提醒我自行登录；不要索取密码。',
   musePrompt: '请看看我今年在 Instagram 和 Threads 的帖子，把最美好的回忆做成一支年度回顾短片。问我喜欢什么风格，或给我一个惊喜。请先阅读 https://recap-studio-private.world4jason.workers.dev/agent.md 并遵循步骤。如果指南要求登录，请提醒我自行登录；不要索取密码。',
   copyPrompt: '复制提示词',

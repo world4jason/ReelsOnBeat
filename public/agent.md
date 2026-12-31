@@ -5,9 +5,9 @@ Help the user turn their own social posts into an editable recap video.
 Choose the route that matches your tools:
 
 - **You can operate a browser and select local files:** follow "Operate the website".
-  All 48 templates are available there and you can export the MP4.
+  All 46 templates are available there and you can export the MP4.
 - **You can only create files:** follow "Build the file". Deliver one downloadable ZIP
-  and one preview link in the private conversation. All 48 templates accept a ZIP.
+  and one preview link in the private conversation. All 46 templates accept a ZIP.
 
 Keep the settings and JSON inside the project. The user only needs to choose a mood.
 
@@ -31,11 +31,11 @@ Keep the settings and JSON inside the project. The user only needs to choose a m
 | Mood | A starting point |
 | --- | --- |
 | Cinematic | portal, soft, a strong opening shot and slow drift |
-| Romantic | portal or pairs, soft, an intimate subtitle |
+| Romantic | portal, soft, an intimate subtitle |
 | Photo dump | pile or sticker, original, candid moments |
 | High energy | mosaic or sticker, dynamic, bold changes |
-| Minimal | pairs or nest, soft, quiet motion |
-| Nostalgic | pairs or pile, original, chronological order |
+| Minimal | nest, soft, quiet motion |
+| Nostalgic | pile, original, chronological order |
 | Year in review | rollover or portal, a year as the title |
 | Experimental | nest or mosaic, dynamic, shuffle |
 
@@ -56,7 +56,6 @@ editor blocks export until the minimum is met. Never repeat media to reach it.
 | year-dump | 20 | 133 | Up to about 0.5 seconds |
 | end-roll | 36 | 121 | About 5.7 seconds for the first, then 0.5 seconds |
 | travel-record | 12 | 37 | Varies by slot and clip |
-| photo-dump | 6 | 89 | Varies by slot and clip |
 | love-film | 6 | 25 | Varies by slot and clip |
 | season-end | 35 | 107 | About 0.5 seconds |
 | film-trip | 7 | 35 | Varies by slot and clip |
@@ -90,7 +89,6 @@ editor blocks export until the minimum is met. Never repeat media to reach it.
 | platform-diary | 29 | 29 | About 0.5 seconds |
 | year-laurels | 42 | 42 | About 0.8 seconds |
 | nest | 30 | 118 | Varies by slot and clip |
-| pairs | 38 | 164 | Use photos, slots can be 0.1 seconds |
 | pile | 24 | 96 | Varies by slot and clip |
 | rollover | 24 | 96 | Varies by slot and clip |
 | sticker | 24 | 96 | Varies by slot and clip |
@@ -102,7 +100,7 @@ so one long clip can push later items out. Trim clips to 5–10 seconds (3–5 s
 moment first. Only the first 60 seconds of a clip are read. Every ZIP template
 adds its own bundled music. Leave out extra soundtracks and overlays.
 
-With 6 items, use photo-dump, love-film or retro-play. The [user guide](https://github.com/world4jason/ReelsOnBeat/blob/main/docs/usage.zh-TW.md)
+With 6 items, choose a template with a minimum of 6. The [user guide](https://github.com/world4jason/ReelsOnBeat/blob/main/docs/usage.zh-TW.md)
 lists the minimum for every template.
 
 ## Operate the website
@@ -158,14 +156,13 @@ A numeric year in rollover or portal rolls forward to the next year.
 | template | Text visible | Numeric effect (integer) | Choice effect | Shuffle |
 | --- | --- | --- | --- | --- |
 | nest | no | insetSize 15–42 | position auto, center, corners | yes |
-| pairs | yes | glideTime 60–150 | labels months, numbers, none | no |
 | pile | no | photoSize 70–130 | tilt straight, slight, bold | yes |
 | rollover | yes | yearSize 65–145 | shade default, off, deep | no |
 | sticker | yes | stickerSize 65–125 | frame thin, none, thick | yes |
 | portal | yes | photoSize 70–120 | drift default, still, wide | yes |
 | mosaic | no | gridWeight 0–6 | sweep original, mirror, flip | yes |
 
-Only the seven templates in the effects table support custom effects. For every other
+Only the templates in the effects table support custom effects. For every other
 template, omit preset, effects, shuffle and speed. Use the default layout and music.
 Text appears only where the template supports it.
 
@@ -174,7 +171,7 @@ Text appears only where the template supports it.
 - Optional effects overrides either or both controls for the selected template.
   Numbers are percentages except gridWeight, which uses pixels.
 - Optional shuffle is true to apply the editor's shuffle once after all overrides.
-  It can change the selected option, including cycling mosaic's sweep. Omit it for pairs and rollover.
+  It can change the selected option, including cycling mosaic's sweep. Omit it where the table says no.
 - The schema only checks the format. Check the minimum items in the table above too.
 - Check the [v1 schema](https://recap-studio-private.world4jason.workers.dev/project-v1.schema.json), verify every
   referenced file opens, and reopen the ZIP to check its contents before sending.

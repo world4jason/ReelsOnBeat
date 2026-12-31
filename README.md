@@ -4,7 +4,7 @@
 
 多個 Codex 同時工作時，請參閱[獨立工作區、模板整合與影音驗收](docs/parallel.zh-TW.md)。
 
-在瀏覽器裡選擇 48 款模板、替換照片或短片、調整順序與文字，再匯出 MP4。跟拍模式依素材數與模板節奏決定片長，多數模板最長 60 秒，年度拼貼可達 63.7 秒。草稿和作品紀錄只保存在目前的瀏覽器，請另存想保留的 MP4。
+在瀏覽器裡選擇 46 款模板、替換照片或短片、調整順序與文字，再匯出 MP4。跟拍模式依素材數與模板節奏決定片長，多數模板最長 60 秒，年度拼貼可達 63.7 秒。草稿和作品紀錄只保存在目前的瀏覽器，請另存想保留的 MP4。
 
 ## 開啟
 
@@ -55,3 +55,5 @@ Git 忽略的音檔仍會進入本機網站的建置輸出。請參閱[預覽說
 Kevin MacLeod（incompetech.com）的 [Carefree](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037)、[Inspired](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600022) 和 [Dreams](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500027) 採 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，已節錄、調整音量並加入淡出。
 
 「時光門」與「拼格」沿用原專案隨附的原創器樂配樂及變速版本，保留原專案的授權與聲明。
+
+[暫時下架或重新開放模板](docs/template-release.zh-TW.md)

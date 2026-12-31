@@ -2,7 +2,7 @@ import { editorTemplate } from '../../templates/editor-template';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BRAND } from '../../config/brand';
 import { dictionaries, fill, type Dictionary, type Locale } from '../../i18n';
-import { ProjectError } from '../../projects/format';
+import { ProjectError, zipTemplateIds } from '../../projects/format';
 import type { Draft } from '../../projects/import';
 import { editorScene } from '../editor-scene';
 import { templates } from '../../templates/registry';
@@ -30,7 +30,7 @@ function Prompts({ t }: { t: Dictionary }) {
   }
   return (
     <>
-      <p className="mb-5 text-kit-text-2">{t.aiIntro}</p>
+      <p className="mb-5 text-kit-text-2">{fill(t.aiIntro, zipTemplateIds.length)}</p>
       <div className="divide-y divide-kit-line rounded-2xl bg-kit-surface-2 px-4">
         {[
           { name: 'Grok Bot', source: 'X', prompt: t.grokPrompt },

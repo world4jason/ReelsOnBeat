@@ -10,7 +10,7 @@ export const ja: Record<keyof typeof zhHant, string> = {
   browserLanguage: 'ブラウザの言語を使用',
 
   createAI: 'AIで作る',
-  aiIntro: 'プロンプトをコピーしてボットに貼り付けてください。ZIPでは48種類すべてのテンプレートを選べます。書き出しに必要な素材数はテンプレートごとに異なります。スタイルを決めたらZIPを保存してください。',
+  aiIntro: 'プロンプトをコピーしてボットに貼り付けてください。ZIPでは{n}種類すべてのテンプレートを選べます。書き出しに必要な素材数はテンプレートごとに異なります。スタイルを決めたらZIPを保存してください。',
   grokPrompt: '今年の私のXの投稿を読んで、写真や動画を使って1年を振り返る動画を作ってください。好みのスタイルを聞くか、投稿に合うものを提案してください。まず https://recap-studio-private.world4jason.workers.dev/agent.md を読んで、手順に従ってください。ガイドでログインが必要な場合は、私自身がログインするよう案内してください。パスワードは聞かないでください。',
   musePrompt: '今年の私のInstagramとThreadsの投稿から、とっておきの思い出を集めて振り返り動画を作ってください。好みのスタイルを聞いてもいいですし、おまかせでも構いません。まず https://recap-studio-private.world4jason.workers.dev/agent.md を読んで、手順に従ってください。ガイドでログインが必要な場合は、私自身がログインするよう案内してください。パスワードは聞かないでください。',
   copyPrompt: 'プロンプトをコピー',
