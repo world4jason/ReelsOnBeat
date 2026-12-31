@@ -1,8 +1,13 @@
 import { isFixedMusicTemplate } from '../../templates/fixed-music';
-import type { Locale } from '../../i18n';
+import type { Dictionary, Locale } from '../../i18n';
 import { SAMPLES } from '../../config/samples';
 import type { Template, TemplateId } from '../../templates/contract';
 import { minimumMedia, sourceMediaCount } from '../../templates/media-requirements';
+import { mediaCapacity } from '../../templates/media-capacity';
+import { offered, templates } from '../../templates/registry';
+import type { Adjustment } from '../../templates/adjustments';
+
+const capacityTemplateIds = new Set([...offered.map(({ id }) => id), 'timeline']);
 
 export function minimumHint(id: TemplateId, locale: Locale) {
   const count = minimumMedia(id);
@@ -16,6 +21,24 @@ export function minimumHint(id: TemplateId, locale: Locale) {
   if (locale === 'ja') return `最低${count}点`;
   if (locale === 'zh-Hans') return `至少 ${count} 个素材`;
   return `至少 ${count} 個素材`;
+}
+
+export function mediaRangeHint(id: TemplateId, t: Dictionary, adjustment?: Adjustment) {
+  const minimum = minimumMedia(id, adjustment?.cameraPace, adjustment?.variant);
+  if (!capacityTemplateIds.has(id)) return t.mediaRangeArchived;
+  if (isFixedMusicTemplate(id, adjustment?.variant)) return t.mediaRangeFixed.replace('{minimum}', String(minimum));
+  const maximum = mediaCapacity(id, adjustment);
+  const values = { minimum: String(minimum), maximum: String(maximum) };
+  const replace = (template: string) => template.replace(/\{(minimum|maximum)\}/g, (_, key: keyof typeof values) => values[key]);
+
+  if (templates[id].paced) return replace(t.mediaRangePaced);
+  return replace(t.mediaRangeTimed);
+}
+
+export function mediaCountHint(t: Dictionary, kind: 'selected' | 'used', photos: number, videos: number) {
+  const template = kind === 'selected' ? t.mediaSelectedCount : t.mediaUsedCount;
+  const values = { photos: String(photos), videos: String(videos), total: String(photos + videos) };
+  return template.replace(/\{(photos|videos|total)\}/g, (_, key: keyof typeof values) => values[key]);
 }
 
 // The example collection can be smaller than the original cut.
