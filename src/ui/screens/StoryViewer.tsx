@@ -34,15 +34,25 @@ const clock = (seconds: number) => {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 };
 const referenceLength = (locale: Locale) => locale === 'en' ? 'Reference' : locale === 'ja' ? '参考尺' : locale === 'zh-Hans' ? '参考片长' : '參考片長';
+const poolStartLabel = (locale: Locale, count: number) =>
+  locale === 'en'
+    ? `Use ${count} from Media`
+    : locale === 'ja'
+      ? `素材 ${count} 件で開始`
+      : locale === 'zh-Hans'
+        ? `用素材库的 ${count} 个素材开始`
+        : `用素材庫的 ${count} 個素材開始`;
 
 function MobileStoryViewer({
-  t, locale, start, origin, ready, onPick, onSamples, onClose,
+  t, locale, start, origin, ready, libraryCount = 0, onUseLibrary, onPick, onSamples, onClose,
 }: {
   t: Dictionary;
   locale: Locale;
   start: number;
   origin: string;
   ready: boolean;
+  libraryCount?: number;
+  onUseLibrary?: (id: TemplateId) => void;
   onPick: (id: TemplateId) => void;
   onSamples: (id: TemplateId) => void;
   onClose: (at: number) => void;
@@ -379,12 +389,22 @@ function MobileStoryViewer({
       </div>
       <div className="kit-story-dock flex flex-wrap gap-2 shrink-0 px-4 pt-3.5 pb-[18px] opacity-[var(--dim,1)] desk:px-0 desk:pb-0">
         <p className="w-full text-center text-xs leading-snug text-white drop-shadow-md">{t.videoPickHint}</p>
+        {libraryCount > 0 && onUseLibrary && (
+          <button
+            type="button"
+            disabled={!ready || closing}
+            onClick={() => { if (!busy.current && !drag.current && !leaving.current) onUseLibrary(tpl.id); }}
+            className="pointer-events-auto h-11 w-full rounded-full bg-white px-4 text-[15px] font-semibold text-black transition-opacity duration-150 enabled:hover:bg-[#e8e8e8] enabled:active:opacity-70 disabled:opacity-30"
+          >
+            {poolStartLabel(locale, libraryCount)}
+          </button>
+        )}
         <button
           type="button"
           aria-label={t.cardPick.replace('{name}', name)}
           disabled={!ready || closing}
           onClick={() => { if (!busy.current && !drag.current && !leaving.current) onPick(tpl.id); }}
-          className="pointer-events-auto h-11 flex-1 rounded-full bg-white px-4 text-[15px] font-semibold text-black transition-opacity duration-150 enabled:hover:bg-[#e8e8e8] enabled:active:opacity-70 disabled:opacity-30"
+          className={`pointer-events-auto h-11 flex-1 rounded-full px-4 text-[15px] font-semibold transition-opacity duration-150 enabled:active:opacity-70 disabled:opacity-30 ${libraryCount > 0 && onUseLibrary ? 'bg-white/15 text-white hover:bg-white/25 text-sm' : 'bg-white text-black enabled:hover:bg-[#e8e8e8]'}`}
         >
           {t.pickFromAlbum}
         </button>
@@ -413,12 +433,14 @@ function MobileStoryViewer({
 
 
 function DesktopTemplateGallery({
-  t, locale, start, ready, onPick, onSamples, onClose,
+  t, locale, start, ready, libraryCount = 0, onUseLibrary, onPick, onSamples, onClose,
 }: {
   t: Dictionary;
   locale: Locale;
   start: number;
   ready: boolean;
+  libraryCount?: number;
+  onUseLibrary?: (id: TemplateId) => void;
   onPick: (id: TemplateId) => void;
   onSamples: (id: TemplateId) => void;
   onClose: (at: number) => void;
@@ -537,9 +559,17 @@ function DesktopTemplateGallery({
               {locale === 'zh-Hant' ? '用範例試編' : locale === 'zh-Hans' ? '用示例试编' : 'Edit sample'}
             </button>
             <button type="button" disabled={!ready} onClick={() => onPick(tpl.id)}
-              className="h-11 rounded-full bg-white px-6 text-sm font-semibold text-black hover:bg-white/85 disabled:opacity-40">
+              className={libraryCount > 0 && onUseLibrary
+                ? 'h-11 rounded-full bg-white/15 px-5 text-sm font-semibold text-white hover:bg-white/25 disabled:opacity-40'
+                : 'h-11 rounded-full bg-white px-6 text-sm font-semibold text-black hover:bg-white/85 disabled:opacity-40'}>
               {t.pickFromAlbum}
             </button>
+            {libraryCount > 0 && onUseLibrary && (
+              <button type="button" disabled={!ready} onClick={() => onUseLibrary(tpl.id)}
+                className="h-11 rounded-full bg-white px-6 text-sm font-semibold text-black hover:bg-white/85 disabled:opacity-40">
+                {poolStartLabel(locale, libraryCount)}
+              </button>
+            )}
           </div>
         </div>
       </main>
@@ -572,6 +602,8 @@ export default function StoryViewer(props: {
   start: number;
   origin: string;
   ready: boolean;
+  libraryCount?: number;
+  onUseLibrary?: (id: TemplateId) => void;
   onPick: (id: TemplateId) => void;
   onSamples: (id: TemplateId) => void;
   onClose: (at: number) => void;

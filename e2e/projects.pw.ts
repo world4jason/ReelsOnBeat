@@ -23,7 +23,7 @@ async function project(files: PhotoFile[], overrides: Record<string, unknown> = 
 test('the shared prompt is selected for manual copying when clipboard access is unavailable', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
   await page.goto('/zh-tw');
-  await page.getByRole('link', { name: '用 AI 做短片' }).click();
+  await page.getByRole('tab', { name: 'AI' }).click();
   const copy = button(page, '複製提示詞');
   await expect(copy).toHaveCount(1);
   await expect(page.getByRole('button', { name: /ChatGPT|Claude|Gemini|Codex|Grok Bot|Muse|其他 AI 助理/ })).toHaveCount(0);
@@ -37,7 +37,7 @@ test('the shared prompt is selected for manual copying when clipboard access is 
   await prompt.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(0, 0));
   await copy.click();
   await expect.poll(selection).toEqual([0, length]);
-  await button(page, '回到 ReelsOnBeat').click();
+  await page.getByRole('link', { name: 'ReelsOnBeat home' }).click();
   await expect(button(page, '選取照片或影片')).toBeVisible();
 });
 
@@ -46,7 +46,7 @@ test('one button copies the shared prompt and confirms success', async ({ page }
     value: { writeText: async (text: string) => { document.documentElement.dataset.copied = text; } },
   }));
   await page.goto('/zh-tw');
-  await page.getByRole('link', { name: '用 AI 做短片' }).click();
+  await page.getByRole('tab', { name: 'AI' }).click();
   await button(page, '複製提示詞').click();
   await expect(button(page, '已複製')).toBeVisible();
   await expect(page.getByRole('textbox')).toHaveCount(0);
@@ -104,6 +104,7 @@ test('a revised project keeps the chosen shots, timing and words through export 
   }
 
   await button(page, '做新的').click();
+  await page.getByRole('tab', { name: /草稿夾/ }).click();
   const row = page.getByTestId('history-row').first();
   await expect(row).toContainText('跨年');
   await page.reload();
@@ -162,7 +163,7 @@ test('cancelling during photo preparation leaves the next draft usable', async (
 
 test('same-tab ZIP review and editor agree and export stays downloadable', async ({ page }, info) => {
   await page.goto('/zh-tw');
-  await page.locator('a[href="#import"]').click();
+  await page.getByRole('tab', { name: 'AI' }).click();
   await choose(page, await project(await makeMany(page, 24), { template: 'rollover' }));
   const scrubber = page.locator('input[type=range][max="449"]').first();
   await expect(scrubber).toBeAttached({ timeout: 20000 });

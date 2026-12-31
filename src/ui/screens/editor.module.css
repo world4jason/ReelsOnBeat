@@ -1,5 +1,5 @@
 .editor {
-  position: fixed; inset: 0; background: black; color: var(--color-kit-text);
+  position: fixed; inset: 0; z-index: 40; background: black; color: var(--color-kit-text);
   font: 400 14px/18px var(--font-sans); font-variant-numeric: tabular-nums;
   padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
 }
