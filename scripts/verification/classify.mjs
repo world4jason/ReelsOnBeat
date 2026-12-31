@@ -5,7 +5,7 @@ const exportsVideo = /waitForEvent\('download'|helpers\/export|製作影片/;
 export function classify(args, files) {
   const flags = args.filter(arg => arg.startsWith('-'));
   const filters = args.filter(arg => !arg.startsWith('-'));
-  const known = flags.every(flag => /^--(project|workers|repeat-each|reporter|output)=/.test(flag));
+  const known = flags.every(flag => /^--(project|workers|repeat-each|reporter|output|max-failures|timeout)=/.test(flag));
   if (!known) return { kind: 'export', background: false };
   if (!filters.length) return { kind: 'export', background: true };
   const patterns = filters.map(filter => new RegExp(filter.replace(/(:\d+)+$/, ''), 'i'));

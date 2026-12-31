@@ -51,13 +51,15 @@ node scripts/sample.mjs trip-video original
 node scripts/sample.mjs trip-video 60
 ```
 
-同一 Git 儲存庫下的 `npm run e2e`、`npm run guide`、試剪、完整匯出驗收和效能量測依送出順序輪流執行。排隊時可繼續編輯和做輕量預覽。工作行程正常結束會釋放名額，若意外結束，下一個等待者會檢查行程並跳過失效的工作。可從下列位置查看紀錄。
+同一 Git 儲存庫下的 `npm run e2e`、`npm run guide`、試剪、完整匯出驗收和效能量測共用一個佇列。會匯出影片的工作一次一個。只操作編輯器的測試可與其他工作同時執行，合計最多三個。效能量測獨自執行。同一工作區的同類測試仍輪流執行。排隊時可繼續編輯和做輕量預覽。工作行程正常結束會釋放名額，若意外結束，等待者會檢查行程並跳過失效的工作。可從下列位置查看紀錄。
 
 ```sh
 tail -20 "$(git rev-parse --git-common-dir)/reelsonbeat/verification.jsonl"
 ```
 
-直接執行 `playwright test`、瀏覽器手動按下製作影片、其他獨立 clone 和舊版工作區都不會加入此佇列。請安排在沒有其他完整驗收時使用。
+開發中只跑相關的測試檔，例如 `npm run e2e -- love-film pages`。不加檔名會跑整套，排在其他工作之後，請留給整合時使用。本機累計五項失敗就會停止，需要完整清單時加上 `--max-failures=0`。
+
+直接執行 `playwright test`、瀏覽器手動按下製作影片、其他獨立 clone 和沒有佇列工具的舊工作區都不會加入此佇列。請安排在沒有其他完整驗收時使用。
 
 ## 效能量測
 

@@ -23,6 +23,7 @@ assert.deepEqual(ids(t(1, 'export', 0, 1), t(2, null)), [1], 'no reordering that
 const files = { 'e2e/a.pw.ts': 'plain', 'e2e/b.pw.ts': "page.waitForEvent('download')", 'e2e/pages.pw.ts': 'plain' };
 assert.deepEqual(classify([], files), { kind: 'export', background: true });
 assert.deepEqual(classify(['--project=chromium'], files), { kind: 'export', background: true });
+assert.deepEqual(classify(['a.pw', '--max-failures=0'], files), { kind: 'light', background: false });
 assert.deepEqual(classify(['a.pw'], files), { kind: 'light', background: false });
 assert.deepEqual(classify(['e2e/(a|pages)\\.pw\\.ts$'], files), { kind: 'light', background: false });
 assert.deepEqual(classify(['e2e/a.pw.ts:12'], files), { kind: 'light', background: false });
