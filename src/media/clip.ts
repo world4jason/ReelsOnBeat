@@ -14,40 +14,97 @@ export type ClipPreview = {
   sampleCount: number;
 };
 
+type ClipDeadline = { remaining: () => number; dispose: () => void };
+
+/** Count foreground time only, so briefly leaving the editor does not spend decode time. */
+function createClipDeadline(durationMs: number): ClipDeadline {
+  let remainingMs = durationMs;
+  let activeSince = document.visibilityState === 'hidden' ? null : performance.now();
+  let disposed = false;
+  const pause = () => {
+    if (activeSince === null) return;
+    remainingMs -= performance.now() - activeSince;
+    activeSince = null;
+  };
+  const resume = () => {
+    if (activeSince !== null) return;
+    activeSince = performance.now();
+  };
+  const updateVisibility = () => {
+    if (document.visibilityState === 'hidden') pause();
+    else resume();
+  };
+  document.addEventListener('visibilitychange', updateVisibility);
+  return {
+    remaining() {
+      if (!disposed) updateVisibility();
+      return activeSince === null ? remainingMs : remainingMs - (performance.now() - activeSince);
+    },
+    dispose() {
+      if (disposed) return;
+      pause();
+      disposed = true;
+      document.removeEventListener('visibilitychange', updateVisibility);
+    },
+  };
+}
+
 /** Bound every metadata, decode, and canvas wait for a clip poster. */
 function withinClipDeadline<T>(
   pending: Promise<T>,
-  deadline: number,
+  deadline: ClipDeadline,
   signal: AbortSignal,
   dispose: () => void,
   onLateValue?: (value: T) => void,
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     let settled = false;
-    let timer: ReturnType<typeof setTimeout>;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const clearTimer = () => {
+      if (timer !== undefined) clearTimeout(timer);
+      timer = undefined;
+    };
     const finish = () => {
       if (settled) return false;
       settled = true;
-      clearTimeout(timer);
+      clearTimer();
       signal.removeEventListener('abort', abort);
+      document.removeEventListener('visibilitychange', visibilityChanged);
       return true;
     };
     const abort = () => {
       if (finish()) reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
     };
-    const remaining = deadline - Date.now();
-    if (remaining <= 0) {
+    const expired = () => {
+      if (settled) return;
+      if (document.visibilityState === 'hidden' || deadline.remaining() > 0) {
+        schedule();
+        return;
+      }
+      if (!finish()) return;
+      const error = new Error('Video preview import timed out');
+      dispose();
+      reject(error);
+    };
+    const schedule = () => {
+      clearTimer();
+      if (settled || document.visibilityState === 'hidden') return;
+      const remaining = deadline.remaining();
+      if (remaining <= 0) {
+        expired();
+        return;
+      }
+      timer = setTimeout(expired, remaining);
+    };
+    const visibilityChanged = () => schedule();
+    if (deadline.remaining() <= 0) {
       dispose();
       void pending.then((value) => onLateValue?.(value), () => {});
       reject(new Error('Video preview import timed out'));
       return;
     }
-    timer = setTimeout(() => {
-      if (!finish()) return;
-      const error = new Error('Video preview import timed out');
-      dispose();
-      reject(error);
-    }, remaining);
+    document.addEventListener('visibilitychange', visibilityChanged);
+    schedule();
     signal.addEventListener('abort', abort, { once: true });
     void pending.then((value) => {
       if (finish()) resolve(value);
@@ -83,7 +140,7 @@ export async function readClip(file: File, signal: AbortSignal, reuseFirstFrame 
   signal.addEventListener('abort', dispose, { once: true });
   let sample: import('mediabunny').WrappedCanvas | undefined;
   let cached = false;
-  const deadline = Date.now() + CLIP_IMPORT_TIMEOUT_MS;
+  const deadline = createClipDeadline(CLIP_IMPORT_TIMEOUT_MS);
   try {
     signal.throwIfAborted();
     const track = await withinClipDeadline(input.getPrimaryVideoTrack(), deadline, signal, dispose);
@@ -142,6 +199,7 @@ export async function readClip(file: File, signal: AbortSignal, reuseFirstFrame 
       sampleCount,
     };
   } finally {
+    deadline.dispose();
     signal.removeEventListener('abort', dispose);
     dispose();
     if (sample && !cached) sample.canvas.width = sample.canvas.height = 0;

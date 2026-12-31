@@ -106,11 +106,11 @@ export class ExportVideoFrameReader {
       this.iterator = undefined;
     }
 
-    // Keep the seek path for non-first frames; getCanvas supplies the closest frame at
-    // the target, and the range cursor then advances sequentially for later samples.
+    // Keep the seek path for non-first frames. Do not also create a sequential cursor
+    // here: sparse templates may seek again on the next frame, making its first decoded
+    // sample speculative work that is immediately discarded.
     const frame = await sink.getCanvas(timestamp);
     this.check(signal);
-    this.iterator = sink.canvases(timestamp + 0.00001, this.firstTimestamp + this.duration);
     this.current = frame ?? undefined;
     return false;
   }
@@ -141,8 +141,27 @@ export class ExportVideoFrameReader {
       this.lastTime = time;
       return this.snapshotCurrent(signal);
     }
+
+    let resetToRequestedFrame = initializedAtFirstFrame;
     if (!initializedAtFirstFrame && (!this.current || time < this.lastTime - 0.0001 || time - this.lastTime > 1)) {
       await this.reset(time, signal);
+      resetToRequestedFrame = true;
+    }
+    if (resetToRequestedFrame) {
+      this.check(signal);
+      this.lastTime = time;
+      if (!this.current) throw new Error('Cannot decode video frame');
+      return this.snapshotCurrent(signal);
+    }
+
+    // A random seek already returned the exact requested frame. If the next request
+    // repeats it, reuse that frame; otherwise create a cursor only when it is needed.
+    if (!this.iterator && time <= this.lastTime + 0.0001) {
+      this.check(signal);
+      return this.snapshotCurrent(signal);
+    }
+    if (!this.iterator) {
+      this.iterator = this.sink!.canvases(this.lastTime + 0.00001, this.firstTimestamp + this.duration);
     }
 
     while (true) {
