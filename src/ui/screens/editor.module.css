@@ -269,7 +269,7 @@
   }
   .frame[data-importing=true] .desktopInspector .dock { display: none; }
   .textInspector {
-    display: block; flex: none; padding: 14px 15px 15px; border: 1px solid #e3e6e9; border-radius: 10px; background: white;
+    order: 1; display: block; flex: none; padding: 14px 15px 15px; border: 1px solid #e3e6e9; border-radius: 10px; background: white;
   }
   .textInspector h2 { margin: 0 0 10px; font-size: 16px; line-height: 20px; font-weight: 650; }
   .textField { display: flex; align-items: center; gap: 7px; margin-top: 8px; }

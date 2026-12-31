@@ -19,15 +19,15 @@ export function QuoteFields({ t, initial, inline, onDone }: {
     if (inline) onDone(value);
   };
   const fields = <>
-    <p className="my-2 text-xs leading-5 text-kit-text-2">每行對應一張照片，第一行是開場。用 | 在同一張內換行，留空就不顯示。第 9 張起可自行加寫。</p>
-    <textarea aria-label="逐張字幕" rows={inline ? 6 : 10} value={draft}
+    <p className="my-2 text-xs leading-5 text-kit-text-2">{t.quoteInstructions}</p>
+    <textarea aria-label={t.perPhotoCaptions} rows={inline ? 6 : 10} value={draft}
       onChange={event => setDraft(sanitizeMultiline(event.target.value))}
       onBlur={() => { if (inline && draft !== (initial ?? original)) onDone(draft); }}
       className="block w-full resize-y rounded-lg bg-kit-surface-2 p-3 text-sm leading-6 text-kit-text" />
     <div className="mt-2 flex gap-2">
-      <button type="button" className="rounded-lg bg-kit-surface-2 px-3 py-2 text-xs" onClick={() => update(translated)}>套用中文</button>
-      <button type="button" className="rounded-lg bg-kit-surface-2 px-3 py-2 text-xs" onClick={() => update(original)}>還原原文</button>
+      <button type="button" className="rounded-lg bg-kit-surface-2 px-3 py-2 text-xs" onClick={() => update(translated)}>{t.applyChinese}</button>
+      <button type="button" className="rounded-lg bg-kit-surface-2 px-3 py-2 text-xs" onClick={() => update(original)}>{t.restoreOriginal}</button>
     </div>
   </>;
-  return inline ? fields : <EditorSheet t={t} label="逐張字幕" title="逐張字幕" onDone={() => onDone(draft)} keyboard>{fields}</EditorSheet>;
+  return inline ? fields : <EditorSheet t={t} label={t.perPhotoCaptions} title={t.perPhotoCaptions} onDone={() => onDone(draft)} keyboard>{fields}</EditorSheet>;
 }

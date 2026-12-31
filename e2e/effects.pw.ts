@@ -431,7 +431,7 @@ for (const [name, width, height] of [['年度電影', 1280, 720], ['來年呼喚
   });
 }
 
-test('年度片尾字幕 preserves line breaks, replaces all names and restores the source text', async ({ page }) => {
+test('年度片尾字幕 keeps its clean default and supports an optional signature', async ({ page }) => {
   await page.goto('/zh-tw');
   await page.locator('[data-testid="template-card"][data-id="credits"]').getByRole('button').first().click();
   await pickPhotos(page, await makePhotos(page, SMALL), '用年度片尾字幕模板選照片');
@@ -441,14 +441,24 @@ test('年度片尾字幕 preserves line breaks, replaces all names and restores 
   const text = sheet.locator('#credits-text');
   const source = await text.inputValue();
   expect(source).toContain('SPECIAL THANKS');
-  expect(source).toContain('All Rights Reserved.');
+  expect(source).not.toContain('@Your Name');
   await sheet.locator('#credits-name').fill('@旅人');
-  await expect(text).toHaveValue(source.replace(/@Your[\s._-]*Name/giu, '@旅人'));
-  await sheet.locator('details > summary').click();
-  const custom = '旅途紀錄\n\n攝影\n小林\n\n謝謝一路同行的你';
-  await text.fill(custom);
-  await sheet.locator('#credits-year').fill('2028');
+  const signed = `${source}\n\n@旅人`;
+  await expect(text).toHaveValue(signed);
   await sheet.getByRole('button', { name: '完成' }).click();
+  await edit.click();
+  const reopened = page.getByRole('dialog');
+  const reopenedText = reopened.locator('#credits-text');
+  await expect(reopened.locator('#credits-name')).toHaveValue('旅人');
+  await expect(reopenedText).toHaveValue(signed);
+  await reopened.locator('#credits-name').fill('');
+  await expect(reopenedText).toHaveValue(source);
+  await reopened.locator('#credits-name').fill('旅人');
+  await reopened.locator('details > summary').click();
+  const custom = '旅途紀錄\n\n攝影\n小林\n\n謝謝一路同行的你';
+  await reopenedText.fill(custom);
+  await reopened.locator('#credits-year').fill('2028');
+  await reopened.getByRole('button', { name: '完成' }).click();
   await edit.click();
   await page.getByRole('dialog').locator('details > summary').click();
   await expect(text).toHaveValue(custom);

@@ -14,13 +14,14 @@ import type { Photo } from '../editor-state';
 import { templateName } from '../template-names';
 import css from './template-picker.module.css';
 
-function rangeLabel(locale: Locale, minimum: number, maximum: number, compact = false) {
-  const range = `${minimum}–${maximum}`;
+function rangeLabel(locale: Locale, t: Dictionary, minimum: number, maximum: number, compact = false) {
+  if (minimum === maximum) return t.fixedCountLabel.replace('{n}', String(minimum));
+  const range = String(minimum) + '–' + String(maximum);
   if (compact) return range;
-  if (locale === 'en') return `${range} photos`;
-  if (locale === 'ja') return `${range}枚`;
-  if (locale === 'zh-Hans') return `${range} 张`;
-  return `${range} 張`;
+  if (locale === 'en') return range + ' photos';
+  if (locale === 'ja') return range + '枚';
+  if (locale === 'zh-Hans') return range + ' 张';
+  return range + ' 張';
 }
 
 function rangeStatus(locale: Locale, count: number, minimum: number, maximum: number, compact = false) {
@@ -176,7 +177,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
             const scale = Math.max(canvas.width / stage.width, canvas.height / stage.height);
             ctx.translate((canvas.width - stage.width * scale) / 2, (canvas.height - stage.height * scale) / 2);
             ctx.scale(scale, scale);
-            tpl.draw(ctx, frame, stillScene, id => images.get(id)!);
+            tpl.draw(ctx, frame, stillScene, id => images.get(id)!, scale);
           } finally {
             ctx.restore();
           }
@@ -235,11 +236,11 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
   return (
     <>
     <p className={css.selectedName} aria-live="polite">
-      <span>{locale === 'en' ? 'Selected template' : locale === 'ja' ? '選択中のテンプレート' : locale === 'zh-Hans' ? '当前模板' : '目前選擇'}</span>
+      <span>{t.selectedTemplateLabel}</span>
       <strong>{templateName(locale, t, selected)}</strong>
-      <span className={css.limits}>{rangeLabel(locale, selectedLimits.minimum, selectedLimits.maximum)}</span>
+      <span className={css.limits}>{rangeLabel(locale, t, selectedLimits.minimum, selectedLimits.maximum)}</span>
       {selectedStatus && <span className={css.status}>{selectedStatus}</span>}
-      {hasClips && <span className={css.caveat}>{locale === 'en' ? 'Photo capacity varies when clips are added.' : locale === 'ja' ? '動画を加えると、写真の上限は動画の長さで変わります。' : locale === 'zh-Hans' ? '加入视频后，可容纳照片数会随视频长度变化。' : '加入影片後，可容納照片數會依影片長度變動。'}</span>}
+      {hasClips && <span className={css.caveat}>{t.mediaClipCapacityNote}</span>}
     </p>
     <TemplateFilters value={filters} onChange={setFilters} locale={locale} compact resultCount={choices.length} totalCount={offered.length} />
     <div className={css.picker}>
@@ -247,14 +248,14 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
         className={css.arrow}
         type="button"
         disabled={disabled || !edges.left}
-        aria-label="向左查看更多模板"
-        title="向左查看更多模板"
+        aria-label={t.previousTemplates}
+        title={t.previousTemplates}
         onClick={() => scrollRow(-1)}
       >
         ‹
       </button>
       <div ref={row} role="group" aria-label={t.templatePicker} className={css.rail}>
-        {!choices.length && <output>沒有符合的模板，請清除篩選</output>}
+        {!choices.length && <output>{t.noTemplateResults}</output>}
         {choices.map(tpl => {
           const { id } = tpl;
           const stage = stageFor(tpl);
@@ -262,7 +263,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
           const itemStatus = hasClips && photos.length >= itemLimits.minimum ? '' : rangeStatus(locale, photos.length, itemLimits.minimum, itemLimits.maximum);
           const itemName = templateName(locale, t, id);
           const description = [
-            rangeLabel(locale, itemLimits.minimum, itemLimits.maximum),
+            rangeLabel(locale, t, itemLimits.minimum, itemLimits.maximum),
             itemStatus,
           ].filter(Boolean).join(' · ');
           return (
@@ -274,7 +275,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
             }}>
               <canvas aria-hidden="true" width={Math.round(stage.width * 192 / stage.height)} height={192} />
               <span className={css.name}>{itemName}</span>
-              <span className={css.cardLimits} aria-hidden="true">{rangeLabel(locale, itemLimits.minimum, itemLimits.maximum)}</span>
+              <span className={css.cardLimits} aria-hidden="true">{rangeLabel(locale, t, itemLimits.minimum, itemLimits.maximum)}</span>
               {itemStatus && <span className={css.cardStatus} data-fit={photos.length >= itemLimits.minimum && photos.length <= itemLimits.maximum} aria-hidden="true">{rangeStatus(locale, photos.length, itemLimits.minimum, itemLimits.maximum, true)}</span>}
               <span id={`template-range-${id}`} className={css.srOnly}>{description}</span>
             </button>
@@ -285,13 +286,13 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
         className={css.arrow}
         type="button"
         disabled={disabled || !edges.right}
-        aria-label="向右查看更多模板"
-        title="向右查看更多模板"
+        aria-label={t.nextTemplates}
+        title={t.nextTemplates}
         onClick={() => scrollRow(1)}
       >
         ›
       </button>
-      <span className={css.hint} aria-hidden="true">{edges.left || edges.right ? '可左右滑動查看更多模板' : ''}</span>
+      <span className={css.hint} aria-hidden="true">{edges.left || edges.right ? t.scrollTemplatesHint : ''}</span>
     </div>
     </>
   );

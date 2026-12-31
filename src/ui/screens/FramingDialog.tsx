@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { originalStillSource } from '../../media/photo-pipeline';
+import type { Dictionary } from '../../i18n';
 import type { Photo } from '../editor-state';
 import type { PhotoFraming, Stage } from '../../templates/contract';
 import css from './framing-dialog.module.css';
 
 type Point = { x: number; y: number };
 type Props = {
+  t: Dictionary;
   photo: Photo;
   stage: Stage;
   onClose: () => void;
@@ -17,7 +19,7 @@ type Pinch = { distance: number; zoom: number; anchorX: number; anchorY: number 
 const MAX_ZOOM = 5;
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
-export default function FramingDialog({ photo, stage, onClose, onSet }: Props) {
+export default function FramingDialog({ t, photo, stage, onClose, onSet }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | undefined>(undefined);
   const pinch = useRef<Pinch | undefined>(undefined);
@@ -34,10 +36,19 @@ export default function FramingDialog({ photo, stage, onClose, onSet }: Props) {
       setSize(current => current.width === rect.width && current.height === rect.height
         ? current : { width: rect.width, height: rect.height });
     };
+    function wheel(event: WheelEvent) {
+      event.preventDefault();
+      const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element!.clientHeight : 1);
+      setZoom(value => clamp(value * Math.exp(-delta * 0.002), 1, MAX_ZOOM));
+    }
+    element.addEventListener('wheel', wheel, { passive: false });
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     measure();
-    return () => observer.disconnect();
+    return () => {
+      element.removeEventListener('wheel', wheel);
+      observer.disconnect();
+    };
   }, []);
 
   useEffect(() => {
@@ -148,12 +159,12 @@ export default function FramingDialog({ photo, stage, onClose, onSet }: Props) {
       <dialog open className={css.dialog} aria-modal="true" aria-labelledby="framing-title">
         <header className={css.header}>
           <div>
-            <h2 id="framing-title">調整構圖</h2>
+            <h2 id="framing-title">{t.compositionTitle}</h2>
             <p>{photo.name}</p>
           </div>
-          <button type="button" className={css.close} onClick={onClose} aria-label="關閉">×</button>
+          <button type="button" className={css.close} onClick={onClose} aria-label={t.close}>×</button>
         </header>
-        <p className={css.hint}>拖動照片調整位置，雙指縮放調整大小。</p>
+        <p className={css.hint}>{t.framingDragHelp} <span className={css.mouseHelp}>{t.framingMouseHelp}</span><span className={css.touchHelp}>{t.framingTouchHelp}</span></p>
         <div className={css.workArea}>
           <div
             ref={frame}
@@ -177,9 +188,16 @@ export default function FramingDialog({ photo, stage, onClose, onSet }: Props) {
             )}
           </div>
         </div>
+        <label className={css.zoom}>
+          <span>−</span>
+          <input type="range" min="1" max={MAX_ZOOM} step="0.01" value={zoom}
+            aria-label={t.zoom} onChange={event => setZoom(event.currentTarget.valueAsNumber)} />
+          <span>+</span>
+          <output>{Math.round(zoom * 100)}%</output>
+        </label>
         <footer className={css.footer}>
-          <button type="button" className={css.reset} onClick={() => { setFraming({ x: 0.5, y: 0.5 }); setZoom(1); }}>置中</button>
-          <button type="button" className={css.apply} onClick={() => onSet({ x: focusX, y: focusY, zoom })}>套用構圖</button>
+          <button type="button" className={css.reset} onClick={() => { setFraming({ x: 0.5, y: 0.5 }); setZoom(1); }}>{t.centerFraming}</button>
+          <button type="button" className={css.apply} onClick={() => onSet({ x: focusX, y: focusY, zoom })}>{t.applyFraming}</button>
         </footer>
       </dialog>
     </div>

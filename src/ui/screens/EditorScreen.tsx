@@ -13,7 +13,7 @@ import { type Dictionary, type Locale, fill } from '../../i18n';
 import { readTimelineAudio, type TimelineAudio } from '../../media/timeline-audio';
 import type { Hold } from '../../render/preview-player';
 import { stageFor, type PhotoFraming, type Scene, type TemplateId } from '../../templates/contract';
-import { editableCopy } from '../../templates/local-copy';
+import { fieldLabels } from '../field-labels';
 import { pairLabel } from '../../templates/pair-groups';
 import { offered, templates } from '../../templates/registry';
 import type { Photo, EditorState } from '../editor-state';
@@ -51,6 +51,10 @@ function Tool({ label, onClick, children }: { label: string; onClick: (button: H
   );
 }
 
+function formatMessage(template: string, values: Record<string, string | number>) {
+  return template.replace(/\{(\w+)\}/g, (_match, key: string) => String(values[key] ?? ''));
+}
+
 function RemovalOffer({ t, onUndo, onExpire }: { t: Dictionary; onUndo: () => void; onExpire: () => void }) {
   useEffect(() => {
     const timer = window.setTimeout(onExpire, 6000);
@@ -76,15 +80,15 @@ function TextInspector({ t, fields, title, subtitle, disabled, onSetText, onSetC
   onSetCinemaCopy: (value: CinemaCopy) => void;
 }) {
   return (
-    <section className={css.textInspector} aria-label="文字">
-      <h2>文字</h2>
+    <section className={css.textInspector} aria-label={t.textPanel}>
+      <h2>{t.textPanel}</h2>
       {!cinema && fields.title !== undefined && <InspectorTextField
-        label={fields.title || t.titleLabel} value={title} disabled={disabled}
+        t={t} label={fields.title || t.titleLabel} value={title} disabled={disabled}
         onCommit={value => onSetText(value, subtitle)} />}
       {fields.subtitle !== undefined && <InspectorTextField
-        label={fields.subtitle || t.subtitleLabel} value={subtitle} disabled={disabled}
+        t={t} label={fields.subtitle || t.subtitleLabel} value={subtitle} disabled={disabled}
         onCommit={value => onSetText(title, value)} />}
-      {cinema && <CinemaCopyFields value={cinemaCopy ?? DEFAULT_CINEMA_COPY}
+      {cinema && <CinemaCopyFields t={t} value={cinemaCopy ?? DEFAULT_CINEMA_COPY}
         titlePlaceholder={/^\d{4}$/u.test(title.trim()) ? `${title.trim()} RECAP` : title}
         disabled={disabled} onChange={onSetCinemaCopy} />}
       {creditsEditor && creditsPrimary && <div className="mt-3 text-sm">{creditsEditor}</div>}
@@ -96,7 +100,8 @@ function TextInspector({ t, fields, title, subtitle, disabled, onSetText, onSetC
   );
 }
 
-function InspectorTextField({ label, value, disabled, onCommit }: {
+function InspectorTextField({ t, label, value, disabled, onCommit }: {
+  t: Dictionary;
   label: string;
   value: string;
   disabled: boolean;
@@ -120,7 +125,7 @@ function InspectorTextField({ label, value, disabled, onCommit }: {
           if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) event.currentTarget.blur();
         }}
       />
-      <button type="button" disabled={disabled || draft.length === 0} aria-label={`清除 ${label}`}
+      <button type="button" disabled={disabled || draft.length === 0} aria-label={t.clearField.replace("{label}", label)}
         onClick={() => { setDraft(''); if (value) onCommit(''); }}>
         <Icon name="cross" className="size-4" />
       </button>
@@ -177,22 +182,22 @@ function MediaDock({ t, photos, spans, used, included, minimum, total, frame, pl
   const timelineWidth = Math.max(900, safeTotal / FPS * 48);
   const pixelPerSecond = timelineWidth / (safeTotal / FPS);
   return (
-    <section className={css.mediaDock} aria-label="替換素材">
+    <section className={css.mediaDock} aria-label={t.replaceMedia}>
       <div className={css.mediaBar}>
         <div className={css.mediaTools}>
-          <button type="button" disabled={disabled} onClick={() => onReplace()} aria-label="批次替換" className={css.batchReplace}>
-            <Icon name="squares" />批次替換
+          <button type="button" disabled={disabled} onClick={() => onReplace()} aria-label={t.batchReplace} className={css.batchReplace}>
+            <Icon name="squares" />{t.batchReplace}
           </button>
           <span aria-live="polite">{photos.length < minimum
-            ? `已有 ${photos.length}／${minimum} · 還缺 ${minimum - photos.length} 格`
-            : used < photos.length ? `已排入 ${used}／${photos.length} · 另保留 ${photos.length - used} 個`
-            : `${photos.length} 個素材`}</span>
+            ? fill(t.mediaNeedMore, minimum - photos.length)
+            : used < photos.length ? formatMessage(t.mediaPlacedSummary, { used, total: photos.length, omitted: photos.length - used })
+            : fill(t.mediaCount, photos.length)}</span>
         </div>
         <div className={css.playBar}>
-          <button type="button" aria-label="播放/暫停" disabled={disabled || !total} onClick={onToggle}>
+          <button type="button" aria-label={t.playPauseLabel} disabled={disabled || !total} onClick={onToggle}>
             {playing ? <span aria-hidden="true" className={css.pauseGlyph} /> : <Icon name="play" filled className="size-4" />}
           </button>
-          <input type="range" aria-label="預覽定位" disabled={disabled || !total} min={0} max={safeTotal - 1}
+          <input type="range" aria-label={t.previewPosition} disabled={disabled || !total} min={0} max={safeTotal - 1}
             ref={node => setPlaybackElement('seek', node)} defaultValue={frame}
             onChange={event => onSeek(Number(event.currentTarget.value))}
             style={{ '--played': progress + '%' } as CSSProperties} />
@@ -203,7 +208,7 @@ function MediaDock({ t, photos, spans, used, included, minimum, total, frame, pl
         <button type="button" className={css.modeToggle} aria-expanded={detailed}
           onClick={() => { setHover(undefined); setDetailed(!detailed); }}>
           {detailed ? <Icon name="squares" className="size-4" /> : <svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M2 5h14M2 9h7m3 0h4M2 13h14M6 2v14" /></svg>}
-          {detailed ? '收起時間軸' : '時間軸'}
+          {detailed ? t.collapseTimeline : t.templateTimeline}
         </button>
       </div>
       <div ref={grid} hidden={detailed} className={css.gridScroll}>
@@ -211,7 +216,7 @@ function MediaDock({ t, photos, spans, used, included, minimum, total, frame, pl
       </div>
       {detailed && (
       <div className={css.actualTimeline}>
-        <strong>實際剪輯時間軸</strong>
+        <strong>{t.actualTimeline}</strong>
         <div className={css.timelineScroll} onScroll={() => setHover(undefined)}>
           <div className={css.actualTimelineContent} style={{ width: timelineWidth }}>
             <div className={css.timelineRuler} aria-hidden="true">
@@ -220,7 +225,7 @@ function MediaDock({ t, photos, spans, used, included, minimum, total, frame, pl
             <div className={css.timelineLanes} style={{ height: laneCount * laneHeight, '--second-width': pixelPerSecond + 'px' } as CSSProperties} data-testid="rendered-timeline">
               {spans.map(span => {
                 const entry = photoById.get(span.id);
-                const label = entry ? String(entry.index + 1) : '素材';
+                const label = entry ? String(entry.index + 1) : t.mediaItem;
                 return <span key={span.id + ':' + span.start} className={css.timelineSegment}
                   data-photo-index={entry?.index}
                   data-start-frame={span.start}
@@ -230,7 +235,7 @@ function MediaDock({ t, photos, spans, used, included, minimum, total, frame, pl
                 </span>;
               })}
               <div ref={node => setPlaybackElement('marker', node)} className={css.timelinePlayhead} style={{ left: progress + '%' }} aria-hidden="true" />
-              <input type="range" aria-label="時間軸定位" disabled={disabled} min={0} max={safeTotal - 1}
+              <input type="range" aria-label={t.timelinePosition} disabled={disabled} min={0} max={safeTotal - 1}
                 ref={node => {
                   setPlaybackElement('scrubber', node);
                   if (node) node.value = String(Math.min(frame, safeTotal - 1));
@@ -362,8 +367,8 @@ export default function EditorScreen({
   const locked = exporting || importing;
   const qualityPicker = (
     <label className={css.quality}>
-      畫質
-      <select aria-label="匯出畫質" value={quality} disabled={locked}
+      {t.exportQuality}
+      <select aria-label={t.exportQuality} value={quality} disabled={locked}
         onChange={event => onQualityChange(event.target.value === '2160' ? 2160 : event.target.value === '1080' ? 1080 : 720)}>
         <option value="720">720p</option>
         <option value="1080">1080p</option>
@@ -398,7 +403,7 @@ export default function EditorScreen({
   const missing = Math.max(0, (scene.templateId === 'timeline' ? MIN_PHOTOS : 1) - photos.length);
   const id = scene.templateId;
   const adjustment = adjustments[id];
-  const textFields = editableCopy[id];
+  const textFields = fieldLabels(id, t);
   const showTitleTool = textFields === undefined ? id !== 'timeline' : Object.keys(textFields).length > 0;
   const inspectorFields = creditsEditor
     ? { title: t.creditsYear, ...(id === 'year-finale' ? { subtitle: t.subtitleLabel } : {}) }
@@ -422,7 +427,7 @@ export default function EditorScreen({
   const tpl = useMemo(() => editorTemplate(templates[id], preview), [id, preview]);
   const soundtrackIsAvailable = selectedSoundtrackAvailable(preview, tpl);
   const timelineTrack = !musicDisabled && soundtrackIsAvailable && selectedSoundtrack(preview, tpl)
-    ? preview.localAudio?.name ?? fixedTrackLabel(id, active, !!tpl.soundtrack)
+    ? preview.localAudio?.name ?? fixedTrackLabel(id, active, !!tpl.soundtrack, t)
     : undefined;
   const photoLimit = mediaCapacity(id, value);
   const nativeSeconds = referenceSeconds(templates[id]);
@@ -434,25 +439,16 @@ export default function EditorScreen({
   const included = useMemo(() => new Set(indices), [indices]);
   const omitted = photos.length - used;
   const usageNotice = [
-    omitted > 0 && `有 ${omitted} 個素材未排入，已保留，可拖曳調整順序`,
-    reused > 0 && `${reused} 個素材重複使用${repeats > reused ? `（共多用 ${repeats} 次）` : ''}`,
+    omitted > 0 && fill(t.omittedMediaStatus, omitted),
+    reused > 0 && formatMessage(t.reusedMediaStatus, { n: reused, repeats }),
   ].filter(Boolean).join(' · ');
   const required = useMemo(() => requiredMedia(preview, samplePreview), [preview, samplePreview]);
   const shortfall = Math.max(0, required - photos.length);
-  const addLabel = `＋ 補 ${shortfall} 個素材`;
-  const outputRequirement = locale === 'en' ? `At least ${required} items to export. Add ${shortfall} more.`
-    : locale === 'ja' ? `書き出しには素材が最低${required}点必要です。あと${shortfall}点追加してください。`
-      : locale === 'zh-Hans' ? `至少需要 ${required} 个素材，还差 ${shortfall} 个。`
-        : `製作至少需要 ${required} 個素材，還差 ${shortfall} 個。`;
+  const addLabel = formatMessage(t.addMediaCount, { n: shortfall });
+  const outputRequirement = formatMessage(t.exportMediaRequired, { required, shortfall });
 
   const count = fill(photos.some(p => p.videoOriginal || p.motion) ? t.mediaCount : t.photoCount, photos.length);
-  const unavailableLabel = locale === 'en'
-    ? 'Music is not included in this build. The preview and export will be silent.'
-    : locale === 'ja'
-      ? 'このビルドには音源が含まれていません。プレビューと書き出しは無音になります。'
-      : locale === 'zh-Hans'
-        ? '此版本未附配乐，预览和导出将不会有音乐。'
-        : '此版本未附配樂，預覽與匯出將不含音樂。';
+  const unavailableLabel = t.audioNotIncluded;
 
   useEffect(() => {
     if (!notice) return;
@@ -659,7 +655,7 @@ export default function EditorScreen({
             <button type="button" data-testid="progressive-import-cancel" onClick={onCancelImport}>{t.cancel}</button>
           </div>}
           {id === 'keep-smiling' ? (
-            <section className={css.textInspector}><h2>逐張字幕</h2>{creditsEditor}</section>
+            <section className={css.textInspector}><h2>{t.perPhotoCaptions}</h2>{creditsEditor}</section>
           ) : showTitleTool && (
             <TextInspector key={id} cinema={id === 'cinema'} cinemaCopy={scene.cinemaCopy} creditsEditor={creditsEditor}
               creditsPrimary={id === 'credits' || id === 'end-roll' || id === 'year-finale'} t={t} fields={inspectorFields} title={scene.title} subtitle={scene.subtitle}
@@ -667,38 +663,38 @@ export default function EditorScreen({
           )}
         <div className={css.dock} hidden={!!panel}>
           <div className={css.mobileTabs}>
-            {!importing && <button type="button" aria-pressed={!settingsOpen} onClick={() => setSettingsOpen(false)}>照片網格</button>}
-            {showTitleTool && <button type="button" disabled={exporting} onClick={onEditTitle}>文字</button>}
-            {!importing && <button type="button" aria-pressed={settingsOpen} onClick={() => { setPickerMounted(true); setSettingsOpen(true); }}>模板與配樂</button>}
+            {!importing && <button type="button" aria-pressed={!settingsOpen} onClick={() => setSettingsOpen(false)}>{t.photoGridTab}</button>}
+            {showTitleTool && <button type="button" disabled={exporting} onClick={onEditTitle}>{t.textPanel}</button>}
+            {!importing && <button type="button" aria-pressed={settingsOpen} onClick={() => { setPickerMounted(true); setSettingsOpen(true); }}>{t.templateMusicTab}</button>}
           </div>
           <div className={css.durationChoice} data-short={shortfall > 0 || !!usageNotice}>
             <div aria-live="polite">
-              <strong data-testid="cut-length" data-frames={totalFrames}>{(totalFrames / FPS).toFixed(2)} 秒 · {samplePreview ? '範例試編 · ' + photos.length + ' 個素材' : `純照片 ${minimum}–${photoLimit} 張`}</strong>
+              <strong data-testid="cut-length" data-frames={totalFrames}>{formatMessage(t.durationWithSeconds, { n: (totalFrames / FPS).toFixed(2) })} · {samplePreview ? `${t.sampleEdit} · ${fill(t.mediaCount, photos.length)}` : minimum === photoLimit ? fill(t.fixedMediaCount, minimum) : formatMessage(t.mediaRange, { minimum, maximum: photoLimit })}</strong>
               {shortfall > 0 && <span>{outputRequirement}</span>}
-              {usageNotice && <span data-testid="usage-notice">已排入 {used}／{photos.length} · {usageNotice}</span>}
-              {!shortfall && !usageNotice && <span>{fixedMusic ? `固定 ${photoLimit} 個素材，可替換或調整順序` : photos.length >= photoLimit ? '已達此模板張數上限，可替換或調整順序' : totalFrames >= FPS * maxSeconds ? `已達 ${maxSeconds} 秒上限` : `增加素材，依節奏延長至最多 ${maxSeconds} 秒`}</span>}
+              {usageNotice && <span data-testid="usage-notice">{formatMessage(t.placedCount, { used, total: photos.length })} · {usageNotice}</span>}
+              {!shortfall && !usageNotice && <span>{fixedMusic ? t.reorderOrReplace : photos.length >= photoLimit ? t.templateAtLimit : totalFrames >= FPS * maxSeconds ? formatMessage(t.durationAtLimit, { n: maxSeconds }) : formatMessage(t.extendByAdding, { n: maxSeconds })}</span>}
             </div>
           </div>
           <div className={css.dockContent} data-settings={settingsOpen} inert={importing || undefined}>
           <div className={css.mobileSettings}>
           {!importing && pickerMounted && <TemplatePicker adjustments={adjustments} locale={locale} t={t} scene={scene} photos={photos} disabled={exporting} onSelect={onTemplate} />}
           {id === 'year-finale' && (
-            <fieldset className={css.tools} aria-label="片頭樣式">
+            <fieldset className={css.tools} aria-label={t.variantStyles}>
               <button type="button" disabled={exporting || !!missing}
-                aria-label="片尾字幕版本" aria-pressed={(value?.variant ?? 0) === 0}
+                aria-label={t.creditsVariant} aria-pressed={(value?.variant ?? 0) === 0}
                 onClick={() => onAdjust({ ...(adjustment ?? preset(id)), variant: 0 })}>
-                片尾字幕
+                {t.creditsHeading}
               </button>
               <button type="button" disabled={exporting || !!missing}
-                aria-label="跨年趨勢版本" aria-pressed={(value?.variant ?? 0) === 1}
+                aria-label={t.yearTrend} aria-pressed={(value?.variant ?? 0) === 1}
                 onClick={() => onAdjust({ ...(adjustment ?? preset(id)), variant: 1 })}>
-                跨年趨勢
+                {t.yearTrend}
               </button>
             </fieldset>
           )}
           {id === 'cinema' && (
             <fieldset className={css.cinemaYears}>
-              <legend>回顧年份</legend>
+              <legend>{t.recapYears}</legend>
               {cinemaYears.map((year, index) => (
                 <button key={year} type="button" disabled={exporting || !!missing}
                   aria-label={String(year)} aria-pressed={cinemaProfileIndex(scene.title) === index}
@@ -763,13 +759,13 @@ export default function EditorScreen({
                 onClick={() => { onAudio(undefined); setAudioError(false); }}><Icon name="cross" className="size-4" /></button>
             </div>
           )}
-          <section className={css.exportSummary} aria-label="影片資訊">
-            <h2>影片資訊</h2>
+          <section className={css.exportSummary} aria-label={t.videoInfo}>
+            <h2>{t.videoInfo}</h2>
             <dl>
-              <div><dt>片長</dt><dd>{(totalFrames / FPS).toFixed(2)} 秒</dd></div>
-              <div><dt>已排入</dt><dd>{used - videoCount} 張照片{videoCount > 0 && ` · ${videoCount} 段影片`}</dd></div>
-              <div><dt>畫面</dt><dd>{landscape ? '橫式 16:9' : '直式 9:16'} · {outputSize.width} × {outputSize.height}</dd></div>
-              <div><dt>格式</dt><dd>MP4 · {FPS} fps</dd></div>
+              <div><dt>{t.durationShort}</dt><dd>{formatMessage(t.durationWithSeconds, { n: (totalFrames / FPS).toFixed(2) })}</dd></div>
+              <div><dt>{t.placed}</dt><dd>{fill(t.photoCount, used - videoCount)}{videoCount > 0 && ` · ${fill(t.clipCount, videoCount)}`}</dd></div>
+              <div><dt>{t.videoInfo}</dt><dd>{landscape ? t.landscape : t.portrait} · {outputSize.width} × {outputSize.height}</dd></div>
+              <div><dt>{t.formatLabel}</dt><dd>MP4 · {FPS} fps</dd></div>
             </dl>
           </section>
           </div>
@@ -829,7 +825,7 @@ export default function EditorScreen({
           </div>
           {!importing && <button type="button" className={css.desktopPhotoButton} disabled={locked} onClick={onOpenPhotos} aria-label={t.photos}>
             <Icon name="squares" />
-            <span>{photos.length} 個素材</span>
+            <span>{fill(t.mediaCount, photos.length)}</span>
           </button>}
           {!importing && photos.length < photoLimit && (
             <button type="button" className={css.desktopAddButton} disabled={locked} onClick={onAdd} aria-label={t.addPhotos}>
@@ -876,7 +872,7 @@ export default function EditorScreen({
         </select>
       </div>
     </EditorSheet>}
-    {framingPhoto && <FramingDialog photo={framingPhoto} stage={stageFor(tpl)}
+    {framingPhoto && <FramingDialog t={t} photo={framingPhoto} stage={stageFor(tpl)}
       onClose={() => setFramingId(null)}
       onSet={framing => { onFramePhoto(framingPhoto.id, framing); setFramingId(null); }} />}
     </>
