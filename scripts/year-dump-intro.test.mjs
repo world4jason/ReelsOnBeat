@@ -68,10 +68,12 @@ const input = {
 const scene = editorScene(input, input.adjustment);
 const template = editorTemplate(yearDump, scene);
 const ctx = recorder();
-const get = () => ({ width: 720, height: 1280 });
-for (const [frame, hasNegativeCutout] of [[84, false], [90, true], [184, true], [194, false]]) {
+for (const frame of [81, 90, 115, 124, 150, 168, 179, 184, 194]) {
+  const active = template.assetsAt(frame, scene);
   compositeOperations = [];
-  template.draw(ctx, frame, scene, get);
-  assert.equal(compositeOperations.includes('destination-out'), hasNegativeCutout,
-    `frame ${frame}: title opens into a photo background and fades before the first beat`);
+  template.draw(ctx, frame, scene, (id, tier, sample) => {
+    assert.ok(active.some(asset => asset.id === id && asset.sample === sample), 'draw uses the scheduled media');
+    return { width: 720, height: 1280 };
+  });
+  assert.equal(compositeOperations.includes('source-in'), frame < 168, 'RECAP remains a photo window until the zoom completes');
 }
