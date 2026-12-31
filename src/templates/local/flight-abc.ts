@@ -35,12 +35,6 @@ function drawCaption(ctx: Parameters<Template['draw']>[0], frame: number, scene:
 
   ctx.save();
   const y = index < WORDS.length ? H * 0.59 : H * 0.67;
-  const shade = ctx.createRadialGradient(W / 2, y, 0, W / 2, y, W * .58);
-  shade.addColorStop(0, 'rgba(0,0,0,.62)');
-  shade.addColorStop(.42, 'rgba(0,0,0,.50)');
-  shade.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = shade;
-  ctx.fillRect(0, 0, W, H);
   ctx.shadowColor = 'rgba(0,0,0,.95)';
   ctx.shadowBlur = 5;
   ctx.shadowOffsetY = 2;
