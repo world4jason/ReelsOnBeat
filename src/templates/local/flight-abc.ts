@@ -61,9 +61,9 @@ export const template: Template = {
     if (count <= 0) return 1;
     return cutFrames[Math.min(cutFrames.length - 1, count - 1)] ?? TOTAL;
   },
-  draw(ctx, frame, scene, assets) {
+  draw(ctx, frame, scene, assets, pixelScale = 1) {
     // The base recipe supplies the photo cuts and motion; its generic title is not in this reference.
-    authored.draw(ctx, frame, { ...scene, title: '', subtitle: '' }, assets);
+    authored.draw(ctx, frame, { ...scene, title: '', subtitle: '' }, assets, pixelScale);
     drawCaption(ctx, frame, scene);
   },
 };

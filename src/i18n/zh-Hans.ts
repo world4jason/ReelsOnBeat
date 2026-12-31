@@ -247,7 +247,7 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   failedError: '照片和设置都还在。可以再试一次，或改用 Safari 或 Chrome 打开。',
   failedStalled: '照片和设置都还在，我们也自动重试过一次。可以再试一次，或改用 Safari 或 Chrome 打开。',
   failedRestart: '刚才切到别的画面，视频没做完。照片和设置都还在，请停在这一页，再做一次。',
-  failedQuality: '这个浏览器目前无法制作你选的画质。照片和设置都还在，请关闭提示，改选较低画质再试一次。',
+  failedQuality: '浏览器无法以当前画质导出。可改用较低画质重试，或关闭提示继续编辑。',
   retry: '再试一次',
   copyLink: '复制网址',
   copied: '已复制',

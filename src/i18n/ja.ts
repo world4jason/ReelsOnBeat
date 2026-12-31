@@ -243,7 +243,7 @@ export const ja: Record<keyof typeof zhHant, string> = {
   failedError: '写真と設定はそのままです。もう一度試すか、SafariやChromeでこのページを開いてください。',
   failedStalled: '自動で再試行しましたが、完了できませんでした。写真と設定はそのままです。もう一度試すか、SafariやChromeで開いてください。',
   failedRestart: 'ほかの画面に切り替えたため、動画の作成が中断されました。写真と設定はそのままです。この画面を開いたまま、もう一度お試しください。',
-  failedQuality: 'このブラウザでは選択した画質の動画を作成できません。写真と設定はそのままです。メッセージを閉じて、低い画質を選んでもう一度お試しください。',
+  failedQuality: '選択した画質で書き出せません。画質を下げて再試行するか、閉じて編集を続けてください。',
   retry: 'もう一度試す',
   copyLink: 'リンクをコピー',
   copied: 'コピーしました',

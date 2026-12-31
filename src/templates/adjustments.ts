@@ -219,10 +219,10 @@ export function atSpeed(base: Template, speed = 100, option = 0, lengthMode?: Le
       const view = timing ? sceneAtPhotoOffset(scene, scorePhotoOffsetAt(timing, f)) : scene;
       return base.assetsAt(source(f, scene), matchedCameraRoll ? matchedCameraRollScene(view) : view);
     },
-    draw: (ctx, f, scene, assets) => {
+    draw: (ctx, f, scene, assets, pixelScale = 1) => {
       const timing = scoreTimingForScene(scene);
       const view = timing ? sceneAtPhotoOffset(scene, scorePhotoOffsetAt(timing, f)) : scene;
-      base.draw(ctx, source(f, scene), matchedCameraRoll ? matchedCameraRollScene(view) : view, assets);
+      base.draw(ctx, source(f, scene), matchedCameraRoll ? matchedCameraRollScene(view) : view, assets, pixelScale);
     },
   };
 }

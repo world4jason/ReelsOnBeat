@@ -101,23 +101,27 @@ function tint(ctx: Ctx2D, color: string, amount: number) {
   ctx.save(); ctx.globalAlpha = amount; ctx.fillStyle = color; ctx.fillRect(0, 0, W, H); ctx.restore();
 }
 
-function drawMasked(ctx: Ctx2D, image: CanvasImageSource, photo: ScenePhoto, value: string, size: number, y: number) {
+function drawMasked(ctx: Ctx2D, image: CanvasImageSource, photo: ScenePhoto, value: string, size: number, y: number, outputScale: number) {
   let layer = layers.get(ctx);
   if (!layer) {
+    const pixelScale = Math.max(1, outputScale);
     layer = typeof OffscreenCanvas === 'undefined'
-      ? Object.assign(document.createElement('canvas'), { width: W, height: H })
-      : new OffscreenCanvas(W, H);
+      ? Object.assign(document.createElement('canvas'), { width: Math.round(W * pixelScale), height: Math.round(H * pixelScale) })
+      : new OffscreenCanvas(Math.round(W * pixelScale), Math.round(H * pixelScale));
     layers.set(ctx, layer);
   }
   const m = layer.getContext('2d') as Ctx2D | null;
   if (!m) return;
+  const pixelScale = layer.width / W;
+  m.setTransform(pixelScale, 0, 0, pixelScale, 0, 0);
+  m.imageSmoothingQuality = 'high';
   m.clearRect(0, 0, W, H);
   m.fillStyle = '#fff'; m.textAlign = 'center'; m.textBaseline = 'middle';
   fitText(m, value, W / 2, y, { size, family: 'Anton, Arial, sans-serif', color: '#fff', weight: 900, maxWidth: W * .9 });
   m.globalCompositeOperation = 'source-in';
   coverPhoto(m, image, photo, 0, 0, W, H, 1.04);
   m.globalCompositeOperation = 'source-over';
-  ctx.drawImage(layer, 0, 0);
+  ctx.drawImage(layer, 0, 0, W, H);
 }
 
 function iconPlane(ctx: Ctx2D, cx: number, cy: number, scale: number, color: string) {
@@ -168,14 +172,14 @@ function drawRecord(ctx: Ctx2D, frame: number, scene: Scene, photos: readonly Sc
   tint(ctx, '#171a16', .12);
 }
 
-function drawFilm(ctx: Ctx2D, frame: number, scene: Scene, image: CanvasImageSource, photo: ScenePhoto, total: number) {
+function drawFilm(ctx: Ctx2D, frame: number, scene: Scene, image: CanvasImageSource, photo: ScenePhoto, total: number, outputScale: number) {
   const titleEnd = 158;
   coverPhoto(ctx, image, photo, 0, 0, W, H, 1.02 + .06 * smooth(frame / titleEnd));
   tint(ctx, '#0e191a', .19);
   if (frame < titleEnd) {
     const alpha = ease.outCubic(frame / 36);
     ctx.save(); ctx.globalAlpha = alpha;
-    drawMasked(ctx, image, photo, scene.title, 194, H * .45);
+    drawMasked(ctx, image, photo, scene.title, 194, H * .45, outputScale);
     label(ctx, 'CINEMATIC', H * .51, 94, '#f1e7cf', { weight: 900 });
     label(ctx, scene.subtitle.trim() ? 'A Video by ' + scene.subtitle.trim() : '', H * .555, 27, '#fff', { italic: true, weight: 500 });
     ctx.restore();
@@ -227,13 +231,13 @@ function expandMonth(value: string) {
   return `${month ?? match[1]} ${match[2]}`.toUpperCase();
 }
 
-function drawPlane(ctx: Ctx2D, frame: number, scene: Scene, image: CanvasImageSource, photo: ScenePhoto, total: number, get: AssetLookup) {
+function drawPlane(ctx: Ctx2D, frame: number, scene: Scene, image: CanvasImageSource, photo: ScenePhoto, total: number, get: AssetLookup, outputScale: number) {
   if (frame < 130) {
     ctx.fillStyle = '#050708'; ctx.fillRect(0, 0, W, H);
     const t = smooth(frame / 100);
     const scale = .28 + 1.42 * t;
     iconPlane(ctx, W / 2, H * .35, scale, frame < 75 ? '#c9e1df' : '#dcebea');
-    drawMasked(ctx, image, photo, scene.title, 116, H * .62);
+    drawMasked(ctx, image, photo, scene.title, 116, H * .62, outputScale);
     return;
   }
   if (frame < 310 && scene.photos.length > 1) {
@@ -289,7 +293,7 @@ export function createTravelTemplate(config: Config): Template {
     frames: () => total,
     durationFor: () => total / FPS,
     assetsAt(frame, scene) { return req(scene, config, frame, total, plans); },
-    draw(ctx, frame, scene, get) {
+    draw(ctx, frame, scene, get, outputScale = 1) {
       ctx.fillStyle = '#080b0d'; ctx.fillRect(0, 0, W, H);
       if (!scene.photos.length) return;
       const plan = planFor(scene, total, config.cuts, plans);
@@ -312,9 +316,9 @@ export function createTravelTemplate(config: Config): Template {
       switch (config.look) {
         case 'wild': drawWild(ctx, frame, scene, image, photo, total); break;
         case 'record': drawRecord(ctx, frame, scene, scene.photos, image, photo, total, get); break;
-        case 'film': drawFilm(ctx, frame, scene, image, photo, total); break;
+        case 'film': drawFilm(ctx, frame, scene, image, photo, total, outputScale); break;
         case 'recap': drawRecap(ctx, frame, scene, scene.photos, image, photo, total, get); break;
-        case 'plane': drawPlane(ctx, frame, scene, image, photo, total, get); break;
+        case 'plane': drawPlane(ctx, frame, scene, image, photo, total, get, outputScale); break;
         case 'city': drawCity(ctx, frame, scene, image, photo, total); break;
       }
       if (previous && transition) ctx.restore();

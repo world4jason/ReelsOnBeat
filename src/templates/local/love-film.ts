@@ -1,6 +1,7 @@
 import { ease, FPS } from '../../core/timeline';
 import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, STAGE, type Template } from '../contract';
 import { coverPhoto, fitText } from '../shared/draw';
+import { sampleAtVideoFrame } from '../shared/video-timing';
 import { addVignette, beatAssets, paintBeat, planBeats, rounded } from './batch-motion';
 
 const TOTAL = 1141;
@@ -16,6 +17,10 @@ const plan = (scene: Scene) => {
   return result;
 };
 
+function sampleAt(photo: Scene['photos'][number], frame: number) {
+  return sampleAtVideoFrame(photo, frame);
+}
+
 function opening(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
   ctx.fillStyle = '#171313'; ctx.fillRect(0, 0, W, H);
   const marginX = 62, gap = 14, w = (W - marginX * 2 - gap * 2) / 3;
@@ -30,7 +35,7 @@ function opening(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
     const box = panels[i]!;
     ctx.save(); ctx.translate(box.x + box.w / 2, box.y + box.h / 2); ctx.rotate(box.turn);
     ctx.fillStyle = '#f4ede2'; ctx.fillRect(-box.w / 2 - 10, -box.h / 2 - 10, box.w + 20, box.h + 20);
-    coverPhoto(ctx, get(photo.id, 'L'), photo, -box.w / 2, -box.h / 2, box.w, box.h,
+    coverPhoto(ctx, get(photo.id, 'L', sampleAt(photo, frame)), photo, -box.w / 2, -box.h / 2, box.w, box.h,
       1.05 + 0.025 * Math.sin(frame / 48 + i));
     ctx.restore();
   }
@@ -77,7 +82,10 @@ export const template: Template = {
   id: 'love-film', soundtrack: 'love-film', stage: { width: W, height: H },
   frames: () => TOTAL, durationFor: () => TOTAL / FPS,
   assetsAt: (frame, scene): AssetReq[] => frame < TITLE_END
-    ? [...new Map(scene.photos.slice(0, 3).map(photo => [photo.id, { id: photo.id, tier: 'L' as const }])).values()]
+    ? [...new Map(scene.photos.slice(0, 3).map(photo => {
+      const sample = sampleAt(photo, frame);
+      return [photo.id, { id: photo.id, tier: 'L' as const, ...(sample === undefined ? {} : { sample }) }];
+    })).values()]
     : beatAssets(scene, plan(scene), frame, CROSSFADE),
   draw,
 };

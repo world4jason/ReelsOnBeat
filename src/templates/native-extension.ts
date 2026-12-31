@@ -94,13 +94,13 @@ export function appendNativeBeats(base: Template, scene: Scene, sourceCount: num
       const requests = base.assetsAt(native, view);
       return sample === undefined ? requests : requests.map(req => req.id === id ? { ...req, sample } : req);
     },
-    draw(ctx, frame, _scene, get) {
+    draw(ctx, frame, _scene, get, pixelScale = 1) {
       const { native, view, id, sample } = position(frame);
       const display = base.id === 'end-roll' || base.id === 'season-end'
         ? { ...view, creditFrame: frame * (nativeFrames - 1) / (total - 1), remainingFrames: total - frame }
         : view;
       base.draw(ctx, native, display, (key, tier, requested) =>
-        get(key, tier, key === id && sample !== undefined ? sample : requested));
+        get(key, tier, key === id && sample !== undefined ? sample : requested), pixelScale);
     },
   };
 }

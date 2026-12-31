@@ -138,7 +138,7 @@ type TimelinePlaybackUI = {
 };
 type TimelinePlaybackElement = keyof TimelinePlaybackUI;
 
-function MediaDock({ t, photos, spans, used, included, minimum, total, frame, playing, track, disabled, setPlaybackElement, onReplace, onReorder, onRemove, onSeek, onToggle, onAdd, canAdd, onFrame, appended }: {
+function MediaDock({ t, lockAtMinimum, photos, spans, used, included, minimum, total, frame, playing, track, disabled, setPlaybackElement, onReplace, onReorder, onRemove, onSeek, onToggle, onAdd, canAdd, onFrame, appended }: {
   t: Dictionary;
   photos: readonly Photo[];
   onAdd: () => void;
@@ -149,6 +149,7 @@ function MediaDock({ t, photos, spans, used, included, minimum, total, frame, pl
   used: number;
   included: ReadonlySet<number>;
   minimum: number;
+  lockAtMinimum: boolean;
   total: number;
   frame: number;
   playing: boolean;
@@ -209,7 +210,7 @@ function MediaDock({ t, photos, spans, used, included, minimum, total, frame, pl
         </button>
       </div>
       <div ref={grid} hidden={detailed} className={css.gridScroll}>
-        <PhotoGrid {...{ t, photos, minimum, included, disabled, onReplace, onRemove, onReorder, onFrame, onAdd, canAdd }} />
+        <PhotoGrid {...{ t, photos, minimum, lockAtMinimum, included, disabled, onReplace, onRemove, onReorder, onFrame, onAdd, canAdd }} />
       </div>
       {detailed && (
       <div className={css.actualTimeline}>
@@ -818,7 +819,7 @@ export default function EditorScreen({
             included={included}
             photos={photos}
             spans={spans}
-            minimum={deletionMinimum}
+            minimum={deletionMinimum} lockAtMinimum={id === 'portal'}
             total={totalFrames}
             frame={Math.min(playheadFrame.current, totalFrames - 1)}
             playing={playing}

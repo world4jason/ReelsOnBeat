@@ -34,7 +34,9 @@ export function useProjectNavigation({ state, openingRef, onBackAttempt }: Optio
       const previous = window.history.state;
       const marker = { ...(previous && typeof previous === 'object' ? previous : {}), __recapStudioEditor: true };
       window.history.pushState(marker, '', editorUrl.current);
-    } else if (state.phase !== 'edit' && editorUrl.current !== null) {
+    } else if (state.phase !== 'edit' && state.phase !== 'exporting' && editorUrl.current !== null) {
+      // Keep the editor entry during encoding. A failed capability probe may
+      // return to edit before history.back() delivers its asynchronous popstate.
       editorUrl.current = null;
       const current = window.history.state;
       if (current && typeof current === 'object' && '__recapStudioEditor' in current) window.history.back();

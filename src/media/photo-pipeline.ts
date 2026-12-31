@@ -6,9 +6,10 @@ import type { Tier } from '../templates/contract';
 import type { PhotoFraming } from '../templates/contract';
 
 /** Long edge of the two JPEG tiers kept for each photo. */
-const LARGE_EDGE = 1600;
+const LARGE_EDGE = 2560;
 const SMALL_EDGE = 480;
 const JPEG_QUALITY = 0.9;
+const MAX_DIRECT_EXPORT_PIXELS = 16 * 1024 * 1024;
 const MAX_PARALLEL_STILL_PIXELS = 1024 * 1024;
 /** Long edge of the PNG kept beside them for a photo with transparent parts. */
 const CUTOUT_EDGE = 800;
@@ -213,7 +214,7 @@ async function inspectStillHeader(file: Blob & { name?: string }): Promise<Still
 /** Decode from source, with enough pixels for a landscape-to-portrait cover crop. */
 export async function exportStillBitmap(blob: Blob, quality: number, zoom: number) {
   const header = quality < 2160 ? await inspectStillHeader(blob) : null;
-  if (header) {
+  if (header && header.width * header.height > MAX_DIRECT_EXPORT_PIXELS) {
     const { width, height } = header;
     const scale = Math.min(1, Math.ceil(quality * 16 / 9) * zoom / Math.min(width, height));
     if (scale < 1) {

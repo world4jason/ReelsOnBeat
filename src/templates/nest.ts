@@ -3,6 +3,7 @@ import { detailAt } from '../core/photo-detail';
 import { rng } from '../core/rng';
 import { type AssetReq, type Scene, STAGE, type Template } from './contract';
 import { coverPhoto } from './shared/draw';
+import { sampleAtVideoFrame } from './shared/video-timing';
 
 // Picture in picture, as one rigid camera move per photo. Picture `k` is a still that already holds picture
 // `k - 1`, with all that one holds, as a small inset. The camera starts close on the inset and steps back
@@ -72,6 +73,10 @@ function plan(scene: Scene) {
   return { turns, insets: compose(scene) };
 }
 
+function sampleAt(photo: Scene['photos'][number], frame: number, start: number) {
+  return sampleAtVideoFrame(photo, frame - start);
+}
+
 const plans = new WeakMap<Scene, ReturnType<typeof plan>>();
 
 /** Start exactly on the previous photo. The arc disappears at both ends of the move. */
@@ -80,7 +85,7 @@ function cameraAt(frame: number, scene: Scene) {
   if (!cached) plans.set(scene, (cached = plan(scene)));
   const { turns, insets } = cached;
   const turn = turns.findLast((segment) => frame >= segment.start);
-  if (!turn) return { picture: 0, zoom: 1, left: 0, top: 0, insets };
+  if (!turn) return { picture: 0, zoom: 1, left: 0, top: 0, insets, turns };
 
   const length = Math.max(MIN_MOVE, Math.min(MOVE, Math.floor((turn.end - turn.start) * MOVE_SHARE)));
   const inset = insets[turn.index]!;
@@ -92,12 +97,13 @@ function cameraAt(frame: number, scene: Scene) {
   const arc = inset.bend * (1 - offset);
   const left = inset.x * offset * (1 + arc * (1 - inset.x / (STAGE.width * (1 - inset.scale))));
   const top = inset.y * offset * (1 - arc * (1 - inset.y / (STAGE.height * (1 - inset.scale))));
-  return { picture: turn.index + 1, zoom, left, top, insets };
+  return { picture: turn.index + 1, zoom, left, top, insets, turns };
 }
 
 /** The camera and the pictures it sees, from the outer one inwards. */
 function viewAt(frame: number, scene: Scene) {
   const camera = cameraAt(frame, scene);
+  const { turns } = camera;
   const layers: (AssetReq & { picture: number; index: number })[] = [];
   /** The width of the layer on screen. */
   let width = STAGE.width * camera.zoom;
@@ -106,7 +112,9 @@ function viewAt(frame: number, scene: Scene) {
     const index = picture % scene.photos.length;
     const photo = scene.photos[index];
     if (!photo) break;
-    layers.push({ picture, index, id: photo.id, tier: depth === 0 || (depth === 1 && width > LARGE) ? 'L' : 'S' });
+    const start = picture === 0 ? 0 : turns[picture - 1]?.start ?? 0;
+    layers.push({ picture, index, id: photo.id, tier: depth === 0 || (depth === 1 && width > LARGE) ? 'L' : 'S',
+      sample: sampleAt(photo, frame, start) });
     if (picture > 0) width *= camera.insets[picture - 1]!.scale;
   }
   return { ...camera, layers };
@@ -116,14 +124,16 @@ export const nest: Template = {
   id: 'nest',
   frames,
   durationFor: (n) => frames(n) / FPS,
-  assetsAt: (frame, scene) => viewAt(frame, scene).layers.map(({ id, tier }) => ({ id, tier })),
+  assetsAt: (frame, scene) => viewAt(frame, scene).layers.map(({ id, tier, sample }) => ({
+    id, tier, ...(sample === undefined ? {} : { sample }),
+  })),
   draw(ctx, frame, scene, assets) {
     const { zoom, left, top, insets, layers } = viewAt(frame, scene);
     ctx.save();
     ctx.scale(zoom, zoom);
     ctx.translate(-left, -top);
-    for (const { picture, index, id, tier } of layers) {
-      coverPhoto(ctx, assets(id, tier), scene.photos[index]!, 0, 0, STAGE.width, STAGE.height);
+    for (const { picture, index, id, tier, sample } of layers) {
+      coverPhoto(ctx, assets(id, tier, sample), scene.photos[index]!, 0, 0, STAGE.width, STAGE.height);
       // The next layer lies in this one's inset, at the inset's own scale.
       if (picture > 0) {
         const inset = insets[picture - 1]!;

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { mediaCapacity } from '../templates/media-capacity';
 import { dictionaries, type Locale } from '../i18n';
 import type { TimelineAudio } from '../media/timeline-audio';
-import { FALLBACK_EXPORT_QUALITY, type ExportQuality } from '../core/export-size';
+import type { ExportQuality } from '../core/export-size';
 import { exportFileName } from '../core/export-filename';
 import { editorScene } from './editor-scene';
 import { isRecap } from '../templates/adjustments';
@@ -485,7 +485,11 @@ export default function AppShell({ locale }: { locale: Locale }) {
             <FailedAlert
               t={t}
               failure={state.failure}
-              onRetry={() => make(state.failure === 'quality' ? FALLBACK_EXPORT_QUALITY : videoExport.lastQuality.current, exportName)}
+              lastQuality={videoExport.lastQuality.current}
+              onRetry={(quality) => {
+                setExportQuality(quality);
+                void make(quality, exportName, true);
+              }}
               onClose={() => dispatch({ type: 'failureDismissed' })}
             />
           )}

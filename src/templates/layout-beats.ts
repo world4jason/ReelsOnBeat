@@ -96,12 +96,12 @@ function rolloverOnBeat(base: Template, scene: Scene, beatFrames: number): Templ
       return base.assetsAt(state.sourceFrame, state.scene).map((request) =>
         sample === undefined ? request : request.id === state.photo.id ? { ...request, sample } : request);
     },
-    draw: (ctx, frame, _currentScene, assets) => {
+    draw: (ctx, frame, _currentScene, assets, pixelScale = 1) => {
       const state = at(frame);
       const sample = sampleAt(state.photo, frame, state.started);
       const get: AssetLookup = (id, tier, requestedSample) =>
         assets(id, tier, id === state.photo.id ? sample ?? requestedSample : requestedSample);
-      base.draw(ctx, state.sourceFrame, state.scene, get);
+      base.draw(ctx, state.sourceFrame, state.scene, get, pixelScale);
     },
   };
 }
@@ -270,10 +270,10 @@ function buildLayoutOnBeat(base: Template, scene: Scene): Template | undefined {
       const sample = sampleAt(request.id, frame);
       return sample === undefined ? request : { ...request, sample };
     });
-  const drawAt = (ctx: Parameters<Template['draw']>[0], frame: number, currentScene: Scene, assets: AssetLookup) => {
+  const drawAt = (ctx: Parameters<Template['draw']>[0], frame: number, currentScene: Scene, assets: AssetLookup, pixelScale = 1) => {
     const get: AssetLookup = (id, tier, sample) =>
       assets(id, tier, sampleAt(id, frame) ?? sample);
-    base.draw(ctx, Math.round(sourceAt(frame)), currentScene, get);
+    base.draw(ctx, Math.round(sourceAt(frame)), currentScene, get, pixelScale);
   };
 
   return {
@@ -302,8 +302,8 @@ export function layoutOnBeat(base: Template, scene: Scene): Template | undefined
     assetsAt: (frame, currentScene) => paced.assetsAt(frame, {
       ...currentScene, photos: activeScene.photos, pairGroups: activeScene.pairGroups,
     }),
-    draw: (ctx, frame, currentScene, assets) => paced.draw(ctx, frame, {
+    draw: (ctx, frame, currentScene, assets, pixelScale = 1) => paced.draw(ctx, frame, {
       ...currentScene, photos: activeScene.photos, pairGroups: activeScene.pairGroups,
-    }, assets),
+    }, assets, pixelScale),
   };
 }

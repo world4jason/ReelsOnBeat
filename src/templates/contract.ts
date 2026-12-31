@@ -81,5 +81,5 @@ export interface Template {
   partialFrames?(n: number): number | undefined;
   durationFor(n: number): number;
   assetsAt(frame: number, scene: Scene): AssetReq[];
-  draw(ctx: Ctx2D, frame: number, scene: Scene, assets: AssetLookup): void;
+  draw(ctx: Ctx2D, frame: number, scene: Scene, assets: AssetLookup, pixelScale?: number): void;
 }

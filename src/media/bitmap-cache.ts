@@ -10,72 +10,100 @@ const LARGE_LIMIT = 8;
 const PREVIEW_THUMB_LIMIT = 12;
 /** Decoded video frames share one global budget across every uploaded clip. */
 const VIDEO_BITMAP_LIMIT = 2;
-/** At most two idle video demuxers/decoders are retained between frames. */
+/** Idle video demuxers/decoders stay bounded. Active video tracks are always retained. */
 const VIDEO_READER_LIMIT = 2;
+const VIDEO_SMALL_EDGE_HD = 720;
+const VIDEO_SMALL_EDGE_4K = 1280;
 
 type SourceVideo = { framing?: { zoom?: number }; videoOriginal?: Blob; videoSamples?: number; videoSeconds?: number };
 
+function hasVideoFrames(source: SourceVideo | undefined): source is SourceVideo & {
+  videoOriginal: Blob;
+  videoSamples: number;
+  videoSeconds: number;
+} {
+  return !!source?.videoOriginal
+    && Number.isFinite(source.videoSamples) && source.videoSamples! > 0
+    && Number.isFinite(source.videoSeconds) && source.videoSeconds! > 0;
+}
+
 const keyOf = (id: PhotoId, tier: Tier, sample?: number) =>
-  sample === undefined ? `${tier}:${id}` : `V${sample}:${id}`;
+  sample === undefined ? `${tier}:${id}` : `V${tier}${sample}:${id}`;
 
 /**
  * Decodes still-image tiers and video samples on demand. Preview readers stay small; export
- * readers decode from the retained source at the requested output's short-edge resolution.
+ * readers decode enough source pixels for their output placement.
  */
 export class BitmapCache implements AssetProvider {
   /** A Map iterates in insertion order, so re-inserting on use makes it the LRU list. */
   private entries = new Map<string, Promise<ImageBitmap>>();
-  private readers = new Map<PhotoId, { source: Blob; samples: number; seconds: number; reader: VideoFrameReader | ExportVideoFrameReader }>();
+  private readers = new Map<string, { id: PhotoId; source: Blob; samples: number; seconds: number; reader: VideoFrameReader | ExportVideoFrameReader }>();
   private currentKeys?: ReadonlySet<string>;
   private currentIds?: ReadonlySet<PhotoId>;
   private upcomingKeys = new Set<string>();
   private upcomingIds = new Set<PhotoId>();
-  private obsoleteReaders = new Set<PhotoId>();
+  private obsoleteReaders = new Set<string>();
 
   constructor(
     private readonly blobOf: (id: PhotoId, tier: Tier, sample?: number) => Blob,
     private readonly sourceOf?: (id: PhotoId) => SourceVideo | undefined,
     private readonly quality?: number,
+    private readonly targetSize?: { width: number; height: number },
   ) {}
 
-  private readerFor(id: PhotoId, source: SourceVideo, protectedIds: ReadonlySet<PhotoId>) {
+  private readerKey(id: PhotoId, tier: Tier) {
+    return this.quality === undefined ? id : `${tier}:${id}`;
+  }
+
+  private readerFor(id: PhotoId, tier: Tier, source: SourceVideo, protectedIds: ReadonlySet<PhotoId>) {
     const video = source.videoOriginal!;
     const samples = source.videoSamples!;
     const seconds = source.videoSeconds!;
-    const existing = this.readers.get(id);
+    const key = this.readerKey(id, tier);
+    const existing = this.readers.get(key);
     if (existing && existing.source === video && existing.samples === samples && existing.seconds === seconds) {
-      this.readers.delete(id);
-      this.readers.set(id, existing);
+      this.readers.delete(key);
+      this.readers.set(key, existing);
       return existing.reader;
     }
     if (existing) {
       existing.reader.close();
-      this.readers.delete(id);
-      this.obsoleteReaders.delete(id);
+      this.readers.delete(key);
+      this.obsoleteReaders.delete(key);
     }
+    const small = tier === 'S';
     const reader = this.quality === undefined
       ? new VideoFrameReader(video, samples, seconds)
-      : new ExportVideoFrameReader(video, samples, seconds, this.quality);
-    this.readers.set(id, { source: video, samples, seconds, reader });
-    this.evictReaders(protectedIds);
+      : new ExportVideoFrameReader(
+        video,
+        samples,
+        seconds,
+        this.targetSize ?? { width: this.quality, height: Math.round(this.quality * 16 / 9) },
+        source.framing?.zoom ?? 1,
+        small ? (this.quality >= 2160 ? VIDEO_SMALL_EDGE_4K : VIDEO_SMALL_EDGE_HD) : undefined,
+      );
+    this.readers.set(key, { id, source: video, samples, seconds, reader });
+    // A new reader is not busy until getFrame() starts. Keep it through this
+    // synchronous eviction pass even when callers did not list it as protected.
+    this.evictReaders(protectedIds.has(id) ? protectedIds : new Set([...protectedIds, id]));
     return reader;
   }
 
   private evictReaders(protectedIds: ReadonlySet<PhotoId>) {
-    for (const [id, item] of this.readers) {
-      if (!this.obsoleteReaders.has(id) || protectedIds.has(id) || item.reader.busy) continue;
+    for (const [key, item] of this.readers) {
+      if (!this.obsoleteReaders.has(key) || protectedIds.has(item.id) || item.reader.busy) continue;
       item.reader.close();
-      this.readers.delete(id);
-      this.obsoleteReaders.delete(id);
+      this.readers.delete(key);
+      this.obsoleteReaders.delete(key);
     }
-    const limit = this.quality === undefined ? VIDEO_READER_LIMIT : 2;
+    const limit = Math.max(VIDEO_READER_LIMIT, protectedIds.size);
     if (this.readers.size <= limit) return;
-    for (const [id, item] of this.readers) {
+    for (const [key, item] of this.readers) {
       if (this.readers.size <= limit) break;
-      if (protectedIds.has(id) || item.reader.busy) continue;
+      if (protectedIds.has(item.id) || item.reader.busy) continue;
       item.reader.close();
-      this.readers.delete(id);
-      this.obsoleteReaders.delete(id);
+      this.readers.delete(key);
+      this.obsoleteReaders.delete(key);
     }
   }
 
@@ -86,12 +114,21 @@ export class BitmapCache implements AssetProvider {
       this.entries.delete(key);
     } else {
       const decoding = (async (): Promise<ImageBitmap> => {
-        const source = req.sample === undefined ? undefined : this.sourceOf?.(req.id);
-        if (source?.videoOriginal && source.videoSamples !== undefined && source.videoSeconds !== undefined) {
+        const source = this.sourceOf?.(req.id);
+        // Some templates use an unsampled video as a still for their opening
+        // card. Keep the import-sized poster in preview, but decode its first
+        // source frame at export resolution instead of enlarging that poster.
+        const firstFrame = this.quality !== undefined && req.tier !== 'S' && req.sample === undefined;
+        const sample = req.sample ?? (firstFrame && source?.videoOriginal ? 0 : undefined);
+        if (sample !== undefined && source?.videoOriginal) {
+          // A legacy draft may have retained only the clip. Frame zero needs
+          // no timing metadata, since its timestamp comes from the track.
+          if (!firstFrame && !hasVideoFrames(source)) throw new Error('Missing video sample timing');
+          const timed = hasVideoFrames(source) ? source : { ...source, videoSamples: 1, videoSeconds: 1 };
           const isUpcoming = prefetch
             ? (sample: number) => this.upcomingKeys.has(keyOf(req.id, req.tier, sample))
             : undefined;
-          return this.readerFor(req.id, source, protectedIds).getFrame(req.sample!, signal, isUpcoming);
+          return this.readerFor(req.id, req.tier, timed, protectedIds).getFrame(sample, signal, isUpcoming);
         }
         const blob = this.blobOf(req.id, req.tier, req.sample);
         if (signal?.aborted) throw signal.reason ?? new DOMException('Aborted', 'AbortError');
@@ -150,7 +187,10 @@ export class BitmapCache implements AssetProvider {
   async ensure(reqs: readonly AssetReq[], signal?: AbortSignal): Promise<AssetLookup> {
     const found = new Map<string, ImageBitmap>();
     const currentKeys = new Set(reqs.map(({ id, tier, sample }) => keyOf(id, tier, sample)));
-    const currentIds = new Set(reqs.filter(({ id, sample }) => sample !== undefined && !!this.sourceOf?.(id)?.videoOriginal).map(({ id }) => id));
+    const currentIds = new Set(reqs.filter(({ id, tier, sample }) => {
+      const source = this.sourceOf?.(id);
+      return !!source?.videoOriginal && (sample !== undefined || (this.quality !== undefined && tier !== 'S'));
+    }).map(({ id }) => id));
     this.currentKeys = currentKeys;
     this.currentIds = currentIds;
     // Keep a prefetch alive until it becomes current or the next draw replaces it.
@@ -198,11 +238,11 @@ export class BitmapCache implements AssetProvider {
     for (const key of this.entries.keys()) {
       if (!key.startsWith('S:') && !protectedKeys.has(key)) this.drop(key);
     }
-    for (const [id, item] of this.readers) {
-      if (protectedIds.has(id) || item.reader.busy) continue;
+    for (const [key, item] of this.readers) {
+      if (protectedIds.has(item.id) || item.reader.busy) continue;
       item.reader.close();
-      this.readers.delete(id);
-      this.obsoleteReaders.delete(id);
+      this.readers.delete(key);
+      this.obsoleteReaders.delete(key);
     }
     for (const req of reqs) void this.load(req, protectedKeys, protectedIds, undefined, preview)
       .finally(() => this.evictReaders(protectedIds)).catch(() => {});
@@ -216,7 +256,7 @@ export class BitmapCache implements AssetProvider {
     this.upcomingKeys = new Set([...this.upcomingKeys].filter((key) => ids.has(idInKey(key))));
     this.currentIds = new Set([...(this.currentIds ?? [])].filter((id) => ids.has(id)));
     this.upcomingIds = new Set([...this.upcomingIds].filter((id) => ids.has(id)));
-    for (const id of this.readers.keys()) if (!ids.has(id)) this.obsoleteReaders.add(id);
+    for (const [key, item] of this.readers) if (!ids.has(item.id)) this.obsoleteReaders.add(key);
     this.evictReaders(new Set());
   }
 

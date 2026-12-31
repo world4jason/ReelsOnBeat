@@ -415,6 +415,7 @@ export async function saveProject(project: Project, assets: readonly PhotoAsset[
   // time so fallback reads do not compete with playback across the entire batch.
   const bytes = (value: StoredBytes) => value instanceof Blob ? value.arrayBuffer() : value;
   for (const row of rows) {
+    const originalStillSharesLarge = row.originalStill === row.large;
     const large = await bytes(row.large);
     row.small = row.small === row.large ? large : await bytes(row.small);
     row.large = large;
@@ -424,7 +425,7 @@ export async function saveProject(project: Project, assets: readonly PhotoAsset[
       row.videoOriginalType = row.videoOriginal.type;
       row.videoOriginal = await row.videoOriginal.arrayBuffer();
     }
-    if (row.originalStill) row.originalStill = await bytes(row.originalStill);
+    if (row.originalStill) row.originalStill = originalStillSharesLarge ? large : await bytes(row.originalStill);
   }
   return commit(rows);
 }

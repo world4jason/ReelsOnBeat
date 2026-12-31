@@ -14,7 +14,7 @@ export function renderFrame(
   ctx.fillStyle = '#111';
   ctx.fillRect(0, 0, stage.width, stage.height);
   ctx.save();
-  tpl.draw(ctx, frame, scene, assets);
+  tpl.draw(ctx, frame, scene, assets, scale);
   ctx.restore();
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
 }

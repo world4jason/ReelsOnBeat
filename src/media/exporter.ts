@@ -214,6 +214,7 @@ async function encodeOnce(
   canvas.width = dimensions.width;
   canvas.height = dimensions.height;
   const ctx = canvas.getContext('2d', { alpha: false })!;
+  ctx.imageSmoothingQuality = 'high';
   const schedule = assetSchedule(tpl, scene, false);
   const { total } = schedule;
   let poster = '';

@@ -69,7 +69,7 @@ export function useMediaImport({ state, locale, dispatch, openingRef, onAppended
     const requestedTemplate = wanted.current;
     wanted.current = undefined;
     const selected = requestedTemplate ?? state.templateId;
-    const fixedCount = requestedTemplate || state.photos.length > 0
+    const fixedCount = selected !== 'portal' && (requestedTemplate || state.photos.length > 0)
       ? fixedMusicPhotoCount(selected, state.adjustments[selected]?.variant)
       : undefined;
     const limit = typeof target === 'number' ? 1 : Math.min(mediaLimit(selected), fixedCount ?? mediaLimit(selected));

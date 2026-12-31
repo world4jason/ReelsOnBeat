@@ -1,5 +1,6 @@
 import { ease, FPS, MIN_FRAMES } from '../core/timeline';
-import { type PhotoId, type Scene, type ScenePhoto, STAGE, type Template } from './contract';
+import { type Scene, type ScenePhoto, STAGE, type Template } from './contract';
+import { sampleAtVideoFrame } from './shared/video-timing';
 
 // Photos on white, uncropped and square to the page, with hard cuts in the spiral. First a clockwise spiral
 // is built from the middle outwards and taken back in reverse; then, on the beat, large photos pile up.
@@ -80,7 +81,11 @@ function makeTimeline(n: number) {
 const frames = (n: number) => timeline(n).total;
 
 type Rect = { x: number; y: number; width: number; height: number };
-type Placed = Rect & { id: PhotoId; landedAt?: number };
+type Placed = Rect & { photo: ScenePhoto; startedAt: number; landedAt?: number };
+
+function sampleAt(photo: ScenePhoto, frame: number, start: number) {
+  return sampleAtVideoFrame(photo, frame - start);
+}
 
 /** The size that keeps the photo's shape and covers this share of the stage, unless that makes a side too long. */
 function sizeFor({ aspect }: ScenePhoto, share: number) {
@@ -117,7 +122,7 @@ function spiralOf(photos: readonly ScenePhoto[]): Placed[] {
     const [px, py, share] = SPIRAL[i]!;
     const size = sizeFor(photo, share);
     const home = inside((px / 100) * STAGE.width, (py / 100) * STAGE.height, size);
-    return { id: photo.id, home, ...home };
+    return { photo, startedAt: ADDS[i]!, home, ...home };
   });
   for (let pass = 0; pass < PASSES; pass++) {
     const pull = 0.08 * Math.max(0, 1 - (2 * pass) / PASSES);
@@ -139,7 +144,7 @@ function spiralOf(photos: readonly ScenePhoto[]): Placed[] {
       }
     }
   }
-  return spiral.map(({ id, x, y, width, height }) => ({ id, x, y, width, height }));
+  return spiral.map(({ photo, startedAt, x, y, width, height }) => ({ photo, startedAt, x, y, width, height }));
 }
 
 /** The layout takes many passes, so it is kept for as long as its photos are. */
@@ -165,7 +170,7 @@ function pageAt(frame: number, { photos }: Scene): Placed[] {
     const photo = photos[first + i]!;
     const [px, py] = PILE[i]!;
     const at = inside((px / 100) * STAGE.width, (py / 100) * STAGE.height, sizeFor(photo, PILE_AREA));
-    return { id: photo.id, ...at, landedAt };
+    return { photo, startedAt: landedAt, ...at, landedAt };
   });
   const top = shown[ON_TOP];
   return top ? [...shown.slice(0, ON_TOP), ...shown.slice(ON_TOP + 1), top] : shown;
@@ -176,7 +181,10 @@ export const pile: Template = {
   frames,
   durationFor: (n) => frames(n) / FPS,
   // Up to sixteen at once: only the small tier stays within what may be held in memory.
-  assetsAt: (frame, scene) => pageAt(frame, scene).map(({ id }) => ({ id, tier: 'S' as const })),
+  assetsAt: (frame, scene) => pageAt(frame, scene).map(({ photo, startedAt }) => {
+    const sample = sampleAt(photo, frame, startedAt);
+    return { id: photo.id, tier: 'S' as const, ...(sample === undefined ? {} : { sample }) };
+  }),
   draw(ctx, frame, scene, assets) {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, STAGE.width, STAGE.height);
@@ -191,7 +199,7 @@ export const pile: Template = {
     }
     const { option = 0, amount = 100 } = scene.adjustment ?? {};
     const tilt = [0, 0.15, 0.32][option]!;
-    for (const [i, { id, x, y, width, height, landedAt }] of pageAt(frame, scene).entries()) {
+    for (const [i, { photo, startedAt, x, y, width, height, landedAt }] of pageAt(frame, scene).entries()) {
       const scale = landedAt === undefined ? 1 : 0.96 + 0.04 * ease.outCubic((frame - landedAt) / 3);
       const size = scale * (amount / 100);
       const left = x + (width * (1 - size)) / 2;
@@ -202,7 +210,7 @@ export const pile: Template = {
         ctx.rotate(tilt * Math.sin(scene.seed + i * 7));
         ctx.translate(-x - width / 2, -y - height / 2);
       }
-      ctx.drawImage(assets(id, 'S'), left, top, width * size, height * size);
+      ctx.drawImage(assets(photo.id, 'S', sampleAt(photo, frame, startedAt)), left, top, width * size, height * size);
       if (tilt) ctx.restore();
     }
     ctx.restore();

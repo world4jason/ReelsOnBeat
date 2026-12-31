@@ -1,6 +1,7 @@
 import { ease, FPS } from '../../core/timeline';
 import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, type ScenePhoto, type Template } from '../contract';
 import { coverPhoto, fitText } from '../shared/draw';
+import { sampleAtVideoFrame } from '../shared/video-timing';
 import defaultCredits from './credits-default.json';
 import { beatAt, transitionAt } from './batch-motion';
 
@@ -44,9 +45,7 @@ function activeShot(plan: Plan, frame: number) {
 }
 
 function sampleAt(photo: ScenePhoto, shot: Shot, frame: number): number | undefined {
-  if (!photo.samples) return undefined;
-  const progress = clamp((frame - shot.start) / Math.max(1, shot.end - shot.start));
-  return Math.min(photo.samples - 1, Math.floor(progress * photo.samples));
+  return sampleAtVideoFrame(photo, frame - shot.start, FPS, Math.max(1, shot.end - shot.start) / FPS);
 }
 
 function creditLayout(scene: Scene): CreditLayout {
@@ -83,7 +82,7 @@ function creditLayout(scene: Scene): CreditLayout {
 
 // Reuse one transparent mask for each preview or export canvas.
 const layers = new WeakMap<Ctx2D, OffscreenCanvas | HTMLCanvasElement>();
-function drawPhotoTitle(ctx: Ctx2D, frame: number, scene: Scene, photo: ScenePhoto, image: CanvasImageSource) {
+function drawPhotoTitle(ctx: Ctx2D, frame: number, scene: Scene, photo: ScenePhoto, image: CanvasImageSource, outputScale: number) {
   const zoom = 1 + 0.045 * ease.smooth(frame / TITLE_END);
   if (frame >= 100) {
     coverPhoto(ctx, image, photo, 0, 0, WIDTH, HEIGHT, zoom);
@@ -102,12 +101,16 @@ function drawPhotoTitle(ctx: Ctx2D, frame: number, scene: Scene, photo: ScenePho
   }
   let layer = layers.get(ctx);
   if (!layer) {
-    layer = typeof OffscreenCanvas === 'undefined' ? document.createElement('canvas') : new OffscreenCanvas(WIDTH, HEIGHT);
-    layer.width = WIDTH;
-    layer.height = HEIGHT;
+    const scale = Math.max(1, outputScale);
+    layer = typeof OffscreenCanvas === 'undefined' ? document.createElement('canvas') : new OffscreenCanvas(1, 1);
+    layer.width = Math.round(WIDTH * scale);
+    layer.height = Math.round(HEIGHT * scale);
     layers.set(ctx, layer);
   }
   const mask = layer.getContext('2d') as Ctx2D;
+  const scale = layer.width / WIDTH;
+  mask.setTransform(scale, 0, 0, scale, 0, 0);
+  mask.imageSmoothingQuality = 'high';
   mask.clearRect(0, 0, WIDTH, HEIGHT);
   mask.save();
   const digits = Array.from(scene.title.trim());
@@ -136,7 +139,7 @@ function drawPhotoTitle(ctx: Ctx2D, frame: number, scene: Scene, photo: ScenePho
   mask.globalCompositeOperation = 'source-in';
   coverPhoto(mask, image, photo, 0, 0, WIDTH, HEIGHT, zoom);
   mask.restore();
-  ctx.drawImage(layer, 0, 0);
+  ctx.drawImage(layer, 0, 0, WIDTH, HEIGHT);
 }
 
 function drawCredits(ctx: Ctx2D, frame: number, total: number, scene: Scene) {
@@ -226,14 +229,14 @@ export const template: Template = {
     }
     return requests;
   },
-  draw(ctx, frame, scene, assets) {
+  draw(ctx, frame, scene, assets, outputScale = 1) {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     if (scene.photos.length) {
       if (frame < TITLE_END) {
         const photo = scene.photos[0]!;
         const sample = sampleAt(photo, { start: 0, end: TITLE_END, photo: 0 }, frame);
-        drawPhotoTitle(ctx, frame, scene, photo, assets(photo.id, 'L', sample));
+        drawPhotoTitle(ctx, frame, scene, photo, assets(photo.id, 'L', sample), outputScale);
       } else {
         drawBackground(ctx, frame, scene, assets);
       }

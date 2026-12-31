@@ -79,8 +79,8 @@ export function yearDumpOnBeat(base: Template, scene: Scene): Template {
     assetsAt(frame, current) {
       return frame < FIRST_BEAT_FRAME ? base.assetsAt(frame, current) : assets(frame, current, plan);
     },
-    draw(ctx, frame, current, get) {
-      if (frame < FIRST_BEAT_FRAME) return base.draw(ctx, frame, current, get);
+    draw(ctx, frame, current, get, pixelScale = 1) {
+      if (frame < FIRST_BEAT_FRAME) return base.draw(ctx, frame, current, get, pixelScale);
       paint(ctx, layout(frame, plan), current, get, frame, plan);
     },
   };
@@ -91,22 +91,28 @@ export const template: Template = {
   id: 'year-dump', soundtrack:'year-dump', stage:{width,height},
   frames: () => SOURCE_FRAMES, durationFor: () => SOURCE_FRAMES / FPS,
   assetsAt(f, scene) { return assets(f, scene); },
-  draw(ctx,f,scene,get) {
+  draw(ctx,f,scene,get,outputScale = 1) {
     const panels = layout(f);
     if (f < 124) {
       ctx.fillStyle = '#000';
       ctx.fillRect(0,0,width,height);
       let layer = masks.get(ctx);
       if (!layer) {
-        layer = typeof OffscreenCanvas === 'undefined' ? document.createElement('canvas') : new OffscreenCanvas(width,height);
-        layer.width = width; layer.height = height; masks.set(ctx,layer);
+        const pixelScale = Math.max(1, outputScale);
+        layer = typeof OffscreenCanvas === 'undefined' ? document.createElement('canvas') : new OffscreenCanvas(1,1);
+        layer.width = Math.round(width * pixelScale);
+        layer.height = Math.round(height * pixelScale);
+        masks.set(ctx,layer);
       }
       const mask = layer.getContext('2d') as Ctx2D;
+      const pixelScale = layer.width / width;
+      mask.setTransform(pixelScale,0,0,pixelScale,0,0);
+      mask.imageSmoothingQuality = 'high';
       mask.clearRect(0,0,width,height);
       mask.save();
       mask.translate(360,570);
-      const scale = 1 + 14 * ease.inOutCubic((f - 75)/49);
-      mask.scale(scale,scale);
+      const zoom = 1 + 14 * ease.inOutCubic((f - 75)/49);
+      mask.scale(zoom,zoom);
       const words = [scene.title, scene.subtitle];
       words.forEach((word, row) => {
         const chars = Array.from(word);
@@ -126,7 +132,7 @@ export const template: Template = {
       mask.globalCompositeOperation = 'source-in';
       paint(mask,panels,scene,get,f);
       mask.restore();
-      ctx.drawImage(layer,0,0);
+      ctx.drawImage(layer,0,0,width,height);
     } else paint(ctx,panels,scene,get,f);
   },
 };

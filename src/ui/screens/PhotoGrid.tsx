@@ -12,6 +12,7 @@ type PhotoGridProps = {
   photos: readonly Photo[];
   included: ReadonlySet<number>;
   minimum: number;
+  lockAtMinimum: boolean;
   disabled: boolean;
   onReplace: (index?: number) => void;
   onReorder: (from: string, to: string) => void;
@@ -25,6 +26,7 @@ type PhotoTileProps = {
   photo: Photo;
   index: number;
   included: boolean;
+  removable: boolean;
   disabled: boolean;
   t: Dictionary;
   onReplace: (index?: number) => void;
@@ -32,7 +34,7 @@ type PhotoTileProps = {
   onFrame: (id: string) => void;
 };
 
-function PhotoTile({ photo, index, included, disabled, t, onReplace, onRemove, onFrame }: PhotoTileProps) {
+function PhotoTile({ photo, index, included, removable, disabled, t, onReplace, onRemove, onFrame }: PhotoTileProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: photo.id,
     disabled,
@@ -72,6 +74,7 @@ function PhotoTile({ photo, index, included, disabled, t, onReplace, onRemove, o
             </svg>
           </span>
           <span className={css.number}>{index + 1}</span>
+          {(photo.videoOriginal || photo.motion) && <Icon name="play" filled className="mr-1 size-3" />}
         </span>
         {!included && <span className={css.omitted}>未排入</span>}
       </button>
@@ -89,16 +92,18 @@ function PhotoTile({ photo, index, included, disabled, t, onReplace, onRemove, o
         </svg>
       </button>
 
-      <button
-        type="button"
-        className={css.remove}
-        disabled={disabled}
-        onClick={() => onRemove(photo.id)}
-        aria-label={fill(t.removePhoto, index + 1)}
-        title={t.delete}
-      >
-        <Icon name="cross" className="size-4" />
-      </button>
+      {removable && (
+        <button
+          type="button"
+          className={css.remove}
+          disabled={disabled}
+          onClick={() => onRemove(photo.id)}
+          aria-label={fill(t.removePhoto, index + 1)}
+          title={t.delete}
+        >
+          <Icon name="cross" className="size-4" />
+        </button>
+      )}
     </article>
   );
 }
@@ -114,13 +119,14 @@ function LiftedTile({ photo, index, included }: {
       <img src={photo.thumb} alt="" draggable={false} />
       <span className={css.metadata}>
         <span className={css.number}>{index + 1}</span>
+          {(photo.videoOriginal || photo.motion) && <Icon name="play" filled className="mr-1 size-3" />}
       </span>
       {!included && <span className={css.omitted}>未排入</span>}
     </div>
   );
 }
 
-export default function PhotoGrid({ t, photos, included, minimum, disabled, onReplace, onReorder, onRemove, onFrame, onAdd, canAdd }: PhotoGridProps) {
+export default function PhotoGrid({ t, photos, included, minimum, lockAtMinimum, disabled, onReplace, onReorder, onRemove, onFrame, onAdd, canAdd }: PhotoGridProps) {
   const [dragging, setDragging] = useState<string | null>(null);
   const ids = useMemo(() => photos.map(photo => photo.id), [photos]);
   const { grid, sensors, accessibility } = usePhotoDrag<HTMLUListElement>(t, ids);
@@ -150,6 +156,7 @@ export default function PhotoGrid({ t, photos, included, minimum, disabled, onRe
                 photo={photo}
                 index={index}
                 included={included.has(index)}
+                removable={!lockAtMinimum || photos.length > minimum}
                 disabled={disabled}
                 t={t}
                 onReplace={onReplace}
