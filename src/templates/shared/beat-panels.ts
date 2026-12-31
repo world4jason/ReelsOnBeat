@@ -10,22 +10,44 @@ const halves = {
 } as const;
 
 /** Slot -1 is the outgoing shot. Keep it only until the last uncovered region fills. */
-function fill(boxes: Box[], step: number): Layer[] {
-  const layers: Layer[] = step + 1 < boxes.length ? [{ slot: -1, box: full }] : [];
-  return layers.concat(boxes.slice(0, step + 1).map((box, slot) => ({ slot, box })));
+export function fillGrid(order: readonly Box[], step: number): Layer[] {
+  const layers: Layer[] = step + 1 < order.length ? [{ slot: -1, box: full }] : [];
+  return layers.concat(order.slice(0, step + 1).map((box, slot) => ({ slot, box })));
+}
+
+/** Replace filled cells one at a time with the same full-frame image. */
+export function removeGrid(
+  fillOrder: readonly Box[], removalOrder: readonly Box[], revealed: number,
+): Layer[] {
+  if (revealed >= removalOrder.length) return [{ slot: fillOrder.length, box: full }];
+  return removalOrder.map((box, index) => {
+    const slot = fillOrder.findIndex(filledBox => filledBox.every((value, axis) => value === box[axis]));
+    if (slot < 0) throw new Error('Grid removal order must use boxes from its fill order.');
+    return index < revealed
+      ? { slot: fillOrder.length, box: full, clip: box }
+      : { slot, box };
+  });
+}
+
+/** Build one centered image layer, with progress running from its initial size to full-frame. */
+export function zoomFromCenter(slot: number, progress: number, initialScale = .5): Layer {
+  const scale = initialScale + (1 - initialScale) * Math.max(0, Math.min(1, progress));
+  const inset = (1 - scale) / 2;
+  return { slot, box: [inset, inset, scale, scale] };
 }
 
 export const clockwiseMerge: PanelPattern = {
   steps: 8, slots: 5,
   layers(step) {
-    if (step < 4) return fill(clockwise, step);
-    return merge(clockwise, step - 3);
+    if (step < 4) return fillGrid(clockwise, step);
+    return removeGrid(clockwise, clockwise, step - 3);
   },
 };
 
 export function split(first: keyof typeof halves): PanelPattern {
   const opposite = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' } as const;
-  return { steps: 2, slots: 2, layers: step => fill([halves[first], halves[opposite[first]]], step) };
+  const order = [halves[first], halves[opposite[first]]];
+  return { steps: 2, slots: 2, layers: step => fillGrid(order, step) };
 }
 
 export function diagonal(reverse = false): PanelPattern {
@@ -42,35 +64,38 @@ export function diagonal(reverse = false): PanelPattern {
 
 const [tl, tr, br, bl] = clockwise;
 
-function merge(boxes: Box[], revealed: number): Layer[] {
-  if (revealed === 4) return [{ slot: 4, box: full }];
-  return boxes.map((box, slot) => slot < revealed ? { slot: 4, box: full, clip: box } : { slot, box });
-}
-
 export const diagonalMerge: PanelPattern = {
   steps: 3, slots: 5,
-  layers: step => merge([tl, br, tr, bl], step * 2),
+  layers: step => {
+    const order = [tl, br, tr, bl];
+    return removeGrid(order, order, step * 2);
+  },
 };
 
 export const bottomMerge: PanelPattern = {
   steps: 6, slots: 5,
+  // Opposite corners enter together. The reveal begins at bottom-right.
   layers(step) {
-    if (!step) return fill([tl, br, bl, tr], 1);
-    return merge([br, bl, tl, tr], step - 1).map(layer =>
-      layer.slot < 4 ? { ...layer, slot: [1, 2, 0, 3][layer.slot]! } : layer);
+    const fillOrder = [tl, br, bl, tr];
+    const removalOrder = [br, bl, tl, tr];
+    if (!step) return fillGrid(fillOrder, 1);
+    return removeGrid(fillOrder, removalOrder, step - 1);
   },
 };
 
 export const centerExpand: PanelPattern = {
   steps: 6, slots: 5,
   layers(step, progress) {
-    if (step === 5) return [{ slot: 4, box: full }];
-    const grid = fill([br, bl, tl, tr], step);
+    const order = [br, bl, tl, tr];
+    if (step < 4) return fillGrid(order, step);
     if (step === 4) {
-      const inset = .31 * (1 - progress * progress);
-      grid.push({ slot: 4, box: [inset, inset, 1 - 2 * inset, 1 - 2 * inset] });
+      return [...fillGrid(order, 3), zoomFromCenter(4, 0)];
     }
-    return grid;
+    // This beat is 15 frames long. Expand over its first 6 frames, then hold
+    // full-frame for the rest of the beat before the next scheduled cut.
+    const zoomProgress = progress * 14 / 6;
+    if (zoomProgress >= 1) return [zoomFromCenter(4, 1)];
+    return [{ slot: -1, box: full }, zoomFromCenter(4, zoomProgress)];
   },
 };
 

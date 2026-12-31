@@ -7,7 +7,8 @@ import {
 
 export const SOURCE_FRAMES = 1911;
 export const FIRST_BEAT_FRAME = Math.round(5.95 * FPS);
-const frameAt = (beat: number) => FIRST_BEAT_FRAME + Math.round(beat * .503 * FPS);
+// Half-frame ties round toward the previous frame. Beat 50 therefore cuts on frame 933.
+const frameAt = (beat: number) => FIRST_BEAT_FRAME + Math.ceil(beat * .503 * FPS - .5);
 
 const cues = [
   [6, 8, clockwiseMerge],
@@ -44,6 +45,9 @@ function nextDistinctSlot(slot: number) {
   return SOURCE_FRAMES;
 }
 
+const gridPatterns = new Set([clockwiseMerge, diagonalMerge, bottomMerge, centerExpand]);
+const grids = schedule.groups.filter((_, index) => gridPatterns.has(cues[index]![2]));
+
 /**
  * The opening cuts have already used up to 22 inputs. The main schedule starts
  * after those positions so it never restarts on the opening montage.
@@ -70,7 +74,13 @@ export function planYearDump(photos: readonly ScenePhoto[]): YearDumpPlan {
         ? photo.videoSeconds
         : photo.samples / FPS
       : 0;
-    const end = seconds > 0 ? start + Math.ceil(seconds * FPS) : start;
+    let end = seconds > 0 ? start + Math.ceil(seconds * FPS) : start;
+    if (seconds > 0 && index + 1 < photos.length) {
+      // Let the clip play for the lifetime of its panel, without reserving
+      // later cells. A preceding clip can still play underneath the grid.
+      const grid = grids.find(group => slot < group.first + group.count);
+      if (grid) end = slot < grid.first ? Math.min(end, grid.start) : start;
+    }
     used++;
 
     if (end > start) {
@@ -101,7 +111,13 @@ export function planYearDump(photos: readonly ScenePhoto[]): YearDumpPlan {
         distinctSlots.push(slot);
       }
     }
-    if (distinctSlots.length >= group.count) continue;
+    if (distinctSlots.length >= group.count) {
+      if (grids.includes(group)) {
+        // Keep the complete four-panel animation when the final input ends early.
+        plan.total = Math.max(plan.total, Math.min(SOURCE_FRAMES, group.end));
+      }
+      continue;
+    }
 
     const end = Math.min(SOURCE_FRAMES, group.end);
     plan.total = Math.max(plan.total, end);

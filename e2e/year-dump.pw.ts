@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { pickPhotos } from './fixtures/photos';
+import { makeMany, pickPhotos } from './fixtures/photos';
+import { colourClip } from './helpers/mp4';
 
 test('年度拼貼 fills clockwise and reveals one continuous photograph before each cut', async ({ page }) => {
   await page.goto('/zh-tw');
@@ -20,24 +21,27 @@ test('年度拼貼 fills clockwise and reveals one continuous photograph before 
   await pickPhotos(page, Array.from({ length: 140 }, (_, i) => ({
     name: `grid-${i}.png`, mimeType: 'image/png', buffer: Buffer.from(images[i % images.length]!, 'base64'),
   })), /用年度拼貼模板選照片/);
+  await expect(page.locator('main')).toHaveAttribute('data-import-state', 'completed');
   const canvas = page.getByTestId('preview-canvas');
   await expect(canvas).toHaveAttribute('data-template', 'year-dump');
   const scrubber = page.locator('input[type=range]').first();
   await expect(scrubber).toBeEnabled();
-  const read = async (frame: number, offset = .12) => {
+  const probe = async (frame: number, points: readonly (readonly [number, number])[]) => {
     await scrubber.evaluate((input: HTMLInputElement, value) => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, String(value));
       input.dispatchEvent(new Event('input', { bubbles: true }));
     }, frame);
     await expect(canvas).toHaveAttribute('data-frame', String(frame));
-    return canvas.evaluate((el: HTMLCanvasElement, inset) => {
+    return canvas.evaluate((el: HTMLCanvasElement, locations) => {
       const ctx = el.getContext('2d')!;
-      return ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([x, y]) => {
-        const p = ctx.getImageData(el.width * (inset + x / 2), el.height * (inset + y / 2), 1, 1).data;
+      return locations.map(([x, y]) => {
+        const p = ctx.getImageData(el.width * x, el.height * y, 1, 1).data;
         return [Math.max(0, Math.round((p[0]! - 20) / 18)), Number(p[1]! > 120), Number(p[2]! > 120)];
       });
-    }, offset);
+    }, points);
   };
+  const read = (frame: number, offset = .12) => probe(frame,
+    [[offset, offset], [offset + .5, offset], [offset + .5, offset + .5], [offset, offset + .5]]);
   {
     const start = 6, duration = 8;
     const at = (step: number) => 179 + Math.round((start + duration * step / 8) * .503 * 30);
@@ -61,15 +65,34 @@ test('年度拼貼 fills clockwise and reveals one continuous photograph before 
   const frameAt = (beat: number) => 179 + Math.round(beat * .503 * 30);
   const ids = async (beat: number) => (await read(frameAt(beat))).map(cell => cell[0]!);
   expect(await ids(0)).toEqual([10, 10, 10, 10]);
-  for (const [b, count] of [[30,4],[31,3],[32,1],[38,4],[39,4],[40,3],[41,2],[42,1],[47,4],[49,1],[56,1],[65,1],[66,1],[67,1],[68,1]] as const) {
+  for (const [b, count] of [[30,4],[31,3],[32,1],[38,4],[39,4],[40,3],[41,2],[42,1],[47,4],[56,1],[65,1],[66,1],[67,1],[68,1]] as const) {
     expect(new Set(await ids(b)).size, 'beat ' + b).toBe(count);
   }
   const diagonal = await ids(31);
   expect(diagonal[0]).toBe(diagonal[2]);
   const bottom = await ids(42);
   for (const [beat, corner] of [[39,2],[40,3],[41,0]] as const) expect((await ids(beat))[corner]).toBe(bottom[corner]);
-  expect(await read(frameAt(48), .25)).toEqual(await read(frameAt(47), .25));
-  expect((await read(frameAt(48), .44))[0]![0]).toBe((await ids(49))[0]);
+  // Avoid sampling the colour seams of the test images.
+  const center = [.45, .45] as const;
+  const four = await ids(47);
+  const points = [[.12, .12], [.88, .12], [.88, .88], [.12, .88], center, [.24, .56], [.26, .56]] as const;
+  const centered = await probe(903, points);
+  const fifth = centered[4]![0]!;
+  expect(four).not.toContain(fifth);
+  expect(centered.map(cell => cell[0])).toEqual([...four, fifth, four[3], fifth]);
+  expect(await probe(917, points)).toEqual(centered);
+
+  const background = (await ids(43))[0]!;
+  for (let frame = 918; frame <= 923; frame++) {
+    const edge = (924 - frame) / 24;
+    const sample = await probe(frame, [[edge - .015, .56], [edge + .015, .56], center, [.98, .98]]);
+    expect(sample.map(cell => cell[0]), 'zoom frame ' + frame).toEqual([background, fifth, fifth, background]);
+  }
+  for (const frame of [924, 932]) {
+    const expanded = await probe(frame, [[.02, .02], [.98, .02], [.98, .98], [.02, .98], center]);
+    expect(expanded.map(pixel => pixel[0])).toEqual(Array(5).fill(fifth));
+  }
+  expect((await probe(933, [center]))[0]![0]).toBe((fifth + 1) % 12);
   const prior = await ids(53), upper = await ids(54), lower = await ids(55);
   expect(await read(frameAt(54) - 1)).toEqual(await read(frameAt(53)));
   expect(upper[0]).toBe(upper[1]);
@@ -98,8 +121,39 @@ test('年度拼貼 fills clockwise and reveals one continuous photograph before 
     }
     expect(new Set(await ids(beat + 3)).size).toBe(1);
   }
-  const four = await ids(47);
   for (const [stage, corner] of [[44, 2], [45, 3], [46, 0]] as const) {
     expect((await ids(stage))[corner]).toBe(four[corner]);
   }
+});
+
+test('年度拼貼 keeps a two-second clip moving through the first four-cell fill', async ({ page }) => {
+  await page.goto('/zh-tw');
+  const files = await makeMany(page, 80);
+  files[28] = await colourClip(page);
+  await page.locator('[data-testid="template-card"][data-id="year-dump"]').getByRole('button').first().click();
+  await pickPhotos(page, files, /用年度拼貼模板選照片/);
+
+  await expect(page.locator('main')).toHaveAttribute('data-import-state', 'completed');
+  const canvas = page.getByTestId('preview-canvas');
+  await expect(canvas).toHaveAttribute('data-template', 'year-dump');
+  const scrubber = page.locator('input[type=range]').first();
+  const pixels = async (frame: number, points: readonly (readonly [number, number])[]) => {
+    await scrubber.evaluate((input: HTMLInputElement, value) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, String(value));
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }, frame);
+    await expect(canvas).toHaveAttribute('data-frame', String(frame));
+    return canvas.evaluate((el: HTMLCanvasElement, locations) => {
+      const ctx = el.getContext('2d')!;
+      return locations.map(([x, y]) => [...ctx.getImageData(x * el.width, y * el.height, 1, 1).data]);
+    }, points);
+  };
+  const closeTo = (rgb: number[], target: readonly number[]) => rgb.slice(0, 3).every((value, i) => Math.abs(value - target[i]!) < 45);
+
+  expect(closeTo((await pixels(285, [[.1, .1]]))[0]!, [0, 0, 255])).toBe(true);
+  const cells = await pixels(315, [[.1, .1], [.9, .1], [.9, .9], [.1, .9]]);
+  expect(closeTo(cells[0]!, [0, 255, 0])).toBe(true);
+  expect(closeTo(cells[1]!, [17, 122, 101])).toBe(true);
+  expect(closeTo(cells[2]!, [176, 58, 46])).toBe(true);
+  expect(closeTo(cells[3]!, [31, 97, 141])).toBe(true);
 });
