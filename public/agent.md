@@ -77,7 +77,7 @@ editor blocks export until the minimum is met. Never repeat media to reach it.
 | little-moments | 26 | 67 | About 1.0 seconds |
 | vlog-two | 10 | 48 | About 1.4 seconds |
 | vlog-one | 7 | 28 | About 2.0 seconds |
-| recap-moments | 28 | 89 | About 0.7 seconds |
+| recap-moments | 28 | 90 | About 0.7 seconds |
 | minute-vlog | 36 | 36 | About 1.7 seconds |
 | recap-2025 | 48 | 142 | About 0.4 seconds |
 | party-recap | 35 | 123 | About 0.5 seconds |
