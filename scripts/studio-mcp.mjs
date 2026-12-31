@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 /** Project-local MCP bridge. Only named files in studio/inbox can enter video workflows. */
 import { execFile, spawn } from 'node:child_process';
-import { lstat, mkdir, readFile, realpath } from 'node:fs/promises';
+import { lstat, mkdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { discover } from './catalog-data.mjs';
 import { McpServer } from './mcp/node_modules/@modelcontextprotocol/sdk/dist/esm/server/mcp.js';
 import { StdioServerTransport } from './mcp/node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js';
 import { z } from './mcp/node_modules/zod/index.js';
+import { assertStudioIdentity, workspaceConfig } from './workspace/config.mjs';
 
 const runFile = promisify(execFile);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -49,9 +51,8 @@ async function inboxFile(name, extensions = mediaExtensions) {
 }
 
 async function localCatalog() {
-  const catalog = JSON.parse(await readFile(path.join(root, 'src/templates/local/catalog.json'), 'utf8'));
-  if (!catalog || Array.isArray(catalog) || typeof catalog !== 'object') throw Error('Invalid local template catalog.');
-  return catalog;
+  const { legacy, templates } = discover(root);
+  return { ...legacy, ...Object.fromEntries(templates.map(item => [item.id, item.name])) };
 }
 
 async function templateList() {
@@ -62,7 +63,7 @@ async function templateList() {
 }
 
 async function assertNewSlug(slug) {
-  if (reservedIds.has(slug) || (await templateList()).some((item) => item.slug === slug)) {
+  if (reservedIds.has(slug) || Object.hasOwn(discover(root).retired, slug) || (await templateList()).some((item) => item.slug === slug)) {
     throw Error('Template slug already exists.');
   }
   try {
@@ -81,27 +82,26 @@ async function runScript(script, args, timeout = 600_000) {
 }
 
 async function ensureStudioServer() {
+  const { studioPort } = workspaceConfig();
   try {
-    const response = await fetch('http://127.0.0.1:3210/zh-tw', { signal: AbortSignal.timeout(3000) });
-    if (response.ok && (await response.text()).includes('ReelsOnBeat')) return;
-    throw Error('Port 3210 is occupied by an unrecognized server.');
+    await assertStudioIdentity(studioPort);
+    return;
   } catch (error) {
     if (!['ECONNREFUSED', 'ECONNRESET'].includes(error.cause?.code)) throw error;
   }
-  const next = path.join(root, 'node_modules/.bin/next');
-  const child = spawn(next, ['dev', '--hostname', '127.0.0.1', '--port', '3210'], {
+  const child = spawn(process.execPath, [path.join(root, 'scripts/workspace/dev.mjs')], {
     cwd: root, env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' },
     stdio: 'ignore', detached: true,
   });
   child.unref();
   for (let attempt = 0; attempt < 60; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, 1000));
-    try {
-      const response = await fetch('http://127.0.0.1:3210/zh-tw', { signal: AbortSignal.timeout(3000) });
-      if (response.ok && (await response.text()).includes('ReelsOnBeat')) return;
-    } catch { /* wait for local dev startup */ }
+    try { await assertStudioIdentity(studioPort); return; }
+    catch (error) {
+      if (error.message.includes('different workspace')) throw error;
+    }
   }
-  throw Error('ReelsOnBeat did not start on 127.0.0.1:3210.');
+  throw Error(`ReelsOnBeat did not start on 127.0.0.1:${studioPort}.`);
 }
 
 function tool(server, name, config, action) {

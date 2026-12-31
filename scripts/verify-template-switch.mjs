@@ -1,7 +1,8 @@
+import { verificationUrl } from './verification/studio.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
-const origin = process.argv[2] ?? 'http://127.0.0.1:3210/zh-tw';
+const origin = await verificationUrl();
 const browser = await chromium.launch({ channel: 'chrome' });
 
 async function makeImages(page, count) {

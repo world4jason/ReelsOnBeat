@@ -1,7 +1,9 @@
+import { verificationUrl } from './verification/studio.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 
+const verificationPage = await verificationUrl();
 const browser = await chromium.launch({ channel: 'chrome' });
 try {
   for (const width of [1440, 390]) {
@@ -23,7 +25,7 @@ try {
       })));
       await add(start + count).waitFor();
     };
-    await page.goto(process.argv[2] ?? 'http://127.0.0.1:3210/zh-tw');
+    await page.goto(verificationPage);
     await page.locator('[data-testid=template-card][data-id=month-book]').getByRole('button').first().click();
     await load(page.getByRole('dialog').getByRole('button', { name: /選照片/ }), 1, 12);
     const duration = () => page.getByTestId('cut-length').getAttribute('data-frames').then(Number);

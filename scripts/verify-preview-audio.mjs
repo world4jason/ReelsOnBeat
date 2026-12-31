@@ -1,8 +1,9 @@
+import { verificationUrl } from './verification/studio.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 
-const url = process.argv[2] ?? 'http://127.0.0.1:3210/zh-tw';
+const url = await verificationUrl();
 const browser = await chromium.launch(process.env.BROWSER_PATH ? { executablePath: process.env.BROWSER_PATH } : { channel: 'chrome' });
 const folder = 'work/preview-check';
 await mkdir(folder, { recursive: true });

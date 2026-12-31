@@ -2,7 +2,8 @@
 /** Add a local video as a reusable draft template. All subprocesses receive argv arrays. */
 import { execFile } from 'node:child_process';
 import { constants } from 'node:fs';
-import { copyFile, lstat, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { DatabaseSync } from 'node:sqlite';
+import { copyFile, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -29,15 +30,15 @@ async function exists(file) {
 }
 
 async function preflight(project, slug, analyzedReference = false) {
-  const catalogFile = path.join(project, 'src/templates/local/catalog.json');
-  let catalog = {};
-  if (await exists(catalogFile)) catalog = JSON.parse(await readFile(catalogFile, 'utf8'));
-  if (Object.hasOwn(catalog, slug)) throw new Error(`Template “${slug}” already exists in the catalog.`);
+  const catalog = JSON.parse(await readFile(path.join(project, 'src/templates/local/catalog.json'), 'utf8'));
+  const retired = JSON.parse(await readFile(path.join(project, 'src/templates/local/retired.json'), 'utf8'));
+  if (Object.hasOwn(catalog, slug) || Object.hasOwn(retired, slug)) throw new Error(`Template “${slug}” already exists in the catalog.`);
   const ids = await readFile(path.join(project, 'src/core/template-ids.ts'), 'utf8');
   if (ids.includes(`'${slug}'`) || ids.includes(`"${slug}"`)) throw new Error(`Template “${slug}” is a built-in ID.`);
   const files = [
     path.join(project, 'src/templates', `${slug}.ts`),
     path.join(project, 'src/templates/local', `${slug}.ts`),
+    path.join(project, 'src/templates/local', slug),
     ...(analyzedReference ? [] : [path.join(project, 'studio/references', slug)]),
     ...names.map(name => path.join(project, 'public/audio', `${slug}${name === 'base' ? '' : `-${name}`}.m4a`)),
   ];
@@ -60,19 +61,23 @@ async function add(input, rawSlug, rawName) {
   const studio = path.join(root, 'studio');
   const locks = path.join(studio, '.add-locks');
   await mkdir(locks, { recursive: true });
-  const lock = path.join(locks, slug);
-  await mkdir(lock); // Atomic per slug. A second process stops before analysis or writing.
+  const db = new DatabaseSync(path.join(locks, `${slug}.sqlite`));
+  try { db.exec('PRAGMA busy_timeout=30000'); db.exec('BEGIN IMMEDIATE'); }
+  catch (error) { db.close(); throw error; } // Separate database per slug keeps other analyses independent.
   const created = [];
   const reference = path.join(studio, 'references', slug);
-  const catalogLock = path.join(locks, '.catalog');
-  let analyzed = false;
+  let published = false;
   let registered = false;
-  let catalogLocked = false;
   let staging;
   try {
-    await preflight(root, slug);
-    await runFile(process.execPath, [path.join(root, 'scripts/analyze.mjs'), source, slug], { cwd: root, maxBuffer: 8 * 1024 * 1024, timeout: 600_000 });
-    analyzed = true;
+    if (await exists(reference)) {
+      const previous = JSON.parse(await readFile(path.join(reference, 'source.json'), 'utf8'));
+      if (previous.sourcePath !== source) throw new Error('Existing analysis belongs to a different video.');
+      await preflight(root, slug, true);
+    } else {
+      await preflight(root, slug);
+      await runFile(process.execPath, [path.join(root, 'scripts/analyze.mjs'), source, slug], { cwd: root, maxBuffer: 8 * 1024 * 1024, timeout: 600_000 });
+    }
     const meta = JSON.parse(await readFile(path.join(reference, 'source.json'), 'utf8'));
     const rawSeconds = Number(meta.durationSeconds);
     if (!Number.isFinite(rawSeconds) || rawSeconds < 1) throw new Error('A video must be at least one second long.');
@@ -87,10 +92,17 @@ async function add(input, rawSlug, rawName) {
     const shortScore = hasAudio && audioSeconds + 0.05 < Math.max(60, seconds);
     if (hasAudio && meta.audioFile !== 'audio.m4a') throw new Error('Analyzer did not provide its expected local audio file.');
     staging = await mkdtemp(path.join(studio, `.add-${slug}-`));
-    const template = `import { makeRecipe } from '../recipe';\n\nexport const template = makeRecipe(${JSON.stringify(slug)}, ${JSON.stringify({ seconds, landscape: meta.orientation === 'landscape', cuts, music: hasAudio })});\n`;
-    const stagedTemplate = path.join(staging, `${slug}.ts`);
-    await writeFile(stagedTemplate, template, { flag: 'wx' });
-    const destinations = [[stagedTemplate, path.join(root, 'src/templates/local', `${slug}.ts`)]];
+    const template = `import { makeRecipe } from '../../recipe';\n\nexport const template = makeRecipe(${JSON.stringify(slug)}, ${JSON.stringify({ seconds, landscape: meta.orientation === 'landscape', cuts, music: hasAudio })});\n`;
+    const stagedFolder = path.join(staging, slug);
+    await mkdir(stagedFolder);
+    await writeFile(path.join(stagedFolder, 'template.ts'), template, { flag: 'wx' });
+    await writeFile(path.join(stagedFolder, 'manifest.json'), JSON.stringify({
+      version: 1, id: slug, name: displayName, orientation: meta.orientation,
+      originalFrames: Math.round(seconds * 30), durations: ['original', '30', '45', '60'],
+      music: hasAudio, copy: {}, editableCopy: {},
+      ...(shortScore ? { fixedCount: Math.min(187, Math.max(6, new Set(cuts.map(t => Math.round(t * 30))).size + 1)) } : {}),
+    }, null, 2) + '\n', { flag: 'wx' });
+    const destinations = [];
     if (hasAudio) {
       const audio = path.join(reference, 'audio.m4a');
       if (!(await stat(audio)).isFile()) throw new Error('Analyzer audio file is missing.');
@@ -102,27 +114,25 @@ async function add(input, rawSlug, rawName) {
         destinations.push([stagedAudio, path.join(root, 'public/audio', path.basename(stagedAudio))]);
       }
     }
-    await mkdir(catalogLock);
-    catalogLocked = true;
     await preflight(root, slug, true); // Files or IDs may have arrived while FFmpeg was running.
     for (const [from, to] of destinations) {
       await copyFile(from, to, constants.COPYFILE_EXCL);
       created.push(to);
     }
-    await runFile(process.execPath, [path.join(root, 'scripts/catalog.mjs'), slug, displayName,
-      ...(shortScore ? [String(Math.min(187, Math.max(6, new Set(cuts.map(t => Math.round(t * 30))).size + 1)))] : [])], { cwd: root, maxBuffer: 8 * 1024 * 1024 });
+    await rename(stagedFolder, path.join(root, 'src/templates/local', slug));
+    published = true;
+    await runFile(process.execPath, [path.join(root, 'scripts/catalog.mjs')], { cwd: root, maxBuffer: 8 * 1024 * 1024 });
     registered = true;
     if (shortScore) process.stdout.write('Short soundtrack. Fixed reference slots until a full-length track is available.\n');
     process.stdout.write(`Added ${displayName} (${slug}) from ${source}\n`);
     process.stdout.write(`Analysis: ${path.join(reference, 'report.md')}\n`);
   } finally {
-    if (!registered) {
-      for (const file of created) await rm(file, { force: true });
-      if (analyzed) await rm(reference, { recursive: true, force: true });
-    }
+    // Analysis and published files remain available for a safe catalog retry.
+    if (published && !registered) process.stdout.write(`Draft retained at src/templates/local/${slug}/; retry: node scripts/catalog.mjs\n`);
+    if (!published && created.length) for (const file of created) await rm(file, { force: true });
     if (staging) await rm(staging, { recursive: true, force: true });
-    if (catalogLocked) await rm(catalogLock, { recursive: true, force: true });
-    await rm(lock, { recursive: true, force: true });
+    db.exec('ROLLBACK');
+    db.close();
   }
 }
 

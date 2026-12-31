@@ -565,6 +565,7 @@ export async function ingestFiles(
   const kinds: ('video' | 'small' | 'scaled' | 'full' | 'skip')[] = Array.from({ length: batch.length }, () => 'skip');
   const headers: (StillHeader | null)[] = Array.from({ length: batch.length }, () => null);
   const pending: number[] = [];
+  let headersDone = 0;
   let nextToReport = 0;
   let reported = 0;
 
@@ -605,31 +606,6 @@ export async function ingestFiles(
     }
   }
 
-  // Header reads are small and let the worker decoder select a scaled decode for large stills.
-  await Promise.all(batch.map(async (file, index) => {
-    if (outcomes[index]) return;
-    signal.throwIfAborted();
-    if (isVideo(file)) {
-      kinds[index] = 'video';
-      return;
-    }
-    try {
-      const header = await inspectStillHeader(file);
-      headers[index] = header;
-      const pixels = header ? header.width * header.height : Infinity;
-      const jpeg = file.type === 'image/jpeg' || /\.jpe?g$/iu.test(file.name);
-      const scalable = header && jpeg && pixels <= 16_777_216 && file.size <= 16_777_216 &&
-        typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined';
-      kinds[index] = pixels <= MAX_PARALLEL_STILL_PIXELS ? 'small' : scalable ? 'scaled' : 'full';
-    } catch (error) {
-      outcomes[index] = { asset: null, error: new PhotoDecodeError(file.name, error) };
-    }
-  }));
-  signal.throwIfAborted();
-  for (let index = 0; index < batch.length; index++) {
-    if (kinds[index] !== 'skip') pending.push(index);
-  }
-
   const process = async (index: number, onStillDecodeReleased?: () => void) => {
     const file = batch[index]!;
     signal.throwIfAborted();
@@ -664,13 +640,20 @@ export async function ingestFiles(
         (kinds[index] !== 'video' || activeVideos < 2) &&
         (kinds[index] !== 'full' || !activeFullStillDecode));
       if (position < 0) {
-        if (pending.length === 0) return;
-        await new Promise<void>((resolve) => {
+        if (pending.length === 0 && headersDone === batch.length) return;
+        await new Promise<void>((resolve, reject) => {
           const wake = () => {
             waitingWorkers.delete(wake);
+            signal.removeEventListener('abort', abort);
             resolve();
           };
+          const abort = () => {
+            waitingWorkers.delete(wake);
+            reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+          };
           waitingWorkers.add(wake);
+          signal.addEventListener('abort', abort, { once: true });
+          if (signal.aborted) abort();
         });
         continue;
       }
@@ -700,7 +683,46 @@ export async function ingestFiles(
   const workerCount = typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined'
     ? stillWorkerLimit()
     : Math.min(2, Math.max(1, typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 1 : 1));
-  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+  // Starting decoders early helped the first preview on large selections.
+  // For smaller selections, dispatching in pick order avoids waking idle
+  // workers on each header read and keeps the first photo ahead of clips.
+  const overlapHeaders = batch.length >= 100;
+  const classify = async (file: File, index: number) => {
+    try {
+      if (outcomes[index]) return;
+      signal.throwIfAborted();
+      if (isVideo(file)) {
+        kinds[index] = 'video';
+      } else {
+        const header = await inspectStillHeader(file);
+        headers[index] = header;
+        const pixels = header ? header.width * header.height : Infinity;
+        const jpeg = file.type === 'image/jpeg' || /\.jpe?g$/iu.test(file.name);
+        const scalable = header && jpeg && pixels <= 16_777_216 && file.size <= 16_777_216 &&
+          typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined';
+        kinds[index] = pixels <= MAX_PARALLEL_STILL_PIXELS ? 'small' : scalable ? 'scaled' : 'full';
+      }
+      if (overlapHeaders) pending.push(index);
+    } catch (error) {
+      if (signal.aborted) throw error;
+      outcomes[index] = { asset: null, error: new PhotoDecodeError(file.name, error) };
+    } finally {
+      headersDone++;
+      if (overlapHeaders) wakeWorkers();
+    }
+  };
+  const classified = Promise.all(batch.map(classify));
+  if (!overlapHeaders) {
+    await classified;
+    signal.throwIfAborted();
+    for (let index = 0; index < batch.length; index++) {
+      if (kinds[index] !== 'skip') pending.push(index);
+    }
+  }
+  await Promise.all([
+    classified,
+    Promise.all(Array.from({ length: workerCount }, () => worker())),
+  ]);
   flushInOrder();
   return result;
 }

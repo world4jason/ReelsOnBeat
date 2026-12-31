@@ -10,6 +10,7 @@ next-env.d.ts
 .DS_Store
 
 studio/
+/src/templates/local/generated/
 *.log
 
 # Local media, test captures and machine-specific settings

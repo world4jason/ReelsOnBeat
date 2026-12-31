@@ -1,8 +1,10 @@
+import { verificationUrl } from './verification/studio.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 
+const verificationPage = await verificationUrl('verify-mixed-media');
 // Run from the project root with a dev server and FFmpeg. No personal media.
 const output = 'work/mixed-media';
 mkdirSync(output, { recursive: true });
@@ -25,7 +27,7 @@ try {
   const button = name => page.getByRole('button', { name, exact: true });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto(process.argv[2] ?? 'http://127.0.0.1:3210/zh-tw');
+  await page.goto(verificationPage);
   await page.locator('[data-testid=template-card][data-id=calling]').getByRole('button').first().click();
   const choice = page.waitForEvent('filechooser');
   await page.getByRole('dialog').getByRole('button', { name: /選照片/ }).click();

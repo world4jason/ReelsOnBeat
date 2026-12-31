@@ -1,4 +1,5 @@
 import type { TemplateId } from './contract';
+import { generatedLocalCopy, generatedEditableCopy } from './local/generated/copy';
 export const localCopy: Partial<Record<TemplateId, { title?: string; subtitle?: string }>> = {
   'year-in-motion': { title: '2026', subtitle: '' },
   'platform-diary': { title: '2026', subtitle: 'A year of new beginnings' },
@@ -41,6 +42,7 @@ export const localCopy: Partial<Record<TemplateId, { title?: string; subtitle?: 
   'osaka-neon': { title:'通天閣', subtitle:'新世界' },
   'flight-abc': { title:'', subtitle:'All I want is to be free' },
   'tokyo-flash': { title:'', subtitle:'' },
+  ...generatedLocalCopy,
 };
 
 // Empty entries have no personal text. Credit rolls and cinema use their dedicated editors.
@@ -85,4 +87,5 @@ export const editableCopy: Partial<Record<TemplateId, {title?: string; subtitle?
   'osaka-neon': {title:'直排標題', subtitle:'副標題'},
   'flight-abc': {subtitle:'結尾文字'},
   'tokyo-flash': {},
+  ...generatedEditableCopy,
 };

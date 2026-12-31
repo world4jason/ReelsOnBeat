@@ -3,6 +3,8 @@ import { mkdir, stat } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assertStudioIdentity, studioUrl } from './workspace/config.mjs';
+import { enterQueue } from './verification/queue.mjs';
 
 const [id, length = 'original', ...input] = process.argv.slice(2);
 const base = fileURLToPath(new URL('..', import.meta.url));
@@ -12,6 +14,8 @@ const photos = input.length ? input.map(file => resolve(file)) :
   (id === 'cinema' ? [11,10,2,5,9,6,8,1,12] : [10,2,1,5,8,9,6,12,11]).map(n => join(base, 'public/samples', String(n).padStart(2, '0') + '.webp'));
 if (photos.length < 6 || photos.length > 187) throw Error('Provide 6 to 187 photos or clips.');
 for (const photo of photos) await stat(photo);
+await enterQueue('sample');
+await assertStudioIdentity();
 const dir = join(base, 'studio/renders', id, new Date().toISOString().replaceAll(':','-'));
 await mkdir(dir, {recursive: true});
 const browser = await chromium.launch();
@@ -19,23 +23,39 @@ try {
   const page = await browser.newPage({ viewport: { width: 430, height: 880 } });
   page.setDefaultTimeout(20000);
   page.on('pageerror', err => console.error(err.message));
-  await page.goto('http://127.0.0.1:3210/zh-tw');
+  await page.goto(studioUrl() + '/zh-tw');
   const card = page.locator('[data-testid="template-card"][data-id="' + id + '"]');
+  if (!input.length) {
+    const hint = (await card.innerText()).match(/(固定|至少)\s*(\d+) 個素材/u);
+    if (hint) {
+      const needed = Number(hint[2]);
+      const source = photos.slice();
+      if (hint[1] === '固定') photos.splice(needed);
+      while (photos.length < needed) photos.push(source[photos.length % source.length]);
+    }
+  }
   await card.getByRole('button').first().click();
   const dialog = page.getByRole('dialog');
   const choosing = page.waitForEvent('filechooser');
   await dialog.getByRole('button', {name: /選照片/}).click();
   await (await choosing).setFiles(photos);
   await page.locator('[data-testid="preview-canvas"][data-template="' + id + '"]').waitFor({timeout:90000});
+  await page.locator('main[data-import-state="completed"]').waitFor({state:'attached',timeout:90000});
   const settings = page.getByRole('button', {name:'模板與配樂', exact:true});
   if (await settings.isVisible()) await settings.click();
   const mode = length === 'original' ? '原版' : length === 'follow' ? '跟拍' : length+' 秒';
   const option = page.getByRole('button', {name: mode, exact:true});
-  if (length === '60' && !await option.count()) {
-    await page.getByRole('button',{name:'跟拍',exact:true}).click();
-  } else await option.click();
+  if (await option.isVisible()) await option.click();
+  // The current editor can derive the duration directly from the media count.
+  // A fixed cut has no length picker. Never label a shorter export as 60 s.
+  const frames = Number(await page.getByTestId('cut-length').getAttribute('data-frames'));
+  if (!frames || (length !== 'original' && length !== 'follow' && frames !== Number(length) * 30)) {
+    throw Error(`Requested ${length}, editor shows ${frames} frames. Check the template and media count.`);
+  }
+  const make = page.locator('button[data-return="make"]');
+  if (!(await make.innerText()).includes('製作影片')) throw Error(await make.innerText());
   await page.screenshot({path:join(dir, 'editor.png')});
-  await page.getByRole('button',{name:'製作影片',exact:true}).click();
+  await make.click();
   const link = page.getByRole('link',{name:'下載影片檔'});
   await link.waitFor({timeout:180000});
   const downloading = page.waitForEvent('download');
@@ -44,7 +64,7 @@ try {
   await (await downloading).saveAs(file);
   const info = JSON.parse(execFileSync('ffprobe',['-v','error','-show_entries','stream=codec_name,width,height,duration,nb_frames','-of','json',file]));
   const video = info.streams.find(t=>t.codec_name === 'h264');
-  if (!video || (length === 'follow' ? !(+video.duration > 0 && +video.duration <= 60) : length !== 'original' && Math.abs(+video.duration - Number(length)) > 0.05)) throw Error('Unexpected video format or duration');
+  if (!video || Number(video.nb_frames) !== frames || (length === 'follow' ? !(+video.duration > 0 && +video.duration <= 60) : length !== 'original' && Math.abs(+video.duration - Number(length)) > 0.05)) throw Error('Unexpected video format or duration');
   execFileSync('ffmpeg',['-v','error','-i',file,'-vf','fps=12/'+Number(video.duration).toFixed(4)+',scale=224:-2,tile=4x3','-frames:v','1',join(dir,'frames.jpg')]);
   console.log(file, info.streams);
 } finally {

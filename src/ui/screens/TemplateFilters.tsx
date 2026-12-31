@@ -1,5 +1,6 @@
 import type { Locale } from '../../i18n';
 import type { TemplateId } from '../../templates/contract';
+import { generatedTemplateStyles, generatedTemplateThemeTags } from '../../templates/local/generated/filters';
 import css from './template-filters.module.css';
 
 export type TemplateStyle = 'quick' | 'cinematic' | 'collage';
@@ -42,6 +43,7 @@ const styleByTemplate: Record<TemplateId, TemplateStyle> = {
   rollover: 'collage', sticker: 'collage', portal: 'collage', mosaic: 'collage',
   flash: 'quick', polaroid: 'cinematic', film: 'cinematic', grid: 'collage',
   months: 'collage', timeline: 'quick',
+  ...generatedTemplateStyles,
 };
 
 export function templateStyle(id: TemplateId): TemplateStyle {
@@ -93,6 +95,7 @@ const themeTagsByTemplate: Record<TemplateId, readonly ThemeTag[]> = {
   'platform-diary': ['travel', 'today-vlog', 'recap'],
   'year-laurels': ['year', 'recap', 'travel'],
   'tokyo-flash': ['travel', 'today-vlog'],
+  ...generatedTemplateThemeTags,
 };
 
 export function templateThemeTags(id: TemplateId): readonly ThemeTag[] {

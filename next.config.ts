@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 import { buildSync } from 'esbuild';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join, relative, sep } from 'node:path';
 
 const audioRoot = join(process.cwd(), 'public/audio');
@@ -30,6 +31,12 @@ const nextConfig: NextConfig = {
   },
   devIndicators: false,
   reactStrictMode: true,
+  ...(process.env.NODE_ENV !== 'production' ? {
+    async headers() {
+      const id = createHash('sha256').update(realpathSync(process.cwd())).digest('hex');
+      return [{ source: '/:path*', headers: [{ key: 'X-ReelsOnBeat-Workspace', value: id }] }];
+    },
+  } : {}),
   // Stops `next dev` from writing AGENTS.md into the repository.
   agentRules: false,
   // With a root layout per language, the 404 page has none to sit in.

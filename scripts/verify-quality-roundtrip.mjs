@@ -1,9 +1,10 @@
+import { verificationUrl } from './verification/studio.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
-const baseURL = process.argv[2] ?? 'http://127.0.0.1:3210/zh-tw';
+const baseURL = await verificationUrl('verify-quality-roundtrip');
 const output = 'work/quality-roundtrip';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch(process.env.BROWSER_PATH ? { executablePath: process.env.BROWSER_PATH } : { channel: 'chrome' });

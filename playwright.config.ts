@@ -1,7 +1,13 @@
 import { defineConfig, devices } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
 // Set E2E_PORT to run beside another checkout; the `preview` script reads the same variable.
-const url = `http://127.0.0.1:${process.env.E2E_PORT || 4317}`;
+let configuredPort = 4317;
+try { configuredPort = JSON.parse(readFileSync('work/workspace.json', 'utf8')).e2ePort; }
+catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+const port = Number(process.env.E2E_PORT ?? configuredPort);
+if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error('Invalid E2E_PORT.');
+const url = `http://127.0.0.1:${port}`;
 // Set by GitHub Actions. A run on your own machine is not changed by what depends on it.
 const ci = !!process.env.CI;
 

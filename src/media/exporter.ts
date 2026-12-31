@@ -105,6 +105,40 @@ type ExportRequest = {
   onProgress?: (framesDone: number, totalFrames: number) => void;
 };
 
+type ExportMeasurement = {
+  frames: number;
+  width: number;
+  height: number;
+  durationSec: number;
+  outputBytes: number;
+  audioIncluded: boolean;
+  setupMs: number;
+  assetsMs: number;
+  drawMs: number;
+  encoderMs: number;
+  finalizeMs: number;
+  totalMs: number;
+  perFrameMs: {
+    assets: { p50: number; p95: number; max: number };
+    draw: { p50: number; p95: number; max: number };
+    encoder: { p50: number; p95: number; max: number };
+  };
+};
+
+type BenchmarkWindow = Window & {
+  __reelsOnBeatBenchmarkHook?: (measurement: ExportMeasurement) => void;
+};
+
+function summarizeFrameTimes(values: number[]) {
+  if (values.length === 0) return { p50: 0, p95: 0, max: 0 };
+  values.sort((a, b) => a - b);
+  return {
+    p50: values[Math.floor((values.length - 1) * 0.5)]!,
+    p95: values[Math.floor((values.length - 1) * 0.95)]!,
+    max: values[values.length - 1]!,
+  };
+}
+
 /** One run over every frame, with its own canvas and encoder. */
 async function encodeOnce({ scene, tpl, assets, signal, onProgress, quality = DEFAULT_EXPORT_QUALITY }: ExportRequest, fullRange: boolean | null) {
   const canvas = document.createElement('canvas');
@@ -135,19 +169,75 @@ async function encodeOnce({ scene, tpl, assets, signal, onProgress, quality = DE
     : selected && !isGeneratedMusic(selected) && isRecap(tpl.id)
     ? soundtrackFile(selected, soundtrackOption, variant, outputDuration).then(result => result.file)
       : selected;
+  const measure = (window as BenchmarkWindow).__reelsOnBeatBenchmarkHook;
+  const started = measure ? performance.now() : 0;
   const opening = openEncoder(canvas, (_packet, meta) => labelColorRange(meta, fullRange), music, audioSpeed, outputDuration, repeatMusic);
   try {
+    const assetFrames = measure ? [] as number[] : undefined;
+    const drawFrames = measure ? [] as number[] : undefined;
+    const encoderFrames = measure ? [] as number[] : undefined;
+    let assetsMs = 0;
+    let drawMs = 0;
+    let encoderMs = 0;
+    const setupStarted = started;
     const encoder = await encoderCall('setup', opening, signal);
+    const setupMs = measure ? performance.now() - setupStarted : 0;
     for (let frame = 0; frame < total; frame++) {
       signal.throwIfAborted();
+      const assetsStarted = measure ? performance.now() : 0;
       const lookup = await assets.ensure(schedule.at(frame), signal);
+      if (measure) {
+        const elapsed = performance.now() - assetsStarted;
+        assetsMs += elapsed;
+        assetFrames!.push(elapsed);
+      }
+      const drawStarted = measure ? performance.now() : 0;
       renderFrame(ctx, frame, scene, tpl, lookup, scale);
+      if (measure) {
+        const elapsed = performance.now() - drawStarted;
+        drawMs += elapsed;
+        drawFrames!.push(elapsed);
+      }
       if (frame === 0) poster = canvas.toDataURL('image/jpeg', 0.9);
       assets.prefetch?.(schedule.upcoming(frame));
+      const encoderStarted = measure ? performance.now() : 0;
       await encoderCall('frame', encoder.add(frame / FPS, 1 / FPS), signal);
+      if (measure) {
+        const elapsed = performance.now() - encoderStarted;
+        encoderMs += elapsed;
+        encoderFrames!.push(elapsed);
+      }
       onProgress?.(frame + 1, total);
     }
+    const finalizeStarted = measure ? performance.now() : 0;
     const blob = await encoderCall('finalize', encoder.finish(), signal);
+    if (measure) {
+      const finalizeMs = performance.now() - finalizeStarted;
+      const measurement = {
+        frames: total,
+        width: dimensions.width,
+        height: dimensions.height,
+        durationSec: total / FPS,
+        outputBytes: blob.size,
+        audioIncluded: included,
+        setupMs,
+        assetsMs,
+        drawMs,
+        encoderMs,
+        finalizeMs,
+        totalMs: performance.now() - started,
+        perFrameMs: {
+          assets: summarizeFrameTimes(assetFrames!),
+          draw: summarizeFrameTimes(drawFrames!),
+          encoder: summarizeFrameTimes(encoderFrames!),
+        },
+      };
+      try {
+        measure(measurement);
+      } catch {
+        // Opt-in benchmark reporting must not affect video creation.
+      }
+    }
     return { kind: 'ok' as const, blob, durationSec: total / FPS, quality, poster, audioIncluded: included };
   } catch (error) {
     // Also when the setup wait gave up, before the encoder arrived.

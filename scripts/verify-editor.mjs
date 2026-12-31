@@ -1,4 +1,6 @@
 // Run with the dev server running. Uses only bundled test pictures, never records music.
+import { verificationUrl } from './verification/studio.mjs';
+import { discover } from './catalog-data.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -7,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const base = fileURLToPath(new URL('..', import.meta.url));
-const url = process.argv[2] || 'http://127.0.0.1:3210/zh-tw';
+const url = await verificationUrl('verify-editor');
 const dir = join(base, 'work', 'acceptance', new Date().toISOString().replaceAll(':', '-'));
 await mkdir(dir, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome' });
@@ -20,13 +22,17 @@ try {
   await page.goto(url);
   const cards = page.getByTestId('template-card');
   await cards.first().waitFor();
-  assert.equal(await cards.count(), 30);
+  const { legacy, templates: manifests } = discover(base);
+  const expected = ['cinema', 'calling', ...Object.keys(legacy), ...manifests.map(t => t.id),
+    'nest', 'pairs', 'pile', 'rollover', 'sticker', 'portal', 'mosaic'];
+  const cardIds = () => cards.evaluateAll(nodes => nodes.map(node => node.dataset.id));
+  assert.deepEqual(await cardIds(), expected);
   await page.getByLabel('畫面', { exact: true }).selectOption('portrait');
   await page.getByLabel('片長', { exact: true }).selectOption('long');
   await page.getByLabel('風格', { exact: true }).selectOption('cinematic');
-  assert.ok(await cards.count() > 0 && await cards.count() < 30);
+  assert.ok(await cards.count() > 0 && await cards.count() < expected.length);
   await button('清除篩選').click();
-  assert.equal(await cards.count(), 30);
+  assert.deepEqual(await cardIds(), expected);
   await page.locator('[data-testid="template-card"][data-id="travel-2025"]').getByRole('button').first().click();
   const picker = page.waitForEvent('filechooser');
   await page.getByRole('dialog').getByRole('button', { name: /選照片/ }).click();

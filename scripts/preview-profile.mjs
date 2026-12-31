@@ -1,15 +1,19 @@
 // PORT=3210 WEBKIT=1 node scripts/preview-profile.mjs calling 30 media/*.jpg
 import { chromium, webkit } from 'playwright';
 import { resolve } from 'node:path';
+import { assertStudioIdentity, studioUrl } from './workspace/config.mjs';
+import { enterQueue } from './verification/queue.mjs';
 
 const [template, seconds, ...files] = process.argv.slice(2);
 if (!template || !(Number(seconds) > 0) || !files.length) throw Error('Expected template, seconds, and media paths');
+await enterQueue('preview-profile');
+await assertStudioIdentity(process.env.PORT ? Number(process.env.PORT) : undefined);
 const browser = await (process.env.WEBKIT ? webkit : chromium).launch();
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   page.on('console', msg => { if (msg.type() === 'error') console.error(msg.text().slice(0, 160)); });
   page.on('pageerror', error => console.error(error.message));
-  await page.goto('http://127.0.0.1:' + (process.env.PORT || '3210') + '/zh-tw');
+  await page.goto(studioUrl(process.env.PORT ? Number(process.env.PORT) : undefined) + '/zh-tw');
   await page.locator('[data-testid="template-card"][data-id="' + template + '"]').getByRole('button').first().click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('dialog').getByRole('button', { name: /選照片/ }).click();
