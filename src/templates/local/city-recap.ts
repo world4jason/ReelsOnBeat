@@ -5,8 +5,8 @@ import { coverPhoto, fitText } from '../shared/draw';
 /**
  * 城市旅誌 — dedicated storyboard, restored from the reference cut.
  *
- * The reference is not a plain full-screen montage. Its first 155 frames are
- * two collages on black, and only then does the full-screen sequence start:
+ * The reference is not a plain full-screen montage. Its opening uses two
+ * collages on black, then a two-photo split before the full-screen sequence:
  *
  *   frames   0–4    triptych + big title flash (the reference's first frames)
  *   frames   5–20   black
@@ -19,11 +19,13 @@ import { coverPhoto, fitText } from '../shared/draw';
  *   frames 117–129  + upper right (photo 5)
  *   frames 130–142  + lower right (photo 6)
  *   frames 143–154  + lower left (photo 7)
- *   frames 155–    full-screen hard cuts from photo 8, on the authored cues
+ *   frames 155–167  upper half (photo 8)
+ *   frames 168–179  + lower half (photo 9)
+ *   frames 180–    full-screen hard cuts from photo 10, on the authored cues
  *
- * The editor's montage scheduler treats the first seven photos as the
+ * The editor's montage scheduler treats the first nine photos as the
  * opening (`openingPhotos` in editor-template.ts) and starts its paced
- * sequence at frame 155, so the opening must consume exactly photos 1–7
+ * sequence at frame 180, so the opening must consume exactly photos 1–9
  * and the main sequence must not replay them.
  */
 
@@ -31,13 +33,13 @@ const W = 1080;
 const H = 1920;
 const SECONDS = 51.166666666666664;
 const TOTAL = Math.round(SECONDS * FPS);
-const OPENING_END = 155;
-const OPENING_PHOTOS = 7;
+const OPENING_END = 180;
+const OPENING_PHOTOS = 9;
 
 // Authored main-sequence cue points from the reference, in seconds.
-// The opening cues (0.147 / 3.48 / 5.18) are the collage boundaries above.
+// The 5.18–6.0s split collage is drawn above. The next full-screen cut is 6.914s.
 const CUTS = [
-  5.18, 6.047, 6.914, 7.747, 8.614, 9.48, 10.314, 11.18, 11.98, 12.18,
+  6.914, 7.747, 8.614, 9.48, 10.314, 11.18, 11.98, 12.18,
   12.314, 12.88, 13.747, 14.58, 15.414, 16.28, 17.147, 18.814, 20.08,
   20.947, 21.78, 22.647, 23.514, 24.347, 25.214, 26.047, 26.914, 27.78,
   29.48, 30.314, 31.18, 32.014, 32.88, 33.714, 34.58, 35.447, 36.28,
@@ -88,13 +90,14 @@ function shotAt(plan: Plan, frame: number): Shot {
   return plan.shots.find(s => frame < s.end) ?? plan.shots.at(-1)!;
 }
 
-function sampleFor(photo: ScenePhoto, start: number, end: number, frame: number) {
+function sampleFor(photo: ScenePhoto, start: number, end: number, frame: number, localVideoClock = false) {
   if (!photo.samples) return undefined;
+  if (localVideoClock) return Math.min(photo.samples - 1, Math.max(0, Math.floor(frame - start)));
   const progress = clamp((frame - start) / Math.max(1, end - start));
   return Math.min(photo.samples - 1, Math.floor(progress * photo.samples));
 }
 
-type Cell = { photo: number; x: number; y: number; w: number; h: number; from: number };
+type Cell = { photo: number; x: number; y: number; w: number; h: number; from: number; localVideoClock?: boolean };
 
 // Clockwise reveal. Each photo stays in its quadrant as the next one enters.
 const QUADRANTS: Cell[] = [
@@ -119,15 +122,18 @@ function openingCells(frame: number): Cell[] {
     if (frame >= 45) cells.push({ photo: 2, x: 0, y: strip * 2, w: W, h: strip, from: 45 });
     return cells;
   }
-  return QUADRANTS.filter(cell => frame >= cell.from);
+  if (frame < 155) return QUADRANTS.filter(cell => frame >= cell.from);
+  const cells: Cell[] = [{ photo: 7, x: 0, y: 0, w: W, h: H / 2, from: 155, localVideoClock: true }];
+  if (frame >= 168) cells.push({ photo: 8, x: 0, y: H / 2, w: W, h: H / 2, from: 168, localVideoClock: true });
+  return cells;
 }
 
 function photoAt(scene: Scene, index: number): ScenePhoto {
   return scene.photos[index % scene.photos.length]!;
 }
 
-function imageFor(get: AssetLookup, photo: ScenePhoto, start: number, end: number, frame: number) {
-  return get(photo.id, 'L', sampleFor(photo, start, end, frame));
+function imageFor(get: AssetLookup, photo: ScenePhoto, start: number, end: number, frame: number, localVideoClock = false) {
+  return get(photo.id, 'L', sampleFor(photo, start, end, frame, localVideoClock));
 }
 
 function tint(ctx: Ctx2D, color: string, amount: number) {
@@ -187,7 +193,7 @@ function drawOpening(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) 
   for (const cell of openingCells(frame)) {
     const photo = photoAt(scene, cell.photo);
     const zoom = 1.05 + 0.05 * smooth((frame - cell.from) / 60);
-    coverPhoto(ctx, imageFor(get, photo, cell.from, OPENING_END, frame), photo, cell.x, cell.y, cell.w, cell.h, zoom);
+    coverPhoto(ctx, imageFor(get, photo, cell.from, OPENING_END, frame, cell.localVideoClock), photo, cell.x, cell.y, cell.w, cell.h, zoom);
   }
   tint(ctx, '#0d2b33', 0.16);
   if (frame < QUADRANT_START) drawBigTitle(ctx, frame, scene);
@@ -229,16 +235,16 @@ export const template: Template = {
     if (!scene.photos.length) return [];
     const reqs: AssetReq[] = [];
     const seen = new Set<string>();
-    const add = (index: number, start: number, end: number) => {
+    const add = (index: number, start: number, end: number, localVideoClock = false) => {
       const photo = photoAt(scene, index);
-      const sample = sampleFor(photo, start, end, frame);
+      const sample = sampleFor(photo, start, end, frame, localVideoClock);
       const key = `${photo.id}:${sample ?? 'poster'}`;
       if (seen.has(key)) return;
       seen.add(key);
       reqs.push({ id: photo.id, tier: 'L', ...(sample === undefined ? {} : { sample }) });
     };
     if (frame < OPENING_END) {
-      for (const cell of openingCells(frame)) add(cell.photo, cell.from, OPENING_END);
+      for (const cell of openingCells(frame)) add(cell.photo, cell.from, OPENING_END, cell.localVideoClock);
     } else {
       const shot = shotAt(planFor(scene), frame);
       add(shot.photo, shot.start, shot.end);
