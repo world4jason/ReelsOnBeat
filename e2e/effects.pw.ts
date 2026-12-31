@@ -435,7 +435,7 @@ test('年度片尾字幕 keeps its clean default and supports an optional signat
   await page.goto('/zh-tw');
   await page.locator('[data-testid="template-card"][data-id="credits"]').getByRole('button').first().click();
   await pickPhotos(page, await makePhotos(page, SMALL), '用年度片尾字幕模板選照片');
-  const edit = page.getByRole('button').filter({ hasText: /^Aa$/ });
+  const edit = page.getByRole('button', { name: '文字', exact: true });
   await edit.click();
   const sheet = page.getByRole('dialog');
   const text = sheet.locator('#credits-text');
