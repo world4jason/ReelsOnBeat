@@ -8,7 +8,7 @@ async function openTemplate(page: Page, id: string, count: number) {
   await page.locator(`[data-testid="template-card"][data-id="${id}"]`).getByRole('button').first().click();
   const files = await makeMany(page, count);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('dialog').getByRole('button', { name: /模板選素材/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '選取照片或影片', exact: true }).click();
   await (await chooser).setFiles(files);
   await expect(page.locator('main')).toHaveAttribute('data-import-state', 'completed');
   await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', id);
