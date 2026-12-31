@@ -10,6 +10,9 @@ async function pickPhotos(page: Page, files: Awaited<ReturnType<typeof makePhoto
 
 const openTimeline = async (page: Page) => {
   await page.getByRole('button', { name: /^(?:素材|素材網格|照片網格)$/ }).and(page.locator('button[aria-pressed]')).click();
+  const pause = page.getByRole('button', { name: '播放／暫停', exact: true })
+    .filter({ has: page.locator('span[aria-hidden="true"]') });
+  if (await pause.isVisible()) await pause.click();
   const toggle = page.getByRole('button', { name: '時間軸', exact: true });
   if (await toggle.isVisible()) await toggle.click();
   await expect(page.getByTestId('rendered-timeline')).toBeVisible();
@@ -18,7 +21,11 @@ const openTimeline = async (page: Page) => {
 
 const seekFrame = async (page: Page, frame: number) => {
   const canvas = page.getByTestId('preview-canvas');
-  await page.getByRole('slider', { name: '時間軸定位', exact: true }).fill(String(frame));
+  const scrubber = page.getByRole('slider', { name: '時間軸定位', exact: true });
+  await scrubber.evaluate((input: HTMLInputElement, value) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, String(value));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }, frame);
   await expect(canvas).toHaveAttribute('data-frame', String(frame));
 };
 
