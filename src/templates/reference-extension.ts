@@ -1,6 +1,7 @@
 import { FPS } from '../core/timeline';
 import { stageFor, type Scene, type ScenePhoto, type Template, type TemplateId } from './contract';
 import { coverPhoto } from './shared/draw';
+import { sampleAtVideoFrame, videoDurationFrames, videoDurationSeconds } from './shared/video-timing';
 import { slots as shibuyaSlots, step as shibuyaStep } from './local/shibuya-night';
 import { slots as travelJournalSlots, step as travelJournalStep } from './local/travel-journal';
 import { slots as vlogOneSlots, step as vlogOneStep } from './local/vlog-one';
@@ -67,9 +68,7 @@ export function isFixedReferenceLength(id: TemplateId): boolean {
 }
 
 function videoFrames(photo: ScenePhoto): number {
-  return photo.samples
-    ? Math.ceil((photo.videoSeconds ?? photo.samples / FPS) * FPS - 1e-6)
-    : 0;
+  return videoDurationFrames(photo);
 }
 
 /** Compute the reference-length plus appended-beat schedule for one scene. */
@@ -89,7 +88,8 @@ export function planReferenceExtension(
 
   if (!fixed) {
     for (let photoIndex = slots; photoIndex < photos.length && beats < maxBeats; photoIndex++) {
-      const needed = Math.max(1, Math.ceil(videoFrames(photos[photoIndex]!) / step - 1e-6));
+      const photo = photos[photoIndex]!;
+      const needed = Math.max(1, Math.ceil(videoDurationSeconds(photo) * FPS / step - 1e-6));
       const allocated = Math.min(needed, maxBeats - beats);
       const start = nativeFrames + Math.round(beats * step);
       // Hold the final still (or decoded video frame) through any leftover
@@ -178,9 +178,7 @@ export function extendReference(base: Template, scene: Scene, cadence: Reference
     const shot = plan.extra.find(item => frame < item.end) ?? plan.extra.at(-1);
     const photo = shot && current.photos[shot.photoIndex];
     if (!shot || !photo) return undefined;
-    const sample = photo.samples
-      ? Math.min(photo.samples - 1, Math.floor(Math.max(0, frame - shot.start) / Math.max(1, shot.sourceFrames) * photo.samples))
-      : undefined;
+    const sample = sampleAtVideoFrame(photo, frame - shot.start);
     return { photo, sample };
   };
   function position(frame: number, current: Scene) {
