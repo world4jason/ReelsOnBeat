@@ -14,7 +14,15 @@ function gridEnd(scene: Scene) {
   return a?.lengthMode === 'minute' || (!a?.lengthMode && a?.option === 3) ? 275 : 147;
 }
 
-function visibleCells(f: number) { return Math.max(0, Math.min(12, Math.floor((f - 7) / 12) + 1)); }
+// The reference holds a complete grid before the full-screen cut. Keep
+// the slower matched track intact and reserve two steps for the native hold.
+function cellStep(scene: Scene) {
+  if (scene.photos.length < GRID_ORDER.length) return 12; // Match cutFrames for short drafts.
+  return Math.min(12, Math.floor((gridEnd(scene) - 7) / (GRID_ORDER.length + 2)));
+}
+function visibleCells(f: number, scene: Scene) {
+  return Math.max(0, Math.min(GRID_ORDER.length, Math.floor((f - 7) / cellStep(scene)) + 1));
+}
 function fullSegment(f: number) { let segment = 0; while (segment < FINAL_CUTS.length - 1 && f >= FINAL_CUTS[segment]!) segment++; return segment; }
 
 function drawCell(ctx: Ctx2D, f: number, scene: Scene, get: AssetLookup, index: number, x: number, y: number, w: number, h: number, start: number, end: number, entrance = 0) {
@@ -33,11 +41,12 @@ function drawMosaic(ctx: Ctx2D, f: number, scene: Scene, get: AssetLookup) {
   const cols = 3, rows = 4, gap = 8;
   const cellW = (W - (cols + 1) * gap) / cols;
   const cellH = (H - (rows + 1) * gap) / rows;
-  const reveal = visibleCells(f);
+  const reveal = visibleCells(f, scene);
+  const step = cellStep(scene);
   for (let i = 0; i < reveal; i++) {
     const [col, row] = GRID_ORDER[i]!;
-    const start = 7 + i * 12;
-    drawCell(ctx, f, scene, get, i, gap + col * (cellW + gap), gap + row * (cellH + gap), cellW, cellH, start, 165, 12);
+    const start = 7 + i * step;
+    drawCell(ctx, f, scene, get, i, gap + col * (cellW + gap), gap + row * (cellH + gap), cellW, cellH, start, 165, step);
   }
 }
 
@@ -58,7 +67,7 @@ export const template: Template = {
   id: 'dtmf-grid', soundtrack: 'dtmf-grid', stage: { width: W, height: H },
   frames: cutFrames, durationFor: count => cutFrames(count) / 30,
   assetsAt(frame, scene): AssetReq[] {
-    if (frame < gridEnd(scene)) return uniqueRequests(Array.from({ length: visibleCells(frame) }, (_, i) => photoRequest(scene, i, frame, TOTAL, 'S')));
+    if (frame < gridEnd(scene)) return uniqueRequests(Array.from({ length: visibleCells(frame, scene) }, (_, i) => photoRequest(scene, i, frame, TOTAL, 'S')));
     return [photoRequest(scene, 12 + fullSegment(frame) - (gridEnd(scene) === 275 ? 8 : 0), frame, TOTAL)];
   },
   draw(ctx, frame, scene, get) {

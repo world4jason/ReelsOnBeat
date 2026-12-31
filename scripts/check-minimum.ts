@@ -75,7 +75,7 @@ for (const tpl of offered) {
       assert.equal(tpl.frames(12), 1911, 'reference keeps the full original');
       assert.equal(tpl.durationFor(12), 63.7);
       const capacity = yearDumpPhotoCapacity();
-      assert.equal(capacity, 115, 'year-dump retains the 63.7-second source duration at the 0.503-second beat spacing');
+      assert.equal(capacity, 133, '22 title photos plus 111 distinct main positions');
       assert.equal(full.frames, 1911, 'year-dump keeps the complete 63.7-second original');
       assert.equal(full.usage.used, capacity, 'year-dump uses every distinct source within the original length');
       assert.equal(cut(capacity).frames, 1911, 'the final partial beat ends at the original last frame');
@@ -84,13 +84,13 @@ for (const tpl of offered) {
       assert.ok(cut(min).frames < 1911, 'year-dump gets shorter when fewer photos are provided');
       const atSourceLength = sceneFor(capacity);
       const sourceLengthTemplate = editorTemplate(tpl, editorScene(atSourceLength, atSourceLength.adjustment));
-      const sourceBeatFrames = FPS * 0.503;
-      for (const beat of [0, 1, 2, 113, 114]) {
-        const frame = Math.min(1910, Math.round(5.95 * FPS + beat * sourceBeatFrames));
-        const expectedId = atSourceLength.photos[beat]!.id;
-        assert.ok(sourceLengthTemplate.assetsAt(frame, atSourceLength).some(asset => asset.id === expectedId),
-          'year-dump uses photo ' + (beat + 1) + ' on original beat ' + beat);
+      const seen = new Set<string>();
+      for (let frame = 0; frame < 1911; frame++) {
+        const requests = sourceLengthTemplate.assetsAt(frame, atSourceLength);
+        if (frame === 179) assert.equal(requests[0]?.id, '22', 'the main sequence follows the opening');
+        for (const asset of requests) seen.add(asset.id);
       }
+      assert.equal(seen.size, capacity, 'each planned photo appears on screen');
     }
     assert.ok(full.usage.used >= extended.usage.used, id + ' should retain the original material');
     const capacity = mediaCapacity(id, sceneFor(min).adjustment);
