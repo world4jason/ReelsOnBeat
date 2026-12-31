@@ -336,7 +336,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   musicRightsNotice: 'This soundtrack is included in the export. Check that your use is covered by its license.',
   shareCompressionNotice: 'Sending a video directly in LINE compresses it to 720p. To preserve quality, send it as a file, use AirDrop, or share a cloud link.',
   actualFileInfo: 'Export {resolution} · {duration} · {size} · average total bitrate {bitrate}',
-  photoDumpTiming: 'After the opening collage, the cut follows the original through strips, centred shots, 2×2 and 3×3 grids, quick cuts and a film roll, changing on the beat; longer clips are trimmed to their slot. Fewer than 89 items loop to fill every slot, and only the first 89 are used.',
+  photoDumpTiming: 'After the opening collage, the cut follows the original through strips, centred shots, 2×2 and 3×3 grids, quick cuts and a film roll, changing on the beat; longer clips are trimmed to their slot. Fewer than 92 items loop to fill every slot, and only the first 92 are used.',
   preview: 'Video preview',
 
   make: 'Make video',

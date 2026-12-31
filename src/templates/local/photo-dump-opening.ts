@@ -1,91 +1,58 @@
-import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, type ScenePhoto } from '../contract';
+import type { AssetLookup, AssetReq, Ctx2D, Scene } from '../contract';
 import { sampleAtVideoFrame } from '../shared/video-timing';
-import { photo, smooth, text, uniqueRequests } from './collage-utils';
+import { clamp, photo, text, uniqueRequests } from './collage-utils';
 
-const W = 720;
-const H = 1280;
-
-/** The opening finishes on twelve overlapping photographs. */
-export const COLLAGE_SLOTS = 12;
-
-type Card = readonly [x: number, y: number, width: number, height: number];
-
-// Positions are measured on the settled collage at source frames 180–184.
-// Later entries cover earlier ones at the overlaps, as they do in the reference.
-const CARDS: readonly Card[] = [
-  [0, 0, 305, 420],
-  [240, 0, 290, 420],
-  [530, 0, 190, 260],
-  [0, 260, 320, 260],
-  [530, 260, 190, 180],
-  [0, 520, 195, 290],
-  [195, 420, 335, 500],
-  [530, 440, 190, 360],
-  [0, 920, 300, 360],
-  [300, 920, 180, 360],
-  [480, 920, 240, 180],
-  [480, 1040, 240, 240],
+// Trace the build, not the cover. In particular the middle window obscures
+// the early centre card and the last two layers overlap the bottom right.
+type Card = readonly [start: number, fade: number, x: number, y: number, w: number, h: number];
+const cards: readonly Card[] = [
+  [3, 10, 0, 0, 304, 422],
+  [14, 15, 216, 144, 288, 386],
+  [22, 15, 450, 244, 270, 470],
+  [31, 15, 202, 450, 316, 420],
+  [47, 16, 420, 440, 300, 400],
+  [55, 15, 200, 850, 320, 430],
+  [63, 16, 0, 258, 322, 430],
+  [71, 15, 0, 518, 296, 394],
+  [79, 16, 436, 802, 284, 478],
+  [88, 15, 0, 812, 300, 468],
+  [96, 15, 466, 0, 254, 244],
+  [104, 15, 490, 872, 230, 346],
+  [113, 15, 192, 418, 336, 502],
+  [121, 15, 236, 0, 292, 418],
+  [121, 15, 496, 1058, 224, 222],
 ];
+export const COLLAGE_SLOTS = cards.length;
 
-const COVER_END = 3;
-const REVEAL_START = 3;
-const REVEAL_STEP = 10;
-const REVEAL_FRAMES = 11;
-const frameFor = (index: number) => REVEAL_START + index * REVEAL_STEP;
-
-function cardAt(scene: Scene, slot: number, elapsed: number) {
-  const item = scene.photos[slot % scene.photos.length]!;
-  return {
-    item,
-    sample: sampleAtVideoFrame(item, elapsed),
-  };
-}
-
-function visibleCount(frame: number) {
-  if (frame < COVER_END) return COLLAGE_SLOTS;
-  return Math.min(
-    COLLAGE_SLOTS,
-    Math.max(1, Math.floor((frame - REVEAL_START) / REVEAL_STEP) + 1),
-  );
-}
-
-/** Every opening image and its current video sample, shared with drawOpening. */
-export function openingAssets(frame: number, scene: Scene): AssetReq[] {
-  if (scene.photos.length === 0) return [];
-  const count = visibleCount(frame);
-  return uniqueRequests(Array.from({ length: count }, (_, slot) => {
-    const elapsed = frame < COVER_END ? 0 : Math.max(0, frame - frameFor(slot));
-    const { item, sample } = cardAt(scene, slot, elapsed);
-    return { id: item.id, tier: 'S' as const, ...(sample === undefined ? {} : { sample }) };
-  }));
-}
-
-/** F0–2 show the title collage. From F3 it rebuilds in ten-frame steps. */
-export function drawOpening(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
-  ctx.fillStyle = '#f1eedc';
-  ctx.fillRect(0, 0, W, H);
-  if (scene.photos.length === 0) return;
-
-  const cover = frame < COVER_END;
-  const count = visibleCount(frame);
-  for (let slot = 0; slot < count; slot++) {
-    const itemIndex = slot % scene.photos.length;
-    const item: ScenePhoto = scene.photos[itemIndex]!;
-    const elapsed = cover ? 0 : Math.max(0, frame - frameFor(slot));
+function layers(frame: number, scene: Scene) {
+  if (!scene.photos.length) return [];
+  const cover = frame < 3;
+  return cards.flatMap(([start, fade, x, y, w, h], slot) => {
+    if (!cover && frame < start) return [];
+    // The fourth card is fully covered when the centre layer finishes fading.
+    if (slot === 3 && (cover || frame >= 127)) return [];
+    const elapsed = cover ? 0 : frame - start;
+    const item = scene.photos[slot % scene.photos.length]!;
     const sample = sampleAtVideoFrame(item, elapsed);
-    const [x, y, width, height] = CARDS[slot]!;
-    const alpha = cover ? 1 : .12 + .88 * smooth(elapsed / REVEAL_FRAMES);
-    photo(ctx, get(item.id, 'S', sample), item, x, y, width, height, {
-      alpha,
-      zoom: 1.02,
-    });
-  }
+    const alpha = cover ? 1 : clamp((elapsed + .5) / (fade - .5));
+    return [{ item, sample, x, y, w, h, alpha }];
+  });
+}
 
-  if (cover) {
-    text(ctx, scene.title.trim() || 'Friendship', W * .5, H * .5, 50, '#fff', W * .65, {
-      family: "'Snell Roundhand', cursive",
-      weight: 500,
-      shadow: true,
+export function openingAssets(frame: number, scene: Scene): AssetReq[] {
+  return uniqueRequests(layers(frame, scene).map(({ item, sample }) =>
+    ({ id: item.id, tier: 'S', ...(sample === undefined ? {} : { sample }) })));
+}
+
+export function drawOpening(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
+  ctx.fillStyle = '#efecd9';
+  ctx.fillRect(0, 0, 720, 1280);
+  for (const { item, sample, x, y, w, h, alpha } of layers(frame, scene)) {
+    photo(ctx, get(item.id, 'S', sample), item, x, y, w, h, { alpha, zoom: 1 });
+  }
+  if (frame < 3) {
+    text(ctx, scene.title, 360, 636, 62, '#fff', 300, {
+      family: "'Snell Roundhand', 'Apple Chancery', cursive", weight: 400, shadow: true,
     });
   }
 }

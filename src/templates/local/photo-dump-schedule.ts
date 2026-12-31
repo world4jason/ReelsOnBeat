@@ -1,122 +1,92 @@
 import type { ScenePhoto } from '../contract';
-import { full, type Box } from '../shared/beat-panels';
 import { videoDurationFrames } from '../shared/video-timing';
+import { COLLAGE_SLOTS } from './photo-dump-opening';
 
 export const TOTAL = 1890;
-export const COLLAGE_SLOTS = 12;
-/** First strip: frame 186 of the reference, kept at the same frame here. */
 export const MAIN_START = 186;
-/**
- * Every later reference cut sits on this grid: 108 BPM, one beat every
- * 50/3 frames. The template keeps the reference's own 63-second length so
- * cuts land on the soundtrack's beats instead of drifting against a
- * time-stretched 60-second version.
- */
-const BEAT_FRAMES = 50 / 3;
-/** Reference fades run 15–17 frames, about one beat. */
-const FADE = 1;
 
-/** Beats count from the start of the block. A cell without `until` stays to the end. */
-export type Cell = { beat: number; box: Box; fade?: number; until?: number };
-export type Block = { kind: 'cut' | 'strips' | 'grid' | 'film'; beats: number; cells: readonly Cell[] };
+// All boundaries are exclusive at the end. The variable-rate source has 1878
+// frames. These are presentation times sampled at 30 fps, not decoder indices.
+// Keep the small offsets from the 108 BPM grid, including the last long hold.
+type Box = readonly [number, number, number, number];
+type Cell = { start: number; end: number; box: Box; fade: number; path?: Path };
+type Path = readonly (readonly [frame: number, top: number])[];
+const full: Box = [0, 0, 720, 1280];
+const cell = (start: number, end: number, box: Box, fade = 0): Cell => ({ start, end, box, fade });
+const windowAt = (start: number, end: number, width: number, height: number, fade = 16) =>
+  cell(start, end, [(720 - width) / 2, (1280 - height) / 2, width, height], fade);
 
-const centered = (scale: number): Box => [(1 - scale) / 2, (1 - scale) / 2, scale, scale];
-const [top, middle, bottom]: Box[] = [[0, 0, 1, 394 / 1280], [0, 394 / 1280, 1, 492 / 1280], [0, 886 / 1280, 1, 394 / 1280]];
-const cut: Block = { kind: 'cut', beats: 1, cells: [{ beat: 0, box: full }] };
-const cuts = (count: number) => Array.from({ length: count }, () => cut);
-const grid = (columns: number, beats: number, order: readonly (readonly [beat: number, column: number, row: number])[]): Block => ({
-  kind: 'grid', beats,
-  cells: order.map(([beat, column, row]) => ({
-    beat, fade: FADE, box: [column / columns, row / columns, 1 / columns, 1 / columns],
-  })),
-});
-
-/** The reference after its opening collage, in order. */
-export const storyboard: readonly Block[] = [
-  { kind: 'strips', beats: 6, cells: [
-    { beat: 0, box: top!, until: 5 }, { beat: 1, box: middle!, until: 4 }, { beat: 2, box: bottom! },
-    { beat: 4, box: middle! }, { beat: 5, box: top! },
-  ] },
-  // Centred shots grow to full frame. The first fades in slowly from black;
-  // each stays under the next one's fade.
-  { kind: 'grid', beats: 6, cells: [.467, .467, .64, .787, 1].map((scale, beat, scales) => {
-    const fade = beat === 0 ? 2 : FADE;
-    const nextFade = beat + 1 < scales.length ? FADE : 0;
-    return {
-      beat, box: centered(scale), fade,
-      ...(beat + 1 < scales.length ? { until: beat + 1 + nextFade } : {}),
-    };
-  }) },
-  ...cuts(10),
-  grid(2, 4, [[0, 0, 0], [1, 1, 1], [2, 1, 0], [3, 0, 1]]),
-  ...cuts(4),
-  // Nine cells: centre first, then the last four arrive in pairs.
-  grid(3, 7, [[0, 1, 1], [1, 0, 0], [2, 2, 2], [3, 0, 1], [4, 2, 1], [5, 2, 0], [5, 0, 2], [6, 1, 0], [6, 1, 2]]),
-  ...cuts(8),
-  { kind: 'strips', beats: 6, cells: [
-    { beat: 0, box: top!, until: 5 }, { beat: 1, box: middle!, until: 4 }, { beat: 2, box: bottom!, until: 3 },
-    { beat: 3, box: bottom! }, { beat: 4, box: middle! }, { beat: 5, box: top! },
-  ] },
-  ...cuts(19), { ...cut, beats: 1.5 },
-  // The closing film strip fills upwards, then rolls three more cards into view.
-  { kind: 'film', beats: 30.7, cells: [[0, 2], [1.5, 1], [3, 0], [5.6, 3], [5.6, 4], [5.6, 5]].map(([beat, row]) => ({
-    beat: beat!, fade: row! < 3 ? FADE : 0, box: [43 / 720, (17 + 432 * row!) / 1280, 634 / 720, 382 / 1280] as Box,
-  })) },
-];
-
-/**
- * How far the film strip has moved, as a share of the stage height.
- * The reference rolls at a near-constant speed with a short ease-out at the
- * end, not a strong ease-out curve.
- */
-export function filmScroll(beat: number) {
-  const progress = Math.max(0, Math.min(1, (beat - 5.6) / 23.1));
-  const eased = progress + .05 * progress * (1 - progress);
-  const tail = progress > .96
-    ? eased + (1 - eased) * ((progress - .96) / .04) ** 2 * .5
-    : eased;
-  return 432 * 3 / 1280 * Math.min(1, tail);
+function sequence(cues: readonly number[], end: number) {
+  return cues.map((start, i) => cell(start, cues[i + 1] ?? end, full));
 }
 
-const storySlots = storyboard.reduce((sum, block) => sum + block.cells.length, 0);
-export const CAPACITY = COLLAGE_SLOTS + storySlots;
-
-export type Placed = Block & { first: number; start: number; end: number };
-export type Plan = { blocks: Placed[]; total: number; used: number; clipped: boolean };
-
-function place(): Placed[] {
-  let beat = 0;
-  let first = COLLAGE_SLOTS;
-  return storyboard.map(block => {
-    const start = MAIN_START + Math.round(beat * BEAT_FRAMES);
-    beat += block.beats;
-    const placed = { ...block, first, start, end: MAIN_START + Math.round(beat * BEAT_FRAMES) };
-    first += block.cells.length;
-    return placed;
-  });
+function grid(size: number, end: number, entries: readonly [number, number, number][]) {
+  const w = 720 / size, h = 1280 / size;
+  return entries.map(([start, col, row]) => cell(start, end, [col * w, row * h, w, h], 15));
 }
 
-export const beatIn = (block: Placed, frame: number) => (frame - block.start) / BEAT_FRAMES;
-export const cellStart = (block: Placed, cell: Cell) => block.start + Math.round(cell.beat * BEAT_FRAMES);
+// Each rounded card has its own path. The upper card is taller, the gaps
+// change as the reel slows, and the last three settle on different frames.
+function film(start: number, end: number, path: Path, height = 382, fade = 16): Cell {
+  return { ...cell(start, end, [43, path[0]![1], 634, height], fade), path };
+}
 
-/** The complete storyboard, one slot per reference position. */
-export const fullPlan: Plan = { blocks: place(), total: TOTAL, used: CAPACITY, clipped: false };
+export function topAt(path: Path, frame: number) {
+  for (let i = 1; i < path.length; i++) {
+    const [to, y] = path[i]!;
+    if (frame > to) continue;
+    const [from, x] = path[i - 1]!;
+    return x + (y - x) * Math.max(0, (frame - from) / (to - from));
+  }
+  return path[path.length - 1]![1];
+}
 
-/**
- * The storyboard always runs in full, including the closing film strip.
- * With fewer items than slots the set loops back to the start instead of
- * dropping whole layouts; with more, only the first CAPACITY items appear.
- * Clips are cut on the beat like the reference — a long clip never stretches
- * its slot or pushes later blocks out.
- */
-export function planPhotoDump(photos: readonly ScenePhoto[]): Plan {
+// Array order is the user's media order. Overlapping cells paint back to front.
+export const storyboard = [
+  cell(186, 270, [0, 0, 720, 410]),
+  cell(204, 253, [0, 394, 720, 493]),
+  cell(220, 286, [0, 887, 720, 393]),
+  cell(253, 286, [0, 386, 720, 507]),
+  cell(270, 286, [0, 0, 720, 386]),
+
+  windowAt(286, 319, 330, 588, 17),
+  windowAt(303, 335, 337, 599),
+  windowAt(320, 351, 461, 819),
+  windowAt(335, 369, 567, 1008, 17),
+  cell(353, 387, full, 16),
+
+  ...sequence([387, 403, 420, 438, 454, 473, 489, 504, 520, 537], 555),
+  grid(2, 620, [[555, 0, 0], [571, 1, 1], [587, 1, 0], [604, 0, 1]]),
+  ...sequence([620, 637, 653, 670], 687),
+  grid(3, 803, [[687, 1, 1], [703, 0, 0], [720, 2, 2], [737, 0, 1], [753, 2, 1],
+    [770, 2, 0], [770, 0, 2], [787, 1, 0], [787, 1, 2]]),
+  ...sequence([803, 820, 837, 855, 871, 886, 903, 921], 936),
+
+  cell(936, 1019, [0, 0, 720, 407]),
+  cell(953, 1003, [0, 400, 720, 480]),
+  cell(970, 987, [0, 880, 720, 400]),
+  cell(987, 1037, [0, 873, 720, 407]),
+  cell(1003, 1036, [0, 393, 720, 480]),
+  cell(1019, 1036, [0, 0, 720, 393]),
+  // The lower strip survives the cut by one frame.
+  ...sequence([1036, 1054, 1069, 1087, 1103, 1120, 1137, 1154, 1170, 1187,
+    1203, 1219, 1236, 1253, 1269, 1287, 1303, 1320, 1336, 1354], 1378),
+
+  film(1378, 1844, [[1471, 881], [1590, 436], [1720, 5], [1844, -383]]),
+  film(1404, 1710, [[1471, 449], [1590, 3], [1710, -382]]),
+  film(1429, 1581, [[1471, 4], [1581, -409]], 408),
+  film(1481, TOTAL, [[1481, 1279], [1590, 869], [1720, 454], [1857, 16]], 382, 0),
+  film(1599, TOTAL, [[1599, 1278], [1720, 885], [1857, 449]], 382, 0),
+  film(1733, TOTAL, [[1733, 1278], [1856, 881]], 382, 0),
+].flat();
+
+export const CAPACITY = COLLAGE_SLOTS + storyboard.length;
+
+export function planPhotoDump(photos: readonly ScenePhoto[]) {
   const used = Math.min(photos.length, CAPACITY);
-  const blocks = place();
-  const clipped = photos.length > used || blocks.some(block => block.cells.some((cell, index) => {
-    const photo = photos[(block.first + index) % Math.max(1, used)];
-    if (!photo) return false;
-    const end = cell.until === undefined ? block.end : block.start + cell.until * BEAT_FRAMES;
-    return videoDurationFrames(photo) > Math.ceil(end) - cellStart(block, cell);
-  }));
-  return { blocks, total: TOTAL, used, clipped };
+  const clipped = photos.length > used || storyboard.some(({ start, end }, index) => {
+    const photo = photos[(COLLAGE_SLOTS + index) % Math.max(1, used)];
+    return photo && videoDurationFrames(photo) > end - start;
+  });
+  return { cells: storyboard, total: TOTAL, used, clipped };
 }

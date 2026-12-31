@@ -43,15 +43,15 @@ assert.deepEqual(activeFixed, ['mosaic', 'platform-diary', 'portal', 'year-in-mo
 
 
 const photoDumpAdjustment = initialState.adjustments['photo-dump'];
-assert.equal(mediaCapacity('photo-dump', photoDumpAdjustment), 89, 'photo-dump uses its 89 reference slots');
+assert.equal(mediaCapacity('photo-dump', photoDumpAdjustment), 92, 'photo-dump uses its 92 reference slots');
 for (const music of ['original', 'carefree', 'inspired', 'dreams']) {
   const adjustment = { ...photoDumpAdjustment, lengthMode: 'minute', music };
-  const photoDump = editorScene(sceneFor('photo-dump', 89), adjustment);
+  const photoDump = editorScene(sceneFor('photo-dump', 92), adjustment);
   const photoDumpCut = editorTemplate(templates['photo-dump'], photoDump);
-  assert.equal(photoCapacity(templates['photo-dump'], photoDump), 89, `photo-dump ${music} capacity`);
-  assert.equal(photoDumpCut.frames(89), 1890, `photo-dump ${music} preserves the 63-second original`);
-  assert.ok(photoDumpCut.assetsAt(1889, photoDump).some(({ id }) => id === photoDump.photos[88]?.id),
-    `photo-dump ${music} shows the 89th slot at the end`);
+  assert.equal(photoCapacity(templates['photo-dump'], photoDump), 92, `photo-dump ${music} capacity`);
+  assert.equal(photoDumpCut.frames(92), 1890, `photo-dump ${music} preserves the 63-second original`);
+  assert.ok(photoDumpCut.assetsAt(1889, photoDump).some(({ id }) => id === photoDump.photos[91]?.id),
+    `photo-dump ${music} shows the 92nd slot at the end`);
 }
 
 const popAdjustment = initialState.adjustments['pop-grid'];

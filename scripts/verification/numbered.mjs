@@ -96,7 +96,7 @@ async function previewSamples(page, entries, templateId, totalFrames, outputDir)
 
   if (templateId === 'photo-dump' && totalFrames === 1890) {
     // Cover, collage, first downbeat, strips, windows, grids and closing film roll.
-    for (const cut of [3, 125, 186, 203, 219, 286, 386, 553, 619, 686, 803, 936, 1036, 1378, 1471, 1856]) {
+    for (const cut of [3, 125, 186, 204, 220, 286, 320, 353, 387, 555, 620, 687, 770, 787, 803, 936, 1036, 1037, 1378, 1472, 1481, 1599, 1733, 1857]) {
       for (const offset of [-1, 0]) addSample(samples, cut + offset, `photo-dump cue ${cut}`, totalFrames);
     }
   }

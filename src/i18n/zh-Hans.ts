@@ -337,7 +337,7 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   musicRightsNotice: '此配乐会包含在成品中，请确认符合你的使用授权。',
   shareCompressionNotice: '用 LINE 直接发送视频会被压缩成 720p，保留画质请用“发送文件”、AirDrop 或云端链接。',
   actualFileInfo: '成品 {resolution} · {duration} · {size} · 平均总码率 {bitrate}',
-  photoDumpTiming: '开场拼贴后，画面按原片在三横幅、居中放大、四宫格、九宫格、单张快剪与胶片之间切换，每段都在拍点上换图，视频太长会被切掉。素材少于 89 个时会重复使用补满所有格位，超过 89 个只用前 89 个。',
+  photoDumpTiming: '开场拼贴后，画面按原片在三横幅、居中放大、四宫格、九宫格、单张快剪与胶片之间切换，每段都在拍点上换图，视频太长会被切掉。素材少于 92 个时会重复使用补满所有格位，超过 92 个只用前 92 个。',
   preview: '视频预览',
 
   make: '制作视频',

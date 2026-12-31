@@ -32,7 +32,7 @@ export const localCopy: Partial<Record<TemplateId, { title?: string; subtitle?: 
   'thank-year': { title:'2026', subtitle:'' },
   'pop-grid': {title:'PHOTO 1', subtitle:''},
   'dtmf-grid': {title:'',subtitle:''},
-  'photo-dump': {title:'PHOTO DUMP',subtitle:''},
+  'photo-dump': {title:'Friendship',subtitle:''},
   'city-moments': {title:'',subtitle:''},
   'here-with-me': {title:'Here With Me',subtitle:''},
   'retro-play': {title:'Memories',subtitle:'Vlog.'},
