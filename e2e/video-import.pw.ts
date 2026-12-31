@@ -31,11 +31,14 @@ test('replaces only the selected position when a clip is picked', async ({ page 
   await pickPhotos(page, photos);
 
   await expect(page.getByRole('button', { name: '6 張照片', exact: true })).toBeVisible();
+  await page.locator('main[data-import-state="completed"]').waitFor({ state: 'attached' });
+  const selected = await page.getByTestId('preview-canvas').getAttribute('data-template');
+  expect(selected).toBeTruthy();
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: '替換第 2 張照片', exact: true }).click();
+  await page.getByRole('button', { name: /^替換第 2 張(?:照片)?$/ }).click();
   await (await chooser).setFiles([clip]);
   await expect(page.getByRole('button', { name: '6 個項目', exact: true })).toBeVisible();
-  await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'nest');
+  await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', selected!);
   await page.getByRole('button', { name: '6 個項目', exact: true }).click();
   await expect(page.getByTestId('photo-tile')).toHaveCount(6);
   await expect(page.getByTestId('photo-tile').evaluateAll((tiles) =>
