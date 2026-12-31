@@ -1,4 +1,4 @@
-/** Export resolution is the long edge of the video frame. */
+/** Export resolution is the short edge of the video frame. */
 export type ExportQuality = 720 | 1080 | 2160;
 export const DEFAULT_EXPORT_QUALITY: ExportQuality = 1080;
 export const FALLBACK_EXPORT_QUALITY: ExportQuality = 720;
@@ -7,7 +7,7 @@ export const FALLBACK_EXPORT_QUALITY: ExportQuality = 720;
 export const EXPORT_VIDEO_BITRATE_TARGET: Record<ExportQuality, number> = {
   720: 6_000_000,
   1080: 12_000_000,
-  2160: 32_000_000,
+  2160: 35_000_000,
 };
 
 /** Maximum average encoded video payload bitrate accepted for 1080p exports. */
