@@ -1,6 +1,7 @@
 import { FPS } from '../core/timeline';
 import type { Scene, ScenePhoto, Template, TemplateId } from './contract';
 import { INTRO as END_ROLL_INTRO } from './local/end-roll-intro';
+import { splitPairs, type PairGroups } from './pair-groups';
 import { sampleAtVideoFrame, videoDurationSeconds } from './shared/video-timing';
 
 const MINUTE_LIMIT = 60 * FPS;
@@ -17,7 +18,7 @@ const cadence: Partial<Record<TemplateId, { bpm: number; beats?: number; closing
   'end-roll': { bpm: 132.6, closing: 3 },
 };
 
-type ExtraShot = { photo: ScenePhoto; start: number; end: number; view: Scene };
+type ExtraShot = { photo: ScenePhoto; start: number; end: number; view: Scene; cell?: number };
 
 export function appendNativeBeats(base: Template, scene: Scene, sourceCount: number): Template {
   const source: Scene = {
@@ -34,13 +35,35 @@ export function appendNativeBeats(base: Template, scene: Scene, sourceCount: num
   const start = nativeFrames - closing;
   const lastShotEnd = limit - closing;
   const calendar = base.id === 'month-book';
+  const pairsGrid = base.id === 'pairs';
+  // The authored pairs cut settles six month-pair cells. Extras rotate through
+  // those cells on the same beat grid instead of replacing only the last cell,
+  // so every cell keeps updating and each extra remains visible for a full round.
+  let pairGroups: PairGroups | undefined;
+  let pairCells: { group: number; slot: number }[] = [];
+  if (pairsGrid) {
+    const sourceIds = new Set(source.photos.map(photo => photo.id));
+    const groupedIds = source.pairGroups?.flat() ?? [];
+    pairGroups = source.pairGroups?.length === 6
+      && groupedIds.length === source.photos.length
+      && new Set(groupedIds).size === groupedIds.length
+      && groupedIds.every(id => sourceIds.has(id))
+      ? source.pairGroups
+      : splitPairs(source.photos);
+    pairCells = pairGroups.flatMap((group, groupIndex) => {
+      const lastId = group.at(-1);
+      const slot = lastId === undefined ? -1 : source.photos.findIndex(photo => photo.id === lastId);
+      return slot < 0 ? [] : [{ group: groupIndex, slot }];
+    });
+  }
+  const pairSource: Scene = pairsGrid ? { ...source, pairGroups } : source;
   // Composite templates return every visible layer. Continue the final visual cell
   // and its last consecutive shot rather than replaying the first layer.
-  const last = base.assetsAt(start - 1, source).at(-1)!.id;
+  const last = base.assetsAt(start - 1, pairSource).at(-1)!.id;
   const slot = source.photos.findIndex(photo => photo.id === last);
   let shotStart = start - 1;
   if (!calendar) {
-    while (shotStart > 0 && base.assetsAt(shotStart - 1, source).at(-1)?.id === last) shotStart--;
+    while (shotStart > 0 && base.assetsAt(shotStart - 1, pairSource).at(-1)?.id === last) shotStart--;
   }
 
   const shots: ExtraShot[] = [];
@@ -56,16 +79,32 @@ export function appendNativeBeats(base: Template, scene: Scene, sourceCount: num
     // The final beat may end at the minute boundary, without moving earlier cuts.
     if (remaining <= 0 || (!length && target > lastShotEnd && remaining < interval * 0.75)) break;
     elapsed += beatsNeeded;
-    const photos = calendar ? (shots.at(-1)?.view ?? source).photos.slice() : source.photos.slice();
+    const photos = calendar || pairsGrid
+      ? (shots.at(-1)?.view ?? pairSource).photos.slice()
+      : source.photos.slice();
+    let cell: number | undefined;
+    let viewPairGroups = pairGroups;
     // Calendar extras advance through the grid instead of all replacing December.
-    if (calendar) photos[shots.length % sourceCount] = photo;
-    else {
+    if (calendar) {
+      cell = shots.length % sourceCount;
+      photos[cell] = photo;
+    } else if (pairsGrid && pairCells.length) {
+      cell = shots.length % pairCells.length;
+      const targetCell = pairCells[cell]!;
+      photos[targetCell.slot] = photo;
+      const previousGroups = shots.at(-1)?.view.pairGroups ?? pairGroups!;
+      viewPairGroups = previousGroups.map((group, groupIndex) =>
+        groupIndex === targetCell.group ? [...group.slice(0, -1), photo.id] : group);
+    } else {
       if (slot > 0) photos[slot - 1] = shots.at(-1)?.photo ?? source.photos[slot]!;
       photos[slot] = photo;
     }
     const previous = end;
     end = Math.min(target, lastShotEnd);
-    shots.push({ start: previous, end, photo, view: { ...source, photos } });
+    shots.push({
+      start: previous, end, photo, cell,
+      view: { ...pairSource, photos, ...(pairsGrid ? { pairGroups: viewPairGroups } : {}) },
+    });
     clipped = target > end;
     if (clipped) break;
   }
@@ -75,11 +114,41 @@ export function appendNativeBeats(base: Template, scene: Scene, sourceCount: num
   const creditStart = base.id === 'end-roll' ? END_ROLL_INTRO : 0;
   const creditFrameAt = (frame: number) => frame < creditStart ? frame
     : creditStart + (frame - creditStart) * (nativeFrames - 1 - creditStart) / (total - 1 - creditStart);
-  function position(frame: number): { view: Scene; native: number; id?: string; sample?: number } {
-    if (frame < start) return { view: source, native: frame };
+  function position(frame: number): {
+    view: Scene; native: number; id?: string; sample?: number;
+    samples?: ReadonlyMap<string, number>;
+    previousView?: Scene; shotStart?: number; shotIndex?: number;
+  } {
+    if (frame < start) return { view: pairSource, native: frame };
+    // Pairs and calendar extras stay in their cell for a full round. Keep every
+    // occupying video advancing from the frame it entered that cell (and keep
+    // an outgoing calendar video clamped during its 18-frame crossfade).
+    const cellSamples = () => {
+      if (!pairsGrid && !calendar) return undefined;
+      const occupying = new Map<number, ExtraShot>();
+      let outgoing: ExtraShot | undefined;
+      for (const shot of shots) {
+        if (shot.start > frame) break;
+        if (shot.cell !== undefined) {
+          if (calendar && frame - shot.start < 18) outgoing = occupying.get(shot.cell);
+          occupying.set(shot.cell, shot);
+        }
+      }
+      const result = new Map<string, number>();
+      const add = (shot: ExtraShot | undefined) => {
+        if (!shot?.photo.samples) return;
+        const sample = sampleAtVideoFrame(shot.photo, frame - shot.start);
+        if (sample !== undefined) result.set(shot.photo.id, sample);
+      };
+      for (const shot of occupying.values()) add(shot);
+      add(outgoing);
+      return result;
+    };
     if (frame >= end) {
       const last = shots.at(-1);
-      const closingView = { view: last?.view ?? source, native: start + frame - end };
+      const closingView = {
+        view: last?.view ?? pairSource, native: start + frame - end, samples: cellSamples(),
+      };
       // The end roll fades out on its last shot, so a clip there keeps playing.
       return base.id === 'end-roll' && last?.photo.samples
         ? { ...closingView, id: last.photo.id, sample: sampleAtVideoFrame(last.photo, frame - last.start) }
@@ -87,12 +156,16 @@ export function appendNativeBeats(base: Template, scene: Scene, sourceCount: num
     }
     const shot = shots.find(item => frame < item.end)!;
     const progress = (frame - shot.start) / (shot.end - shot.start);
-    const native = base.id === 'pairs'
+    const native = pairsGrid
       ? start - 1
       : shotStart + Math.floor(progress * (start - shotStart));
-    const samples = shot.photo.samples;
-    const sample = samples ? sampleAtVideoFrame(shot.photo, frame - shot.start) : undefined;
-    return { view: shot.view, native, id: shot.photo.id, sample };
+    const sample = shot.photo.samples
+      ? sampleAtVideoFrame(shot.photo, frame - shot.start)
+      : undefined;
+    const shotIndex = shots.indexOf(shot);
+    return { view: shot.view, native, id: shot.photo.id, sample, samples: cellSamples(),
+      previousView: calendar ? (shots[shotIndex - 1]?.view ?? source) : undefined,
+      shotStart: shot.start, shotIndex };
   }
 
   return {
@@ -101,17 +174,43 @@ export function appendNativeBeats(base: Template, scene: Scene, sourceCount: num
     frames: () => total,
     durationFor: () => total / FPS,
     assetsAt(frame) {
-      const { native, view, id, sample } = position(frame);
-      const requests = base.assetsAt(native, view);
-      return sample === undefined ? requests : requests.map(req => req.id === id ? { ...req, sample } : req);
+      const { native, view, id, sample, samples, previousView, shotStart } = position(frame);
+      const applySample = (req: ReturnType<Template['assetsAt']>[number]) => {
+        const resolved = samples?.get(req.id) ?? (req.id === id ? sample : undefined);
+        return resolved === undefined ? req : { ...req, sample: resolved };
+      };
+      const mapped = base.assetsAt(native, view).map(applySample);
+      // Calendar replacements crossfade; preload the outgoing cell too.
+      if (previousView && shotStart !== undefined && frame - shotStart < 18) {
+        const seen = new Set(mapped.map(req => req.id + ':' + (req.sample ?? '')));
+        return [...mapped, ...base.assetsAt(native, previousView).map(applySample).filter(req => !seen.has(req.id + ':' + (req.sample ?? '')))];
+      }
+      return mapped;
     },
     draw(ctx, frame, _scene, get, pixelScale = 1) {
-      const { native, view, id, sample } = position(frame);
+      const { native, view, id, sample, samples, previousView, shotStart, shotIndex } = position(frame);
+      const resolveGet: Parameters<Template['draw']>[3] = (key, tier, requested) =>
+        get(key, tier, samples?.get(key) ?? (key === id && sample !== undefined ? sample : requested));
+      if (calendar && previousView && shotStart !== undefined && shotIndex !== undefined && frame - shotStart < 18) {
+        const t = Math.max(0, Math.min(1, (frame - shotStart) / 18));
+        const alpha = t * t * (3 - 2 * t);
+        base.draw(ctx, native, previousView, resolveGet, pixelScale);
+        // Cell geometry mirrors month-book's grid; clip so only the replaced
+        // cell crossfades over the outgoing page.
+        const cell = shotIndex % sourceCount, col = cell % 3, row = Math.floor(cell / 3);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(24 + col * 230 + 7, 224 + row * 256 + 40, 196, 178);
+        ctx.clip();
+        ctx.globalAlpha *= alpha;
+        base.draw(ctx, native, view, resolveGet, pixelScale);
+        ctx.restore();
+        return;
+      }
       const display = base.id === 'end-roll' || base.id === 'season-end'
         ? { ...view, creditFrame: creditFrameAt(frame), remainingFrames: total - frame }
         : base.id === 'cinema' ? { ...view, outputFrame: frame, remainingFrames: total - frame } : view;
-      base.draw(ctx, native, display, (key, tier, requested) =>
-        get(key, tier, key === id && sample !== undefined ? sample : requested), pixelScale);
+      base.draw(ctx, native, display, resolveGet, pixelScale);
     },
   };
 }

@@ -1,5 +1,5 @@
 import { FPS } from '../core/timeline';
-import { stageFor, type Scene, type ScenePhoto, type Template, type TemplateId } from './contract';
+import { stageFor, type Ctx2D, type Scene, type ScenePhoto, type Template, type TemplateId } from './contract';
 import { coverPhoto } from './shared/draw';
 import { sampleAtVideoFrame, videoDurationFrames, videoDurationSeconds } from './shared/video-timing';
 import { slots as shibuyaSlots, step as shibuyaStep } from './local/shibuya-night';
@@ -13,7 +13,7 @@ import { slots as minuteVlogSlots, step as minuteVlogStep } from './local/minute
 import { slots as recap2025Slots, step as recap2025Step } from './local/recap-2025';
 import { slots as partyRecapSlots, step as partyRecapStep } from './local/party-recap';
 import { slots as momentsCinemaSlots, step as momentsCinemaStep } from './local/moments-cinema';
-import { slots as osakaNeonSlots, step as osakaNeonStep } from './local/osaka-neon';
+import { drawExtensionOverlay as osakaNeonOverlay, slots as osakaNeonSlots, step as osakaNeonStep } from './local/osaka-neon';
 import { slots as flightAbcSlots, step as flightAbcStep } from './local/flight-abc';
 import { slots as tokyoFlashSlots, step as tokyoFlashStep } from './local/tokyo-flash';
 import { slots as motionSlots, step as motionStep } from './local/year-in-motion';
@@ -26,7 +26,11 @@ function durationLimit(nativeFrames: number) {
   return Math.max(LIMIT, nativeFrames);
 }
 
-export type ReferenceCadence = Readonly<{ slots: number; step: number; plainExtension?: boolean }>;
+export type ReferenceCadence = Readonly<{
+  slots: number; step: number; plainExtension?: boolean;
+  /** Optional identity overlay drawn over appended plain-extension beats. */
+  extensionOverlay?: (ctx: Ctx2D, scene: Scene, beatProgress: number, framesLeft: number) => void;
+}>;
 export type ReferencePlan = Readonly<{
   frames: number;
   used: number;
@@ -50,7 +54,7 @@ export const referenceCadences: Partial<Record<TemplateId, ReferenceCadence>> = 
   'recap-2025': { slots: recap2025Slots, step: recap2025Step },
   'party-recap': { slots: partyRecapSlots, step: partyRecapStep },
   'moments-cinema': { slots: momentsCinemaSlots, step: momentsCinemaStep },
-  'osaka-neon': { slots: osakaNeonSlots, step: osakaNeonStep, plainExtension: true },
+  'osaka-neon': { slots: osakaNeonSlots, step: osakaNeonStep, plainExtension: true, extensionOverlay: osakaNeonOverlay },
   'flight-abc': { slots: flightAbcSlots, step: flightAbcStep, plainExtension: true },
   'tokyo-flash': { slots: tokyoFlashSlots, step: tokyoFlashStep, plainExtension: true },
 };
@@ -179,7 +183,7 @@ export function extendReference(base: Template, scene: Scene, cadence: Reference
     const photo = shot && current.photos[shot.photoIndex];
     if (!shot || !photo) return undefined;
     const sample = sampleAtVideoFrame(photo, frame - shot.start);
-    return { photo, sample };
+    return { shot, photo, sample };
   };
   function position(frame: number, current: Scene) {
     const source = sourceScene(current);
@@ -234,8 +238,11 @@ export function extendReference(base: Template, scene: Scene, cadence: Reference
         const { width, height } = stageFor(base);
         ctx.fillStyle = '#08090c';
         ctx.fillRect(0, 0, width, height);
-        coverPhoto(ctx, get(appended.photo.id, 'L', appended.sample), appended.photo,
-          0, 0, width, height, 1.035);
+        const { shot, photo, sample } = appended;
+        const beatProgress = Math.max(0, Math.min(1, (frame - shot.start) / Math.max(1, shot.end - shot.start)));
+        const zoom = cadence.extensionOverlay ? 1.04 + 0.05 * beatProgress : 1.035;
+        coverPhoto(ctx, get(photo.id, 'L', sample), photo, 0, 0, width, height, zoom);
+        cadence.extensionOverlay?.(ctx, current, beatProgress, plan.frames - 1 - frame);
         return;
       }
       const { native, view, sampleId, sample } = position(frame, current);

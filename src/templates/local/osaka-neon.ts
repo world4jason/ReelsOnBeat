@@ -62,7 +62,47 @@ function verticalCopy(
   ctx.restore();
 }
 
-function drawPoster(ctx: Ctx2D, scene: Scene, frame: number, ending: boolean, openingVariant: number) {
+function paintPhoto(
+  ctx: Ctx2D,
+  photo: ScenePhoto,
+  frame: number,
+  slot: number,
+  get: Parameters<Template['draw']>[3],
+) {
+  const progress = shotProgress(frame, slot);
+  // 26.12-31.6s is one continuous whip-pan/zoom around the tower in the
+  // reference; a still needs a much stronger pan and push to avoid a
+  // 5.5s freeze. Other shots get a modest push-in.
+  const longShot = slot === slots - 2;
+  const drift = longShot
+    ? (progress - 0.5) * W * 0.09
+    : Math.sin(progress * Math.PI) * W * 0.012;
+  const dy = longShot ? (0.5 - progress) * H * 0.03 : 0;
+  const zoom = longShot
+    ? 1.04 + 0.2 * ease.inOutCubic(progress)
+    : 1.04 + 0.05 * ease.inOutCubic(progress);
+  const bleedX = longShot ? 0.06 : 0.025;
+  const bleedY = longShot ? 0.03 : 0.025;
+  ctx.save();
+  ctx.translate(drift, dy);
+  const sample = sampleAt(photo, frame, slot);
+  coverPhoto(
+    ctx,
+    get(photo.id, 'L', sample),
+    photo,
+    -W * bleedX,
+    -H * bleedY,
+    W * (1 + bleedX * 2),
+    H * (1 + bleedY * 2),
+    zoom,
+  );
+  ctx.restore();
+}
+
+function drawPoster(
+  ctx: Ctx2D, scene: Scene, frame: number, ending: boolean, openingVariant: number,
+  photo: ScenePhoto | undefined, get: Parameters<Template['draw']>[3],
+) {
   const localFrame = ending ? frame - END_CARD_START : frame;
   const fadeIn = ease.smooth(localFrame / Math.max(1, FPS * 0.18));
   const duration = ending ? BLACKOUT_START - END_CARD_START : Math.round(2.6 * FPS);
@@ -80,10 +120,30 @@ function drawPoster(ctx: Ctx2D, scene: Scene, frame: number, ending: boolean, op
     : [ 'rgba(175,62,34,.38)', 'rgba(5,8,17,.52)', 'rgba(38,99,148,.54)' ][openingVariant] ?? 'rgba(5,8,14,.2)';
   ctx.fillStyle = posterTint;
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = ending ? '#d62b25' : openingVariant === 1 ? '#bf3933' : '#edcf83';
+  // The reference disc sits behind the tower subject; an opaque disc would
+  // bury an arbitrary user photo, so the disc becomes a ringed circular
+  // window that redraws the aligned photo at full strength without double-scale ghosting.
+  const discColor = ending ? '#d62b25' : openingVariant === 1 ? '#bf3933' : '#edcf83';
+  const discRadius = ending ? 206 : openingVariant === 1 ? 184 : 211;
+  if (photo) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(W * 0.5, H * 0.48, discRadius - 7, 0, Math.PI * 2);
+    ctx.clip();
+    paintPhoto(ctx, photo, frame, slotAt(frame), get);
+    ctx.restore();
+  }
+  ctx.fillStyle = discColor;
+  ctx.globalAlpha = alpha * 0.10;
   ctx.beginPath();
-  ctx.arc(W * 0.5, H * 0.48, ending ? 206 : openingVariant === 1 ? 184 : 211, 0, Math.PI * 2);
+  ctx.arc(W * 0.5, H * 0.48, discRadius, 0, Math.PI * 2);
   ctx.fill();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = discColor;
+  ctx.lineWidth = 13;
+  ctx.beginPath();
+  ctx.arc(W * 0.5, H * 0.48, discRadius, 0, Math.PI * 2);
+  ctx.stroke();
 
   // Fine printed stripes give the blue poster beat its distinctive graphic texture.
   ctx.save();
@@ -141,23 +201,47 @@ export const template: Template = {
     ctx.fillRect(0, 0, W, H);
     const photo = photoAt(scene, frame);
     if (photo) {
-      const progress = shotProgress(frame, slotAt(frame));
-      const drift = Math.sin(progress * Math.PI) * W * 0.012;
-      ctx.save();
-      ctx.translate(drift, 0);
-      const sample = sampleAt(photo, frame, slotAt(frame));
-      coverPhoto(ctx, get(photo.id, 'L', sample), photo, -W * 0.025, -H * 0.025, W * 1.05, H * 1.05,
-        1.035 + 0.025 * ease.inOutCubic(progress));
-      ctx.restore();
+      paintPhoto(ctx, photo, frame, slotAt(frame), get);
       ctx.fillStyle = 'rgba(5,8,14,.12)';
       ctx.fillRect(0, 0, W, H);
     }
 
-    if (frame < Math.round(2.6 * FPS)) drawPoster(ctx, scene, frame, false, slotAt(frame));
-    else if (frame >= END_CARD_START && frame < BLACKOUT_START) drawPoster(ctx, scene, frame, true, 0);
+    if (frame < Math.round(2.6 * FPS)) drawPoster(ctx, scene, frame, false, slotAt(frame), photo, get);
+    else if (frame >= END_CARD_START && frame < BLACKOUT_START) drawPoster(ctx, scene, frame, true, 0, photo, get);
     else if (frame >= BLACKOUT_START) {
       ctx.fillStyle = `rgba(0,0,0,${ease.smooth((frame - BLACKOUT_START) / Math.max(1, FRAMES - BLACKOUT_START - 1))})`;
       ctx.fillRect(0, 0, W, H);
     }
   },
 };
+
+/**
+ * Overlay for appended extension beats (photos beyond the 32 reference
+ * slots): keep the neon poster identity instead of plain slideshow frames,
+ * and fade to black over the final frames like the reference ending.
+ */
+export function drawExtensionOverlay(
+  ctx: Ctx2D, scene: Scene, beatProgress: number, framesLeft: number,
+) {
+  void beatProgress;
+  ctx.save();
+  ctx.fillStyle = 'rgba(5,8,14,.18)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#d62b25';
+  ctx.lineWidth = 13;
+  ctx.beginPath();
+  ctx.arc(W * 0.5, H * 0.48, 206, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha = 0.10;
+  ctx.fillStyle = '#d62b25';
+  ctx.beginPath();
+  ctx.arc(W * 0.5, H * 0.48, 206, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  verticalCopy(ctx, scene.title, displayFont(scene), W * 0.18, H * 0.5, H * 0.78, 134, '#fff0d5');
+  verticalCopy(ctx, scene.subtitle, displayFont(scene), W * 0.82, H * 0.5, H * 0.78, 134, '#fff0d5');
+  if (framesLeft < FPS * 0.2) {
+    ctx.fillStyle = `rgba(0,0,0,${1 - Math.max(0, framesLeft) / (FPS * 0.2)})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+}
