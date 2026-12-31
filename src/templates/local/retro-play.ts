@@ -1,9 +1,9 @@
 import { ease, FPS } from '../../core/timeline';
 import { intro } from '../cinema';
+import { openingRibbon } from '../cinema-brand';
 import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, type Template } from '../contract';
 import { drawMovieControls } from '../movie-controls';
 import { coverPhoto, fitText } from '../shared/draw';
-import { sampleAtVideoFrame } from '../shared/video-timing';
 import { beatAssets, paintBeat, planBeats, rounded, type Beat } from './batch-motion';
 
 // Measured from the reference at 30 fps: light streaks, "Who's watching?",
@@ -261,20 +261,15 @@ function player(ctx: Ctx2D, frame: number, scene: Scene) {
   drawMovieControls(ctx, 125, 654, 1053, 64);
 }
 
-const openingSample = (scene: Scene, frame: number) => sampleAtVideoFrame(scene.photos[0]!, frame);
-
 function draw(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
   if (!scene.photos.length) return;
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);
   if (frame < LIGHTS_END) {
-    intro(ctx, frame);
     if (frame < LIGHTS) {
-      const photo = scene.photos[0]!;
-      ctx.save();
-      ctx.globalAlpha *= 1 - ease.smooth((frame - LIGHTS / 2) / (LIGHTS / 2));
-      coverPhoto(ctx, get(photo.id, 'L', openingSample(scene, frame)), photo, 0, 0, W, H, 1.025);
-      ctx.restore();
+      openingRibbon(ctx, frame, false);
+    } else {
+      intro(ctx, frame);
     }
     return;
   }
@@ -300,10 +295,7 @@ export const template: Template = {
   frames: () => TOTAL, durationFor: () => TOTAL / FPS,
   assetsAt(frame, scene): AssetReq[] {
     if (!scene.photos.length) return [];
-    if (frame < LIGHTS) {
-      const sample = openingSample(scene, frame);
-      return [{ id: scene.photos[0]!.id, tier: 'L', ...(sample === undefined ? {} : { sample }) }];
-    }
+    if (frame < LIGHTS) return [];
     if (frame < PROFILES) return [];
     if (frame < RETRO_SERIES_START) {
       return profilePhotos(scene).map(({ photo }) => ({ id: photo.id, tier: 'S', ...(photo.samples ? { sample: 0 } : {}) }));
