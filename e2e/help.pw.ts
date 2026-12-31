@@ -43,8 +43,9 @@ test('agent table, gallery and editor use the same photo limits', async ({ page 
     expect(counts, id).toEqual(max ? [min, max] : counts?.length === 2 ? [min, min] : [min]);
   }
   await pickPhotos(page, await makeMany(page, 30), '選取照片或影片');
-  for (const id of ['nest', 'love-film', 'rollover', 'sticker']) {
+  for (const id of ['nest', 'love-film', 'rollover', 'to-the-moon']) {
     const row = rows.find(r => r[1] === id)!;
+    expect(row, id + ' must be listed in the public guide').toBeDefined();
     await page.locator('[data-template-id="' + id + '"]').click();
     await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', id);
     await expect(page.getByTestId('cut-length')).toContainText('最多 ' + row[3] + ' 張');
