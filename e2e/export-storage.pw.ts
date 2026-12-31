@@ -81,6 +81,8 @@ test('shows a finished video before history finishes and keeps a newer draft', a
   await expect.poll(() => page.evaluate(() => (window as Window & { __historyCommitHeld?: boolean }).__historyCommitHeld)).toBe(true);
   await expect(page.getByRole('button', { name: '取消', exact: true })).toHaveCount(0);
 
+  const safariHint = page.getByRole('dialog').filter({ hasText: '加到主畫面，紀錄不會不見' });
+  await page.addLocatorHandler(safariHint, () => safariHint.getByRole('button', { name: '知道了' }).click());
   await page.getByRole('button', { name: '做新的' }).click();
   await page.getByRole('button', { name: '選取照片或影片' }).click();
   await pickPhotos(page, await makeMany(page, 7), '開始新作品');
