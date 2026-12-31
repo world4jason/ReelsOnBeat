@@ -23,7 +23,7 @@ test('video: imports without making frame JPEGs, survives a draft reload, and ex
   await page.unrouteAll({ behavior: 'wait' });
   const photos = await makeMany(page, 14);
   const items = [...photos.slice(0, 3), clip, ...photos.slice(3)];
-  await pickPhotos(page, items, '用澀谷之夜模板選素材');
+  await pickPhotos(page, items, /用澀谷之夜模板選(?:素材|照片)/);
   await expect(page.getByRole('button', { name: '15 個項目', exact: true })).toBeVisible();
 
   // Fourteen still photos need a few size variants. A two-second clip should add only its poster,
@@ -44,8 +44,8 @@ test('video: imports without making frame JPEGs, survives a draft reload, and ex
   await page.getByRole('button', { name: '15 個項目', exact: true }).click();
   const tile = page.getByTestId('photo-tile').nth(3);
   await expect(tile).toHaveAttribute('data-name', 'moving.mp4');
-  await expect(tile.locator('svg')).toBeVisible();
-  await page.getByRole('dialog', { name: '照片' }).getByRole('button', { name: '完成' }).click();
+  await expect(tile.locator('svg[data-icon="play"]')).toBeVisible();
+  await page.getByRole('dialog', { name: /素材|照片/ }).getByRole('button', { name: '完成' }).click();
 
   await startExport(page, 1080);
   const link = page.getByRole('link', { name: '下載影片檔' });

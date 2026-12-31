@@ -10,7 +10,7 @@ test('keeps the selected template and picked order for a video mixed with photos
 
   await page.locator('[data-testid="template-card"][data-id="nest"]').getByRole('button').click();
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('dialog').getByRole('button', { name: /選照片/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /選取照片或影片|從相簿選照片|選照片|模板選素材/ }).click();
   await (await chooser).setFiles(picked);
 
   await expect(page.getByRole('button', { name: '3 個項目', exact: true })).toBeVisible();

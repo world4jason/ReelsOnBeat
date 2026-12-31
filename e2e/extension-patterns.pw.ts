@@ -4,13 +4,13 @@ import { colourClip } from './helpers/mp4';
 
 async function pickPhotos(page: Page, files: Awaited<ReturnType<typeof makePhotos>>) {
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('dialog').getByRole('button', { name: /選照片/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /選取照片或影片|從相簿選照片|選照片|模板選素材/ }).click();
   await (await chooser).setFiles(files);
   await page.locator('main[data-import-state="completed"]').waitFor({ state: 'attached', timeout: 20_000 });
 }
 
 const openTimeline = async (page: Page) => {
-  await page.getByRole('button', { name: '照片網格', exact: true }).click();
+  await page.getByRole('button', { name: /^(?:素材|素材網格|照片網格)$/ }).and(page.locator('button[aria-pressed]')).click();
   const toggle = page.getByRole('button', { name: '時間軸', exact: true });
   if (await toggle.isVisible()) await toggle.click();
   await expect(page.getByTestId('rendered-timeline')).toBeVisible();

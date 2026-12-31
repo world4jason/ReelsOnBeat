@@ -28,14 +28,14 @@ test('replaces only the selected position when a clip is picked', async ({ page 
   await page.goto('/zh-tw');
   const photos = await makePhotos(page, SMALL);
   const clip = await colourClip(page);
-  await pickPhotos(page, photos);
+  await pickPhotos(page, photos, /選取照片或影片|從相簿選照片/);
 
   await expect(page.getByRole('button', { name: '6 張照片', exact: true })).toBeVisible();
   await page.locator('main[data-import-state="completed"]').waitFor({ state: 'attached' });
   const selected = await page.getByTestId('preview-canvas').getAttribute('data-template');
   expect(selected).toBeTruthy();
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: /^替換第 2 張(?:照片)?$/ }).click();
+  await page.getByRole('button', { name: /^替換(?:素材 2|第 2 個素材|第 2 張(?:照片)?)$/ }).click();
   await (await chooser).setFiles([clip]);
   await expect(page.getByRole('button', { name: '6 個項目', exact: true })).toBeVisible();
   await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', selected!);
@@ -80,7 +80,7 @@ test('keeps a video import alive while the page is in the background, then still
   await page.goto('/zh-tw');
   const clip = await colourClip(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: '從相簿選照片' }).click();
+  await page.getByRole('button', { name: /選取照片或影片|從相簿選照片/ }).click();
   await (await chooser).setFiles([clip]);
   await expect.poll(() => page.evaluate(() => (window as Window & { __heldPosterCallbacks?: unknown[] }).__heldPosterCallbacks?.length ?? 0)).toBeGreaterThan(0);
 
@@ -100,7 +100,7 @@ test('keeps a video import alive while the page is in the background, then still
   });
   const otherClip = await alternativeClip(page);
   const addChooser = page.waitForEvent('filechooser');
-  await page.getByRole('dialog', { name: '照片' }).getByRole('button', { name: '加照片' }).click();
+  await page.getByRole('dialog', { name: /素材|照片/ }).getByRole('button', { name: /加素材|加照片/ }).click();
   await (await addChooser).setFiles([otherClip]);
   await expect.poll(() => page.evaluate(() => (window as Window & { __heldPosterCallbacks?: unknown[] }).__heldPosterCallbacks?.length ?? 0)).toBeGreaterThan(0);
   await page.getByRole('button', { name: '取消' }).click();

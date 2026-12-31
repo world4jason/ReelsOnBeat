@@ -19,7 +19,7 @@ test('來年呼喚 retains the chosen template from the first preview through a 
     }).observe(document.body, { subtree: true, attributeFilter: ['data-template'], attributeOldValue: true });
     return seen;
   });
-  await pickPhotos(page, photos, /用來年呼喚模板選素材/);
+  await pickPhotos(page, photos, /用來年呼喚模板選(?:素材|照片)/);
   const canvas = page.getByTestId('preview-canvas');
   await expect(canvas).toHaveAttribute('data-template', 'calling');
   await expect(page.getByRole('button', { name: '製作影片', exact: true })).toBeEnabled();

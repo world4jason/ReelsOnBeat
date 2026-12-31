@@ -23,10 +23,10 @@ async function openMixedClipEditor(page: Page) {
   const photos = await makeMany(page, 14);
   const items = [...photos, clip];
   if ((page.viewportSize()?.width ?? 0) <= 950) {
-    await pickPhotos(page, items, '用澀谷之夜模板選照片');
+    await pickPhotos(page, items, /用澀谷之夜模板選(?:素材|照片)/);
   } else {
     const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: '從相簿選照片', exact: true }).last().click();
+    await page.getByRole('button', { name: /選取照片或影片|從相簿選照片/, exact: true }).last().click();
     await (await chooser).setFiles(items);
   }
 }
@@ -62,7 +62,7 @@ test.describe('desktop', () => {
 
 test('updates the range for the selected year-finale version', async ({ page }) => {
   await page.goto('/zh-tw');
-  await pickPhotos(page, await makeMany(page, 13));
+  await pickPhotos(page, await makeMany(page, 13), /選取照片或影片|從相簿選照片/);
   await waitForDraft(page, 13);
   await page.evaluate(() => new Promise<void>((resolve, reject) => {
     const open = indexedDB.open('pw1', 1);

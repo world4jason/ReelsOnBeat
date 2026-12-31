@@ -23,7 +23,7 @@ test('年度拼貼 fills clockwise and reveals one continuous photograph before 
   await page.locator('[data-testid="template-card"][data-id="year-dump"]').getByRole('button').first().click();
   await pickPhotos(page, Array.from({ length: 140 }, (_, i) => ({
     name: `grid-${i}.png`, mimeType: 'image/png', buffer: Buffer.from(images[i % images.length]!, 'base64'),
-  })), /用年度拼貼模板選素材/);
+  })), /用年度拼貼模板選(?:素材|照片)/);
   await expect(page.locator('main')).toHaveAttribute('data-import-state', 'completed');
   const canvas = page.getByTestId('preview-canvas');
   await expect(canvas).toHaveAttribute('data-template', 'year-dump');
@@ -165,7 +165,7 @@ test('年度拼貼 keeps a two-second clip moving through the first four-cell fi
   const files = await makeMany(page, 80);
   files[28] = await colourClip(page);
   await page.locator('[data-testid="template-card"][data-id="year-dump"]').getByRole('button').first().click();
-  await pickPhotos(page, files, /用年度拼貼模板選素材/);
+  await pickPhotos(page, files, /用年度拼貼模板選(?:素材|照片)/);
 
   await expect(page.locator('main')).toHaveAttribute('data-import-state', 'completed');
   const canvas = page.getByTestId('preview-canvas');
