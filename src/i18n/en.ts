@@ -87,6 +87,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   mediaRangeArchived: 'This archived template has no verified capacity limit.',
   mediaSelectedCount: 'Selected: {photos} photos · {videos} clips · {total} media items',
   mediaUsedCount: 'Placed in cut: {photos} photos · {videos} clips · {total} media items',
+  mediaDurationNote: 'Durations include repeat appearances. Collage items play at the same time, so their durations cannot be added directly.',
   mediaRangeSummary: 'Media capacity and placement',
   mediaClipCapacityNote: 'The photo-only maximum is an estimate. Clips may reduce the number that fits based on their length; see the actual placement for this cut.',
   templateSticker: 'Stickers',

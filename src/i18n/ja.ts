@@ -87,6 +87,7 @@ export const ja: Record<keyof typeof zhHant, string> = {
   mediaRangeArchived: '旧テンプレートの容量上限は確認できません。',
   mediaSelectedCount: '選択：写真{photos}枚 · 動画{videos}本 · 合計{total}個',
   mediaUsedCount: '実際に配置：写真{photos}枚 · 動画{videos}本 · 合計{total}個',
+  mediaDurationNote: '秒数には繰り返し表示される時間も含まれます。コラージュは同時に再生されるため、単純に合計できません。',
   mediaRangeSummary: '素材の容量と配置',
   mediaClipCapacityNote: '写真のみの最大数は推定値です。動画を混ぜると長さにより配置数が減る場合があります。実際の配置数を確認してください。',
   stepPick: `素材を${MIN_PHOTOS}点以上選ぶ`,

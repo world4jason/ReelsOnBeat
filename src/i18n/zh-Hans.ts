@@ -87,6 +87,7 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   mediaRangeArchived: '此旧版模板没有可验证的容量上限。',
   mediaSelectedCount: '已选：{photos} 张照片 · {videos} 段视频 · 共 {total} 个素材',
   mediaUsedCount: '实际排入：{photos} 张照片 · {videos} 段视频 · 共 {total} 个素材',
+  mediaDurationNote: '时长包含重复出现的片段。拼贴会同时播放，不能直接相加。',
   mediaRangeSummary: '素材容量与排入情况',
   mediaClipCapacityNote: '纯照片最多为估算上限；混用视频时，可能按视频片长减少可排入数量。请查看本次实际排入数。',
   templateSticker: '贴纸',
