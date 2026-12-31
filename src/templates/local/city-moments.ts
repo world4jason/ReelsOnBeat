@@ -1,7 +1,7 @@
 import { ease } from '../../core/timeline';
 import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, type ScenePhoto, type Template } from '../contract';
 import { sampleAtVideoFrame } from '../shared/video-timing';
-import { clamp, image, photo, photoRequest, text, uniqueRequests } from './collage-utils';
+import { clamp, photo, text, uniqueRequests } from './collage-utils';
 
 const W = 720, H = 1280, TOTAL = 1830;
 
@@ -31,18 +31,38 @@ function openingAt(frame: number, scene: Scene): { cells: Cell[]; title: boolean
   return { cells, title: at >= TITLE_IN };
 }
 
-const CUTS = [OPENING_END, 220, 284, 346, 350, 411, 475, 538, 602, 665, 729, 792, 856, 920, 983, 1047, 1110, 1174, 1237, 1301, 1365, 1428, 1492, 1555, 1619, 1682, 1746, TOTAL];
-function currentShot(frame: number) {
+const CUTS = [OPENING_END, 220, 284, 348, 411, 475, 538, 602, 665, 729, 792, 856, 920, 983, 1047, 1110, 1174, 1237, 1301, 1365, 1428, 1492, 1555, 1619, 1682, 1746, TOTAL];
+const LAST_ACCENT = 1793;
+type Shot = { index: number; start: number; end: number };
+function currentShot(frame: number, photoCount: number): Shot {
   let i = 0;
   while (i + 1 < CUTS.length && frame >= CUTS[i + 1]!) i++;
-  return { index: PANELS.length + i, start: CUTS[i]!, end: CUTS[i + 1] ?? TOTAL };
+  const start = CUTS[i]!;
+  const end = CUTS[i + 1] ?? TOTAL;
+  if (photoCount >= 34 && start === 1746) {
+    return frame < LAST_ACCENT
+      ? { index: PANELS.length + i, start, end: LAST_ACCENT }
+      : { index: PANELS.length + i + 1, start: LAST_ACCENT, end };
+  }
+  return { index: PANELS.length + i, start, end };
 }
-function sceneImage(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup, index: number, start: number, end: number) {
-  const item = image(scene, get, index, frame, 0, TOTAL);
+function activeShot(frame: number, scene: Scene) {
+  const shot = currentShot(frame, scene.photos.length);
+  const index = ((shot.index % scene.photos.length) + scene.photos.length) % scene.photos.length;
+  const item = scene.photos[index]!;
+  const sample = sampleAtVideoFrame(item, frame - shot.start);
+  return { shot, item, sample };
+}
+function sceneImage(ctx: Ctx2D, frame: number, item: ScenePhoto, source: CanvasImageSource, index: number, start: number, end: number) {
   const p = clamp((frame - start) / Math.max(1, end - start));
   const zoom = 1.035 + .07 * ease.inOutCubic(p);
   const drift = (p - .5) * 18 * (index % 2 ? -1 : 1);
-  photo(ctx, item.source, item.item, drift, 0, W, H, { zoom });
+  // Keep the output-stage clip fixed while the overscanned image moves under it.
+  // The expanded box also preserves the edge coverage when a user framing is set.
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+  photo(ctx, source, item, drift - 12, -12, W + 24, H + 24, { zoom });
+  ctx.restore();
   const shade = ctx.createLinearGradient(0, H*.36, 0, H);
   shade.addColorStop(0, 'rgba(0,0,0,.05)'); shade.addColorStop(.45, 'rgba(0,0,0,.04)'); shade.addColorStop(1, 'rgba(0,0,0,.44)');
   ctx.fillStyle = shade; ctx.fillRect(0, 0, W, H);
@@ -52,6 +72,16 @@ function landingFlash(ctx: Ctx2D, frame: number) {
   const alpha = .45 * (1 - ease.smooth(clamp((frame - OPENING_END) / 12)));
   if (alpha <= 0) return;
   ctx.fillStyle = `rgba(245,246,236,${alpha})`; ctx.fillRect(0, 0, W, H);
+}
+function transitionFlash(ctx: Ctx2D, frame: number) {
+  const flash = frame === 346 ? { x: 0, alpha: .22 }
+    : frame === 347 ? { x: 0, alpha: .68 }
+    : frame === 348 ? { x: W / 2, alpha: .68 }
+    : frame === 349 ? { x: W / 2, alpha: .22 }
+    : undefined;
+  if (!flash) return;
+  ctx.fillStyle = `rgba(255,249,232,${flash.alpha})`;
+  ctx.fillRect(flash.x, 0, W / 2, H);
 }
 function storyTitle(ctx: Ctx2D, scene: Scene) {
   const center = H / 2;
@@ -72,12 +102,14 @@ export const template: Template = {
   assetsAt(frame, scene): AssetReq[] {
     if (frame < OPENING_END) return uniqueRequests(openingAt(frame, scene).cells
       .map(({ item, sample }) => ({ id: item.id, tier: 'L', ...(sample === undefined ? {} : { sample }) })));
-    return [photoRequest(scene, currentShot(frame).index, frame, TOTAL)];
+    const { item, sample } = activeShot(frame, scene);
+    return [{ id: item.id, tier: 'L', ...(sample === undefined ? {} : { sample }) }];
   },
   draw(ctx, frame, scene, get) {
     if (frame < OPENING_END) { drawOpening(ctx, frame, scene, get); return; }
-    const shot = currentShot(frame);
-    sceneImage(ctx, frame, scene, get, shot.index, shot.start, shot.end);
+    const { shot, item, sample } = activeShot(frame, scene);
+    sceneImage(ctx, frame, item, get(item.id, 'L', sample), shot.index, shot.start, shot.end);
     landingFlash(ctx, frame);
+    transitionFlash(ctx, frame);
   },
 };
