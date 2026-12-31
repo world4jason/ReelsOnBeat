@@ -24,7 +24,7 @@ export const localCopy: Partial<Record<TemplateId, { title?: string; subtitle?: 
   'plane-window': { title: 'TRAVEL', subtitle:'' },
   'city-recap': { title: 'TRAVEL', subtitle:'RECAP' },
   'love-film': { title:'THANK YOU', subtitle:'' },
-  'camera-roll': { title:'Camera Roll', subtitle:'' },
+  'camera-roll': { title:'', subtitle:'' },
   'month-book': { title:'2026', subtitle:'' },
   'season-end': { title:'2026', subtitle:'Comes to an End.' },
   'year-finale': { title:'2027', subtitle:'A NEW BEGINNING' },
@@ -67,7 +67,7 @@ export const editableCopy: Partial<Record<TemplateId, {title?: string; subtitle?
   pile: {},
   mosaic: {},
 
-  'camera-roll': { title: '標題', subtitle: '副標題' },
+  'camera-roll': {},
   'love-film': {title:'片名或姓名',subtitle:'副標題'},
   'here-with-me': {title:'輪播文字',subtitle:'副標題'},
   'wild-travel': {title:'目的地 / 標題',subtitle:'標籤'},
