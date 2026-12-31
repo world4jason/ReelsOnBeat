@@ -16,7 +16,7 @@ const CARDS = [
   { frame: 145, box: [601, 661, 189, 338] }, // Good
   { frame: 165, box: [601, 679, 189, 521] }, // + night!
 ] as const;
-const BLANK = [0, 5, 99, 100];
+const BLANK = [0, 5, 99, 100, 143, 144];
 /** The first and last frame of several shots, and a frame inside the old crossfade. */
 const MONTAGE = [170, 184, 185, 199, 200, 255, 259, 260, 420, 683, 684, 698];
 const CUTS = [170, 185, 200, 215, 230, 246, 260, 276, 291, 306, 321, 336, 351, 366, 383, 398, 413, 428, 443, 458, 473,

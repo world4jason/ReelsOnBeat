@@ -60,7 +60,7 @@ const ENDING: readonly Word[] = [
   { text: 'End.', at: 90, x: 327, width: 187, base: 728, size: 117.5 },
 ];
 const NIGHT: readonly Word[] = [
-  { text: 'Good', at: 114, x: 189, width: 150, base: 662, size: 81.9 },
+  { text: 'Good', at: 116, x: 189, width: 150, base: 662, size: 81.9 },
   { text: 'night!', at: 119, x: 353, width: 169, base: 662, size: 81.9 },
 ];
 const OPENING_END = 79;
