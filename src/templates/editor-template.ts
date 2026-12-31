@@ -53,6 +53,21 @@ function playableFrames(photo: ScenePhoto) {
   return photo.samples ? Math.ceil((photo.videoSeconds ?? photo.samples / FPS) * FPS - 1e-6) : 0;
 }
 
+function proportionalFrames(total: number, weights: readonly number[]) {
+  const weightTotal = weights.reduce((sum, weight) => sum + weight, 0);
+  if (total <= 0 || weightTotal <= 0) return weights.map(() => 0);
+  const exact = weights.map(weight => total * weight / weightTotal);
+  const frames = exact.map(Math.floor);
+  let remaining = total - frames.reduce((sum, value) => sum + value, 0);
+  const order = exact.map((value, index) => ({ index, fraction: value - Math.floor(value) }))
+    .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
+  for (let i = 0; i < remaining; i++) {
+    const index = order[i % order.length]!.index;
+    frames[index] = frames[index]! + 1;
+  }
+  return frames;
+}
+
 type Shot = { start: number; end: number; index: number; source: number; stop: number; transition: number; view: Scene };
 
 // Follow mode always uses the track's own cue sheet. Adding pictures must
@@ -156,6 +171,60 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
     clipped = time + length > limit;
     shots.push({start:time, end, index, source:0, stop:0, transition:0, view:scene});
     time = end;
+  }
+  if (id === 'photo-dump' && shots.length) {
+    // Preserve the original 91-item ceiling. The collage has twelve separate
+    // slots, so later stills receive any spare full-screen frames to balance it.
+    const period = FPS * 60 / (bpm ?? 114);
+    const items = photos.slice(first, Math.min(photos.length, 91)).map((photo, offset) => ({
+      index: first + offset,
+      length: playableFrames(photo),
+    }));
+    const stillCount = items.filter(item => item.length === 0).length;
+    const videos = items.filter(item => item.length > 0);
+    const sourceVideoFrames = videos.reduce((total, item) => total + item.length, 0);
+    const minimumStillFrames = stillCount ? Math.max(1, Math.floor(period)) : 0;
+    const targetEnd = Math.min(limit, Math.max(time, intro + sourceVideoFrames + stillCount * minimumStillFrames));
+    const frameBudget = Math.max(0, targetEnd - intro);
+    const videoBudget = Math.max(0, frameBudget - stillCount * minimumStillFrames);
+    const videoDurations = new Map<number, number>();
+    if (sourceVideoFrames > videoBudget) {
+      const allocation = proportionalFrames(videoBudget, videos.map(item => item.length));
+      videos.forEach((item, index) => videoDurations.set(item.index, allocation[index]!));
+    } else {
+      const desired = videos.map(item => Math.max(item.length, Math.round(Math.ceil(item.length / period - 1e-9) * period)));
+      const padding = desired.map((frames, index) => frames - videos[index]!.length);
+      const paddingTotal = padding.reduce((total, frames) => total + frames, 0);
+      const paddingBudget = Math.min(paddingTotal, videoBudget - sourceVideoFrames);
+      const allocation = proportionalFrames(paddingBudget, padding);
+      videos.forEach((item, index) => videoDurations.set(item.index, item.length + allocation[index]!));
+    }
+    const assignedVideoFrames = [...videoDurations.values()].reduce((total, frames) => total + frames, 0);
+    const stillBudget = Math.max(0, frameBudget - assignedVideoFrames);
+    const eachStill = stillCount ? Math.floor(stillBudget / stillCount) : 0;
+    const extraStills = stillCount ? stillBudget % stillCount : 0;
+    let cursor = intro;
+    let stillIndex = 0;
+    shots.length = 0;
+    clipped = false;
+    if (items.length < photos.length - first) clipped = true;
+    for (const item of items) {
+      const start = cursor;
+      const length = item.length
+        ? videoDurations.get(item.index) ?? 0
+        : eachStill + (stillIndex++ >= stillCount - extraStills ? 1 : 0);
+      const end = Math.min(limit, start + length);
+      const shotLength = end - start;
+      if (shotLength < 1) {
+        clipped = true;
+        break;
+      }
+      shots.push({ start, end, index: item.index, source: 0, stop: 0, transition: 0, view: scene });
+      if (item.length && shotLength < item.length) clipped = true;
+      cursor = end;
+    }
+    if (shots.length < items.length) clipped = true;
+    time = cursor;
   }
   // With a single opener there is no montage yet. Falling through would
   // repeat the opener across the entire 60-second soundtrack.

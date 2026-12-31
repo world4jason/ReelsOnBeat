@@ -14,7 +14,7 @@ const CARDS = [
 function collage(ctx: Ctx2D, f: number, scene: Scene, get: AssetLookup) {
   ctx.fillStyle = '#f4f0e6'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#ebe4d4'; ctx.fillRect(0, 0, W, 16);
-  const visible = Math.min(CARDS.length, Math.max(1, Math.floor(f / COLLAGE_CARD_FRAMES) + 1));
+  const visible = Math.min(CARDS.length, scene.photos.length, Math.max(1, Math.floor(f / COLLAGE_CARD_FRAMES) + 1));
   for (let i = 0; i < visible; i++) {
     const [x, y, w, h] = CARDS[i]!;
     const at = i * COLLAGE_CARD_FRAMES;
@@ -50,8 +50,9 @@ export const template: Template = {
   id: 'photo-dump', soundtrack: 'photo-dump', stage: { width: W, height: H },
   frames: () => TOTAL, durationFor: () => TOTAL / 30,
   assetsAt(frame, scene): AssetReq[] {
+    if (scene.photos.length === 0) return [];
     if (frame < COLLAGE_FRAMES) {
-      const visible = Math.min(CARDS.length, Math.max(1, Math.floor(frame / COLLAGE_CARD_FRAMES) + 1));
+      const visible = Math.min(CARDS.length, scene.photos.length, Math.max(1, Math.floor(frame / COLLAGE_CARD_FRAMES) + 1));
       return uniqueRequests(Array.from({ length: visible }, (_, i) => photoRequest(scene, i, frame, TOTAL, 'S')));
     }
     let cut = 0;
