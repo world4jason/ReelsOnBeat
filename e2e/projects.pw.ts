@@ -20,37 +20,37 @@ async function project(files: PhotoFile[], overrides: Record<string, unknown> = 
   return { name: 'my-wrapped.zip', mimeType: 'application/zip', buffer: Buffer.from(await zip.close()) };
 }
 
-test('every assistant prompt can be copied by hand when clipboard access is unavailable', async ({ page }) => {
+test('the shared prompt is selected for manual copying when clipboard access is unavailable', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
   await page.goto('/zh-tw');
   await page.getByRole('link', { name: '用 AI 做短片' }).click();
-  await expect(page.getByRole('button', { name: /Grok Bot|Muse/ })).toHaveCount(0);
-  let sharedPrompt = '';
-  for (const bot of ['ChatGPT', 'Claude', 'Gemini', 'Codex', '其他 AI 助理']) {
-    await page.getByRole('button', { name: new RegExp(bot) }).click();
-    const prompt = page.getByRole('textbox');
-    await expect(prompt).toHaveValue(/只用我附上的照片和影片.*等我確認後才製作/);
-    sharedPrompt ||= await prompt.inputValue();
-    await expect(prompt).toHaveValue(sharedPrompt);
-    await expect(prompt).toHaveValue(new RegExp(AGENT_GUIDE_URL));
-    await expect(prompt).toHaveAccessibleName(new RegExp(`${bot}.*`));
-    const promptLength = await prompt.evaluate((element: HTMLTextAreaElement) => element.value.length);
-    await expect.poll(() => prompt.evaluate((element: HTMLTextAreaElement) =>
-      [element.selectionStart, element.selectionEnd])).toEqual([0, promptLength]);
-  }
+  const copy = button(page, '複製提示詞');
+  await expect(copy).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /ChatGPT|Claude|Gemini|Codex|Grok Bot|Muse|其他 AI 助理/ })).toHaveCount(0);
+  await copy.click();
+  const prompt = page.getByRole('textbox');
+  await expect(prompt).toHaveValue(/只用我附上的照片和影片.*等我確認後才製作/);
+  await expect(prompt).toHaveValue(new RegExp(AGENT_GUIDE_URL));
+  const length = (await prompt.inputValue()).length;
+  const selection = () => prompt.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd]);
+  await expect.poll(selection).toEqual([0, length]);
+  await prompt.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(0, 0));
+  await copy.click();
+  await expect.poll(selection).toEqual([0, length]);
   await button(page, '回到 ReelsOnBeat').click();
   await expect(button(page, '選取照片或影片')).toBeVisible();
 });
 
-test('only the chosen assistant shows as copied, even when prompts match', async ({ page }) => {
+test('one button copies the shared prompt and confirms success', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
     value: { writeText: async (text: string) => { document.documentElement.dataset.copied = text; } },
   }));
   await page.goto('/zh-tw');
   await page.getByRole('link', { name: '用 AI 做短片' }).click();
-  await page.getByRole('button', { name: /^Claude/ }).click();
-  await expect(page.getByRole('button', { name: /^Claude/ })).toContainText('已複製');
-  await expect(page.getByRole('button', { name: /複製提示詞/ })).toHaveCount(4);
+  await button(page, '複製提示詞').click();
+  await expect(button(page, '已複製')).toBeVisible();
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute('data-copied', /只用我附上的照片和影片.*等我確認後才製作/);
   await expect(page.locator('html')).toHaveAttribute('data-copied', new RegExp(AGENT_GUIDE_URL));
 });
 

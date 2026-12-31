@@ -13,8 +13,6 @@ export const en: Record<keyof typeof zhHant, string> = {
   createAI: 'Create with AI',
   aiIntro: 'Paste the prompt into your AI chat and attach the photos and videos you choose. Discuss the order, cuts and which of the {n} templates to use. Approve the plan before the assistant makes the ZIP.',
   agentGuide: 'See the full guide your AI will read',
-  otherAssistants: 'Other AI assistants',
-  attachedFiles: 'Photos and videos you attach',
   filesPrompt: `Use only the photos and videos I attach. If none are attached, wait for me to upload them. Review them first, then discuss the style with me. Suggest a template, a numbered order, what to keep or drop and the start and end times for clips. Wait for my approval before making a downloadable project ZIP. Use ${AGENT_GUIDE_URL} for the format. Tell me if you cannot read the guide or make a ZIP. Never ask for my password.`,
   copyPrompt: 'Copy prompt',
   manualCopy: 'Select and copy the prompt below.',

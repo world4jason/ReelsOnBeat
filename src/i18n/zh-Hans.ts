@@ -12,8 +12,6 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   createAI: '用 AI 做短片',
   aiIntro: '复制提示词到 AI 对话，附上你选择的照片和视频。一起讨论模板、顺序和剪法，确认后再让 AI 制作 ZIP。可选 {n} 款模板。',
   agentGuide: '查看 AI 会读的完整指南',
-  otherAssistants: '其他 AI 助手',
-  attachedFiles: '你附上的照片和视频',
   filesPrompt: `请只用我附上的照片和视频制作回顾短片。如果还没收到素材，请等我上传。先看素材，再和我讨论风格，推荐合适的模板，列出编号顺序、取舍和视频剪辑秒数。等我确认后才制作可下载的项目 ZIP。格式请参考 ${AGENT_GUIDE_URL}。如果无法读取指南或制作 ZIP，请告诉我，不要索取密码。`,
   copyPrompt: '复制提示词',
   manualCopy: '请选择并复制下方的提示词。',

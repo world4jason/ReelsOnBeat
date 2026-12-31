@@ -11,8 +11,6 @@ export const zhHant = {
   createAI: '用 AI 做短片',
   aiIntro: '複製提示詞貼到 AI 對話，附上你選的照片和影片。一起討論模板、順序和剪法，確認後再請 AI 製作 ZIP。可選 {n} 款模板。',
   agentGuide: '查看 AI 會讀的完整指南',
-  otherAssistants: '其他 AI 助理',
-  attachedFiles: '你附上的照片和影片',
   filesPrompt: `請只用我附上的照片和影片做回顧短片。若還沒收到素材，請等我上傳。先看素材，再跟我討論風格，推薦合適的模板，列出編號順序、取捨和影片剪輯秒數。等我確認後才製作可下載的專案 ZIP。格式請參考 ${AGENT_GUIDE_URL}。無法讀取指南或製作 ZIP 時請告訴我，不要索取密碼。`,
   copyPrompt: '複製提示詞',
   manualCopy: '請選取並複製下方的提示詞。',

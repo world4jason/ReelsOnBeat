@@ -16,42 +16,36 @@ import css from './editor.module.css';
 const primary = 'flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-kit-blue px-4 font-semibold text-white hover:bg-kit-blue-hi';
 
 function Prompts({ t }: { t: Dictionary }) {
-  const [copied, setCopied] = useState('');
-  const [manual, setManual] = useState<{ name: string; prompt: string } | null>(null);
+  const [status, setStatus] = useState<'idle' | 'copied' | 'manual'>('idle');
   const manualField = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    if (!manual) return;
+  function selectPrompt() {
     manualField.current?.focus();
     manualField.current?.select();
-  }, [manual]);
-  async function copy(name: string, prompt: string) {
-    setCopied('');
-    setManual(null);
+  }
+  useEffect(() => {
+    if (status === 'manual') selectPrompt();
+  }, [status]);
+
+  async function copy() {
     try {
-      await navigator.clipboard.writeText(prompt);
-      setCopied(name);
+      await navigator.clipboard.writeText(t.filesPrompt);
+      setStatus('copied');
     } catch {
-      setManual({ name, prompt });
+      if (status === 'manual') selectPrompt();
+      else setStatus('manual');
     }
   }
+
   return (
     <>
       <p className="mb-5 text-kit-text-2">{fill(t.aiIntro, zipTemplateIds.length)}</p>
-      <div className="divide-y divide-kit-line rounded-2xl bg-kit-surface-2 px-4">
-        {['ChatGPT', 'Claude', 'Gemini', 'Codex', t.otherAssistants].map(name => (
-          <button key={name} type="button" className="flex w-full items-center justify-between gap-2 py-4 text-left"
-            onClick={() => copy(name, t.filesPrompt)}>
-            <span><strong className="block text-base">{name}</strong><span className="text-sm text-kit-text-2">{t.attachedFiles}</span></span>
-            <span aria-live="polite" className="flex items-center gap-2 rounded-lg bg-kit-surface px-3 py-2 text-sm font-semibold">
-              <Icon name={copied === name ? 'check' : 'copy'} className="size-4" />
-              {copied === name ? t.copied : t.copyPrompt}
-            </span>
-          </button>
-        ))}
-      </div>
-      {manual && (
-        <label className="mt-4 block text-sm">{manual.name} · {t.manualCopy}
-          <textarea ref={manualField} readOnly value={manual.prompt} rows={7} onFocus={e => e.target.select()}
+      <button type="button" className={primary} onClick={copy}>
+        <Icon name={status === 'copied' ? 'check' : 'copy'} className="size-5" />
+        <span aria-live="polite">{status === 'copied' ? t.copied : t.copyPrompt}</span>
+      </button>
+      {status === 'manual' && (
+        <label className="mt-4 block text-sm">{t.manualCopy}
+          <textarea ref={manualField} readOnly value={t.filesPrompt} rows={7} onFocus={e => e.target.select()}
             className="mt-2 block w-full select-text rounded-xl bg-kit-surface p-3" />
         </label>
       )}
