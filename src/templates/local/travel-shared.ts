@@ -149,8 +149,19 @@ function drawFilm(ctx: Ctx2D, frame: number, scene: Scene, image: CanvasImageSou
     label(ctx, scene.subtitle.trim() ? 'A Video by ' + scene.subtitle.trim() : '', H * .555, 27, '#fff', { italic: true, weight: 500 });
     ctx.restore();
   }
+  const remaining = scene.remainingFrames;
+  const outputIris = scene.outputFrame !== undefined && remaining !== undefined;
   const irisStart = total - 15;
-  if (frame >= irisStart) {
+  if (outputIris && remaining <= 15) {
+    const radius = W * (5 / 12) * Math.max(0, remaining - 1) / 14;
+    ctx.save();
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    ctx.arc(W * .486, H * .486, radius, 0, Math.PI * 2);
+    ctx.fill('evenodd');
+    ctx.restore();
+  } else if (!outputIris && frame >= irisStart) {
     const radius = Math.max(0, W * (5 / 12 - (frame - irisStart) / 18));
     ctx.save();
     ctx.fillStyle = '#000';
