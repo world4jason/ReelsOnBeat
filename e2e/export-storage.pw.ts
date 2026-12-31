@@ -9,6 +9,7 @@ test('shows a finished video before history finishes and keeps a newer draft', a
       __historyCommitHeld?: boolean;
       __historyCommitReleased?: boolean;
       __draftCheckedAfterHistory?: boolean;
+      __draftCheckCompleted?: boolean;
       __draftDeleteAttempted?: boolean;
       __releaseHistoryCommit?: () => void;
     };
@@ -17,6 +18,7 @@ test('shows a finished video before history finishes and keeps a newer draft', a
     IDBDatabase.prototype.transaction = function (this: IDBDatabase, ...args: Parameters<typeof nativeTransaction>) {
       const transaction = nativeTransaction.apply(this, args);
       let hasVideoHistory = false;
+      let checksCurrentDraft = false;
       const openStore = transaction.objectStore.bind(transaction);
       const held = new Proxy(transaction, {
         get(target, key) {
@@ -30,7 +32,10 @@ test('shows a finished video before history finishes and keeps a newer draft', a
                   return (object.put as (...args: unknown[]) => IDBRequest).apply(object, [project, ...rest]);
                 };
                 if (method === 'get' && name === 'projects') return (key: IDBValidKey, ...rest: unknown[]) => {
-                  if (testWindow.__historyCommitReleased && key === '__recap_studio_local_draft__') testWindow.__draftCheckedAfterHistory = true;
+                  if (testWindow.__historyCommitReleased && key === '__recap_studio_local_draft__') {
+                    checksCurrentDraft = true;
+                    testWindow.__draftCheckedAfterHistory = true;
+                  }
                   return (object.get as (...args: unknown[]) => IDBRequest).apply(object, [key, ...rest]);
                 };
                 if (method === 'delete' && name === 'projects') return (key: IDBValidKey, ...rest: unknown[]) => {
@@ -57,6 +62,13 @@ test('shows a finished video before history finishes and keeps a newer draft', a
             };
             return true;
           }
+          if (key === 'oncomplete' && checksCurrentDraft) {
+            target.oncomplete = (event) => {
+              (value as ((this: IDBTransaction, event: Event) => void) | null)?.call(target, event);
+              testWindow.__draftCheckCompleted = true;
+            };
+            return true;
+          }
           Reflect.set(target, key, value, target);
           return true;
         },
@@ -72,10 +84,12 @@ test('shows a finished video before history finishes and keeps a newer draft', a
   await expect(page.getByRole('button', { name: '取消', exact: true })).toHaveCount(0);
 
   await page.getByRole('button', { name: '做新的' }).click();
-  await pickPhotos(page, await makeMany(page, 7), '從相簿選照片');
+  await pickPhotos(page, await makeMany(page, 7));
   await waitForDraft(page, 7);
   await page.evaluate(() => (window as Window & { __releaseHistoryCommit?: () => void }).__releaseHistoryCommit?.());
   await expect.poll(() => page.evaluate(() => (window as Window & { __draftCheckedAfterHistory?: boolean }).__draftCheckedAfterHistory)).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as Window & { __draftCheckCompleted?: boolean }).__draftCheckCompleted)).toBe(true);
+  await page.waitForTimeout(50);
   await expect.poll(() => page.evaluate(() => (window as Window & { __draftDeleteAttempted?: boolean }).__draftDeleteAttempted ?? false)).toBe(false);
 
   await page.reload();
