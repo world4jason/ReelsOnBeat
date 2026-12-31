@@ -3,17 +3,16 @@ import type { AssetLookup, AssetReq, Ctx2D, Scene, ScenePhoto, Template } from '
 import { coverPhoto, fitText, SERIF_FONT } from '../shared/draw';
 import { sampleAtVideoFrame } from '../shared/video-timing';
 import { drawOpening, OPEN_START, openingHalfWidth, rollOffset, TITLE_Y, trackedLine } from './year-laurels-opening';
+import { closingLevels, creditsLevel, drawLaurel } from './year-laurels-wreath';
 
 const W = 1280;
 const H = 720;
 const TOTAL = Math.round((878 / 24) * FPS);
-const THANKS_START = Math.round(31.042 * FPS);
-const NEXT_YEAR_START = Math.round(34.75 * FPS);
 const FADE_START = 36 * FPS;
 const RED = '#df1024';
 const WHITE = 'rgba(255,255,255,.94)';
 const SANS = 'Arial, sans-serif';
-const HEADLINE = 'Anton, Impact, Arial Black, sans-serif';
+const CREAM = '#ece8df';
 
 // The source analysis found 40 scene changes. A close review of the ending
 // found one more visual cut at 33.208s, between the hillside and harbor shots.
@@ -94,11 +93,12 @@ const value = (ctx: Ctx2D, text: string, x: number, y: number) =>
   trackedLine(ctx, text, x, y, { size: 26, tracking: 7.3, maxWidth: x === W / 2 ? W - 120 : 540 });
 
 function rollingCredits(ctx: Ctx2D, frame: number, scene: Scene) {
-  if (frame < OPEN_START || frame >= THANKS_START) return;
+  const opacity = creditsLevel(frame);
+  if (frame < OPEN_START || opacity <= 0) return;
   const top = TITLE_Y - rollOffset(frame);
   const visible = (y: number, margin: number) => y > -margin && y < H + margin;
   ctx.save();
-  ctx.globalAlpha *= 1 - ease.smooth((frame - (THANKS_START - 12)) / 12);
+  ctx.globalAlpha *= opacity;
   const starring = top + STARRING_ROW;
   if (visible(starring, 80)) {
     label(ctx, 'STARRING', W / 2, starring);
@@ -117,75 +117,40 @@ function rollingCredits(ctx: Ctx2D, frame: number, scene: Scene) {
   AWARDS.forEach((award, index) => {
     const y = top + FIRST_AWARD_ROW + Math.floor(index / 2) * AWARD_ROW_STEP;
     if (!visible(y, 90)) return;
-    drawLaurel(ctx, award.x, y, 1.5, 1);
-    line(ctx, award.first, award.x, y - 3, 10, WHITE, 500, 142);
-    line(ctx, award.second, award.x, y + 11, 10, WHITE, 500, 142);
+    drawLaurel(ctx, award.x, y - 7, 0.377, 52, CREAM);
+    trackedLine(ctx, award.first, award.x, y - 14, { size: 18, tracking: 4.6, maxWidth: 240 });
+    trackedLine(ctx, award.second, award.x, y + 6, { size: 18, tracking: 4.6, maxWidth: 240 });
   });
   ctx.restore();
 }
 
-function drawLaurel(ctx: Ctx2D, x: number, y: number, scale: number, alpha: number) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(scale, scale);
-  ctx.globalAlpha *= alpha;
-  ctx.strokeStyle = WHITE;
-  ctx.fillStyle = WHITE;
-  ctx.lineWidth = 1.5;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  for (const side of [-1, 1]) {
-    ctx.moveTo(0, 28);
-    ctx.bezierCurveTo(side * 17, 20, side * 24, -13, side * 37, -34);
-  }
-  ctx.stroke();
-
-  ctx.beginPath();
-  for (const side of [-1, 1]) {
-    for (let index = 0; index < 7; index++) {
-      const t = (index + 0.65) / 7.7;
-      const bx = side * (3 + 31 * t);
-      const by = 25 - 56 * t;
-      const reach = 7 + (1 - t) * 2;
-      ctx.moveTo(bx, by);
-      ctx.quadraticCurveTo(bx + side * reach * 0.58, by - 5, bx + side * reach, by - 9);
-      ctx.quadraticCurveTo(bx + side * reach * 0.72, by - 1, bx, by);
-    }
-  }
-  ctx.fill();
-  ctx.restore();
-}
-
 const AWARDS = [
-  { x: 398, first: 'STILL CHASING', second: 'THE LIGHT' },
-  { x: 882, first: 'STILL REFINING', second: 'MY GRADING' },
-  { x: 398, first: 'FALLING HARDER', second: 'FOR THE CAMERA' },
-  { x: 882, first: 'BEST NEW', second: 'FRIENDSHIP' },
-  { x: 398, first: 'LONGEST WALK', second: 'FOR ONE SHOT' },
-  { x: 882, first: 'CAPTURING THE', second: 'BEAUTY OF LIFE' },
+  { x: 371, first: 'STILL CHASING', second: 'THE LIGHT' },
+  { x: 909, first: 'STILL REFINING', second: 'MY GRADING' },
+  { x: 371, first: 'FALLING HARDER', second: 'FOR THE CAMERA' },
+  { x: 909, first: 'BEST NEW', second: 'FRIENDSHIP' },
+  { x: 371, first: 'LONGEST WALK', second: 'FOR ONE SHOT' },
+  { x: 909, first: 'CAPTURING THE', second: 'BEAUTY OF LIFE' },
 ] as const;
 
 function closingCard(ctx: Ctx2D, frame: number, year: string) {
-  if (frame < THANKS_START) return;
-  const visible = ease.smooth((frame - THANKS_START) / 12);
-  const transition = ease.smooth((frame - NEXT_YEAR_START) / 12);
-  const alpha = visible * (1 - ease.smooth((frame - FADE_START) / Math.max(1, TOTAL - FADE_START - 1)));
-  if (alpha <= 0) return;
+  const { wreath, thanks, next } = closingLevels(frame);
+  if (wreath <= 0) return;
   const nextYear = /^\d{4}$/u.test(year) ? String(Number(year) + 1) : '2027';
-  drawLaurel(ctx, W / 2, 366, 3.05, alpha);
-  ctx.save();
-  ctx.globalAlpha *= alpha * (1 - transition);
-  line(ctx, 'T H A N K   Y O U', W / 2, 301, 22, WHITE, 400, 480);
-  line(ctx, year, W / 2, 365, 65, WHITE, 700, 380, HEADLINE);
-  ctx.restore();
-  if (transition > 0) {
+  const card = (heading: string, value: string, alpha: number) => {
+    if (alpha <= 0) return;
     ctx.save();
-    ctx.globalAlpha *= alpha * transition;
-    line(ctx, 'S E E   Y O U   I N', W / 2, 301, 22, WHITE, 400, 520);
-    line(ctx, nextYear, W / 2, 365, 65, WHITE, 700, 380, HEADLINE);
+    ctx.globalAlpha *= alpha;
+    trackedLine(ctx, heading, W / 2, 320, { size: 30, tracking: 20, color: CREAM, maxWidth: 400 });
+    trackedLine(ctx, value, W / 2, 409, { size: 95, tracking: 2, color: CREAM, weight: 700, maxWidth: 380 });
     ctx.restore();
-  }
+  };
+  ctx.save();
+  ctx.globalAlpha *= wreath;
+  drawLaurel(ctx, W / 2, 377, 1, 0, CREAM);
+  ctx.restore();
+  card('THANK   YOU', year, thanks);
+  card('SEE   YOU   IN', nextYear, next);
 }
 
 export const template: Template = {

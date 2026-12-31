@@ -52,3 +52,22 @@ for (const title of ['2026', '', '東京 2026', '2025–2026 OUR LONG YEAR']) {
   }
 }
 console.log('year-laurels opening ok');
+
+// The closing card follows the reference: in from 30.9 s, out by 34.58 s, then next year's card.
+const { closingLevels, laurelLeaves } = await import('../src/templates/local/year-laurels-wreath.ts');
+const level = (seconds) => closingLevels(Math.round(seconds * 30));
+assert.deepEqual(level(30.8), { wreath: 0, thanks: 0, next: 0 });
+assert.deepEqual(level(32), { wreath: 1, thanks: 1, next: 0 });
+assert.ok(level(34.3).thanks > 0.3 && level(34.3).thanks < 0.7);
+assert.equal(level(34.3).wreath, level(34.3).thanks);
+assert.equal(level(34.6).wreath, 1);
+assert.equal(level(34.6).thanks, 0);
+assert.deepEqual(level(35), { wreath: 1, thanks: 0, next: 1 });
+
+// Twelve pairs and a three-leaf tip on a branch that bows outward, as measured on the reference.
+assert.equal(laurelLeaves.length, 27);
+const tipsX = laurelLeaves.map(({ x, angle, length }) => x + Math.cos(angle) * length);
+const tipsY = laurelLeaves.map(({ y, angle, length }) => y + Math.sin(angle) * length);
+assert.ok(Math.abs(Math.max(...tipsX) - 263) < 6, `outer ${Math.max(...tipsX)}`);
+assert.ok(Math.abs(Math.min(...tipsY) + 164) < 6, `top ${Math.min(...tipsY)}`);
+console.log('year-laurels wreath ok');
