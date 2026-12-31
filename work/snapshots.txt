@@ -1,0 +1,8 @@
+release-plane base: 909f8ac (perf/after-v1)
+source worktree: ../plane-window-cutout
+source HEAD commit: 3409b9ae9ecb4631c57e3dac9c87c9a8bbf2d8d1
+source HEAD tree: 31e88e21a732c4198ae72067dea08d7830b26f53
+source working-tree snapshot commit: 1085f2d35ef82b79cdc6c1053439954033ce4331
+source working-tree snapshot tree: f66d86a8d3372792694629ba352512e53837c542
+snapshot parent: 3409b9ae9ecb4631c57e3dac9c87c9a8bbf2d8d1
+HANDOFF-plane-window.md was excluded from the source snapshot and is not part of release-plane.

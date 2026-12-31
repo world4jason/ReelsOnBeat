@@ -8,6 +8,7 @@ import type { Scene, ScenePhoto, Template, TemplateId } from './contract';
 import { layoutCapacity, layoutOnBeat, songPulse } from './layout-beats';
 import { cameraRollOnBeat } from './local/camera-roll';
 import { monthBookOnBeat, monthBookPhotoCapacity } from './local/month-book';
+import { planeWindowOnBeat } from './local/plane-window';
 import { RECORD_OPENING_PHOTOS, travelRecordOnBeat } from './local/travel-record';
 import { yearDumpOnBeat, yearDumpPhotoCapacity } from './local/year-dump';
 import { photoDumpOnBeat, photoDumpPhotoCapacity } from './local/photo-dump';
@@ -24,7 +25,7 @@ const MINUTE_LIMIT = 60 * FPS;
 const openings: Partial<Record<TemplateId, number>> = {
   cinema: 446, credits: 151, 'love-film': 267, 'wild-travel': 198,
   'travel-record': 148, 'photo-dump': 186, 'film-trip': 162, 'pop-grid': 147,
-  'travel-2025': 120, 'plane-window': 310, 'city-recap': 155, 'city-moments': 140, 'year-finale': 116,
+  'travel-2025': 120, 'plane-window': 259, 'city-recap': 155, 'city-moments': 140, 'year-finale': 116,
   'season-end': 170, 'thank-year': 164, 'retro-play': 228, 'end-roll': 171,
 };
 const heroOpener = new Set(['credits', 'year-finale', 'retro-play', 'thank-year']);
@@ -36,7 +37,7 @@ const credits = new Set(['credits', 'year-finale', 'end-roll']);
 const openingPhotos: Partial<Record<TemplateId, number>> = {
   'city-recap': 3, 'wild-travel': 3, 'love-film': 3, 'film-trip': 3,
   'travel-record': RECORD_OPENING_PHOTOS,
-  'city-moments': 7, 'end-roll': 1,
+  'city-moments': 7, 'end-roll': 1, 'plane-window': 1,
 };
 const skippedOpeningCues: Partial<Record<TemplateId, readonly number[]>> = {
   'city-recap': [287, 301, 386],
@@ -166,6 +167,8 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
   if (!shots.length) return undefined;
   if (id === 'travel-record')
     return { ...travelRecordOnBeat(base, shots.map(shot => shot.start), time), paced: { used: first + shots.length, clipped } };
+  if (id === 'plane-window')
+    return { ...planeWindowOnBeat(shots.map(shot => shot.start), time), paced: { used: first + shots.length, clipped: clipped || first + shots.length < photos.length } };
   // Extra photos remain editable but must never leak into an opening or
   // a crossfade as the previous image from a wrapped native shot.
   const used = first + shots.length;
