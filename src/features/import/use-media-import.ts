@@ -1,9 +1,7 @@
 import { useEffect, useRef, type Dispatch, type MutableRefObject } from 'react';
 import { fixedMusicPhotoCount } from '../../templates/fixed-music';
 import { mediaLimit } from '../../core/timeline';
-import { isRecap } from '../../templates/adjustments';
 import { ingestFiles, warmPhotoImport } from '../../media/photo-pipeline';
-import { templates } from '../../templates/registry';
 import type { TemplateId } from '../../templates/contract';
 import type { Action, EditorState, Photo } from '../../ui/editor-state';
 
@@ -72,7 +70,6 @@ export function useMediaImport({ state, dispatch, openingRef, onAppended, onClos
     const total = Math.max(0, Math.min(files.length, limit - existingCount));
     if (state.photos.length === 0) onResetQuality();
     let hasReadableAsset = false;
-    let hasReadableClip = false;
     const pendingPhotos: Photo[] = [];
     const thumbUrls = new Set<string>();
     let pendingDone = 0;
@@ -113,7 +110,6 @@ export function useMediaImport({ state, dispatch, openingRef, onAppended, onClos
         onProgress: (done, _total, asset) => {
           if (progressClosed) return;
           if (asset) hasReadableAsset = true;
-          if (asset?.videoSamples || asset?.motion?.length) hasReadableClip = true;
           const photo = asset && { ...asset, thumb: URL.createObjectURL(asset.small), caption: '' };
           if (photo) {
             thumbUrls.add(photo.thumb);
@@ -132,9 +128,7 @@ export function useMediaImport({ state, dispatch, openingRef, onAppended, onClos
       // Commit the final progress batch in the same turn as import completion.
       flushProgress();
       const templateId = !replacing && hasReadableAsset
-        ? hasReadableClip && selected !== 'timeline' && !isRecap(selected) && !templates[selected].soundtrack
-          ? 'portal'
-          : selected
+        ? selected
         : undefined;
       dispatch({ type: 'ingestFinished', failed: failed.length, truncated, duplicates, templateId, samplePreview, updates: replacing ? updates : undefined });
       for (const index of updates.keys()) {
