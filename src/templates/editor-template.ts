@@ -260,7 +260,9 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
     },
     draw(ctx,frame,_scene,get,pixelScale = 1) {
       const {native,view,sample} = position(frame);
-      const display = credits.has(id) && frame >= intro
+      const display = id === 'film-trip'
+        ? { ...view, outputFrame: frame, remainingFrames: total - frame }
+        : credits.has(id) && frame >= intro
         ? {...view, creditFrame:intro + (frame-intro)*(nativeEnd-1-intro)/Math.max(1,total-1-intro)}
         // A clip can lengthen the series page. Count player time from where that page ends.
         : id === 'retro-play' ? {...view, outputFrame:frame - shots[0]!.end + RETRO_PLAYER_START, remainingFrames:total - frame}

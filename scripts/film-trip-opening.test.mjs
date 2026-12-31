@@ -20,6 +20,10 @@ for (const lengthMode of ['original', 'minute']) {
     assert.equal(cut.assetsAt(frame, scene)[0]?.id, expected,
       `${lengthMode} frame ${frame} should show photo ${expected} at the authored flash cue`);
   }
+  if (lengthMode === 'minute') {
+    assert.equal(cut.assetsAt(162, scene)[0]?.id, '4',
+      'the authored main sequence starts after the teaser with photo 4');
+  }
 }
 
 function recordingContext() {
@@ -54,4 +58,16 @@ for (const [frame, radius] of [[975, 450], [978, 270], [981, 90], [984, 0]]) {
   assert.ok(closing.fills.some(fill => fill.rule === 'evenodd'), `frame ${frame} should mask the picture outside the iris`);
 }
 
-console.log('film-trip-opening ok', { quickCuts: quickCuts.length, irisFrames: 4 });
+const minuteScene = sceneWithCount(35, 'minute');
+const minuteCut = editorTemplate(templates[id], minuteScene);
+for (const [frame, radius] of [[1785, 450], [1794, 450 * 5 / 14], [1799, 0]]) {
+  const closing = recordingContext();
+  minuteCut.draw(closing.ctx, frame, minuteScene, get);
+  assert.equal(closing.arcs.length, 1, `minute output frame ${frame} should draw the closing iris`);
+  assert.ok(Math.abs(closing.arcs[0].radius - radius) < 1,
+    `minute output frame ${frame} iris radius should be ${radius}`);
+  assert.ok(closing.fills.some(fill => fill.rule === 'evenodd'),
+    `minute output frame ${frame} should mask the picture outside the iris`);
+}
+
+console.log('film-trip-opening ok', { quickCuts: quickCuts.length, originalIrisFrames: 4, minuteIrisFrames: 3 });
