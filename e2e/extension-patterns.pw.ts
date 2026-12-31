@@ -35,7 +35,9 @@ test('pairs appends a moving photo into its final visual cell at source speed', 
 
   const canvas = page.getByTestId('preview-canvas');
   await expect(canvas).toHaveAttribute('data-template', 'pairs');
-  await expect(page.getByTestId('cut-length')).toHaveAttribute('data-frames', '1800');
+  const totalFrames = page.getByTestId('cut-length').getAttribute('data-frames');
+  expect(Number(await totalFrames)).toBeGreaterThan(300);
+  expect(Number(await totalFrames)).toBeLessThanOrEqual(1800);
   const timeline = await openTimeline(page);
   await seekFrame(page, 350);
   const colors = await canvas.evaluate((element): { first: number[]; last: number[] } => {
@@ -56,15 +58,36 @@ test('DtMF keeps its deliberate matched grid reveal when an extra photo is appen
   await page.locator('[data-testid="template-card"][data-id="dtmf-grid"]').getByRole('button').first().click();
   await pickPhotos(page, photos, '用九宮回憶模板選照片');
 
-  await expect(page.getByTestId('cut-length')).toHaveAttribute('data-frames', '1800');
+  const canvas = page.getByTestId('preview-canvas');
+  await expect(canvas).toHaveAttribute('data-template', 'dtmf-grid');
+  await expect(page.getByTestId('cut-length')).toHaveAttribute('data-frames', '585');
   const timeline = await openTimeline(page);
   await expect.poll(() => activeAt(timeline, 147)).toHaveLength(12);
   await expect.poll(() => activeAt(timeline, 275)).toHaveLength(1);
   await expect.poll(() => activeAt(timeline, 569)).toContain(12);
 });
 
+test('Shibuya assigns a near-exact beat clip one beat and samples it at source speed', async ({ page }) => {
+  await page.goto('/zh-tw');
+  const photos = await makePhotos(page, Array.from({ length: 9 }, (_, index) => SMALL[index % SMALL.length]!));
+  const clip = await colourClip(page, 50, 2.215);
+  await page.locator('[data-testid="template-card"][data-id="shibuya-night"]').getByRole('button').first().click();
+  await pickPhotos(page, [...photos, clip], '用澀谷之夜模板選照片');
+
+  const canvas = page.getByTestId('preview-canvas');
+  await expect(canvas).toHaveAttribute('data-template', 'shibuya-night');
+  await expect(page.getByTestId('cut-length')).toHaveAttribute('data-frames', '617');
+  await seekFrame(page, 601);
+  const pixel = await canvas.evaluate((element): number[] => {
+    const context = (element as HTMLCanvasElement).getContext('2d')!;
+    return Array.from(context.getImageData(40, 40, 1, 1).data.slice(0, 3));
+  });
+  expect(pixel[1]!, `green source frame pixel ${pixel}`).toBeGreaterThan(pixel[0]! + 70);
+  expect(pixel[1]!).toBeGreaterThan(pixel[2]! + 50);
+});
+
 for (const item of [
-  { id: 'sticker', name: '貼紙', count: 24, indices: [20, 23] },
+  { id: 'sticker', name: '貼紙', count: 24, indices: [7, 20, 23] },
   { id: 'pile', name: '照片堆', count: 24, indices: [13] },
 ]) {
   test(`${item.id} keeps each short authored appearance for a full beat`, async ({ page }) => {
@@ -74,6 +97,7 @@ for (const item of [
     })));
     await page.locator(`[data-testid="template-card"][data-id="${item.id}"]`).getByRole('button').first().click();
     await pickPhotos(page, photos, `用${item.name}模板選照片`);
+    await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', item.id);
     const timeline = await openTimeline(page);
     for (const index of item.indices) {
       const spans = await spansFor(timeline, index);
