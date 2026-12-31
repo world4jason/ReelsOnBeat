@@ -5,6 +5,7 @@ import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertStudioIdentity, studioUrl } from './workspace/config.mjs';
 import { enterQueue } from './verification/queue.mjs';
+import { startExport } from './verification/start-export.mjs';
 
 const [id, length = 'original', ...input] = process.argv.slice(2);
 const base = fileURLToPath(new URL('..', import.meta.url));
@@ -55,7 +56,7 @@ try {
   const make = page.locator('button[data-return="make"]');
   if (!(await make.innerText()).includes('製作影片')) throw Error(await make.innerText());
   await page.screenshot({path:join(dir, 'editor.png')});
-  await make.click();
+  await startExport(page, '1080');
   const link = page.getByRole('link',{name:'下載影片檔'});
   await link.waitFor({timeout:180000});
   const downloading = page.waitForEvent('download');
