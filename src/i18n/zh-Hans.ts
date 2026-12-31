@@ -197,6 +197,10 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   make: '制作视频',
   making: '制作中…',
   exporting: '正在制作视频',
+  exportSettings: '导出设置',
+  exportFileName: '文件名',
+  exportResolution: '导出分辨率',
+  startExport: '开始导出',
   keepOpen: '请保持屏幕常亮',
   dontSwitch: '先别切到别的 App',
 

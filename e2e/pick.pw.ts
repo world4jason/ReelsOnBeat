@@ -3,6 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { cutShort } from './fixtures/errors';
 import { makeMany, makePhotos, type PhotoFile, PHOTOS, pickPhotos } from './fixtures/photos';
 import { probeMp4 } from './helpers/mp4';
+import { startExport } from './helpers/export';
 
 /** Choosing photos. Nothing is uploaded: they are read in the browser. */
 
@@ -173,8 +174,7 @@ test('shows a photo the fast decoder refuses', async ({ page }) => {
 test('30 large photos make a video', async ({ page }, testInfo) => {
   await page.goto('/zh-tw');
   await pickPhotos(page, await makeMany(page, 30, PHOTOS));
-  await page.locator('select[aria-label="匯出畫質"]:visible').first().selectOption('720');
-  await page.getByRole('button', { name: '製作影片' }).click({ timeout: 60_000 });
+  await startExport(page, 720);
   const link = page.getByRole('link', { name: '下載影片檔' });
   await expect(link).toBeVisible({ timeout: 90_000 });
   const downloading = page.waitForEvent('download');

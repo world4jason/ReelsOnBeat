@@ -33,7 +33,7 @@ export function useVideoExport({ state, dispatch, onCloseSheet, onSucceeded }: V
 
   useEffect(() => () => exporting.current?.abort(), []);
 
-  async function start(outputScene: Scene, tpl: Template, quality: ExportQuality) {
+  async function start(outputScene: Scene, tpl: Template, quality: ExportQuality, fileName: string) {
     const { state: snapshot, dispatch: send, onCloseSheet: closeSheet, onSucceeded: succeeded } = latest.current;
     if (exporting.current) return;
     const controller = new AbortController();
@@ -64,6 +64,7 @@ export function useVideoExport({ state, dispatch, onCloseSheet, onSucceeded }: V
     // The progress bar shows whole percentages. An encoder retry must not
     // replay old percentages or trigger a React update for every frame.
     let shown = 0;
+    let finalPass = false;
     try {
       const outcome = await exportVideo({
         scene: outputScene,
@@ -72,7 +73,10 @@ export function useVideoExport({ state, dispatch, onCloseSheet, onSucceeded }: V
         signal: controller.signal,
         quality,
         onProgress: (done, total) => {
-          const percent = Math.floor((done / total) * 95);
+          // A bitrate retry follows a complete first pass. Reserve the final
+          // four progress steps for this pass and leave 100% for the MP4.
+          if (done === 1 && shown === 95) finalPass = true;
+          const percent = finalPass ? 95 + Math.floor(done / total * 4) : Math.floor(done / total * 95);
           if (controller.signal.aborted || percent <= shown) return;
           shown = percent;
           send({ type: 'exportProgressed', percent });
@@ -92,6 +96,7 @@ export function useVideoExport({ state, dispatch, onCloseSheet, onSucceeded }: V
           url: URL.createObjectURL(outcome.blob),
           seconds: outcome.durationSec,
           quality: outcome.quality,
+          fileName,
           poster: outcome.poster,
           audioIncluded: outcome.audioIncluded,
         };

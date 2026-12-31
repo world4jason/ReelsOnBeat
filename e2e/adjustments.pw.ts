@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
 import { makePhotos, pickPhotos, SMALL } from './fixtures/photos';
 import { probeMp4, sampleFrames } from './helpers/mp4';
+import { startExport } from './helpers/export';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 async function openEditor(page: Page) {
@@ -54,7 +55,7 @@ test('speed and layout survive a template switch, MP4 export and reopening a pro
   await button(page, '完成').click();
   await button(page, '拼格').click();
   await expect(button(page, '速度 1.25×')).toBeVisible();
-  await button(page, '製作影片').click();
+  await startExport(page, 1080);
   const link = page.getByRole('link', { name: '下載影片檔' });
   await expect(link).toBeVisible({ timeout: 60000 });
   const download = page.waitForEvent('download');
@@ -99,7 +100,7 @@ test('a swipe changes the template and a centred inset reaches the slowed MP4', 
   await page.getByRole('slider', { name: '小圖大小' }).fill('42');
   await button(page, '完成').click();
   await expect(button(page, '速度 0.8×')).toBeVisible();
-  await button(page, '製作影片').click();
+  await startExport(page, 1080);
   const link = page.getByRole('link', { name: '下載影片檔' });
   await expect(link).toBeVisible({ timeout: 60000 });
   // The red first photo is now inside the blue second one, clear of both numbers.
@@ -118,7 +119,7 @@ test('timeline: exports a local track and remembers visual settings without savi
   await page.evaluate(() => localStorage.setItem('pw1.homeScreenSheetDismissed', '1'));
   // This legacy template can now be opened only through project history.
   await pickPhotos(page, await makePhotos(page, SMALL));
-  await button(page, '製作影片').click();
+  await startExport(page, 1080);
   await expect(page.getByRole('link', { name: '下載影片檔' })).toBeVisible({ timeout: 60000 });
   await button(page, '做新的').click();
   await openSavedAs(page, 'timeline');
@@ -150,7 +151,7 @@ test('timeline: exports a local track and remembers visual settings without savi
   await page.getByRole('textbox', { name: '結尾年份' }).fill('2030');
   await button(page, '動感').click();
   await button(page, '完成').click();
-  await button(page, '製作影片').click();
+  await startExport(page, 1080);
   const link = page.getByRole('link', { name: '下載影片檔' });
   await expect(link).toBeVisible({ timeout: 60000 });
   const download = page.waitForEvent('download');

@@ -1,0 +1,54 @@
+import { waitForDraft } from './helpers/draft';
+import { readFile } from 'node:fs/promises';
+import { expect, test } from '@playwright/test';
+import { openMobileEditor } from './helpers/export';
+import { probeMp4 } from './helpers/mp4';
+
+test('mobile export can be cancelled and renamed without losing the edit', async ({ page }, testInfo) => {
+  await openMobileEditor(page);
+  const make = page.getByRole('button', { name: '製作影片', exact: true });
+  const sheet = page.getByRole('dialog');
+  const name = sheet.getByRole('textbox');
+  const quality = sheet.getByRole('combobox');
+  const start = sheet.getByRole('button', { name: /開始匯出|開始製作/ });
+  await make.click();
+  await expect(quality).toHaveValue('2160');
+  await name.fill('夏日回憶');
+  await quality.selectOption('1080');
+  await start.click();
+  await expect(page.getByRole('progressbar')).toBeVisible();
+  await page.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(page.getByRole('button', { name: '15 張照片', exact: true })).toBeVisible();
+  await make.click();
+  await expect(name).toHaveValue('夏日回憶');
+  await expect(quality).toHaveValue('1080');
+  await name.fill('海邊散步.mp4');
+  await quality.selectOption('720');
+  await start.click();
+  const link = page.getByRole('link', { name: '下載影片檔' });
+  await expect(link).toBeVisible({ timeout: 90_000 });
+  const waiting = page.waitForEvent('download');
+  await link.click();
+  const download = await waiting;
+  expect(download.suggestedFilename()).toBe('海邊散步.mp4');
+  const file = testInfo.outputPath('renamed.mp4');
+  await download.saveAs(file);
+  const video = await probeMp4(await readFile(file));
+  expect([video.width, video.height].sort((a, b) => a - b)).toEqual([720, 1280]);
+});
+
+test('a reload during encoding returns to the saved edit with its media', async ({ page }) => {
+  await openMobileEditor(page);
+  const make = page.getByRole('button', { name: '製作影片', exact: true });
+  await make.click();
+  const sheet = page.getByRole('dialog', { name: '匯出設定' });
+  await expect(sheet.getByRole('combobox')).toHaveValue('2160');
+  await sheet.getByRole('combobox').selectOption('1080');
+  await sheet.getByRole('button', { name: '開始匯出' }).click();
+  await expect(page.getByRole('progressbar')).toBeVisible();
+  await waitForDraft(page, 15);
+  await page.reload();
+  await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'shibuya-night', { timeout: 20_000 });
+  await expect(page.getByRole('button', { name: '15 張照片', exact: true })).toBeVisible();
+  await expect(make).toBeEnabled();
+});

@@ -194,6 +194,10 @@ export const ja: Record<keyof typeof zhHant, string> = {
   make: '動画を作る',
   making: '作成中…',
   exporting: '動画を作成中',
+  exportSettings: '書き出し設定',
+  exportFileName: 'ファイル名',
+  exportResolution: '書き出し解像度',
+  startExport: '書き出す',
   keepOpen: '画面をつけたままにしてください',
   dontSwitch: '完了するまでほかのアプリに切り替えないでください',
 

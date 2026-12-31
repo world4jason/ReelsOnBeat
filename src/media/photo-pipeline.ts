@@ -626,7 +626,7 @@ export async function ingestFiles(
     flushInOrder();
   };
 
-  // Reuse a small worker pool for stills, while limiting simultaneous clip reads to two.
+  // Keep video decoders serial. Two concurrent 4K decodes can exhaust mobile memory.
   let activeVideos = 0;
   let activeFullStillDecode = false;
   const waitingWorkers = new Set<() => void>();
@@ -637,7 +637,7 @@ export async function ingestFiles(
     for (;;) {
       signal.throwIfAborted();
       const position = pending.findIndex((index) =>
-        (kinds[index] !== 'video' || activeVideos < 2) &&
+        (kinds[index] !== 'video' || activeVideos < 1) &&
         (kinds[index] !== 'full' || !activeFullStillDecode));
       if (position < 0) {
         if (pending.length === 0 && headersDone === batch.length) return;

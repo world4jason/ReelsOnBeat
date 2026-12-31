@@ -196,6 +196,10 @@ export const zhHant = {
   make: '製作影片',
   making: '製作中…',
   exporting: '正在製作影片',
+  exportSettings: '匯出設定',
+  exportFileName: '檔案名稱',
+  exportResolution: '匯出解析度',
+  startExport: '開始匯出',
   keepOpen: '請保持螢幕開啟',
   dontSwitch: '先別切到別的 App',
 

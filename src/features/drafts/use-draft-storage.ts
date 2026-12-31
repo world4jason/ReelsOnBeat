@@ -108,15 +108,36 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
   const previousDraftPhotos = useRef(state.photos);
   useEffect(() => {
     if (state.phase === 'home') previousDraftPhotos.current = state.photos;
-    if (state.phase !== 'edit' || !state.photos.length || state.samplePreview || state.importStage === 'usable') return;
+    if (state.phase !== 'edit' || !state.photos.length || state.samplePreview) return;
     if (previousDraftPhotos.current !== state.photos) {
       previousDraftPhotos.current = state.photos;
-      void saveDraft(state).catch(() => {});
-      return;
+      if (state.importStage !== 'usable') {
+        void saveDraft(state).catch(() => {});
+        return;
+      }
     }
+    if (state.importStage === 'usable') return;
     const timer = window.setTimeout(() => { void saveDraft(state).catch(() => {}); }, 900);
     return () => window.clearTimeout(timer);
   }, [state, saveDraft]);
+
+  useEffect(() => {
+    if (state.phase !== 'edit' || state.importStage !== 'usable' || state.samplePreview) return;
+    const timer = window.setInterval(() => {
+      const latest = currentStateRef.current;
+      if (latest.phase === 'edit' && latest.importStage === 'usable' && !latest.samplePreview) {
+        void saveDraft(latest).catch(() => {});
+      }
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [state.phase, state.importStage, state.samplePreview, saveDraft]);
+
+  const previousPhase = useRef(state.phase);
+  useEffect(() => {
+    const enteredExport = state.phase === 'exporting' && previousPhase.current !== 'exporting';
+    previousPhase.current = state.phase;
+    if (enteredExport && !state.samplePreview) void saveDraft(state).catch(() => {});
+  }, [state.phase, saveDraft]);
 
   useEffect(() => {
     const saveWhenHidden = (event: Event) => {

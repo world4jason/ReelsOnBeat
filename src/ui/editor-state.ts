@@ -26,7 +26,7 @@ export type Toast = { id: number; kind: 'unreadable' | 'truncated' | 'duplicates
 /** `stalled` and `restart` are reported after the automatic retry stalled too. */
 export type Failure = 'error' | 'stalled' | 'restart' | 'quality';
 
-export type Result = { blob: Blob; url: string; seconds: number; quality: ExportQuality; poster: string; audioIncluded: boolean };
+export type Result = { blob: Blob; url: string; seconds: number; quality: ExportQuality; fileName: string; poster: string; audioIncluded: boolean };
 
 export type EditorState = {
   phase: 'home' | 'preparing' | 'edit' | 'exporting' | 'done';

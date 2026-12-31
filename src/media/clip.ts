@@ -3,6 +3,7 @@ import { DETAIL_HEIGHT, DETAIL_WIDTH, photoDetail } from '../core/photo-detail';
 import { cacheFirstPreviewFrame, previewCanvasSize } from './preview-frame';
 
 const MAX_CLIP_SECONDS = 60;
+const CLIP_IMPORT_TIMEOUT_MS = 30_000;
 
 export type ClipPreview = {
   poster: Blob;
@@ -12,6 +13,51 @@ export type ClipPreview = {
   durationSeconds: number;
   sampleCount: number;
 };
+
+/** Bound every metadata, decode, and canvas wait for a clip poster. */
+function withinClipDeadline<T>(
+  pending: Promise<T>,
+  deadline: number,
+  signal: AbortSignal,
+  dispose: () => void,
+  onLateValue?: (value: T) => void,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const finish = () => {
+      if (settled) return false;
+      settled = true;
+      clearTimeout(timer);
+      signal.removeEventListener('abort', abort);
+      return true;
+    };
+    const abort = () => {
+      if (finish()) reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+    };
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      dispose();
+      void pending.then((value) => onLateValue?.(value), () => {});
+      reject(new Error('Video preview import timed out'));
+      return;
+    }
+    timer = setTimeout(() => {
+      if (!finish()) return;
+      const error = new Error('Video preview import timed out');
+      dispose();
+      reject(error);
+    }, remaining);
+    signal.addEventListener('abort', abort, { once: true });
+    void pending.then((value) => {
+      if (finish()) resolve(value);
+      else onLateValue?.(value);
+    }, (error: unknown) => {
+      if (finish()) reject(error);
+    });
+    if (signal.aborted) abort();
+  });
+}
 
 function compositionOf(source: HTMLCanvasElement | OffscreenCanvas) {
   const probe = document.createElement('canvas');
@@ -37,18 +83,22 @@ export async function readClip(file: File, signal: AbortSignal, reuseFirstFrame 
   signal.addEventListener('abort', dispose, { once: true });
   let sample: import('mediabunny').WrappedCanvas | undefined;
   let cached = false;
+  const deadline = Date.now() + CLIP_IMPORT_TIMEOUT_MS;
   try {
     signal.throwIfAborted();
-    const track = await input.getPrimaryVideoTrack();
+    const track = await withinClipDeadline(input.getPrimaryVideoTrack(), deadline, signal, dispose);
     if (!track) throw new Error('Unsupported video track');
     // VideoSampleSink checks decoder support when it creates its decoder, so a separate
     // canDecode() here would run VideoDecoder.isConfigSupported twice.
-    const [width, height, start, end] = await Promise.all([
+    const [width, height, start, metadataEnd] = await withinClipDeadline(Promise.all([
       track.getDisplayWidth(),
       track.getDisplayHeight(),
       track.getFirstTimestamp(),
-      track.computeDuration(),
-    ]);
+      track.getDurationFromMetadata({ skipLiveWait: true }),
+    ]), deadline, signal, dispose);
+    const end = metadataEnd !== null && Number.isFinite(metadataEnd) && metadataEnd > start
+      ? metadataEnd
+      : await withinClipDeadline(track.computeDuration(), deadline, signal, dispose);
     const durationSeconds = Math.min(MAX_CLIP_SECONDS, Math.max(0, end - start));
     if (!durationSeconds) throw new Error('Video has no duration');
     const sampleCount = Math.max(1, Math.ceil(durationSeconds * FPS));
@@ -59,7 +109,9 @@ export async function readClip(file: File, signal: AbortSignal, reuseFirstFrame 
     };
     const size = reuseFirstFrame ? previewCanvasSize(width, height) : posterSize;
     // Draw directly at poster size, without a chain of larger intermediate canvases.
-    const frame = await new VideoSampleSink(track).getSample(start);
+    const frame = await withinClipDeadline(
+      new VideoSampleSink(track).getSample(start), deadline, signal, dispose, (late) => late?.close(),
+    );
     if (!frame) throw new Error('No video frames');
     const canvas = document.createElement('canvas');
     try {
@@ -72,9 +124,9 @@ export async function readClip(file: File, signal: AbortSignal, reuseFirstFrame 
     } finally {
       frame.close();
     }
-    const poster = await new Promise<Blob>((resolve, reject) => {
+    const poster = await withinClipDeadline(new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Cannot save video poster')), 'image/jpeg', 0.85);
-    });
+    }), deadline, signal, dispose);
     signal.throwIfAborted();
     const detail = compositionOf(canvas);
     if (reuseFirstFrame) {

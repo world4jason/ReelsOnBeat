@@ -3,6 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { cutShort } from './fixtures/errors';
 import { EIGHT, makeMany, makePhotos, pickPhotos, SMALL } from './fixtures/photos';
 import { colourClip, probeMp4, sampleFrames, scanVideo } from './helpers/mp4';
+import { startExport } from './helpers/export';
 
 /**
  * What each offered template does, read from the file a person downloads. The limits were measured on 8 photos.
@@ -80,7 +81,7 @@ async function typeWords(page: Page, { title, subtitle }: { title: string; subti
 
 /** Makes the video, and gives the link that downloads it. */
 async function make(page: Page) {
-  await page.getByRole('button', { name: '製作影片' }).click();
+  await startExport(page, 720);
   const link = page.getByRole('link', { name: '下載影片檔' });
   await expect(link).toBeVisible({ timeout: 90_000 });
   return link;

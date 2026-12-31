@@ -81,6 +81,14 @@
   display: inline-flex; flex: none; align-items: center; gap: 6px; color: #c5c8cd; font-size: 13px;
 }
 .quality select { min-height: 44px; padding: 0 8px; border-radius: 9px; background: #242529; color: white; font-weight: 650; cursor: pointer; }
+.exportOptions { display: grid; gap: 7px; padding: 10px 16px 16px; }
+.exportOptions label { margin-top: 5px; color: var(--color-kit-text-2); font-size: 13px; }
+.exportOptions input, .exportOptions select {
+  min-height: 44px; width: 100%; padding: 0 11px; border: 1px solid var(--color-kit-line);
+  border-radius: 9px; background: var(--color-kit-surface-2); color: var(--color-kit-text); font: inherit;
+}
+.exportOptions select { height: 44px; }
+.exportOptions input::placeholder { color: var(--color-kit-text-2); opacity: .8; }
 .exportSummary { display: none; }
 .cinemaYears img { width: 28px; height: 28px; flex: none; border-radius: 5px; object-fit: cover; }
 .tools button, .sheetHead button, .choices button, .sheetFoot button {

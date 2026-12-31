@@ -22,6 +22,7 @@ import type { CinemaCopy } from '../../templates/contract';
 import { CinemaCopyFields, DEFAULT_CINEMA_COPY } from './CinemaCopyMode';
 import Icon from '../Icon';
 import { editorScene } from '../editor-scene';
+import { VIDEO_FILE_NAME } from '../../platform/share';
 import { type Adjustment, controls, preset, reshuffle } from '../../templates/adjustments';
 import { fixedTrackLabel, LengthMusic } from './LengthMusic';
 import { selectedSoundtrack } from '../../media/soundtrack';
@@ -29,7 +30,7 @@ import { selectedSoundtrackAvailable } from '../../media/audio-availability';
 import { templateName } from '../template-names';
 import AdjustmentSheet, { type Panel } from './AdjustmentSheet';
 import css from './editor.module.css';
-import { dismissSheet } from './EditorSheet';
+import { dismissSheet, EditorSheet } from './EditorSheet';
 import { ExportBar, ExportOverlay } from './ExportScreen';
 import PreviewCanvas from './PreviewCanvas';
 import TemplatePicker from './TemplatePicker';
@@ -278,6 +279,8 @@ export default function EditorScreen({
   photos,
   quality,
   onQualityChange,
+  exportName,
+  onExportNameChange,
   appended,
   samplePreview,
   importing,
@@ -317,6 +320,8 @@ export default function EditorScreen({
   photos: readonly Photo[];
   quality: ExportQuality;
   onQualityChange: (quality: ExportQuality) => void;
+  exportName: string;
+  onExportNameChange: (name: string) => void;
   appended: boolean;
   samplePreview: boolean;
   importing: boolean;
@@ -350,7 +355,7 @@ export default function EditorScreen({
   onSelectCinemaYear: (year: string) => void;
   onTemplate: (id: TemplateId) => void;
   onClose: (button: HTMLElement) => void;
-  onMake: (quality: ExportQuality) => void;
+  onMake: (quality: ExportQuality, name: string) => void;
   onCancel: () => void;
 }) {
   const exporting = percent !== null;
@@ -366,6 +371,12 @@ export default function EditorScreen({
       </select>
     </label>
   );
+  const requestExport = (trigger: HTMLButtonElement) => {
+    if (window.matchMedia('(max-width: 950px)').matches) {
+      exportTrigger.current = trigger;
+      setExportSettingsOpen(true);
+    } else onMake(quality, exportName);
+  };
   const audioInput = useRef<HTMLInputElement>(null);
   const [loadingAudio, setLoadingAudio] = useState(false);
   const [audioError, setAudioError] = useState(false);
@@ -395,6 +406,9 @@ export default function EditorScreen({
   const empty = id === 'pairs' ? scene.pairGroups?.findIndex(group => !group.length) ?? -1 : -1;
   const [panel, setPanel] = useState<Panel | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [exportSettingsOpen, setExportSettingsOpen] = useState(false);
+  const exportTrigger = useRef<HTMLButtonElement | null>(null);
+  const exportSettingsWasOpen = useRef(false);
   const [pickerMounted, setPickerMounted] = useState(false);
   const [original, compare] = useState(false);
   const [notice, setNotice] = useState(0);
@@ -468,8 +482,12 @@ export default function EditorScreen({
   const seconds = Math.round(tpl.durationFor(Math.max(photos.length, MIN_PHOTOS)));
   const [framingId, setFramingId] = useState<string | null>(null);
   const framingPhoto = framingId ? photos.find(photo => photo.id === framingId) : undefined;
-  const obscured = covered || !!framingPhoto;
+  const obscured = covered || !!framingPhoto || exportSettingsOpen;
   const hold: Hold = exporting ? 'frozen' : obscured || importing ? 'covered' : 'none';
+  useEffect(() => {
+    if (exportSettingsWasOpen.current && !exportSettingsOpen && !exporting) exportTrigger.current?.focus({ preventScroll: true });
+    exportSettingsWasOpen.current = exportSettingsOpen;
+  }, [exportSettingsOpen, exporting]);
   const totalFrames = tpl.frames(photos.length);
   const landscape = tpl.stage && tpl.stage.width > tpl.stage.height;
   const previewHint = !missing && !exporting && !importing && !panel && (
@@ -768,7 +786,7 @@ export default function EditorScreen({
                     {pairLabel(t.monthNames.split(' '), empty)} · {t.addPhotos}
                   </button>
                 ) : (
-                  <button type="button" className={css.make} data-return="make" disabled={locked || loadingAudio} onClick={() => shortfall ? onAdd() : onMake(quality)}>
+                  <button type="button" className={css.make} data-return="make" disabled={locked || loadingAudio} onClick={event => shortfall ? onAdd() : requestExport(event.currentTarget)}>
                     {shortfall ? addLabel : t.make}
                   </button>
                 )}
@@ -826,7 +844,7 @@ export default function EditorScreen({
               {pairLabel(t.monthNames.split(' '), empty)} · {t.addPhotos}
             </button>
           ) : (
-            <button type="button" className={css.desktopExport} disabled={locked || loadingAudio} onClick={() => shortfall ? onAdd() : onMake(quality)}>
+            <button type="button" className={css.desktopExport} disabled={locked || loadingAudio} onClick={event => shortfall ? onAdd() : requestExport(event.currentTarget)}>
               {shortfall ? addLabel : t.make}
             </button>
           )}
@@ -836,6 +854,28 @@ export default function EditorScreen({
       </div>
     </div>
     {removedId && !covered && <RemovalOffer key={removedId} t={t} onUndo={onUndoRemoval} onExpire={onRemovalExpire} />}
+    {exportSettingsOpen && <EditorSheet
+      t={t}
+      title={t.exportSettings}
+      label={t.exportSettings}
+      doneLabel={t.startExport}
+      keyboard
+      onCancel={() => setExportSettingsOpen(false)}
+      onSwipeClose={() => setExportSettingsOpen(false)}
+      onDone={() => { setExportSettingsOpen(false); onMake(quality, exportName); }}
+    >
+      <div className={css.exportOptions}>
+        <label htmlFor="export-file-name">{t.exportFileName}</label>
+        <input id="export-file-name" aria-label={t.exportFileName} type="text" autoComplete="off" enterKeyHint="done" maxLength={100}
+          placeholder={VIDEO_FILE_NAME.slice(0, -4)} value={exportName} onChange={event => onExportNameChange(event.currentTarget.value)} />
+        <label htmlFor="export-resolution">{t.exportResolution}</label>
+        <select id="export-resolution" aria-label={t.exportResolution} value={quality} onChange={event => onQualityChange(event.target.value === '2160' ? 2160 : event.target.value === '1080' ? 1080 : 720)}>
+          <option value="720">720p</option>
+          <option value="1080">1080p</option>
+          <option value="2160">4K</option>
+        </select>
+      </div>
+    </EditorSheet>}
     {framingPhoto && <FramingDialog photo={framingPhoto} stage={stageFor(tpl)}
       onClose={() => setFramingId(null)}
       onSet={framing => { onFramePhoto(framingPhoto.id, framing); setFramingId(null); }} />}

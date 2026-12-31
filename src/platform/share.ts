@@ -2,7 +2,7 @@ import { BRAND, YEAR } from '../config/brand';
 
 export const VIDEO_FILE_NAME = `${BRAND.toLowerCase()}-${YEAR}.mp4`;
 
-export const videoFile = (blob: Blob) => new File([blob], VIDEO_FILE_NAME, { type: 'video/mp4' });
+export const videoFile = (blob: Blob, fileName = VIDEO_FILE_NAME) => new File([blob], fileName, { type: 'video/mp4' });
 
 export const canShareVideo = (file: File) =>
   typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] }) === true;

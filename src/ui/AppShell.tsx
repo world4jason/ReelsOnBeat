@@ -8,6 +8,7 @@ import { mediaCapacity } from '../templates/media-capacity';
 import { dictionaries, type Locale } from '../i18n';
 import type { TimelineAudio } from '../media/timeline-audio';
 import { DEFAULT_EXPORT_QUALITY, FALLBACK_EXPORT_QUALITY, type ExportQuality } from '../core/export-size';
+import { exportFileName } from '../core/export-filename';
 import { editorScene } from './editor-scene';
 import { isRecap } from '../templates/adjustments';
 import { minimumMedia, requiredMedia } from '../templates/media-requirements';
@@ -47,6 +48,10 @@ import { useProjectNavigation } from '../features/navigation/use-project-navigat
 import { useNewProjectGuard } from '../features/navigation/use-new-project-guard';
 import { useTemplateSelection } from '../features/templates/use-template-selection';
 
+function defaultExportQuality(): ExportQuality {
+  return typeof window !== 'undefined' && window.matchMedia('(max-width: 950px)').matches ? 2160 : DEFAULT_EXPORT_QUALITY;
+}
+
 export default function AppShell({ locale }: { locale: Locale }) {
   const t = dictionaries[locale];
   const [state, dispatch] = useReducer(reducer, initialState);
@@ -57,9 +62,11 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const [localAudio, setLocalAudio] = useState<TimelineAudio>();
   const [titleOpen, setTitleOpen] = useState(false);
   const [exportQuality, setExportQuality] = useState<ExportQuality>(DEFAULT_EXPORT_QUALITY);
+  const [exportName, setExportName] = useState('');
+  useEffect(() => { setExportQuality(defaultExportQuality()); }, []);
   /** The close button, while the question it asks is up. */
   const [partialExport, setPartialExport] = useState<{
-    quality: ExportQuality; used: number; trigger: HTMLElement | null;
+    quality: ExportQuality; fileName: string; used: number; trigger: HTMLElement | null;
   } | null>(null);
   const [leaving, setLeaving] = useState<{ trigger: HTMLElement | null } | null>(null);
   const leavingRef = useRef(leaving);
@@ -72,7 +79,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     openingRef: opening,
     onAppended: setAppended,
     onCloseSheet: () => setSheetOpen(false),
-    onResetQuality: () => setExportQuality(DEFAULT_EXPORT_QUALITY),
+    onResetQuality: () => setExportQuality(defaultExportQuality()),
   });
   const navigation = useProjectNavigation({
     state,
@@ -167,7 +174,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     dropRemoval();
   }
 
-  async function make(quality: ExportQuality = DEFAULT_EXPORT_QUALITY, confirmed = false) {
+  async function make(quality: ExportQuality = exportQuality, name: string = exportName, confirmed = false) {
     // A second tap can arrive before the button is gone.
     const value = state.adjustments[templateId];
     const outputScene = editorScene(scene, value);
@@ -177,20 +184,22 @@ export default function AppShell({ locale }: { locale: Locale }) {
       return;
     }
     const tpl = editorTemplate(templates[scene.templateId], outputScene);
+    const fileName = exportFileName(name);
     if (!confirmed) {
       const { used } = mediaUsage(tpl, outputScene, renderedTimeline(tpl, outputScene));
       if (used < photos.length) {
-        setPartialExport({ quality, used, trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null });
+        setPartialExport({ quality, fileName, used, trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null });
         return;
       }
     }
-    await videoExport.start(outputScene, tpl, quality);
+    await videoExport.start(outputScene, tpl, quality, fileName);
   }
 
   function startOver() {
     draftStorage.resetForStartOver();
     setAppended(false);
-    setExportQuality(DEFAULT_EXPORT_QUALITY);
+    setExportName('');
+    setExportQuality(defaultExportQuality());
     setLocalAudio(undefined);
     for (const photo of state.photos) URL.revokeObjectURL(photo.thumb);
     dispatch({ type: 'startedOver' });
@@ -317,6 +326,8 @@ export default function AppShell({ locale }: { locale: Locale }) {
               photos={photos}
               quality={exportQuality}
               onQualityChange={setExportQuality}
+              exportName={exportName}
+              onExportNameChange={setExportName}
               appended={appended}
               samplePreview={state.samplePreview}
               importing={state.importStage === 'usable'}
@@ -469,7 +480,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
             <FailedAlert
               t={t}
               failure={state.failure}
-              onRetry={() => make(state.failure === 'quality' ? FALLBACK_EXPORT_QUALITY : videoExport.lastQuality.current)}
+              onRetry={() => make(state.failure === 'quality' ? FALLBACK_EXPORT_QUALITY : videoExport.lastQuality.current, exportName)}
               onClose={() => dispatch({ type: 'failureDismissed' })}
             />
           )}
@@ -484,7 +495,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
                 <button type="button" className={ALERT_ROW} onClick={() => setPartialExport(null)}>返回調整</button>
                 <button type="button" className={ALERT_ROW} onClick={() => {
                   setPartialExport(null);
-                  void make(partialExport.quality, true);
+                  void make(partialExport.quality, partialExport.fileName, true);
                 }}>只匯出已排入的 {partialExport.used} 個素材</button>
               </div>
             </AlertDialog>

@@ -1,4 +1,5 @@
 import { FPS } from '../core/timeline';
+import { exportVideoBitrate, type ExportQuality } from '../core/export-size';
 import { score } from './soundtrack';
 
 let warned = false;
@@ -11,12 +12,19 @@ export async function openEncoder(
   speed = 100,
   duration?: number,
   repeatMusic = true,
+  videoBitrate?: number,
 ) {
   const { BufferTarget, CanvasSource, Mp4OutputFormat, Output, Quality } = await import('mediabunny');
   const output = new Output({ format: new Mp4OutputFormat(), target: new BufferTarget() });
+  const edge = Math.min(canvas.width, canvas.height);
+  const quality: ExportQuality = edge >= 2160 ? 2160 : edge >= 1080 ? 1080 : 720;
   // No `fullCodecString`: Mediabunny picks Constrained Baseline on WebKit, where High can stall.
   // `onPacket` runs before the muxer reads `meta`.
-  const source = new CanvasSource(canvas, { codec: 'avc', quality: new Quality('high'), onEncodedPacket: onPacket });
+  const source = new CanvasSource(canvas, {
+    codec: 'avc',
+    quality: new Quality({ bitrate: videoBitrate ?? exportVideoBitrate(quality), bitrateMode: 'variable' }),
+    onEncodedPacket: onPacket,
+  });
   output.addVideoTrack(source, { frameRate: FPS });
   const audio = music ? await score(await music, speed, duration, repeatMusic) : null;
   if (audio) output.addAudioTrack(audio.source);

@@ -16,8 +16,8 @@ export function dismissSheet(node: HTMLElement | null, finish: () => void) {
   exit.oncancel = finish;
 }
 
-export function SheetHeader({ t, title, onDone, onCancel }: {
-  t: Dictionary; title: ReactNode; onDone: () => void; onCancel?: () => void;
+export function SheetHeader({ t, title, doneLabel, onDone, onCancel, onSwipeClose }: {
+  t: Dictionary; title: ReactNode; doneLabel?: string; onDone: () => void; onCancel?: () => void; onSwipeClose?: () => void;
 }) {
   const start = useRef<number | null>(null);
   const done = useRef<HTMLButtonElement>(null);
@@ -36,20 +36,20 @@ export function SheetHeader({ t, title, onDone, onCancel }: {
       }}
       onPointerCancel={() => { start.current = null; }}
       onPointerUp={e => {
-        if (start.current !== null && e.clientY - start.current > 55) onDone();
+        if (start.current !== null && e.clientY - start.current > 55) (onSwipeClose ?? onDone)();
         start.current = null;
       }}>
       {onCancel ? <button type="button" onClick={onCancel}>{t.cancel}</button> : <span />}
       <h2>{title}</h2>
-      <button ref={done} type="button" onClick={onDone}>{t.sheetDone}</button>
+      <button ref={done} type="button" onClick={onDone}>{doneLabel ?? t.sheetDone}</button>
     </div>
   );
 }
 
 /** The existing editor is paused and inert underneath this panel. */
-export function EditorSheet({ t, title, label, covered, onDone, onCancel, children, keyboard = false }: {
+export function EditorSheet({ t, title, label, doneLabel, covered, onDone, onCancel, onSwipeClose, children, keyboard = false }: {
   t: Dictionary; title: ReactNode; label: string; covered?: boolean; onDone: () => void;
-  children: ReactNode; keyboard?: boolean; onCancel?: () => void;
+  children: ReactNode; keyboard?: boolean; onCancel?: () => void; onSwipeClose?: () => void; doneLabel?: string;
 }) {
   const sheet = useRef<HTMLDivElement>(null);
   const close = () => dismissSheet(sheet.current, onDone);
@@ -83,7 +83,8 @@ export function EditorSheet({ t, title, label, covered, onDone, onCancel, childr
     <div className={css.backdrop} inert={covered} aria-hidden={covered || undefined}>
       <div ref={sheet} role="dialog" aria-modal="true" aria-label={label}
         className={css.sheet} data-keyboard={keyboard || undefined}>
-        <SheetHeader t={t} title={title} onDone={close} onCancel={onCancel && cancel} />
+        <SheetHeader t={t} title={title} doneLabel={doneLabel} onDone={close} onCancel={onCancel && cancel}
+          onSwipeClose={onSwipeClose ? () => dismissSheet(sheet.current, onSwipeClose) : undefined} />
         {children}
       </div>
     </div>

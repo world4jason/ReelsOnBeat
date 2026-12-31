@@ -6,6 +6,7 @@ import { cutShort } from './fixtures/errors';
 import { makePhotos, PHOTOS, pickPhotos, SMALL } from './fixtures/photos';
 import { libraryChunk } from './helpers/library';
 import { framePictures, probeMp4, sampleInChromium, test } from './helpers/mp4';
+import { openMobileEditor, startExport } from './helpers/export';
 import { openSavedAs } from './helpers/stored';
 
 /** Making the video, getting it out of the browser, and the videos made before. */
@@ -160,7 +161,7 @@ const openPhotos = (page: Page) => page.getByRole('button', { name: /張照片/ 
 const handle = (page: Page, number: number) => page.getByRole('button', { name: `第 ${number} 張`, exact: true });
 
 async function makeVideo(page: Page) {
-  await make(page).click();
+  await startExport(page, 1080);
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
 }
 
@@ -214,7 +215,7 @@ test('shows rising progress, keeps the screen awake, and ends on the done sheet'
     }).observe(document, { subtree: true, childList: true, characterData: true });
   });
   await openEditor(page);
-  await make(page).click();
+  await startExport(page, 1080);
 
   await expect(page.getByRole('progressbar')).toBeVisible();
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
@@ -227,16 +228,20 @@ test('shows rising progress, keeps the screen awake, and ends on the done sheet'
   // Back keeps the photos; starting over drops them.
   await page.getByRole('button', { name: '回去修改' }).click();
   await expect(page.getByText('6 張照片')).toBeVisible();
-  await make(page).click();
+  await startExport(page, 1080);
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
   await page.getByRole('button', { name: '做新的' }).click();
   await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeVisible();
 });
 
 test('starts one job for a double tap', async ({ page }) => {
-  await openEditor(page);
-  // Two clicks before anything can re-render.
-  await make(page).evaluate((button: HTMLButtonElement) => {
+  await openMobileEditor(page);
+  await make(page).click();
+  const settings = page.getByRole('dialog', { name: '匯出設定', exact: true });
+  await expect(settings).toBeVisible();
+  await settings.getByRole('combobox', { name: '匯出解析度', exact: true }).selectOption('1080');
+  // Two taps on the final confirmation before anything can re-render.
+  await settings.getByRole('button', { name: '開始匯出', exact: true }).evaluate((button: HTMLButtonElement) => {
     button.click();
     button.click();
   });
@@ -252,7 +257,7 @@ test('starts one job for a double tap', async ({ page }) => {
 test('cancel in the middle of an export leaves no video behind', async ({ page }) => {
   const lock = await stubWakeLock(page);
   await openEditor(page);
-  await make(page).click();
+  await startExport(page, 1080);
   await expect
     .poll(async () => parseInt((await percent(page).textContent())!, 10), { intervals: [50] })
     .toBeGreaterThan(10);
@@ -285,7 +290,7 @@ test('cancel goes back to the editor with no video, even while the encoder hangs
   let downloads = 0;
   page.on('download', () => downloads++);
   await openEditor(page);
-  await make(page).click();
+  await startExport(page, 1080);
   // Stuck: the number has stopped moving.
   await expect.poll(() => stalls(page)).toBe(1);
   await page.waitForTimeout(500);
@@ -299,7 +304,7 @@ test('cancel goes back to the editor with no video, even while the encoder hangs
   await expect(downloadLink(page)).toHaveCount(0);
 
   // The next job works.
-  await make(page).click();
+  await startExport(page, 1080);
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
   expect(downloads).toBe(0);
   // Only the finished job is kept.
@@ -311,7 +316,7 @@ test('retries a stalled encoder once with a fresh one', async ({ page }) => {
   await shortenStallWaits(page);
   await injectFaults(page, { stall: 1 });
   await openEditor(page);
-  await make(page).click();
+  await startExport(page, 1080);
   await expect(done(page)).toBeVisible({ timeout: 60_000 });
   expect(await stalls(page)).toBe(1);
   await expect(alert(page)).toHaveCount(0);
@@ -321,7 +326,7 @@ test('says it tried again when the encoder stalls twice', async ({ page }) => {
   await shortenStallWaits(page);
   await injectFaults(page, { stall: 2 });
   await openEditor(page);
-  await make(page).click();
+  await startExport(page, 1080);
   await expect(alert(page)).toContainText('我們也自動重試過一次', { timeout: 60_000 });
   expect(await stalls(page)).toBe(2);
 });
@@ -335,7 +340,7 @@ test('says it tried again when the file is never finished, keeps the photos, and
   await shortenStallWaits(page);
   await injectFaults(page, { hangFlush: 2 });
   await openEditor(page);
-  await make(page).click();
+  await startExport(page, 1080);
 
   await expect(alert(page)).toContainText('我們也自動重試過一次', { timeout: 100_000 });
   await expect(done(page)).toHaveCount(0);
@@ -352,7 +357,7 @@ test('asks to stay on the page when the stall follows a switch away', async ({ p
   await shortenStallWaits(page);
   await injectFaults(page, { stall: 2 });
   await openEditor(page);
-  await make(page).click();
+  await startExport(page, 1080);
   await expect(page.getByRole('progressbar')).toBeVisible();
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
@@ -371,7 +376,7 @@ test('keeps the photos when the encoder throws, and can try again', async ({ pag
   });
   await injectFaults(page, { throwAtFrame: 40 });
   await openEditor(page);
-  await make(page).click();
+  await startExport(page, 1080);
 
   await expect(alert(page)).toContainText('這次沒做成功');
   // A thrown error is not retried by itself, so the text does not say it was.
@@ -382,7 +387,7 @@ test('keeps the photos when the encoder throws, and can try again', async ({ pag
   await page.getByRole('button', { name: '關閉' }).click();
   await expect(page.getByText('6 張照片')).toBeVisible();
 
-  await make(page).click();
+  await startExport(page, 1080);
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
   // The failed try left nothing in the history.
   await startNew(page);
@@ -392,7 +397,7 @@ test('keeps the photos when the encoder throws, and can try again', async ({ pag
 test('"try again" in the alert starts a new export', async ({ page }) => {
   await injectFaults(page, { throwAtFrame: 40 });
   await openEditor(page);
-  await make(page).click();
+  await startExport(page, 1080);
   await page.getByRole('button', { name: '再試一次' }).click();
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
 });
@@ -490,7 +495,7 @@ test('cancels at once while the colour check hangs, and the next video has the r
   });
   await page.goto('/zh-tw');
   await pickGreyFirst(page);
-  await make(page).click();
+  await startExport(page, 1080);
   await expect(percent(page)).toHaveText('0%');
 
   await page.getByRole('button', { name: '取消' }).click();
@@ -529,8 +534,8 @@ async function stubShare(page: Page, canShare: boolean) {
       },
     });
   }, canShare);
-  await openEditor(page);
-  await make(page).click();
+  await openMobileEditor(page);
+  await startExport(page, 1080);
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
 }
 
@@ -723,7 +728,7 @@ for (const [name, userAgent, shown] of IN_APPS) {
 async function makeInApp(page: Page) {
   await banner(page).getByRole('button', { name: '繼續在這裡做' }).click();
   await pickPhotos(page, await makePhotos(page, SMALL));
-  await make(page).click();
+  await startExport(page, 1080);
   await expect(page.locator('video')).toBeVisible({ timeout: 90_000 });
 }
 
@@ -794,7 +799,7 @@ test.describe('plain Safari', () => {
     await expect(banner(page)).toHaveCount(0);
     await expect(sheet(page)).toHaveCount(0);
     await pickPhotos(page, await makePhotos(page, SMALL));
-    await page.getByRole('button', { name: '製作影片' }).click();
+    await startExport(page, 1080);
     await expect(page.getByRole('link', { name: '下載影片檔' })).toBeVisible({ timeout: 90_000 });
     // Nothing about other apps here.
     await expect(banner(page)).toHaveCount(0);
@@ -922,7 +927,7 @@ test('asks for a reload when the video library does not load, and then works', a
   offline = false;
   await page.getByRole('button', { name: '重新整理' }).click();
   await pickPhotos(page, await makePhotos(page, SMALL));
-  await make(page).click();
+  await startExport(page, 1080);
   await expect(downloadLink(page)).toBeVisible({ timeout: 90_000 });
   expect(requests).toBeGreaterThan(lost);
 });

@@ -1,5 +1,12 @@
 import { untilAborted } from '../core/abort';
-import { DEFAULT_EXPORT_QUALITY, exportDimensions, EXPORT_SIZE, type ExportQuality } from '../core/export-size';
+import {
+  DEFAULT_EXPORT_QUALITY,
+  exportDimensions,
+  EXPORT_1080_AVERAGE_BITRATE_LIMIT,
+  EXPORT_SIZE,
+  exportVideoBitrate,
+  type ExportQuality,
+} from '../core/export-size';
 import { FPS } from '../core/timeline';
 import { assetSchedule } from '../render/asset-schedule';
 import { renderFrame } from '../render/compositor';
@@ -58,7 +65,7 @@ export async function probeExport(
     const { canEncodeVideo, Quality } = library;
     const ok = await canEncodeVideo('avc', {
       ...exportDimensions(stage, quality),
-      quality: new Quality('high'),
+      quality: new Quality({ bitrate: exportVideoBitrate(quality), bitrateMode: 'variable' }),
       frameRate: FPS,
     });
     return ok ? { ok: true } : { ok: false, reason: 'no-avc' };
@@ -140,7 +147,11 @@ function summarizeFrameTimes(values: number[]) {
 }
 
 /** One run over every frame, with its own canvas and encoder. */
-async function encodeOnce({ scene, tpl, assets, signal, onProgress, quality = DEFAULT_EXPORT_QUALITY }: ExportRequest, fullRange: boolean | null) {
+async function encodeOnce(
+  { scene, tpl, assets, signal, onProgress, quality = DEFAULT_EXPORT_QUALITY }: ExportRequest,
+  fullRange: boolean | null,
+  videoBitrate: number,
+) {
   const canvas = document.createElement('canvas');
   const stage = stageFor(tpl);
   const dimensions = exportDimensions(stage, quality);
@@ -164,6 +175,7 @@ async function encodeOnce({ scene, tpl, assets, signal, onProgress, quality = DE
       : scene.adjustment?.option ?? 0;
   const variant = selected === tpl.soundtrack && tpl.id === 'year-finale' ? scene.adjustment?.variant ?? 0 : 0;
   const included = selected !== undefined && soundtrackAvailable(selected, soundtrackOption, variant, outputDuration) && !(typeof selected === 'string' && !isGeneratedMusic(selected) && audioSpeed !== undefined && audioSpeed !== 100 && !adjustedSoundtrackAvailable(selected, audioSpeed));
+  let videoBytes = 0;
   const music = !included ? undefined : typeof selected === 'object'
     ? selected.mix({ ...scene.adjustment, speed: audioSpeed ?? 100 })
     : selected && !isGeneratedMusic(selected) && isRecap(tpl.id)
@@ -171,7 +183,10 @@ async function encodeOnce({ scene, tpl, assets, signal, onProgress, quality = DE
       : selected;
   const measure = (window as BenchmarkWindow).__reelsOnBeatBenchmarkHook;
   const started = measure ? performance.now() : 0;
-  const opening = openEncoder(canvas, (_packet, meta) => labelColorRange(meta, fullRange), music, audioSpeed, outputDuration, repeatMusic);
+  const opening = openEncoder(canvas, (packet, meta) => {
+    videoBytes += packet.byteLength;
+    labelColorRange(meta, fullRange);
+  }, music, audioSpeed, outputDuration, repeatMusic, videoBitrate);
   try {
     const assetFrames = measure ? [] as number[] : undefined;
     const drawFrames = measure ? [] as number[] : undefined;
@@ -238,11 +253,31 @@ async function encodeOnce({ scene, tpl, assets, signal, onProgress, quality = DE
         // Opt-in benchmark reporting must not affect video creation.
       }
     }
-    return { kind: 'ok' as const, blob, durationSec: total / FPS, quality, poster, audioIncluded: included };
+    return {
+      kind: 'ok' as const,
+      blob,
+      durationSec: total / FPS,
+      quality,
+      poster,
+      audioIncluded: included,
+      averageVideoBitrate: videoBytes * 8 / outputDuration,
+    };
   } catch (error) {
     // Also when the setup wait gave up, before the encoder arrived.
     discardEncoder(opening);
     throw error;
+  }
+}
+
+async function encodeWithStallRetry(request: ExportRequest, fullRange: boolean | null, videoBitrate: number) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await encodeOnce(request, fullRange, videoBitrate);
+    } catch (error) {
+      // A stall gets one more try with a fresh encoder.
+      if (request.signal.aborted || attempt > 1 || !(error instanceof EncoderError && error.stalled)) throw error;
+      console.warn(error.message, '- retrying');
+    }
   }
 }
 
@@ -254,16 +289,21 @@ export async function exportVideo(request: ExportRequest): Promise<ExportOutcome
     if (!probe.ok) return { kind: 'unsupported', reason: probe.reason };
     await untilAborted(document.fonts.load('400 120px Anton'), signal);
 
-    for (let attempt = 1; ; attempt++) {
-      try {
-        // Inside the loop: an answer the first attempt did not get is asked for again.
-        return await encodeOnce(request, await detectFullRange(signal));
-      } catch (error) {
-        // A stall gets one more try with a fresh encoder.
-        if (signal.aborted || attempt > 1 || !(error instanceof EncoderError && error.stalled)) throw error;
-        console.warn(error.message, '- retrying');
+    const quality = request.quality ?? DEFAULT_EXPORT_QUALITY;
+    const fullRange = await detectFullRange(signal);
+    const targetBitrate = exportVideoBitrate(quality);
+    let result = await encodeWithStallRetry(request, fullRange, targetBitrate);
+    if (quality === 1080 && result.averageVideoBitrate > EXPORT_1080_AVERAGE_BITRATE_LIMIT) {
+      const adjustedBitrate = Math.max(
+        1_000_000,
+        Math.floor(targetBitrate * EXPORT_1080_AVERAGE_BITRATE_LIMIT / result.averageVideoBitrate * 0.9),
+      );
+      result = await encodeWithStallRetry(request, fullRange, adjustedBitrate);
+      if (result.averageVideoBitrate > EXPORT_1080_AVERAGE_BITRATE_LIMIT) {
+        throw new Error('Video encoder could not meet the 18 Mbps average video bitrate limit after one retry.');
       }
     }
+    return result;
   } catch (error) {
     if (signal.aborted) return { kind: 'cancelled' };
     throw error;

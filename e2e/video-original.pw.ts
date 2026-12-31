@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { makeMany, pickPhotos } from './fixtures/photos';
 import { colourClip, probeMp4, sampleFrames } from './helpers/mp4';
+import { startExport } from './helpers/export';
 
 test('video: imports without making frame JPEGs, survives a draft reload, and exports', async ({ page }, testInfo) => {
   await page.addInitScript(() => {
@@ -46,7 +47,7 @@ test('video: imports without making frame JPEGs, survives a draft reload, and ex
   await expect(tile.locator('svg')).toBeVisible();
   await page.getByRole('dialog', { name: '照片' }).getByRole('button', { name: '完成' }).click();
 
-  await page.getByRole('button', { name: '製作影片' }).click();
+  await startExport(page, 1080);
   const link = page.getByRole('link', { name: '下載影片檔' });
   await expect(link).toBeVisible({ timeout: 90_000 });
   const downloading = page.waitForEvent('download');

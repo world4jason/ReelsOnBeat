@@ -198,6 +198,10 @@ export const en: Record<keyof typeof zhHant, string> = {
   make: 'Make video',
   making: 'Making…',
   exporting: 'Making your video',
+  exportSettings: 'Export settings',
+  exportFileName: 'File name',
+  exportResolution: 'Export resolution',
+  startExport: 'Start export',
   keepOpen: 'Keep the screen on',
   dontSwitch: 'Don’t switch to another app yet',
 

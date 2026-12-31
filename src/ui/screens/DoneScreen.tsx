@@ -6,7 +6,6 @@ import {
   type ShareOutcome,
   shareLink,
   shareVideo,
-  VIDEO_FILE_NAME,
   videoFile,
 } from '../../platform/share';
 import type { Result } from '../editor-state';
@@ -46,7 +45,7 @@ export default function DoneScreen({
   /** What the link row says once a tap had to do without the share sheet. */
   const [linkLabel, setLinkLabel] = useState<string | null>(null);
   const linking = useRef(false);
-  const file = useMemo(() => videoFile(result.blob), [result.blob]);
+  const file = useMemo(() => videoFile(result.blob, result.fileName), [result.blob, result.fileName]);
   const [canShare] = useState(() => canShareVideo(file));
   // «儲存影片» is what the share sheet of an iPhone or iPad calls it. Elsewhere the menu may have no such item, so
   // there the share sheet is for sending the video, and downloading is how to save it.
@@ -108,7 +107,7 @@ export default function DoneScreen({
   const download = (
     <a
       href={result.url}
-      download={VIDEO_FILE_NAME}
+      download={result.fileName}
       data-primary={downloadFirst}
       className={downloadFirst ? PRIMARY : SECONDARY}
     >

@@ -1,3 +1,4 @@
+import { waitForDraft } from './helpers/draft';
 import { expect, test } from '@playwright/test';
 import { makeMany, pickPhotos } from './fixtures/photos';
 
@@ -27,15 +28,7 @@ test('來年呼喚 retains the chosen template from the first preview through a 
   await expect(page.getByText(/預覽解析度較低.*4K/).filter({visible: true})).toBeVisible();
 
   // Force a fresh document after the draft has committed, even with a back/forward cache.
-  await page.waitForFunction(() => new Promise<boolean>((resolve) => {
-    const open = indexedDB.open('pw1');
-    open.onsuccess = () => {
-      const db = open.result;
-      const request = db.transaction('projects').objectStore('projects').getAll();
-      request.onsuccess = () => resolve(request.result.some(project => project.draft && project.photos.length === 61));
-      db.close();
-    };
-  }));
+  await waitForDraft(page, 61);
   await page.reload();
   await expect(canvas).toHaveAttribute('data-template', 'calling');
   await expect(page.getByRole('button', { name: '調整第 61 張構圖' })).toBeAttached();

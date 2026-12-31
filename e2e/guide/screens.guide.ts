@@ -3,6 +3,7 @@ import { devices, expect, type Page, test } from '@playwright/test';
 import { makePhotos, pickPhotos, SMALL } from '../fixtures/photos';
 import { hold, installHolds } from '../helpers/hold';
 import { openSavedAs } from '../helpers/stored';
+import { startExport } from '../helpers/export';
 
 /**
  * A picture of every screen, for docs/iphone-test.md. Not a test: `bun run guide` takes them all into `artifacts/`;
@@ -110,20 +111,20 @@ test('the whole flow, screen by screen', async ({ page }) => {
 
   await page.getByRole('button', { name: '畫中畫', exact: true }).click();
   await hold(page, 'encoding');
-  await make(page).click();
+  await startExport(page, 1080);
   // Halfway through the frames, and the bar keeps its last 5% for writing the file.
   await expect(page.getByTestId('percent')).toHaveText(/^4\d%$/);
   await shoot(page, '08-exporting');
   await page.getByRole('button', { name: '取消' }).click();
 
   await hold(page, 'error');
-  await make(page).click();
+  await startExport(page, 1080);
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await shoot(page, '10-failed');
   await page.getByRole('button', { name: '關閉' }).click();
   await hold(page, null);
 
-  await make(page).click();
+  await startExport(page, 1080);
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
   // Past the opening card, where the picture says something.
   await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => video.currentTime)).toBeGreaterThan(2);
@@ -138,7 +139,7 @@ test('the whole flow, screen by screen', async ({ page }) => {
   // A second video, so the list has more than one row.
   await pickPhotos(page, photos);
   await page.getByRole('button', { name: '雙月格', exact: true }).click();
-  await make(page).click();
+  await startExport(page, 1080);
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
   await page.getByRole('button', { name: '做新的' }).click();
   const rows = page.getByTestId('history-row');
@@ -186,7 +187,7 @@ test.describe('inside Threads', () => {
 
     await page.getByRole('button', { name: '繼續在這裡做' }).click();
     await pickPhotos(page, await makePhotos(page, SMALL));
-    await make(page).click();
+    await startExport(page, 1080);
     await expect(done(page)).toBeVisible({ timeout: 90_000 });
     await expect
       .poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => video.currentTime))

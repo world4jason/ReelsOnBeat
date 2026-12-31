@@ -3,6 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { TextReader, Uint8ArrayReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js';
 import { EIGHT, makeMany, makePhotos, type PhotoFile, pickPhotos } from './fixtures/photos';
 import { colourClip, probeMp4, sampleFrames } from './helpers/mp4';
+import { startExport } from './helpers/export';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const choose = (page: Page, file: PhotoFile) => pickPhotos(page, [file], '選擇 ZIP 檔');
@@ -61,7 +62,7 @@ test('a revised project keeps the chosen shots, timing and words through export 
   });
   await choose(page, file);
   await button(page, '完成').click();
-  await button(page, '製作影片').click();
+  await startExport(page, 1080);
   const link = page.getByRole('link', { name: '下載影片檔' });
   await expect(link).toBeVisible({ timeout: 90000 });
   const download = page.waitForEvent('download');

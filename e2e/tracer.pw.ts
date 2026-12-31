@@ -3,6 +3,7 @@ import { expect } from '@playwright/test';
 import { cutShort } from './fixtures/errors';
 import { makePhotos, PHOTOS } from './fixtures/photos';
 import { probeMp4, sampleFrames, sampleInChromium, test } from './helpers/mp4';
+import { startExport } from './helpers/export';
 
 // Picture in picture, which a new video starts with, sits on the 10 second floor with 6 photos.
 const DURATION_SEC = 10;
@@ -18,7 +19,7 @@ test('six photos become a 720x1280 silent H.264 MP4 without a watermark', async 
 
   await page.goto('/zh-tw');
   await page.locator('input[type=file]').setInputFiles(await makePhotos(page, FIXTURES));
-  await page.getByRole('button', { name: '製作影片' }).click();
+  await startExport(page, 720);
   const link = page.getByRole('link', { name: '下載影片檔' });
   await expect(link).toBeVisible({ timeout: 90_000 });
 
