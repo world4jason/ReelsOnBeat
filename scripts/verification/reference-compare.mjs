@@ -201,7 +201,7 @@ async function compareOne(browser, template, source) {
     if (!frameCount) throw Error('編輯器沒有回報可用片長');
     const stage = await canvas.evaluate(node => ({ width: node.width, height: node.height }));
     const orientation = stage.width > stage.height ? 'landscape' : stage.height > stage.width ? 'portrait' : 'square';
-    await page.getByRole('button', { name: /(?:照片|素材)網格/, exact: true }).click();
+    await page.locator('button[aria-pressed]').filter({ hasText: /^(?:照片網格|素材網格|素材)$/ }).click();
     const timelineButton = page.getByRole('button', { name: '時間軸', exact: true });
     if (await timelineButton.isVisible()) await timelineButton.click();
     await page.getByTestId('rendered-timeline').waitFor();
