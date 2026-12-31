@@ -2,14 +2,14 @@ import type { Ctx2D } from '../contract';
 
 // Source pixels at 1276×718. Each rectangle owns one independently timed
 // photograph. Extend through the counters so edited years stay filled.
-function tile(start: number, digit: number, x: number, y: number, right: number, bottom: number) {
-  return { start, digit, x, y, width: right - x, height: bottom - y };
+function tile(start: number, digit: number, x: number, y: number, right: number, bottom: number, part?: 'stem' | 'bend') {
+  return { start, digit, part, x, y, width: right - x, height: bottom - y };
 }
 
 export const MOTION_TILES = [
-  tile(13, 0, 202, 158, 280, 341),
+  tile(13, 0, 202, 158, 280, 341, 'stem'),
   tile(18, 0, 202, 87, 393, 158),
-  tile(24, 0, 280, 158, 393, 341),
+  tile(24, 0, 280, 158, 393, 341, 'bend'),
   tile(28, 0, 202, 341, 393, 465),
   tile(32, 0, 202, 465, 293, 617),
   tile(37, 0, 293, 465, 393, 617),
@@ -21,9 +21,9 @@ export const MOTION_TILES = [
   tile(87, 1, 415, 339, 520, 512),
   tile(92, 1, 415, 192, 520, 339),
 
-  tile(124, 2, 649, 159, 746, 351),
+  tile(124, 2, 649, 159, 746, 351, 'stem'),
   tile(129, 2, 649, 87, 862, 159),
-  tile(135, 2, 746, 159, 862, 351),
+  tile(135, 2, 746, 159, 862, 351, 'bend'),
   tile(139, 2, 649, 351, 862, 489),
   tile(142, 2, 649, 489, 760, 617),
   tile(147, 2, 760, 489, 862, 617),
