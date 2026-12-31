@@ -74,9 +74,9 @@ editor blocks export until the minimum is met. Never repeat media to reach it.
 | cinema-2026 | 60 | 94 | About 0.5 seconds |
 | shibuya-night | 9 | 27 | About 2.2 seconds |
 | travel-journal | 26 | 26 | About 2.3 seconds |
-| vlog-three | 27 | 49 | About 1.2 seconds |
+| vlog-three | 29 | 51 | About 1.2 seconds |
 | little-moments | 26 | 67 | About 1.0 seconds |
-| vlog-two | 9 | 47 | About 1.8 seconds |
+| vlog-two | 10 | 48 | About 1.4 seconds |
 | vlog-one | 7 | 28 | About 2.0 seconds |
 | recap-moments | 28 | 89 | About 0.7 seconds |
 | minute-vlog | 36 | 36 | About 1.7 seconds |

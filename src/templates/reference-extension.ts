@@ -239,7 +239,8 @@ export function extendReference(base: Template, scene: Scene, cadence: Reference
         return;
       }
       const { native, view, sampleId, sample } = position(frame, current);
-      base.draw(ctx, native, view, (id, tier, requested) =>
+      const display = { ...view, remainingFrames: plan.frames - frame };
+      base.draw(ctx, native, display, (id, tier, requested) =>
         get(id, tier, id === sampleId && sample !== undefined ? sample : requested), pixelScale);
     },
   };

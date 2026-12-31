@@ -9,8 +9,6 @@ export const template = makeVlogTemplate({
   slots,
   step,
   boundaries: [0, 72, 133, 194, 256, 317, 378, 453],
-  openerPhotos: 0,
-  openerLayout: 'single',
   titleStyle: 'small-serif',
   titleStart: 0,
   titleEnd: 453,

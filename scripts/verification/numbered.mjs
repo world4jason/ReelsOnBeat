@@ -86,6 +86,18 @@ async function previewSamples(page, entries, templateId, totalFrames, outputDir)
     }
   }
 
+  if (templateId === 'vlog-three') {
+    for (const cut of [13, 31, 48, 66, 84, 102, 120, 137, 156, 191, 225, 226, 261]) {
+      for (const offset of [-1, 0]) addSample(samples, cut + offset, `opening/flash cue ${cut}`, totalFrames);
+    }
+  }
+
+  if (templateId === 'vlog-two') {
+    for (const cut of [6, 15, 25, 34, 43, 53]) {
+      for (const offset of [-1, 0]) addSample(samples, cut + offset, `opening cue ${cut}`, totalFrames);
+    }
+  }
+
   const videoIndices = entries.flatMap((entry, slot) => entry.kind === 'video' ? [slot] : []);
   await page.locator('button[aria-pressed]').filter({ hasText: /^(素材|照片網格|素材網格)$/ }).click();
   const toggle = page.getByRole('button', { name: '時間軸', exact: true });
