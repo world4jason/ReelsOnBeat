@@ -3,7 +3,7 @@ import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, STAGE, type Te
 import { coverPhoto, fitText } from '../shared/draw';
 import { addVignette, beatAssets, paintBeat, planBeats } from './batch-motion';
 
-const TOTAL = 1800;
+const TOTAL = 1833;
 const TITLE_END = 164;
 const CUTS = [5.479, 6.413, 7.279, 8.146, 8.979, 9.846, 10.679, 11.546, 12.379, 13.246, 14.079, 14.946,
   15.779, 16.646, 18.379, 19.246, 20.079, 20.946, 21.779, 22.646, 23.513, 24.346, 25.213, 26.079,

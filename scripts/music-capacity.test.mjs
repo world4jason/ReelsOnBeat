@@ -4,10 +4,12 @@ import { editorTemplate, photoCapacity } from '../src/templates/editor-template.
 import { fixedMusicPhotoCount } from '../src/templates/fixed-music.ts';
 import { mediaCapacity } from '../src/templates/media-capacity.ts';
 import { minimumMedia } from '../src/templates/media-requirements.ts';
-import { templates, offered } from '../src/templates/registry.ts';
+import { templates, offered, templateCatalog } from '../src/templates/registry.ts';
+import { isTemplateReleased } from '../src/templates/release-status.ts';
 import { sampleScene } from '../src/ui/sample-photos.ts';
 import { editorScene } from '../src/ui/editor-scene.ts';
 import { initialState } from '../src/ui/editor-state.ts';
+import { soundtrackFileName } from '../src/media/soundtrack.ts';
 
 const sceneFor = (id, count, videoAt = -1) => {
   const sample = sampleScene(id, 'zh-Hant');
@@ -21,7 +23,21 @@ const sceneFor = (id, count, videoAt = -1) => {
   };
 };
 
-assert.equal(offered.length, 48, 'the capacity audit covers the 48 active templates');
+for (const [id, frames] of [['city-moments', 1830], ['thank-year', 1833]]) {
+  const base = templates[id];
+  const capacity = mediaCapacity(id, initialState.adjustments[id]);
+  const input = sceneFor(id, capacity);
+  const full = editorScene(input, initialState.adjustments[id]);
+  const nativeCut = editorTemplate(base, full);
+  assert.equal(nativeCut.frames(full.photos.length), frames, `${id} keeps its full native duration at capacity`);
+  assert.equal(soundtrackFileName(id, 0, 0, nativeCut.durationFor(full.photos.length)), id,
+    `${id} uses its source score over 60 seconds`);
+  assert.equal(soundtrackFileName(id, 0, 0, 60), `${id}-60`, `${id} keeps the recut score at 60 seconds`);
+  assert.equal(capacity, id === 'city-moments' ? 34 : 61, `${id} keeps the existing photo capacity`);
+}
+
+assert.deepEqual(offered, templateCatalog.filter(({ id }) => isTemplateReleased(id)),
+  'new-work capacity checks use the released catalog while hidden templates remain registered');
 const activeFixed = offered.filter(({ id }) => fixedMusicPhotoCount(id) !== undefined).map(({ id }) => id).sort();
 assert.deepEqual(activeFixed, ['mosaic', 'platform-diary', 'portal', 'year-in-motion', 'year-laurels']);
 

@@ -136,8 +136,13 @@ for (const tpl of offered) {
       } else assert.ok(extended.frames > originalCut.frames, id + ' must extend by adding a photo');
     }
     const full = cut(187);
-    const expectedMaxFrames = cappedAtMinimum ? originalCut.frames : id === 'year-dump' ? 1911 : id === 'photo-dump' ? 1890 : 60 * FPS;
+    const expectedMaxFrames = cappedAtMinimum ? originalCut.frames : id === 'year-dump' ? 1911 : id === 'photo-dump' ? 1890
+      : id === 'city-moments' ? 61 * FPS : id === 'thank-year' ? 1833 : 60 * FPS;
     assert.ok(full.frames <= expectedMaxFrames && full.frames >= extended.frames, id + ' must respect the maximum');
+    if (id === 'city-moments' || id === 'thank-year') {
+      assert.equal(tpl.frames(min), expectedMaxFrames, id + ' keeps its native over-minute frame count');
+      assert.equal(tpl.durationFor(min), expectedMaxFrames / FPS, id + ' keeps its native over-minute duration');
+    }
     if (id === 'year-dump') {
       assert.equal(tpl.frames(12), 1911, 'reference keeps the full original');
       assert.equal(tpl.durationFor(12), 63.7);

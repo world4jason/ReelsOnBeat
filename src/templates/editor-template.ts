@@ -21,6 +21,10 @@ import { fixedMusicPhotoCount } from './fixed-music';
 import { sampleAtVideoFrame, videoDurationFrames } from './shared/video-timing';
 
 const MINUTE_LIMIT = 60 * FPS;
+const nativeOverMinuteMediaCounts: Partial<Record<TemplateId, number>> = {
+  'city-moments': 34,
+  'thank-year': 61,
+};
 // Native frames before the full-screen sequence. Grid reveals, captions and
 // interactive opening scenes have their own clocks and do not consume a clip.
 const openings: Partial<Record<TemplateId, number>> = {
@@ -294,6 +298,9 @@ export function editorTemplate(base:Template, scene:Scene):Template {
   // New local references preview only filled slots even after a duration
   // change. Their gallery preview still keeps the full reference runtime.
   const count = scene.photos.length;
+  const nativeOverMinuteCount = nativeOverMinuteMediaCounts[id];
+  if (nativeOverMinuteCount === count && !scene.localAudio &&
+      (a?.lengthMode === 'minute' || (!a?.lengthMode && a?.option === 3))) return base;
   if (count && base.partialFrames && (a?.lengthMode === 'original' || reference?.plainExtension)) {
     const end = base.partialFrames(count);
     if (end !== undefined) return finishShortTail(base, scene, { ...base, frames: () => end, durationFor: () => end / FPS }, fixedCount);
