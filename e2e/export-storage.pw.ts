@@ -115,7 +115,7 @@ test('deleting the last media clears the old draft before reload', async ({ page
   await pickPhotos(page, await makeMany(page, 6));
   await waitForDraft(page, 6);
 
-  const sheet = page.getByRole('dialog', { name: '照片' });
+  const sheet = page.getByRole('dialog', { name: '素材' });
   await page.getByRole('button', { name: '6 張照片', exact: true }).click();
   for (let remaining = 6; remaining > 0; remaining -= 1) {
     await sheet.getByRole('button', { name: '刪除第 1 個素材', exact: true }).click();
