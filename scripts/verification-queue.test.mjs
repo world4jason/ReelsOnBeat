@@ -20,14 +20,15 @@ assert.deepEqual(ids({ ...t(1, 'light', 1), task: 'sample' }, { ...t(2, 'light')
 assert.deepEqual(ids(t(1, null), t(2, 'export'), t(3, 'light')), [1, 3], 'an old head counts as a running export');
 assert.deepEqual(ids(t(1, 'export', 0, 1), t(2, null)), [1], 'no reordering that would deadlock an old checkout');
 
-const files = { 'e2e/a.pw.ts': 'plain', 'e2e/b.pw.ts': "page.waitForEvent('download')", 'e2e/pages.pw.ts': 'plain' };
+const files = { '/w/title-fonts/e2e/a.pw.ts': 'plain', '/w/title-fonts/e2e/b.pw.ts': "page.waitForEvent('download')", '/w/title-fonts/e2e/pages.pw.ts': 'plain' };
 assert.deepEqual(classify([], files), { kind: 'export', background: true });
 assert.deepEqual(classify(['--project=chromium'], files), { kind: 'export', background: true });
 assert.deepEqual(classify(['a.pw', '--max-failures=0'], files), { kind: 'light', background: false });
 assert.deepEqual(classify(['a.pw'], files), { kind: 'light', background: false });
 assert.deepEqual(classify(['e2e/(a|pages)\\.pw\\.ts$'], files), { kind: 'light', background: false });
 assert.deepEqual(classify(['e2e/a.pw.ts:12'], files), { kind: 'light', background: false });
-assert.deepEqual(classify(['a.pw', 'b.pw'], files), { kind: 'export', background: false });
+assert.deepEqual(classify(['b.pw', 'pages'], files), { kind: 'export', background: false });
+assert.deepEqual(classify(['title-fonts'], files), { kind: 'export', background: true }, 'a filter that names the checkout selects everything');
 assert.deepEqual(classify(['nothing-matches'], files), { kind: 'export', background: false });
 assert.deepEqual(classify(['-c', 'playwright.guide.config.ts'], files), { kind: 'export', background: false });
 assert.deepEqual(classify(['a.pw', '-g', 'title'], files), { kind: 'export', background: false }, 'an unknown shape is treated as an export');

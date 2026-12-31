@@ -57,7 +57,7 @@ node scripts/sample.mjs trip-video 60
 tail -20 "$(git rev-parse --git-common-dir)/reelsonbeat/verification.jsonl"
 ```
 
-開發中只跑相關的測試檔，例如 `npm run e2e -- love-film pages`。不加檔名會跑整套，排在其他工作之後，請留給整合時使用。本機累計五項失敗就會停止，需要完整清單時加上 `--max-failures=0`。
+開發中只跑相關的測試檔，例如 `npm run e2e -- love-film pages`。篩選字會比對完整路徑，若和工作區資料夾同名就會選中整套，此時請寫成 `e2e/檔名`。不加檔名會跑整套，排在其他工作之後，請留給整合時使用。本機累計五項失敗就會停止，需要完整清單時加上 `--max-failures=0`。
 
 直接執行 `playwright test`、瀏覽器手動按下製作影片、其他獨立 clone 和沒有佇列工具的舊工作區都不會加入此佇列。請安排在沒有其他完整驗收時使用。
 
