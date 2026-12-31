@@ -54,7 +54,7 @@ editor blocks export until the minimum is met. Never repeat media to reach it.
 | dtmf-grid | 25 | 74 | About 1.7 seconds |
 | camera-roll | 15 | 28 | Varies by slot and clip |
 | year-dump | 20 | 133 | Up to about 0.5 seconds |
-| end-roll | 36 | 121 | About 0.6 seconds |
+| end-roll | 36 | 121 | About 5.7 seconds for the first, then 0.5 seconds |
 | travel-record | 7 | 32 | Varies by slot and clip |
 | photo-dump | 6 | 91 | Varies by slot and clip |
 | love-film | 6 | 25 | Varies by slot and clip |
