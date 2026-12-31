@@ -5,9 +5,9 @@ Help the user turn their own social posts into an editable recap video.
 Choose the route that matches your tools:
 
 - **You can operate a browser and select local files:** follow "Operate the website".
-  All 46 templates are available there and you can export the MP4.
+  All 45 templates are available there and you can export the MP4.
 - **You can only create files:** follow "Build the file". Deliver one downloadable ZIP
-  and one preview link in the private conversation. All 46 templates accept a ZIP.
+  and one preview link in the private conversation. All 45 templates accept a ZIP.
 
 Keep the settings and JSON inside the project. The user only needs to choose a mood.
 
@@ -89,7 +89,6 @@ editor blocks export until the minimum is met. Never repeat media to reach it.
 | platform-diary | 29 | 29 | About 0.5 seconds |
 | year-laurels | 42 | 42 | About 0.8 seconds |
 | nest | 30 | 118 | Varies by slot and clip |
-| pile | 24 | 96 | Varies by slot and clip |
 | rollover | 24 | 96 | Varies by slot and clip |
 | sticker | 24 | 96 | Varies by slot and clip |
 | portal | 27 | 27 | First item spans 13.3 seconds, others 2.5–5.9 seconds (median 3.7 seconds). Short clips loop |
@@ -156,7 +155,6 @@ A numeric year in rollover or portal rolls forward to the next year.
 | template | Text visible | Numeric effect (integer) | Choice effect | Shuffle |
 | --- | --- | --- | --- | --- |
 | nest | no | insetSize 15–42 | position auto, center, corners | yes |
-| pile | no | photoSize 70–130 | tilt straight, slight, bold | yes |
 | rollover | yes | yearSize 65–145 | shade default, off, deep | no |
 | sticker | yes | stickerSize 65–125 | frame thin, none, thick | yes |
 | portal | yes | photoSize 70–120 | drift default, still, wide | yes |

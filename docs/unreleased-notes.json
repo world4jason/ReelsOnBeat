@@ -7,5 +7,10 @@
     "en": "Use photos, slots can be 0.1 seconds",
     "zh": "約 0.1 秒",
     "controls": "| pairs | yes | glideTime 60–150 | labels months, numbers, none | no |"
+  },
+  "pile": {
+    "en": "Varies by slot and clip",
+    "zh": "依格位，建議 5–10 秒",
+    "controls": "| pile | no | photoSize 70–130 | tilt straight, slight, bold | yes |"
   }
 }
