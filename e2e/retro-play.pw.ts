@@ -50,11 +50,13 @@ const nearestPhoto = (pixel: number[]) => {
 };
 const isRed = ([r, g, b]: number[]) => r! > 150 && g! < 70 && b! < 80;
 
-test('retro-play follows the reference: lights, four profiles, series page, then the player', async ({ page }) => {
+test('retro-play follows the reference: N assembly, lights, four profiles, series page, then the player', async ({ page }) => {
   await open(page, 8);
 
-  // The first photo opens the film, then gives way to the light streaks.
-  expect(near(await colourAt(page, 5, 100, 100), rgb(COLOURS[0]!), 40)).toBe(true);
+  // The source assembles the red N on black before transitioning into light streaks.
+  expect(near(await colourAt(page, 5, 100, 100), [0, 0, 0], 12)).toBe(true);
+  expect(near(await colourAt(page, 5, 600, 360), [129, 0, 5], 30)).toBe(true);
+  expect(near(await colourAt(page, 25, 640, 360), [229, 9, 20], 45)).toBe(true);
   expect(near(await colourAt(page, 119, 640, 360), [0, 0, 0], 12)).toBe(true);
 
   // Four profile tiles on black, one photo each.
