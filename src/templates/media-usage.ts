@@ -1,4 +1,5 @@
 import type { Scene, Template } from './contract';
+import { RETRO_SERIES_START } from './local/retro-play';
 import { VERTICAL_MOVIE_CUTS } from './vertical-cuts';
 
 export type MediaUsageSpan = {
@@ -37,7 +38,8 @@ export function mediaUsage(
   const indexById = new Map(scene.photos.map((photo, index) => [photo.id, index]));
   const montageStart = template.id === 'cinema' ? 446
     : template.id === 'cinema-memories' ? VERTICAL_MOVIE_CUTS.memories.mediaStarts[0]
-      : template.id === 'cinema-2026' ? VERTICAL_MOVIE_CUTS.recap2026.mediaStarts[0] : 0;
+      : template.id === 'cinema-2026' ? VERTICAL_MOVIE_CUTS.recap2026.mediaStarts[0]
+        : template.id === 'retro-play' ? RETRO_SERIES_START : 0;
   const appearances = new Map<number, number>();
   const firstStart = new Map<number, number>();
 
@@ -47,6 +49,12 @@ export function mediaUsage(
     if (index === undefined) continue;
     appearances.set(index, (appearances.get(index) ?? 0) + 1);
     firstStart.set(index, Math.min(firstStart.get(index) ?? span.start, span.start));
+  }
+
+  // This opener fills the screen before the profile page, so it is a real placement.
+  if (template.id === 'retro-play' && !appearances.has(0)) {
+    appearances.set(0, 1);
+    firstStart.set(0, 0);
   }
 
   const indices = [...appearances.keys()].sort((a, b) =>
