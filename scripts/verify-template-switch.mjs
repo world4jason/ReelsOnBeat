@@ -37,7 +37,7 @@ async function enterEditor(page, id, files) {
   await page.locator('[data-testid="template-card"][data-id="' + id + '"]')
     .getByRole('button').first().click();
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('dialog').getByRole('button', { name: /選照片/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /選(?:照片|素材)/ }).click();
   await (await chooser).setFiles(files);
   await page.locator('[data-testid="preview-canvas"][data-template="' + id + '"]')
     .waitFor({ timeout: 60000 });

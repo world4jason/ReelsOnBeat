@@ -80,7 +80,6 @@
 .quality {
   display: inline-flex; flex: none; align-items: center; gap: 6px; color: #c5c8cd; font-size: 13px;
 }
-.qualityControl { display: flex; min-width: 0; max-width: 250px; flex-direction: column; align-items: flex-start; gap: 3px; }
 .quality select { min-height: 44px; padding: 0 8px; border-radius: 9px; background: #242529; color: white; font-weight: 650; cursor: pointer; }
 .exportOptions { display: grid; gap: 7px; padding: 10px 16px 16px; }
 .exportOptions label { margin-top: 5px; color: var(--color-kit-text-2); font-size: 13px; }
@@ -225,19 +224,19 @@
 @media (min-width: 951px) {
   .editor { padding: 12px 16px; background: #e9edf0; color: #17191c; }
   .frame[data-importing=true] {
-    grid-template-rows: 48px minmax(0, 1fr);
+    grid-template-rows: minmax(48px, auto) minmax(0, 1fr);
     grid-template-areas: "top top" "preview inspector";
   }
   .frame {
     width: 100%; height: 100%; padding-top: 0; margin: 0; overflow: hidden;
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
-    grid-template-rows: 48px minmax(0, 1fr) clamp(162px, 30dvh, 294px);
+    grid-template-rows: minmax(48px, auto) minmax(0, 1fr) clamp(162px, 30dvh, 294px);
     grid-template-areas: "top top" "preview inspector" "timeline timeline";
     gap: 10px;
   }
   .desktopTopbar {
     grid-area: top; display: flex; align-items: center; gap: 10px; min-width: 0;
-    padding: 0 12px; border: 1px solid #e3e6e9; border-radius: 10px; background: white;
+    min-height: 48px; padding: 4px 12px; border: 1px solid #e3e6e9; border-radius: 10px; background: white;
   }
   .desktopTopbar > button:first-child { background: #f3f4f5; }
   .desktopProjectName { display: flex; min-width: 100px; flex-direction: column; gap: 1px; line-height: 16px; }
@@ -482,6 +481,9 @@
 }
 
 .previewHint { color: #b8b8be; font-size: 12px; line-height: 16px; text-align: center; margin: 2px 8px; }
+.desktopQualityInfo { display: flex; width: 290px; min-width: 260px; flex: none; flex-direction: column; align-items: flex-start; gap: 1px; }
+.desktopQualityInfo .previewHint { margin: 0; text-align: left; font-size: 11px; line-height: 14px; }
+.desktopQualityInfo > div { max-width: 290px; }
 @media (min-width: 951px) {
   .frame > .previewHint { display: none; }
 }

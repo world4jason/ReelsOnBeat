@@ -16,7 +16,7 @@ try {
   await page.goto(studioUrl(process.env.PORT ? Number(process.env.PORT) : undefined) + '/zh-tw');
   await page.locator('[data-testid="template-card"][data-id="' + template + '"]').getByRole('button').first().click();
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('dialog').getByRole('button', { name: /選照片/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /選(?:照片|素材)/ }).click();
   await page.evaluate(() => {
     const stats = window.previewStats = { frames: 0, drawsPerSecond: [], maxGapMs: 0, peakBitmapMiB: 0, peakDecoders: 0, peakDecodeQueue: 0, maxDrawMs: 0 };
     let start, previous, allocated = 0, drawing;

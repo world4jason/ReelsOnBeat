@@ -19,7 +19,7 @@ test.afterEach(() => {
   expect(pageErrors).toEqual([]);
 });
 
-const pickButton = (page: Page) => page.getByRole('button', { name: '從相簿選照片' });
+const pickButton = (page: Page) => page.getByRole('button', { name: '選取照片或影片' });
 
 test('each page is in its language as served, before any script runs', async ({ page }) => {
   for (const [path, lang] of [

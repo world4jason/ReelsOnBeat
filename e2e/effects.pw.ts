@@ -179,7 +179,7 @@ test('a photo deleted in the editor is nowhere in the video', async ({ page }) =
   await page.goto('/zh-tw');
   await pickPhotos(page, await makePhotos(page, EIGHT));
   await page.getByRole('button', { name: /張照片/ }).click();
-  await page.getByRole('button', { name: '刪除第 3 張' }).click();
+  await page.getByRole('button', { name: '刪除第 3 個素材' }).click();
   await page.getByRole('dialog', { name: '照片' }).getByRole('button', { name: '完成' }).click();
   await expect(page.getByText('7 張照片')).toBeVisible();
 
@@ -229,7 +229,7 @@ test('lasts 10 to 20 seconds in the short templates at 6 and at 30 photos', asyn
     return all;
   };
   const six = await seconds();
-  await pickPhotos(page, files.slice(6), '加照片');
+  await pickPhotos(page, files.slice(6), '加素材');
   await expect(page.getByText('30 張照片')).toBeVisible({ timeout: 60_000 });
   const thirty = await seconds();
   expect(six).toEqual([10, 10, 10, 10, 10, 13, 13]);
@@ -305,7 +305,7 @@ test('mosaic: a clip in the second slot moves inside the tiles and the first pho
   const pictures = await makeMany(page, 7);
   pictures.splice(1, 0, await colourClip(page));
   await page.getByTestId('template-card').getByRole('button', { name: /^拼格 0:/ }).click();
-  await pickPhotos(page, pictures, '用拼格模板選照片');
+  await pickPhotos(page, pictures, '用拼格模板選素材');
   await expect(page.getByRole('button', { name: '拼格', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: '播放聲音' }).click();
   const listen = () => expect.poll(() => page.locator('audio').evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThan(0.1);
@@ -331,7 +331,7 @@ test('cinema: pick any year and keep the selection after duration changes withou
   await page.goto('/zh-tw');
   await expect(page.locator('[data-testid="template-card"][data-id="timeline"]')).toHaveCount(0);
   await page.locator('[data-testid="template-card"][data-id="cinema"]').getByRole('button').first().click();
-  await pickPhotos(page, await makePhotos(page, SMALL), '用年度電影模板選照片');
+  await pickPhotos(page, await makePhotos(page, SMALL), '用年度電影模板選素材');
   const canvas = page.getByTestId('preview-canvas');
   await expect(canvas).toBeVisible();
   await expect(page.getByRole('button', { name: '時間軸' })).toHaveCount(0);
@@ -404,7 +404,7 @@ for (const [name, width, height] of [['年度電影', 1280, 720], ['來年呼喚
   test(`${name}: exports a one-minute recap with the selected aspect ratio and music`, async ({ page }, testInfo) => {
     await page.goto('/zh-tw');
     await page.getByTestId('template-card').getByRole('button', { name: new RegExp(`^${name} 0:`) }).click();
-    await pickPhotos(page, await makePhotos(page, SMALL), `用${name}模板選照片`);
+    await pickPhotos(page, await makePhotos(page, SMALL), `用${name}模板選素材`);
     const length = page.getByRole('group', { name: '影片長度' });
     await expect(length.getByRole('button', { name: '60 秒', exact: true })).toHaveAttribute('aria-pressed', 'true');
     const auto = name === '年度電影' ? 18 : 12;
@@ -434,7 +434,7 @@ for (const [name, width, height] of [['年度電影', 1280, 720], ['來年呼喚
 test('年度片尾字幕 preserves line breaks, replaces all names and restores the source text', async ({ page }) => {
   await page.goto('/zh-tw');
   await page.locator('[data-testid="template-card"][data-id="credits"]').getByRole('button').first().click();
-  await pickPhotos(page, await makePhotos(page, SMALL), '用年度片尾字幕模板選照片');
+  await pickPhotos(page, await makePhotos(page, SMALL), '用年度片尾字幕模板選素材');
   const edit = page.getByRole('button').filter({ hasText: /^Aa$/ });
   await edit.click();
   const sheet = page.getByRole('dialog');

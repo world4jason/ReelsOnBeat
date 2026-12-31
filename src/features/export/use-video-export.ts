@@ -104,6 +104,7 @@ export function useVideoExport({ state, dispatch, onCloseSheet, onSucceeded }: V
           averageVideoBitrate: outcome.averageVideoBitrate,
           width: outcome.width,
           height: outcome.height,
+          bitrateRangeMet: outcome.bitrateRangeMet,
         };
         const projectId = snapshot.projectId && snapshot.projectId !== LOCAL_DRAFT_ID ? snapshot.projectId : crypto.randomUUID();
         send({ type: 'exportSucceeded', result, projectId });

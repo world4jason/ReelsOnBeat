@@ -58,7 +58,7 @@ function PhotoTile({ photo, index, included, disabled, t, onReplace, onRemove, o
         disabled={disabled}
         onClick={() => onReplace(index)}
         onContextMenu={event => event.preventDefault()}
-        aria-label={`替換${label}`}
+        aria-label={fill(t.replaceMedia, index + 1)}
         title="點擊替換，長按可拖曳排序"
       >
         {/* oxlint-disable-next-line nextjs/no-img-element -- the shell owns these local blob thumbnails. */}

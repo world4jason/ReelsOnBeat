@@ -53,7 +53,7 @@ const shoot = async (page: Page, name: string) => {
 
 const make = (page: Page) => page.getByRole('button', { name: '製作影片' });
 const done = (page: Page) => page.getByRole('heading', { name: '影片做好了' });
-const pickButton = (page: Page) => page.getByRole('button', { name: '從相簿選照片' });
+const pickButton = (page: Page) => page.getByRole('button', { name: '選取照片或影片' });
 const doneButton = (page: Page) => page.getByRole('button', { name: '完成' }).last();
 
 test('the whole flow, screen by screen', async ({ page }) => {
@@ -77,9 +77,9 @@ test('the whole flow, screen by screen', async ({ page }) => {
   await hold(page, null);
 
   await pickPhotos(page, photos.slice(0, 3));
-  await expect(page.getByRole('button', { name: '再選照片' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '再選素材' })).toBeVisible();
   await shoot(page, '03-too-few');
-  await pickPhotos(page, photos.slice(3), '再選照片');
+  await pickPhotos(page, photos.slice(3), '再選素材');
   await expect(make(page)).toBeEnabled();
 
   const canvas = page.locator('canvas[data-template]');

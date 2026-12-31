@@ -131,7 +131,7 @@ const sendLink = (page: Page) => page.getByRole('button', { name: zhHant.sendLin
 const HOME_URL = `https://${DOMAIN}/zh-tw`;
 const banner = (page: Page) => page.getByTestId('in-app-banner');
 const sheet = (page: Page) => page.getByRole('dialog', { name: '加到主畫面，紀錄不會不見' });
-const pickButton = (page: Page) => page.getByRole('button', { name: '從相簿選照片' });
+const pickButton = (page: Page) => page.getByRole('button', { name: '選取照片或影片' });
 const rows = (page: Page) => page.getByTestId('history-row');
 const notice = (page: Page) => page.getByTestId('history-notice');
 const openRow = (page: Page, index = 0) => rows(page).nth(index).getByRole('button').first().click();
@@ -158,7 +158,7 @@ const tiles = (page: Page) =>
       items.map((item) => [item.getAttribute('data-photo-id'), item.getAttribute('data-caption')]),
     );
 const openPhotos = (page: Page) => page.getByRole('button', { name: /張照片/ }).click();
-const handle = (page: Page, number: number) => page.getByRole('button', { name: `第 ${number} 張`, exact: true });
+const handle = (page: Page, number: number) => page.getByRole('button', { name: `第 ${number} 個素材`, exact: true });
 
 async function makeVideo(page: Page) {
   await startExport(page, 1080);
@@ -231,7 +231,7 @@ test('shows rising progress, keeps the screen awake, and ends on the done sheet'
   await startExport(page, 1080);
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
   await page.getByRole('button', { name: '做新的' }).click();
-  await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '選取照片或影片' })).toBeVisible();
 });
 
 test('starts one job for a double tap', async ({ page }) => {
@@ -834,7 +834,7 @@ test('shows the unsupported screen without VideoEncoder', async ({ page }) => {
   });
   await page.goto('/zh-tw');
   await expect(page.getByRole('heading', { name: '這個瀏覽器無法製作影片' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '從相簿選照片' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '選取照片或影片' })).toHaveCount(0);
 });
 
 test('shows the unsupported screen when 720x1280 H.264 is refused', async ({ page }) => {
@@ -1033,7 +1033,7 @@ test.describe('history', () => {
     // A photo added, and later one removed: still one row, with the number of photos now in it.
     await backToEdit(page);
     const [extra] = await makePhotos(page, [{ width: 600, height: 600, color: '#444444' }]);
-    await pickPhotos(page, [extra!], '加照片');
+    await pickPhotos(page, [extra!], '加素材');
     await expect(page.getByText('7 張照片')).toBeVisible();
     await makeVideo(page);
     await startNew(page);
@@ -1043,7 +1043,7 @@ test.describe('history', () => {
     await openPhotos(page);
     const seven = await tiles(page);
     expect(seven.slice(0, 6)).toEqual(made);
-    await page.getByRole('button', { name: '刪除第 1 張' }).click();
+    await page.getByRole('button', { name: '刪除第 1 個素材' }).click();
     await closePhotos(page);
     await makeVideo(page);
     await startNew(page);
@@ -1069,7 +1069,7 @@ test.describe('history', () => {
     await expect(subtitleField(page)).toHaveValue('我的這一年');
     await page.getByRole('button', { name: '完成' }).click();
     const [extra] = await makePhotos(page, [{ width: 600, height: 600, color: '#444444' }]);
-    await pickPhotos(page, [extra!], '加照片');
+    await pickPhotos(page, [extra!], '加素材');
     await makeVideo(page);
 
     // Kept in the same row, with its template.
@@ -1131,7 +1131,7 @@ test.describe('history', () => {
     // The templates stay on the page when the list is empty.
     await expect(page.getByTestId('template-card')).toHaveCount(8);
     await page.reload();
-    await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: '選取照片或影片' })).toBeEnabled();
     await expect(rows(page)).toHaveCount(0);
   });
 

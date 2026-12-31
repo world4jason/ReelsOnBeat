@@ -30,8 +30,8 @@ const studioCopy = {
     original: '參考片長',
     aspectFilm: '電影橫式 · 16:9',
     aspectPortrait: '直式短片 · 9:16',
-    local: '照片只在這台裝置處理',
-    start: '選照片開始',
+    local: '照片和影片只在這台裝置處理',
+    start: '選照片或影片開始',
     saved: '我的作品',
     draftHeading: '繼續編輯草稿',
     resumeDraft: '繼續編輯',
@@ -47,7 +47,7 @@ const studioCopy = {
     timingNote: '可延长的模板最长 60 秒，原片更长时保留原片长度。固定格数的模板可逐格替换照片或短片。',
     noResults: '没有符合条件的模板，请调整或清除筛选。',
     filteredCount: (shown: number, total: number) => `显示 ${shown}／${total} 个模板`,
-    local: '照片只在这台设备处理', start: '选照片开始', saved: '我的作品', draftHeading: '继续编辑草稿', resumeDraft: '继续编辑', draftSaved: '草稿只保存在这台设备', draftError: '草稿保存失败，请确认设备有足够空间。', templateCount: (n: number) => `${n} 个模板`,
+    local: '照片和视频只在这台设备处理', start: '选择照片或视频开始', saved: '我的作品', draftHeading: '继续编辑草稿', resumeDraft: '继续编辑', draftSaved: '草稿只保存在这台设备', draftError: '草稿保存失败，请确认设备有足够空间。', templateCount: (n: number) => `${n} 个模板`,
   },
   en: {
     eyebrow: 'Your personal video studio',
@@ -57,7 +57,7 @@ const studioCopy = {
     noResults: 'No templates match these filters. Adjust or clear your filters.',
     filteredCount: (shown: number, total: number) => `Showing ${shown} of ${total} templates`,
     maxLength: 'Add media to extend · Up to 60 sec', original: 'Reference', aspectFilm: 'Widescreen film · 16:9', aspectPortrait: 'Vertical short · 9:16',
-    local: 'Your photos stay on this device', start: 'Choose photos to start', saved: 'Your projects', draftHeading: 'Continue your draft', resumeDraft: 'Resume editing', draftSaved: 'Saved on this device', draftError: 'Could not save the draft. Check available storage.', templateCount: (n: number) => `${n} templates`,
+    local: 'Your photos and clips stay on this device', start: 'Choose photos or clips to start', saved: 'Your projects', draftHeading: 'Continue your draft', resumeDraft: 'Resume editing', draftSaved: 'Saved on this device', draftError: 'Could not save the draft. Check available storage.', templateCount: (n: number) => `${n} templates`,
   },
   ja: {
     eyebrow: '自分だけの動画スタジオ',
@@ -67,7 +67,7 @@ const studioCopy = {
     noResults: '条件に合うテンプレートがありません。条件を変更するかクリアしてください。',
     filteredCount: (shown: number, total: number) => `${total} 個中 ${shown} 個を表示`,
     maxLength: '素材を追加して延長 · 最長60秒', original: '参考尺', aspectFilm: 'ワイド映画 · 16:9', aspectPortrait: '縦型ショート · 9:16',
-    local: '写真はこの端末で処理されます', start: '写真を選んで開始', saved: '自分の作品', draftHeading: '下書きを続ける', resumeDraft: '編集を再開', draftSaved: 'この端末に保存', draftError: '下書きを保存できませんでした。空き容量を確認してください。', templateCount: (n: number) => `${n} 個のテンプレート`,
+    local: '写真と動画はこの端末で処理されます', start: '写真や動画を選んで開始', saved: '自分の作品', draftHeading: '下書きを続ける', resumeDraft: '編集を再開', draftSaved: 'この端末に保存', draftError: '下書きを保存できませんでした。空き容量を確認してください。', templateCount: (n: number) => `${n} 個のテンプレート`,
   },
 } as const;
 

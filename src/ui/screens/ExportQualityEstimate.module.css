@@ -1,0 +1,5 @@
+.warning { color: #804400; font-weight: 650; }
+
+@media (min-width: 951px) {
+  .warning { color: #ffdc91; }
+}

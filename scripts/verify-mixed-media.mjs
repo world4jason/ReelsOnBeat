@@ -30,7 +30,7 @@ try {
   await page.goto(verificationPage);
   await page.locator('[data-testid=template-card][data-id=calling]').getByRole('button').first().click();
   const choice = page.waitForEvent('filechooser');
-  await page.getByRole('dialog').getByRole('button', { name: /選照片/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /選(?:照片|素材)/ }).click();
   await (await choice).setFiles(files);
   await page.locator('[data-testid=preview-canvas][data-template=calling]').waitFor({ timeout: 60000 });
   await page.getByLabel('時間軸', { exact: true }).getByText('已排入 43／43 個素材', { exact: true }).waitFor();
@@ -55,7 +55,7 @@ try {
     await page.mouse.move(box.x + box.width / 2, box.y + 5);
     await tip.getByText(files[index].name, { exact: false }).waitFor();
     await tip.locator('img').evaluate(img => img.decode());
-    assert.match(await tip.innerText(), /\d\d:\d\d:\d\d – \d\d:\d\d:\d\d/);
+    assert.match(await tip.innerText(), /\d\d:\d\d – \d\d:\d\d/);
   }
   await page.mouse.click(range.x + 75, range.y + 5);
   await tip.waitFor({ state: 'hidden' });

@@ -22,7 +22,7 @@ test('one missing video bitmap callback does not block the rest of the preview',
       },
     });
   });
-  await pickPhotos(page, [clip, ...photos], /用來年呼喚模板選照片/);
+  await pickPhotos(page, [clip, ...photos], /用來年呼喚模板選素材/);
   await expect(page.locator('body')).toHaveAttribute('data-lost-frame', 'true');
   const preview = page.getByTestId('preview-canvas');
   await expect(preview).toHaveAttribute('data-template', 'calling');

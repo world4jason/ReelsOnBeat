@@ -35,7 +35,7 @@ try {
   assert.deepEqual(await cardIds(), expected);
   await page.locator('[data-testid="template-card"][data-id="travel-2025"]').getByRole('button').first().click();
   const picker = page.waitForEvent('filechooser');
-  await page.getByRole('dialog').getByRole('button', { name: /選照片/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /選(?:照片|素材)/ }).click();
   await (await picker).setFiles(Array.from({ length: 8 }, (_, i) => join(base, 'public/samples/0' + (i + 1) + '.webp')));
   const canvas = page.getByTestId('preview-canvas');
   await canvas.waitFor();

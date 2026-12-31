@@ -30,7 +30,7 @@ test('both bot prompts can be copied by hand when clipboard access is unavailabl
     await expect(prompt).toHaveValue(/\/agent\.md/);
   }
   await button(page, '回到 ReelsOnBeat').click();
-  await expect(button(page, '從相簿選照片')).toBeVisible();
+  await expect(button(page, '選取照片或影片')).toBeVisible();
 });
 
 test('a ZIP opened from the preview link plays a clip, cancels, and can be opened again', async ({ page }) => {

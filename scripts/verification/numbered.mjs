@@ -87,7 +87,7 @@ async function previewSamples(page, entries, templateId, totalFrames, outputDir)
   }
 
   const videoIndices = entries.flatMap((entry, slot) => entry.kind === 'video' ? [slot] : []);
-  await page.getByRole('button', { name: /^(素材|照片)網格$/, exact: true }).click();
+  await page.locator('button[aria-pressed]').filter({ hasText: /^(素材|照片網格|素材網格)$/ }).click();
   const toggle = page.getByRole('button', { name: '時間軸', exact: true });
   if (await toggle.isVisible()) await toggle.click();
   await page.getByTestId('rendered-timeline').waitFor();

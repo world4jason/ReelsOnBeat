@@ -67,10 +67,17 @@ function Tile({
         {...listeners}
         aria-label={fill(onCaption ? t.writeCaption : t.photoTile, number)}
         onClick={onCaption}
-        className="block size-full touch-manipulation rounded-sm select-none"
+        className="block size-full touch-manipulation rounded-sm select-none [-webkit-touch-callout:none]"
       >
         {/* oxlint-disable-next-line nextjs/no-img-element -- the photo is a local blob URL, which next/image cannot optimise */}
         <img src={photo.thumb} alt="" draggable={false} className={IMAGE} />
+        <span aria-hidden="true" className="pointer-events-none absolute top-1 left-1 grid size-6 place-items-center rounded bg-black/55 text-white">
+          <svg width="13" height="13" viewBox="0 0 12 12" fill="currentColor">
+            <circle cx="3" cy="2" r="1" /><circle cx="9" cy="2" r="1" />
+            <circle cx="3" cy="6" r="1" /><circle cx="9" cy="6" r="1" />
+            <circle cx="3" cy="10" r="1" /><circle cx="9" cy="10" r="1" />
+          </svg>
+        </span>
       </button>
       <PhotoNumber number={number} />
       {(photo.videoOriginal || photo.motion) && (
