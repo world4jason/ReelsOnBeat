@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect } from 'react';
 import FramingDialog from './FramingDialog';
-import { minimumHint, referenceSeconds } from './media-hint';
-import { requiredMedia, minimumMedia } from '../../templates/media-requirements';
+import { mediaCountHint, mediaRangeHint, minimumHint, referenceSeconds } from './media-hint';
+import { requiredMedia } from '../../templates/media-requirements';
 import { mediaUsage } from '../../templates/media-usage';
 import { isFixedMusicTemplate } from '../../templates/fixed-music';
 import { mediaCapacity } from '../../templates/media-capacity';
@@ -428,10 +428,14 @@ export default function EditorScreen({
   const nativeSeconds = referenceSeconds(templates[id]);
   const fixedMusic = isFixedMusicTemplate(id, value?.variant);
   const maxSeconds = Number((fixedMusic ? nativeSeconds : Math.max(60, nativeSeconds)).toFixed(2));
-  const minimum = minimumMedia(id, value?.cameraPace, value?.variant);
   const spans = useMemo(() => importing || missing ? [] : renderedTimeline(tpl, preview), [importing, missing, tpl, preview]);
   const { used, reused, repeats, indices } = useMemo(() => mediaUsage(tpl, preview, spans), [tpl, preview, spans]);
   const included = useMemo(() => new Set(indices), [indices]);
+  const selectedVideoCount = photos.filter(photo => (photo.videoSeconds ?? 0) > 0).length;
+  const usedVideoCount = indices.filter(index => (photos[index]?.videoSeconds ?? 0) > 0).length;
+  const selectedCountHint = mediaCountHint(t, 'selected', photos.length - selectedVideoCount, selectedVideoCount);
+  const usedCountHint = mediaCountHint(t, 'used', used - usedVideoCount, usedVideoCount);
+  const rangeHint = mediaRangeHint(id, t, value);
   const omitted = photos.length - used;
   const usageNotice = [
     omitted > 0 && `有 ${omitted} 個素材未排入，已保留，可拖曳調整順序`,
@@ -495,7 +499,6 @@ export default function EditorScreen({
   );
   const outputSize = exportDimensions(stageFor(tpl), quality);
   const videoMbps = exportVideoBitrate(quality) / 1_000_000;
-  const videoCount = indices.filter(index => photos[index]?.videoOriginal || photos[index]?.motion).length;
   const editorFrame = useRef<HTMLDivElement>(null);
   const playheadFrame = useRef(0);
   const playbackUI = useRef<TimelinePlaybackUI>({ seek: null, time: null, marker: null, scrubber: null });
@@ -672,12 +675,14 @@ export default function EditorScreen({
             {showTitleTool && <button type="button" disabled={exporting} onClick={onEditTitle}>文字</button>}
             {!importing && <button type="button" aria-pressed={settingsOpen} onClick={() => { setPickerMounted(true); setSettingsOpen(true); }}>模板與配樂</button>}
           </div>
-          <div className={css.durationChoice} data-short={shortfall > 0 || !!usageNotice}>
+          <div className={css.durationChoice} data-testid="media-range-summary" data-short={shortfall > 0 || !!usageNotice}>
             <div aria-live="polite">
-              <strong data-testid="cut-length" data-frames={totalFrames}>{(totalFrames / FPS).toFixed(2)} 秒 · {samplePreview ? '範例試編 · ' + photos.length + ' 個素材' : `純照片 ${minimum}–${photoLimit} 張`}</strong>
+              <strong data-testid="cut-length" data-frames={totalFrames}>{(totalFrames / FPS).toFixed(2)} 秒 · {samplePreview ? '範例試編' : rangeHint}</strong>
+              <span>{selectedCountHint}</span>
+              <span>{usedCountHint}</span>
               {shortfall > 0 && <span>{outputRequirement}</span>}
               {usageNotice && <span data-testid="usage-notice">已排入 {used}／{photos.length} · {usageNotice}</span>}
-              {!shortfall && !usageNotice && <span>{fixedMusic ? `固定 ${photoLimit} 個素材，可替換或調整順序` : photos.length >= photoLimit ? '已達此模板張數上限，可替換或調整順序' : totalFrames >= FPS * maxSeconds ? `已達 ${maxSeconds} 秒上限` : `增加素材，依節奏延長至最多 ${maxSeconds} 秒`}</span>}
+              {!shortfall && !usageNotice && selectedVideoCount === 0 && <span>{fixedMusic ? `固定 ${photoLimit} 個素材，可替換或調整順序` : photos.length >= photoLimit ? '已達此模板張數上限，可替換或調整順序' : totalFrames >= FPS * maxSeconds ? `已達 ${maxSeconds} 秒上限` : `增加素材，依節奏延長至最多 ${maxSeconds} 秒`}</span>}
             </div>
           </div>
           <div className={css.dockContent} data-settings={settingsOpen} inert={importing || undefined}>
@@ -764,11 +769,17 @@ export default function EditorScreen({
                 onClick={() => { onAudio(undefined); setAudioError(false); }}><Icon name="cross" className="size-4" /></button>
             </div>
           )}
+          <section className={`${css.exportMediaSummary} ${css.desktopMediaSummary}`} data-testid="media-range-desktop-summary" aria-label={t.mediaRangeSummary}>
+            <h2>{t.mediaRangeSummary}</h2>
+            <p>{rangeHint}</p>
+            <p>{selectedCountHint}</p>
+            <p>{usedCountHint}</p>
+          </section>
           <section className={css.exportSummary} aria-label="影片資訊">
             <h2>影片資訊</h2>
             <dl>
               <div><dt>片長</dt><dd>{(totalFrames / FPS).toFixed(2)} 秒</dd></div>
-              <div><dt>已排入</dt><dd>{used - videoCount} 張照片{videoCount > 0 && ` · ${videoCount} 段影片`}</dd></div>
+              <div><dt>已排入</dt><dd>{used - usedVideoCount} 張照片{usedVideoCount > 0 && ` · ${usedVideoCount} 段影片`}</dd></div>
               <div><dt>畫面</dt><dd>{landscape ? '橫式 16:9' : '直式 9:16'} · {outputSize.width} × {outputSize.height}</dd></div>
               <div><dt>格式</dt><dd>MP4 · {FPS} fps</dd></div>
             </dl>
@@ -866,6 +877,12 @@ export default function EditorScreen({
       onDone={() => { setExportSettingsOpen(false); onMake(quality, exportName); }}
     >
       <div className={css.exportOptions}>
+        <section className={css.exportMediaSummary} data-testid="media-range-summary" aria-label={t.mediaRangeSummary}>
+          <h2>{t.mediaRangeSummary}</h2>
+          <p>{rangeHint}</p>
+          <p>{selectedCountHint}</p>
+          <p>{usedCountHint}</p>
+        </section>
         <label htmlFor="export-file-name">{t.exportFileName}</label>
         <input id="export-file-name" aria-label={t.exportFileName} type="text" autoComplete="off" enterKeyHint="done" maxLength={100}
           placeholder={VIDEO_FILE_NAME.slice(0, -4)} value={exportName} onChange={event => onExportNameChange(event.currentTarget.value)} />

@@ -4,7 +4,7 @@ import { type Dictionary, fill, LOCALE_PATH, type Locale, videoStrings } from '.
 import type { Project } from '../../storage/history';
 import { stageFor, type Template, type TemplateId } from '../../templates/contract';
 import { offered } from '../../templates/registry';
-import { minimumHint, referenceSeconds } from './media-hint';
+import { mediaRangeHint, referenceSeconds } from './media-hint';
 import TemplateArt from '../TemplateArt';
 import Icon from '../Icon';
 import InAppBanner from '../InAppBanner';
@@ -113,7 +113,7 @@ function FeatureCard({
         </span>
         <span className={css.featureInfo}>
           <span className={css.featureName}>{name}<span className={css.format}>{aspect}</span></span>
-          <span className={css.featureText}>{minimumHint(tpl.id, locale)}</span>
+          <span data-testid="template-media-range" className={css.featureText} title={mediaRangeHint(tpl.id, t)}>{mediaRangeHint(tpl.id, t)}</span>
           <span className={css.featureAction}>{copy.maxLength}<Icon name="chevronRight" className="size-4" /></span>
         </span>
       </button>
@@ -144,7 +144,7 @@ function TemplateCard({
           <span className={css.libraryTime}><Icon name="play" className="size-3.5" />{copy.original} · {durationLabel(tpl)}</span>
         </span>
         <span className={css.libraryName}>{tpl.id === 'timeline' && '✦ '}{name}</span>
-        <span className={css.libraryMeta} title={minimumHint(tpl.id, locale)}>{minimumHint(tpl.id, locale)}</span>
+        <span data-testid="template-media-range" className={css.libraryMeta} title={mediaRangeHint(tpl.id, t)}>{mediaRangeHint(tpl.id, t)}</span>
       </button>
     </li>
   );

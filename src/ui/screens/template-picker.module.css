@@ -54,12 +54,11 @@
 .rail button .cardStatus {
   display: block;
   width: 100%;
-  overflow: hidden;
+  overflow: visible;
   color: var(--color-kit-text-2);
   font-size: 10px;
-  line-height: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .rail button .cardStatus {
@@ -121,6 +120,8 @@
 .selectedName strong { color: var(--color-kit-text); font-size: 13px; font-weight: 700; }
 .selectedName .limits { color: var(--color-kit-text-2); }
 .selectedName .status { color: #ffc97a; font-weight: 650; }
+.selectedName .mix { color: var(--color-kit-text); font-variant-numeric: tabular-nums; }
+.selectedName .caveat { flex-basis: 100%; color: var(--color-kit-text-2); line-height: 1.4; }
 
 .arrow {
   display: grid;

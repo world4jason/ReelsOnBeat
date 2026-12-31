@@ -1,6 +1,6 @@
 import { BRAND } from '../../config/brand';
 import { type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { minimumHint, referenceSeconds } from './media-hint';
+import { mediaRangeHint, referenceSeconds } from './media-hint';
 import type { Dictionary, Locale } from '../../i18n';
 import { stageFor, type TemplateId } from '../../templates/contract';
 import { offered } from '../../templates/registry';
@@ -357,7 +357,7 @@ function MobileStoryViewer({
                 <TemplateArt index={index} avatar />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm leading-[18px]"><b className="font-semibold">{pane.id === 'timeline' && '🔥 '}{label}</b><span className="ml-1.5 text-white/70 tabular-nums">{referenceLength(locale)} {length}</span></p>
-                  <p className="truncate text-xs">{minimumHint(pane.id, locale)}</p>
+                  <p data-testid="story-template-range" className="text-xs leading-snug break-words" title={mediaRangeHint(pane.id, t)}>{mediaRangeHint(pane.id, t)}</p>
                 </div>
                 {current && (
                   <button type="button" aria-label={soundEnabled ? t.mute : t.listen} title={soundEnabled ? t.mute : t.listen}
@@ -527,7 +527,7 @@ function DesktopTemplateGallery({
         <div className="flex w-full max-w-5xl items-center justify-between gap-5">
           <div className="min-w-0">
             <p className="text-sm font-semibold">{name}</p>
-            <p className="mt-0.5 text-xs text-white/55">{minimumHint(tpl.id, locale)}</p>
+            <p data-testid="story-template-range" className="mt-0.5 text-xs text-white/55" title={mediaRangeHint(tpl.id, t)}>{mediaRangeHint(tpl.id, t)}</p>
           </div>
           <div className="flex shrink-0 gap-2">
             <button type="button" disabled={!ready} onClick={() => onSamples(tpl.id)}
