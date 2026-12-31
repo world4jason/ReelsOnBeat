@@ -256,19 +256,33 @@ test('portal: with six items a photo leaves before returning and the cutout stay
   expect(strongest(last!.subject!.rgb)).toBe(1);
 });
 
-test('portal: all 30 photos appear in the exported video', async ({ page }) => {
+test('portal: all 27 photos keep their identity as the windows expand', async ({ page }) => {
   await page.goto('/zh-tw');
   // Give every photo a distinct colour, including the ones that enter mid-flight.
-  const colours = Array.from({ length: 30 }, (_, i) => [
+  const colours = Array.from({ length: 27 }, (_, i) => [
     40 + (i % 4) * 64, 40 + (Math.floor(i / 4) % 4) * 64, i < 16 ? 64 : 192,
   ]);
   const photos = colours.map(rgb => ({ width: 360, height: 480, color: `rgb(${rgb.join(',')})` }));
-  await pickPhotos(page, await makePhotos(page, photos));
-  await choose(page, '時光門');
+  await page.locator('[data-testid="template-card"][data-id="portal"]').getByRole('button').first().click();
+  await pickPhotos(page, await makePhotos(page, photos), '用時光門模板選素材');
   const link = await make(page);
   const scan = await scanVideo(page, (await link.getAttribute('href'))!, { colours, keep: [], still: 1 });
   const unseen = colours.flatMap((_, i) => scan.frames.some(({ shares }) => shares[i]! > 0.01) ? [] : [i + 1]);
   expect(unseen, 'photos never on screen').toEqual([]);
+  expect(scan.frames).toHaveLength(400);
+  // A moving window used to exchange one fully visible photo for another in a
+  // single frame. Ignore small edge fragments and the persistent background.
+  const swaps: number[] = [];
+  for (let frame = 1; frame < scan.frames.length; frame++) {
+    const before = scan.frames[frame - 1]!.shares;
+    const after = scan.frames[frame]!.shares;
+    const gone = before.some((share, i) => i > 0 && share > 0.01 && after[i]! < 0.002);
+    const arrived = after.some((share, i) => i > 0 && share > 0.01 && before[i]! < 0.002);
+    if (gone && arrived) swaps.push(frame);
+  }
+  expect(swaps, 'abrupt window replacements').toEqual([]);
+  // In the old cut frame 341 replaced 23 with 27 on the same path.
+  expect(scan.frames.some(({ shares }) => shares[22]! > 0.01 && shares[26]! > 0.01)).toBe(true);
 });
 
 test('portal: a short video moves in the export, loops and plays with the score', async ({ page }) => {

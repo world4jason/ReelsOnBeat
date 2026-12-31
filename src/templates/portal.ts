@@ -9,12 +9,12 @@ const YEAR = { width: 0.31, centre: 0.473, gap: 0.055, subtitle: 0.22, fadeEdges
 const { width, height } = STAGE;
 
 // Measured in a 360 × 640 frame. Each window has two legs, accelerating
-// halfway through. Move and enlarge it together, even when the photo changes.
+// halfway through. A window owns its photo for the entire flight.
 type Pose = readonly [centreX: number, centreY: number, width: number];
 type Path = readonly [start: number, end: number, aspect: number, entry: Pose, middle: Pose, exit: Pose];
 const wide = 10 / 7;
 const tall = 0.74;
-const paths: readonly Path[] = [
+const originalPaths: readonly Path[] = [
   [0, 114, wide, [236, 187, 97], [271, 124, 141], [339, 14, 212]],
   [0, 111, wide, [283, 356, 87], [305, 381, 122], [351, 449, 200]],
   [14, 128, tall, [90, 437, 68], [46, 498, 108], [0, 642, 193]],
@@ -26,21 +26,25 @@ const paths: readonly Path[] = [
   [147, 276, wide, [189, 168, 86], [176, 96, 126], [153, 7, 209]],
   [214, 346, tall, [272, 346, 58], [316, 360, 86], [360, 396, 153]],
   [217, 387, wide, [104, 417, 76], [71, 473, 114], [0, 616, 211]],
-  [257, 399, wide, [106, 240, 76], [74, 205, 107], [5, 132, 181]],
-  [284, 399, wide, [191, 168, 83], [198, 106, 115], [207, 6, 174]],
-  [290, 399, wide, [243, 454, 86], [269, 503, 115], [316, 599, 184]],
-  [34, 133, wide, [45, 115, 42], [65, 82, 64], [100, 45, 100]],
-  [58, 151, tall, [315, 176, 42], [292, 135, 66], [270, 65, 106]],
-  [94, 177, tall, [28, 450, 46], [53, 480, 72], [100, 555, 116]],
-  [116, 201, wide, [334, 457, 44], [302, 470, 69], [254, 520, 110]],
-  [165, 246, wide, [25, 280, 42], [60, 235, 68], [106, 190, 112]],
-  [186, 264, tall, [340, 283, 40], [303, 242, 64], [260, 185, 104]],
-  [239, 326, wide, [24, 537, 44], [65, 490, 70], [120, 435, 116]],
-  [272, 354, tall, [340, 524, 40], [302, 481, 65], [255, 425, 110]],
-  [280, 389, wide, [32, 205, 40], [58, 183, 65], [104, 156, 104]],
-  [307, 383, tall, [337, 220, 38], [305, 192, 61], [265, 160, 100]],
-  [317, 391, wide, [26, 398, 38], [54, 430, 63], [103, 472, 105]],
-  [326, 400, tall, [338, 70, 40], [307, 98, 65], [276, 132, 110]],
+  [257, TOTAL, wide, [106, 240, 76], [74, 205, 107], [5, 132, 181]],
+  [284, TOTAL, wide, [191, 168, 83], [198, 106, 115], [207, 6, 174]],
+  [290, TOTAL, wide, [243, 454, 86], [269, 503, 115], [316, 599, 184]],
+];
+const paths: readonly Path[] = [
+  ...originalPaths,
+  // Additional flights occupy gaps around the title and move outwards.
+  [34, 138, wide, [143, 156, 48], [125, 101, 79], [91, -18, 137]],
+  [58, 151, tall, [263, 247, 45], [303, 215, 74], [379, 154, 126]],
+  [94, 177, tall, [133, 431, 46], [116, 500, 75], [82, 653, 122]],
+  [116, 201, wide, [265, 365, 54], [305, 390, 91], [391, 440, 148]],
+  [165, 246, wide, [101, 243, 50], [61, 222, 82], [-25, 174, 144]],
+  [186, 264, tall, [242, 246, 44], [292, 233, 73], [383, 203, 118]],
+  [239, 324, wide, [256, 433, 49], [300, 445, 77], [397, 470, 138]],
+  [272, 356, tall, [166, 455, 44], [159, 524, 72], [147, 665, 120]],
+  [280, 389, wide, [85, 320, 47], [44, 319, 85], [-35, 317, 142]],
+  [307, TOTAL, tall, [110, 153, 40], [85, 110, 65], [42, 22, 98]],
+  [317, TOTAL, wide, [119, 395, 45], [91, 417, 76], [36, 461, 131]],
+  [326, TOTAL, tall, [260, 219, 44], [287, 194, 71], [342, 144, 114]],
 ];
 
 function arrange(scene: Scene) {
@@ -57,7 +61,7 @@ function arrange(scene: Scene) {
 
   // Each insert gets its own path, so its identity and motion stay together.
   // Assign in entrance order, but paint in path order to preserve overlaps.
-  const shots = paths.map(([start, end], layer) => ({ start, end, layer }));
+  const shots = paths.slice(0, Math.max(originalPaths.length, photos.length)).map(([start, end], layer) => ({ start, end, layer }));
   shots.sort((a, b) => a.start - b.start);
   const cards = shots.map(({ start, end, layer }, i) => ({
     start, layer,
