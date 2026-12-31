@@ -23,17 +23,37 @@ const cards: readonly Card[] = [
   [121, 15, 496, 1058, 224, 222],
 ];
 export const COLLAGE_SLOTS = cards.length;
+export const MAIN_START = 186;
+/**
+ * First frame of the clip in each slot. When a small set loops, an item can be
+ * visible in several cells at once. Those cells share one clock.
+ */
+export function clipStarts(slots: readonly { start: number; end: number }[], count: number) {
+  const starts: number[] = [];
+  for (const [slot, { start }] of slots.entries()) {
+    let clip = start;
+    for (let earlier = slot - count; earlier >= 0; earlier -= count) {
+      if (slots[earlier]!.end > start) clip = Math.min(clip, starts[earlier]!);
+    }
+    starts.push(clip);
+  }
+  return starts;
+}
+
+// The fourth card is fully covered when the centre layer finishes fading.
+const spans = cards.map(([start], slot) => ({ start, end: slot === 3 ? 127 : MAIN_START }));
+const clocks: number[][] = [];
 
 function layers(frame: number, scene: Scene) {
   if (!scene.photos.length) return [];
   const cover = frame < 3;
+  const starts = clocks[scene.photos.length] ??= clipStarts(spans, scene.photos.length);
   return cards.flatMap(([start, fade, x, y, w, h], slot) => {
     if (!cover && frame < start) return [];
-    // The fourth card is fully covered when the centre layer finishes fading.
-    if (slot === 3 && (cover || frame >= 127)) return [];
+    if (slot === 3 && cover || frame >= spans[slot]!.end) return [];
     const elapsed = cover ? 0 : frame - start;
     const item = scene.photos[slot % scene.photos.length]!;
-    const sample = sampleAtVideoFrame(item, elapsed);
+    const sample = sampleAtVideoFrame(item, cover ? 0 : frame - starts[slot]!);
     const alpha = cover ? 1 : clamp((elapsed + .5) / (fade - .5));
     return [{ item, sample, x, y, w, h, alpha }];
   });

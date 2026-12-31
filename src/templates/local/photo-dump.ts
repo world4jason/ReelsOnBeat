@@ -1,8 +1,8 @@
 import type { AssetReq, Scene, Template } from '../contract';
 import { sampleAtVideoFrame } from '../shared/video-timing';
 import { clamp, photo, uniqueRequests } from './collage-utils';
-import { COLLAGE_SLOTS, drawOpening, openingAssets } from './photo-dump-opening';
-import { CAPACITY, MAIN_START, planPhotoDump, storyboard, topAt, TOTAL } from './photo-dump-schedule';
+import { clipStarts, COLLAGE_SLOTS, drawOpening, MAIN_START, openingAssets } from './photo-dump-opening';
+import { CAPACITY, opacityAt, planPhotoDump, storyboard, topAt, TOTAL } from './photo-dump-schedule';
 
 const W = 720, H = 1280;
 
@@ -14,11 +14,9 @@ function panelsAt(frame: number) {
     const [x, top, w, h] = cell.box;
     const y = cell.path ? topAt(cell.path, frame) : top;
     if (y >= H || y + h <= 0) return [];
-    const elapsed = frame - cell.start;
-    const t = cell.fade ? clamp((elapsed + 1) / cell.fade) : 1;
     return [{
-      slot: COLLAGE_SLOTS + index, elapsed, x, y, w, h,
-      alpha: t * (.55 + .45 * t * (3 - 2 * t)),
+      index, x, y, w, h,
+      alpha: opacityAt(cell, frame - cell.start),
       radius: cell.path ? 32 : 0,
     }];
   });
@@ -32,9 +30,12 @@ function visible(frame: number) {
   return cache[frame] ??= panelsAt(frame);
 }
 
-function resolve(scene: Scene, panel: Panel) {
-  const item = scene.photos[panel.slot % scene.photos.length]!;
-  return { item, sample: sampleAtVideoFrame(item, panel.elapsed) };
+const clocks: number[][] = [];
+function resolve(scene: Scene, frame: number, { index }: Panel) {
+  const count = scene.photos.length;
+  const starts = clocks[count] ??= clipStarts(storyboard, count);
+  const item = scene.photos[(COLLAGE_SLOTS + index) % count]!;
+  return { item, sample: sampleAtVideoFrame(item, frame - starts[index]!) };
 }
 
 export const photoDumpPhotoCapacity = () => CAPACITY;
@@ -52,7 +53,7 @@ export const template: Template = {
     const frame = clamp(Math.floor(time), 0, TOTAL - 1);
     if (frame < MAIN_START) return openingAssets(frame, scene);
     return uniqueRequests(visible(frame).map(panel => {
-      const { item, sample } = resolve(scene, panel);
+      const { item, sample } = resolve(scene, frame, panel);
       return { id: item.id, tier: 'L', ...(sample === undefined ? {} : { sample }) };
     }));
   },
@@ -63,7 +64,7 @@ export const template: Template = {
     if (!scene.photos.length) return;
     if (frame < MAIN_START) return drawOpening(ctx, frame, scene, get);
     for (const panel of visible(frame)) {
-      const { item, sample } = resolve(scene, panel);
+      const { item, sample } = resolve(scene, frame, panel);
       photo(ctx, get(item.id, 'L', sample), item, panel.x, panel.y, panel.w, panel.h,
         { alpha: panel.alpha, radius: panel.radius, zoom: 1 });
     }
