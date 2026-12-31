@@ -59,10 +59,10 @@ const VERSE: readonly Caption[] = [
     ['At a rate', 931, 960, 540, 1420, 640, YELLOW, 'slab'], ['Tongue', 960, 970, 330, 620, 400, ORANGE, 'slab'],
     ['Tied', 970, 997, 760, 760, 330, ORANGE, 'slab'], ['You took', 1015, 1030, 540, 1420, 520, '#fff', 'slab'],
     ['My breath', 1030, 1049, 540, 1420, 560, '#fff', 'slab'], ['AWAY', 1049, 1090, 540, 560, 480, SNOW, 'round'],
-    ['Fell in love', 1096, 1132, 540, 1425, 600, YELLOW, 'slab'], ['All in a', 1132, 1143, 540, 1425, 420, YELLOW, 'slab'],
+    ['Fell in love', 1096, 1132, 540, 1425, 600, YELLOW, 'slab'], ['All in a', 1132, 1143, 540, 1425, 420, RED, 'slab'],
     ['HIGH', 1143, 1180, 545, 560, 400, '#ff2438', 'heavy'], ['I lost', 1182, 1195, 330, 1395, 400, SNOW, 'slab'],
     ['My sight', 1195, 1222, 540, 1420, 560, SNOW, 'slab'], ['In', 1222, 1242, 540, 1400, 150, GOLD, 'plain'],
-    ['Flashing', 1242, 1260, 540, 620, 560, ORANGE, 'slab'], ['Light', 1260, 1270, 720, 780, 420, '#fff', 'heavy'],
+    ['Flashing', 1242, 1260, 540, 620, 560, ORANGE, 'slab'], ['Lights', 1260, 1270, 720, 780, 420, '#fff', 'heavy'],
   ] as const).map(([text, from, to, x, y, width, color, face]) => ({ text, from, to, x, y, width, color, face })),
 ];
 
