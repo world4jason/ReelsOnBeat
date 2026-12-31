@@ -101,7 +101,7 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
 
   useEffect(() => {
     let live = true;
-    const resumeAfterReload = readSession() && !['#ai', '#import'].includes(location.hash);
+    const resumeAfterReload = readSession() && !['#guide', '#help', '#media', '#ai', '#import', '#drafts'].includes(location.hash);
     const turn = openingRef.current;
     const load = loadLocalDraftInfo().then(async (project) => {
       if (!resumeAfterReload || project?.locale !== locale) return { project, saved: null };
@@ -335,6 +335,33 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
     }
   }
 
+  async function deleteSavedDraft() {
+    if (draftDiscarding) return false;
+    const epoch = draftWriteEpoch.current + 1;
+    draftWriteEpoch.current = epoch;
+    setDraftDiscarding(true);
+    setDraftDiscardFailed(false);
+    try {
+      await draftQueue.current;
+      await deleteLocalDraft();
+      if (epoch !== draftWriteEpoch.current) return false;
+      writeSession(false);
+      localDraftRef.current = null;
+      setLocalDraft(null);
+      draftBaselineLoad.current = Promise.resolve(null);
+      lastDraftWrite.current = null;
+      setDraftFailed(false);
+      setDraftCheckFailed(false);
+      setDraftDiscarding(false);
+      return true;
+    } catch (error) {
+      console.warn(error);
+      setDraftDiscardFailed(true);
+      setDraftDiscarding(false);
+      return false;
+    }
+  }
+
   return {
     localDraft,
     localDraftRef,
@@ -353,5 +380,6 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
     removeAfterExport,
     saveBeforeLeave,
     discardDraft,
+    deleteSavedDraft,
   };
 }

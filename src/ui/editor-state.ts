@@ -96,6 +96,7 @@ export type Action =
   | { type: 'exportProgressed'; percent: number }
   | { type: 'exportSucceeded'; result: Result; projectId: string }
   | { type: 'imported'; draft: Draft; photos: Photo[] }
+  | { type: 'startedFromLibrary'; photos: readonly Photo[]; seed: number; templateId?: TemplateId; locale: Locale }
   | { type: 'restored'; project: Project; photos: readonly Photo[] }
   | { type: 'exportFailed'; failure: Failure }
   | { type: 'exportCancelled' }
@@ -407,6 +408,24 @@ export function reducer(state: EditorState, action: Action): EditorState {
       return {
         ...initialState, phase: 'edit', photos: action.photos, templateId, seed, title, subtitle,
         adjustments: { [templateId]: importedAdjustment(templateId, adjustment) },
+      };
+    }
+    case 'startedFromLibrary': {
+      const requested = action.templateId && isTemplateReleased(action.templateId) ? action.templateId : undefined;
+      const compatible = !requested && action.photos.length > 0
+        ? compatibleTemplate(initialState.templateId, action.photos.length, initialState.adjustments)
+        : undefined;
+      const templateId = requested ?? compatible ?? offered[0]!.id;
+      return {
+        ...initialState,
+        unsupported: state.unsupported,
+        phase: 'edit',
+        photos: action.photos,
+        templateId,
+        seed: action.seed,
+        videoLocale: action.locale,
+        importStage: 'completed',
+        nextToastId: state.nextToastId,
       };
     }
     case 'restored': {
