@@ -283,7 +283,7 @@ export const calling: Template = {
 
 export type CallingBeatShot = { start: number; end: number; index: number; sampling?: 'slot' | 'source' };
 export type CallingBeatPlan = {
-  total: number; shots: CallingBeatShot[]; used: number; clipped: boolean; replayOpeningVideo?: boolean;
+  total: number; shots: CallingBeatShot[]; used: number; clipped: boolean; replayOpeningVideo?: boolean; holdFinalShot?: boolean;
 };
 
 // The original includes a held title shot and several multi-beat cuts.
@@ -309,8 +309,11 @@ export function callingExtended(scene: Scene): Template {
     clipped = end < extensionBoundary(beats);
     shots.push({ start, end, index, sampling: 'source' });
   }
+  const holdFinalShot = scene.photos.length >= callingPhotoCapacity();
+  if (holdFinalShot && shots.length) shots.at(-1)!.end = MAX_BEAT_FRAMES;
   return callingOnBeat(scene.photos, {
-    shots, used: shots.length + 1, total: shots.at(-1)!.end, clipped, replayOpeningVideo: false,
+    shots, used: shots.length + 1, total: holdFinalShot ? MAX_BEAT_FRAMES : shots.at(-1)!.end,
+    clipped, replayOpeningVideo: false, holdFinalShot,
   });
 }
 
@@ -400,7 +403,7 @@ export function callingOnBeat(photos: readonly ScenePhoto[], plan = callingBeatP
       } else if (plan.shots.length) {
         drawMontage(ctx, frame, scene, assets, plan);
       }
-      if (frame >= plan.total - BEAT_FADE_FRAMES) {
+      if (!plan.holdFinalShot && frame >= plan.total - BEAT_FADE_FRAMES) {
         const fade = Math.max(0, Math.min(1, (frame - (plan.total - BEAT_FADE_FRAMES)) / (BEAT_FADE_FRAMES - 1)));
         ctx.fillStyle = 'rgba(0,0,0,' + fade + ')';
         ctx.fillRect(0, 0, width, height);
