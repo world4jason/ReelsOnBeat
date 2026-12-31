@@ -229,7 +229,7 @@ export function extendReference(base: Template, scene: Scene, cadence: Reference
         ? requests
         : requests.map(request => request.id === sampleId ? { ...request, sample } : request);
     },
-    draw(ctx, frame, current, get) {
+    draw(ctx, frame, current, get, pixelScale = 1) {
       if (cadence.plainExtension && frame >= nativeFrames) {
         const appended = appendedPhoto(frame, current);
         if (!appended) return;
@@ -242,7 +242,7 @@ export function extendReference(base: Template, scene: Scene, cadence: Reference
       }
       const { native, view, sampleId, sample } = position(frame, current);
       base.draw(ctx, native, view, (id, tier, requested) =>
-        get(id, tier, id === sampleId && sample !== undefined ? sample : requested));
+        get(id, tier, id === sampleId && sample !== undefined ? sample : requested), pixelScale);
     },
   };
 }

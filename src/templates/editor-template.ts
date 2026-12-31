@@ -14,6 +14,7 @@ import { sourceMediaCount } from './media-requirements';
 import { appendNativeBeats } from './native-extension';
 import { extendReference, referenceCadenceFor, referencePhotoCapacity } from './reference-extension';
 import { fixedMusicPhotoCount } from './fixed-music';
+import { sampleAtVideoFrame, videoDurationFrames } from './shared/video-timing';
 
 const MINUTE_LIMIT = 60 * FPS;
 // Native frames before the full-screen sequence. Grid reveals, captions and
@@ -50,7 +51,7 @@ const pulses: Record<string,number> = {
 };
 
 function playableFrames(photo: ScenePhoto) {
-  return photo.samples ? Math.ceil((photo.videoSeconds ?? photo.samples / FPS) * FPS - 1e-6) : 0;
+  return videoDurationFrames(photo);
 }
 
 type Shot = { start: number; end: number; index: number; source: number; stop: number; transition: number; view: Scene };
@@ -202,7 +203,13 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
   function position(frame: number) {
     if (frame < intro) {
       const native = gridIntro ? scoreSourceFrameAt(map, frame, sourceIntro - 1) ?? frame : frame;
-      return { native, view:openingScene, sample: (_id:string) => undefined };
+      const sample = (assetId: string) => {
+        const index = byId.get(assetId);
+        const photo = index === undefined ? undefined : photos[index];
+        if (!photo?.samples) return undefined;
+        return sampleAtVideoFrame(photo, native);
+      };
+      return { native, view: openingScene, sample };
     }
     const shot = shots.find(s => frame < s.end) ?? shots.at(-1)!;
     const elapsed = frame - shot.start;
@@ -221,8 +228,7 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
       if (!photo?.samples) return undefined;
       if (photo !== photos[shot.index])
         return byId.get(assetId)! > shot.index ? 0 : photo.samples - 1;
-      const local = (frame - shot.start) / Math.max(1,playableFrames(photo));
-      return Math.min(photo.samples - 1, Math.floor(local * photo.samples));
+      return sampleAtVideoFrame(photo, frame - shot.start, FPS, Math.max(1, playableFrames(photo)) / FPS);
     };
     return {native,view:shot.view,sample};
   }
@@ -231,14 +237,14 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
     paced:{used,clipped},
     assetsAt(frame) {
       const {native,view,sample} = position(frame);
-      return base.assetsAt(native,view).map(r => ({...r,sample:sample(r.id)}));
+      return base.assetsAt(native,view).map(r => ({...r,sample:(frame < intro ? r.sample : undefined) ?? sample(r.id) ?? r.sample}));
     },
-    draw(ctx,frame,_scene,get) {
+    draw(ctx,frame,_scene,get,pixelScale = 1) {
       const {native,view,sample} = position(frame);
       const display = credits.has(id) && frame >= intro
         ? {...view, creditFrame:intro + (frame-intro)*(nativeEnd-1-intro)/Math.max(1,total-1-intro)}
         : view;
-      base.draw(ctx,native,display,(assetId,tier) => get(assetId,tier,sample(assetId)));
+      base.draw(ctx,native,display,(assetId,tier,requestedSample) => get(assetId,tier,(frame < intro ? requestedSample : undefined) ?? sample(assetId) ?? requestedSample),pixelScale);
     },
   };
 }
@@ -261,7 +267,7 @@ function finishShortTail(base: Template, scene: Scene, cut: Template, fixedCount
     frames: () => limit,
     durationFor: () => limit / FPS,
     assetsAt: (frame, current) => cut.assetsAt(Math.min(finalFrame, frame), current),
-    draw: (ctx, frame, current, get) => cut.draw(ctx, Math.min(finalFrame, frame), current, get),
+    draw: (ctx, frame, current, get, pixelScale = 1) => cut.draw(ctx, Math.min(finalFrame, frame), current, get, pixelScale),
   };
 }
 

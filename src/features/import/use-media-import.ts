@@ -67,7 +67,9 @@ export function useMediaImport({ state, dispatch, openingRef, onAppended, onClos
     onCloseSheet();
     const [seed] = crypto.getRandomValues(new Uint32Array(1));
     const selected = wanted.current ?? state.templateId;
-    const fixedCount = fixedMusicPhotoCount(selected, state.adjustments[selected]?.variant);
+    // Keep overflow clips available for reordering and deletion. Portal still
+    // schedules exactly 27 items and confirms omissions before export.
+    const fixedCount = selected === 'portal' && progressive ? undefined : fixedMusicPhotoCount(selected, state.adjustments[selected]?.variant);
     const limit = typeof target === 'number' ? 1 : Math.min(mediaLimit(selected), fixedCount ?? mediaLimit(selected));
     const total = Math.max(0, Math.min(files.length, limit - existingCount));
     if (state.photos.length === 0) onResetQuality();

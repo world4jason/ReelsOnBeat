@@ -1,6 +1,6 @@
 import { DETAIL_HEIGHT, DETAIL_WIDTH, photoDetail } from '../core/photo-detail';
 
-const LARGE_EDGE = 1600;
+const LARGE_EDGE = 2560;
 const SMALL_EDGE = 480;
 const CUTOUT_EDGE = 800;
 const CUTOUT_SHARE = 0.02;
@@ -102,8 +102,8 @@ async function process(request: Request): Promise<Result> {
   }).ImageDecoder;
   if (expected && request.file.type === 'image/jpeg' && request.orientation === 1 && request.file.size <= 16_777_216 && ImageDecoderCtor) {
     try {
-      // JPEG decoders can round down to 1/8-scale increments (4032 → 1512
-      // for a requested 1600). Start one supported size up, then downsample.
+      // JPEG decoders can round down to 1/8-scale increments. Start one
+      // supported size up, then downsample to the requested tier.
       const width = request.width!;
       const height = request.height!;
       const fraction = Math.min(8, Math.ceil(8 * LARGE_EDGE / Math.max(width, height))) / 8;

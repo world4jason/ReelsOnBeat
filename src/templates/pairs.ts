@@ -2,6 +2,7 @@ import { ease, FPS } from '../core/timeline';
 import { pairLabel, splitPairs } from './pair-groups';
 import { type Scene, type ScenePhoto, STAGE, type Template } from './contract';
 import { coverPhoto, fitText, measure } from './shared/draw';
+import { sampleAtVideoFrame } from './shared/video-timing';
 
 const TOTAL = 300;
 const SETTLE = 247; // Hold the finished grid for the last 53 frames.
@@ -14,7 +15,11 @@ const INK = '#242424';
 
 const placeOf = (pair: number) => ({ x: PLACE.left[pair % 2]!, y: PLACE.top[pair >> 1]! });
 
-type Cell = { pair: number; photo: ScenePhoto };
+type Cell = { pair: number; photo: ScenePhoto; startedAt: number };
+
+function sampleAt(photo: ScenePhoto, frame: number, start: number) {
+  return sampleAtVideoFrame(photo, frame - start);
+}
 
 /** Give every photo one turn, reserving time for the last in each group to glide into place.
  * Absolute boundaries keep cuts identical when seeking, changing speed and exporting. */
@@ -39,9 +44,9 @@ function momentAt(frame: number, scene: Scene) {
       const t = !lead ? elapsed / (end - start) : elapsed < lead
         ? 0.2 * elapsed / lead
         : 0.2 + 0.8 * (elapsed - lead) / (end - start - lead);
-      return { settled, flight: fly(pair, photo, t, scene) };
+      return { settled, flight: { ...fly(pair, photo, t, scene), startedAt: start + index * perPhoto } };
     }
-    settled.push({ pair, photo: scene.photos.find(p => p.id === group[last])! });
+    settled.push({ pair, photo: scene.photos.find(p => p.id === group[last])!, startedAt: start + last * perPhoto });
   }
   return { settled, flight: null };
 }
@@ -69,10 +74,14 @@ export const pairs: Template = {
   durationFor: () => TOTAL / FPS,
   assetsAt(frame, scene) {
     const { settled, flight } = momentAt(frame, scene);
-    const reqs = settled.map(({ photo }) => ({ id: photo.id, tier: 'S' as const }));
+    const reqs = settled.map(({ photo, startedAt }) => {
+      const sample = sampleAt(photo, frame, startedAt);
+      return { id: photo.id, tier: 'S' as const, ...(sample === undefined ? {} : { sample }) };
+    });
     if (!flight) return reqs;
-    const { photo, tier } = flight;
-    return [...reqs, { id: photo.id, tier }];
+    const { photo, tier, startedAt } = flight;
+    const sample = sampleAt(photo, frame, startedAt);
+    return [...reqs, { id: photo.id, tier, ...(sample === undefined ? {} : { sample }) }];
   },
   draw(ctx, frame, scene, assets) {
     // A typewriter face where the device has one. The same device draws the preview and the video.
@@ -100,14 +109,14 @@ export const pairs: Template = {
       const hang = measure(ctx, label(pair)).actualBoundingBoxDescent;
       ctx.fillText(label(pair), x, y - 12 - hang, PLACE.width);
     }
-    for (const { pair, photo } of settled) {
+    for (const { pair, photo, startedAt } of settled) {
       const { x, y } = placeOf(pair);
-      coverPhoto(ctx, assets(photo.id, 'S'), photo, x, y, PLACE.width, PLACE.height);
+      coverPhoto(ctx, assets(photo.id, 'S', sampleAt(photo, frame, startedAt)), photo, x, y, PLACE.width, PLACE.height);
     }
     if (!flight) return;
 
-    const { photo, tier, x, y, width, height } = flight;
-    coverPhoto(ctx, assets(photo.id, tier), photo, x, y, width, height);
+    const { photo, tier, startedAt, x, y, width, height } = flight;
+    coverPhoto(ctx, assets(photo.id, tier, sampleAt(photo, frame, startedAt)), photo, x, y, width, height);
     ctx.save();
     ctx.globalAlpha *= flight.opacity;
     fitText(ctx, label(flight.pair), x + width / 2, y + height * 0.515, {

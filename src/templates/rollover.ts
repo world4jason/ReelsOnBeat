@@ -1,7 +1,8 @@
 import { ease, FPS } from '../core/timeline';
-import { type Scene, STAGE, type Template } from './contract';
+import { type AssetReq, type Scene, STAGE, type Template } from './contract';
 import { coverPhoto } from './shared/draw';
 import { drawYear } from './shared/year';
+import { sampleAtVideoFrame } from './shared/video-timing';
 
 // Hard cuts between still photos, a quarter of a second each, then three slower ones to end on. Over them a small
 // year stands from the first frame to the last, while its last digit rolls over to the next year.
@@ -34,18 +35,26 @@ function photoAt(frame: number, scene: Scene) {
   if (shot === EVEN - 1 && index === n - 3) index = n - 2;
   const start = STARTS[shot]!;
   const end = STARTS[shot + 1] ?? TOTAL;
-  return { photo: scene.photos[index]!, zoom: 1 + 0.015 * (frame - start) / (end - start - 1) };
+  return { photo: scene.photos[index]!, start, zoom: 1 + 0.015 * (frame - start) / (end - start - 1) };
+}
+
+function sampleAt(photo: Scene['photos'][number], frame: number, start: number) {
+  return sampleAtVideoFrame(photo, frame - start);
 }
 
 export const rollover: Template = {
   id: 'rollover',
   frames: () => TOTAL,
   durationFor: () => TOTAL / FPS,
-  assetsAt: (frame, scene) => [{ id: photoAt(frame, scene).photo.id, tier: 'L' }],
+  assetsAt(frame, scene): AssetReq[] {
+    const { photo, start } = photoAt(frame, scene);
+    const sample = sampleAt(photo, frame, start);
+    return [{ id: photo.id, tier: 'L', ...(sample === undefined ? {} : { sample }) }];
+  },
   draw(ctx, frame, scene, assets) {
     const { width, height } = STAGE;
-    const { photo, zoom } = photoAt(frame, scene);
-    coverPhoto(ctx, assets(photo.id, 'L'), photo, 0, 0, width, height, zoom);
+    const { photo, start, zoom } = photoAt(frame, scene);
+    coverPhoto(ctx, assets(photo.id, 'L', sampleAt(photo, frame, start)), photo, 0, 0, width, height, zoom);
     const { option = 0, amount = 100 } = scene.adjustment ?? {};
     ctx.fillStyle = ['rgba(0, 0, 0, 0.28)', 'transparent', 'rgba(0, 0, 0, 0.54)'][option]!;
     ctx.fillRect(0, 0, width, height);

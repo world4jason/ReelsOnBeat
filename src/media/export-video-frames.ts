@@ -4,10 +4,11 @@ export class ExportVideoFrameReader {
   private sink?: import('mediabunny').CanvasSink;
   private firstTimestamp = 0;
   private duration = 0;
-  private iterator?: AsyncGenerator<import('mediabunny').WrappedCanvas, void, unknown>;
+  private iterator?: AsyncGenerator<import('mediabunny').WrappedCanvas | null, void, unknown>;
   private current?: import('mediabunny').WrappedCanvas;
-  private pending?: import('mediabunny').WrappedCanvas;
   private lastTime = -Infinity;
+  private lastSample = -1;
+  private nextSample = -1;
   private queue: Promise<void> = Promise.resolve();
   private active = 0;
   private closed = false;
@@ -16,7 +17,9 @@ export class ExportVideoFrameReader {
     private readonly source: Blob,
     private readonly samples: number,
     private readonly sourceSeconds: number,
-    private readonly maxShortEdge: number,
+    private readonly targetSize: { width: number; height: number },
+    private readonly zoom = 1,
+    private readonly maxLongEdge?: number,
   ) {}
 
   get busy() { return this.active > 0; }
@@ -54,14 +57,14 @@ export class ExportVideoFrameReader {
       this.duration = Math.min(duration, this.sourceSeconds);
       if (!(this.duration > 0)) throw new Error('Video has no duration');
       this.check(signal);
-      // Export crops can rotate a landscape source into a portrait canvas. Keeping only
-      // 1920x1080 pixels for a 1080x1920 export throws away the source height needed by
-      // that crop. Decode exports at up to a 1920 short edge (2160 for 4K), while keeping
-      // the decoder surface within a 4K pixel budget.
-      const shortEdge = Math.min(2160, Math.max(1920, this.maxShortEdge));
+      // Decode only enough source pixels for this output's cover crop and framing.
+      // Opposite-orientation footage can need nearly its full source even at 1080p.
+      const scaleForOutput = this.maxLongEdge
+        ? this.maxLongEdge * this.zoom * 1.15 / Math.max(width, height)
+        : Math.max(this.targetSize.width / width, this.targetSize.height / height) * this.zoom * 1.15;
       const scale = Math.min(
         1,
-        shortEdge / Math.min(width, height),
+        scaleForOutput,
         3840 / Math.max(width, height),
         Math.sqrt((3840 * 2160) / (width * height)),
       );
@@ -82,37 +85,25 @@ export class ExportVideoFrameReader {
     }
   }
 
-  private async reset(timestamp: number, signal?: AbortSignal, firstFrame = false): Promise<boolean> {
-    const sink = this.sink!;
+  private frameTime(sample: number) {
+    return this.firstTimestamp + Math.min(this.duration - 0.00001, sample * this.duration / this.samples);
+  }
+
+  private async *timestampsFrom(sample: number) {
+    for (let index = sample; index < this.samples; index++) yield this.frameTime(index);
+  }
+
+  private async reset(sample: number) {
     const prior = this.iterator;
     this.iterator = undefined;
-    this.pending = undefined;
     this.current = undefined;
     this.lastTime = -Infinity;
-    if (prior) void prior.return().catch(() => {});
-
-    // The first requested sample is exactly the track's first timestamp. One sequential
-    // cursor can provide it directly, without a getCanvas seek followed by a lookahead.
-    if (firstFrame && Math.abs(timestamp - this.firstTimestamp) <= 0.0001) {
-      const iterator = sink.canvases(this.firstTimestamp, this.firstTimestamp + this.duration);
-      this.iterator = iterator;
-      const item = await iterator.next();
-      this.check(signal);
-      if (!item.done && Math.abs(item.value.timestamp - timestamp) <= 0.0001) {
-        this.current = item.value;
-        return true;
-      }
-      void iterator.return().catch(() => {});
-      this.iterator = undefined;
-    }
-
-    // Keep the seek path for non-first frames; getCanvas supplies the closest frame at
-    // the target, and the range cursor then advances sequentially for later samples.
-    const frame = await sink.getCanvas(timestamp);
-    this.check(signal);
-    this.iterator = sink.canvases(timestamp + 0.00001, this.firstTimestamp + this.duration);
-    this.current = frame ?? undefined;
-    return false;
+    this.lastSample = -1;
+    if (prior) await prior.return();
+    this.nextSample = sample;
+    // Ask for output timestamps at 30 fps so 60 fps sources do not paint every
+    // source frame that the export timeline discards.
+    this.iterator = this.sink!.canvasesAtTimestamps(this.timestampsFrom(sample));
   }
 
   private async snapshotCurrent(signal?: AbortSignal): Promise<ImageBitmap> {
@@ -132,38 +123,27 @@ export class ExportVideoFrameReader {
     await this.open(signal);
     this.check(signal);
     const bounded = Math.max(0, Math.min(this.samples - 1, Math.floor(sample)));
-    const time = this.firstTimestamp + Math.min(this.duration - 0.00001, bounded * this.duration / this.samples);
-    const firstFrame = bounded === 0 && Math.abs(time - this.firstTimestamp) <= 0.0001;
-    const initializedAtFirstFrame = !this.current && firstFrame;
-    const exactInitialFrame = initializedAtFirstFrame && await this.reset(time, signal, true);
-    if (exactInitialFrame) {
-      this.check(signal);
-      this.lastTime = time;
-      return this.snapshotCurrent(signal);
-    }
-    if (!initializedAtFirstFrame && (!this.current || time < this.lastTime - 0.0001 || time - this.lastTime > 1)) {
-      await this.reset(time, signal);
+    const time = this.frameTime(bounded);
+    if (bounded === this.lastSample && this.current) return this.snapshotCurrent(signal);
+    if (!this.iterator || bounded < this.lastSample || time < this.lastTime - 0.0001 || time - this.lastTime > 1) {
+      await this.reset(bounded);
     }
 
-    while (true) {
+    while (this.nextSample <= bounded) {
       this.check(signal);
-      let next = this.pending;
-      if (!next) {
-        const item = await this.iterator!.next();
-        if (item.done) break;
-        next = item.value;
+      const item = await this.iterator!.next();
+      if (item.done) break;
+      this.nextSample++;
+      if (item.value) {
+        this.current = item.value;
+        this.lastSample = this.nextSample - 1;
       }
-      if (next.timestamp > time + 0.0001) {
-        this.pending = next;
-        break;
-      }
-      this.current = next;
-      this.pending = undefined;
     }
 
     this.check(signal);
     this.lastTime = time;
     if (!this.current) throw new Error('Cannot decode video frame');
+    if (this.lastSample !== bounded) throw new Error('Cannot decode requested video frame');
     return this.snapshotCurrent(signal);
   }
 
@@ -177,6 +157,5 @@ export class ExportVideoFrameReader {
     this.input = undefined;
     this.sink = undefined;
     this.current = undefined;
-    this.pending = undefined;
   }
 }

@@ -81,9 +81,11 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
     let live = true;
     const resumeAfterReload = readSession() && !['#ai', '#import'].includes(location.hash);
     const turn = openingRef.current;
-    const load = resumeAfterReload
-      ? loadProject(LOCAL_DRAFT_ID).then(saved => ({ project: saved?.project ?? null, saved }))
-      : loadLocalDraftInfo().then(project => ({ project, saved: null }));
+    const load = loadLocalDraftInfo().then(async (project) => {
+      if (!resumeAfterReload || project?.locale !== locale) return { project, saved: null };
+      const saved = await loadProject(LOCAL_DRAFT_ID);
+      return { project: saved?.project ?? null, saved };
+    });
     void load.then(({ project, saved }) => {
       if (!live) return;
       localDraftRef.current = project;
@@ -103,7 +105,7 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
       }
     });
     return () => { live = false; };
-  }, [dispatch, openingRef]);
+  }, [dispatch, locale, openingRef]);
 
   const previousDraftPhotos = useRef(state.photos);
   useEffect(() => {

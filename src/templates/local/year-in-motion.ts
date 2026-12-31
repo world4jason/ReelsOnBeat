@@ -1,6 +1,7 @@
 import { ease, FPS } from '../../core/timeline';
 import type { AssetReq, Ctx2D, Scene, ScenePhoto, Template } from '../contract';
 import { coverPhoto, fitText } from '../shared/draw';
+import { sampleAtVideoFrame } from '../shared/video-timing';
 
 const WIDTH = 1280;
 const HEIGHT = 720;
@@ -21,7 +22,7 @@ export const slots = BOUNDARIES.length - 1;
 export const step = (TOTAL_FRAMES - INTRO_END) / slots;
 
 type CanvasLayer = HTMLCanvasElement | OffscreenCanvas;
-type CachedLayers = { signature: string; collage: CanvasLayer; mask: CanvasLayer };
+type CachedLayers = { signature: string; pixelScale: number; collage: CanvasLayer; mask: CanvasLayer };
 type Panel = { photo: number; x: number; y: number; width: number; height: number; delay: number; dx: number; dy: number };
 
 const layers = new WeakMap<Ctx2D, CachedLayers>();
@@ -41,11 +42,13 @@ const COLLAGES: Readonly<Record<number, readonly Panel[]>> = {
 
 const clamp = (value: number, min = 0, max = 1) => Math.max(min, Math.min(max, value));
 
-function createCanvas(): CanvasLayer {
-  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(WIDTH, HEIGHT);
+function createCanvas(pixelScale: number): CanvasLayer {
+  const width = Math.round(WIDTH * pixelScale);
+  const height = Math.round(HEIGHT * pixelScale);
+  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(width, height);
   const canvas = document.createElement('canvas');
-  canvas.width = WIDTH;
-  canvas.height = HEIGHT;
+  canvas.width = width;
+  canvas.height = height;
   return canvas;
 }
 
@@ -62,14 +65,18 @@ function collagePhotos(scene: Scene): ScenePhoto[] {
   return result;
 }
 
-function layersFor(ctx: Ctx2D, scene: Scene, assets: Parameters<Template['draw']>[3]): CachedLayers {
+function layersFor(ctx: Ctx2D, frame: number, scene: Scene, assets: Parameters<Template['draw']>[3], outputScale: number): CachedLayers {
+  const pixelScale = Math.max(1, outputScale);
   const photos = collagePhotos(scene);
-  const signature = photos.map((photo) => [photo.id, photo.aspect, photo.framing?.x, photo.framing?.y, photo.framing?.zoom].join(':')).join('|');
+  const signature = photos.map((photo) => [photo.id, photo.aspect, photo.framing?.x, photo.framing?.y, photo.framing?.zoom,
+    sampleAt(photo, frame, 0)].join(':')).join('|');
   let value = layers.get(ctx);
-  if (!value || value.signature !== signature) {
-    const collage = createCanvas();
+  if (!value || value.signature !== signature || value.pixelScale !== pixelScale) {
+    const collage = createCanvas(pixelScale);
     const collageContext = collage.getContext('2d') as Ctx2D | null;
     if (collageContext) {
+      collageContext.setTransform(pixelScale, 0, 0, pixelScale, 0, 0);
+      collageContext.imageSmoothingQuality = 'high';
       collageContext.fillStyle = '#08090c';
       collageContext.fillRect(0, 0, WIDTH, HEIGHT);
       const columns = Math.min(6, photos.length);
@@ -79,23 +86,21 @@ function layersFor(ctx: Ctx2D, scene: Scene, assets: Parameters<Template['draw']
       photos.forEach((photo, index) => {
         const x = (index % columns) * cellWidth;
         const y = Math.floor(index / columns) * cellHeight;
-        coverPhoto(collageContext, assets(photo.id, 'S'), photo, x, y, cellWidth, cellHeight, 1.035);
+        coverPhoto(collageContext, assets(photo.id, 'S', sampleAt(photo, frame, 0)), photo, x, y, cellWidth, cellHeight, 1.035);
       });
     }
-    value = { signature, collage, mask: createCanvas() };
+    value = { signature, pixelScale, collage, mask: createCanvas(pixelScale) };
     layers.set(ctx, value);
   }
   return value;
 }
 
-function introAssets(scene: Scene): AssetReq[] {
-  return collagePhotos(scene).map((photo) => ({ id: photo.id, tier: 'S' }));
+function introAssets(frame: number, scene: Scene): AssetReq[] {
+  return collagePhotos(scene).map((photo) => requestFor(photo, 'S', sampleAt(photo, frame, 0)));
 }
 
 function sampleAt(photo: ScenePhoto, frame: number, start: number): number | undefined {
-  if (!photo.samples) return undefined;
-  const seconds = photo.videoSeconds || photo.samples / FPS;
-  return Math.min(photo.samples - 1, Math.floor((frame - start) / FPS * photo.samples / seconds));
+  return sampleAtVideoFrame(photo, frame - start);
 }
 
 function sourceSlotAt(frame: number): number {
@@ -121,14 +126,16 @@ function uniqueRequests(requests: readonly AssetReq[]): AssetReq[] {
   });
 }
 
-function drawIntro(ctx: Ctx2D, frame: number, scene: Scene, assets: Parameters<Template['draw']>[3]) {
+function drawIntro(ctx: Ctx2D, frame: number, scene: Scene, assets: Parameters<Template['draw']>[3], outputScale: number) {
   ctx.fillStyle = '#030405';
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   if (!scene.photos.length) return;
 
-  const cached = layersFor(ctx, scene, assets);
+  const cached = layersFor(ctx, frame, scene, assets, outputScale);
   const maskContext = cached.mask.getContext('2d') as Ctx2D | null;
   if (!maskContext) return;
+  maskContext.setTransform(cached.pixelScale, 0, 0, cached.pixelScale, 0, 0);
+  maskContext.imageSmoothingQuality = 'high';
   maskContext.clearRect(0, 0, WIDTH, HEIGHT);
 
   const driftX = Math.sin(frame / FPS * 0.32) * 18;
@@ -164,7 +171,7 @@ function drawIntro(ctx: Ctx2D, frame: number, scene: Scene, assets: Parameters<T
     (HEIGHT - collageHeight) / 2 + driftY, collageWidth, collageHeight);
 
   maskContext.globalCompositeOperation = 'source-over';
-  ctx.drawImage(cached.mask, 0, 0);
+  ctx.drawImage(cached.mask, 0, 0, WIDTH, HEIGHT);
 }
 
 function drawPhoto(ctx: Ctx2D, frame: number, slot: number, scene: Scene, assets: Parameters<Template['draw']>[3]) {
@@ -214,7 +221,7 @@ function drawPanel(ctx: Ctx2D, frame: number, slot: number, scene: Scene,
   ctx.globalAlpha *= alpha;
   ctx.fillStyle = 'rgba(255,255,255,.94)';
   ctx.fillRect(x - 5, y - 5, width + 10, height + 10);
-  coverPhoto(ctx, assets(photo.id, 'S'), photo, x, y, width, height, 1.035);
+  coverPhoto(ctx, assets(photo.id, 'S', sampleAt(photo, frame, start)), photo, x, y, width, height, 1.035);
   ctx.restore();
 }
 
@@ -228,7 +235,7 @@ export const template: Template = {
     return count >= slots ? undefined : count > 0 ? BOUNDARIES[count] : 0;
   },
   assetsAt(frame, scene) {
-    if (frame < INTRO_END) return introAssets(scene);
+    if (frame < INTRO_END) return introAssets(frame, scene);
     const slot = sourceSlotAt(frame);
     const photo = scene.photos[slot];
     if (!photo) return [];
@@ -236,13 +243,13 @@ export const template: Template = {
     const requests: AssetReq[] = [requestFor(photo, 'L', sampleAt(photo, frame, start))];
     for (const panel of COLLAGES[slot] ?? []) {
       const panelPhoto = scene.photos[panel.photo];
-      if (panelPhoto) requests.push(requestFor(panelPhoto, 'S'));
+      if (panelPhoto) requests.push(requestFor(panelPhoto, 'S', sampleAt(panelPhoto, frame, start)));
     }
     return uniqueRequests(requests);
   },
-  draw(ctx, frame, scene, assets) {
+  draw(ctx, frame, scene, assets, outputScale = 1) {
     if (frame < INTRO_END) {
-      drawIntro(ctx, frame, scene, assets);
+      drawIntro(ctx, frame, scene, assets, outputScale);
       return;
     }
 

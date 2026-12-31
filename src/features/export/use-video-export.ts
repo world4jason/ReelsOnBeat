@@ -1,11 +1,11 @@
 import { useEffect, useRef, type Dispatch } from 'react';
 import { BitmapCache } from '../../media/bitmap-cache';
 import { EncoderError, exportVideo, probeExport } from '../../media/exporter';
-import { DEFAULT_EXPORT_QUALITY, FALLBACK_EXPORT_QUALITY, type ExportQuality } from '../../core/export-size';
+import { DEFAULT_EXPORT_QUALITY, exportDimensions, FALLBACK_EXPORT_QUALITY, type ExportQuality } from '../../core/export-size';
 import { blobOfTier } from '../../media/photo-pipeline';
 import { keepScreenAwake } from '../../platform/wake-lock';
 import { LOCAL_DRAFT_ID } from '../../storage/history';
-import type { Scene, Template } from '../../templates/contract';
+import { stageFor, type Scene, type Template } from '../../templates/contract';
 import type { Action, EditorState, Result } from '../../ui/editor-state';
 
 type VideoExportOptions = {
@@ -47,10 +47,12 @@ export function useVideoExport({ state, dispatch, onCloseSheet, onSucceeded }: V
     const watch = () => { wasHidden ||= document.visibilityState === 'hidden'; };
     document.addEventListener('visibilitychange', watch);
     const byId = new Map(snapshot.photos.map((photo) => [photo.id, photo]));
+    const targetSize = exportDimensions(stageFor(tpl), quality);
     const assets = new BitmapCache(
       (id, tier, sample) => blobOfTier(byId.get(id)!, tier, sample, true),
       (id) => byId.get(id),
       quality,
+      targetSize,
     );
     let tidied = false;
     const tidy = () => {
@@ -111,7 +113,12 @@ export function useVideoExport({ state, dispatch, onCloseSheet, onSucceeded }: V
       if (controller.signal.aborted) return;
       console.error(error);
       const stalled = error instanceof EncoderError && error.stalled;
-      send({ type: 'exportFailed', failure: !stalled ? 'error' : wasHidden ? 'restart' : 'stalled' });
+      // A cached capability probe can succeed even when the encoder rejects
+      // the configuration on setup or the first submitted frame.
+      const canTryLower = quality > FALLBACK_EXPORT_QUALITY && error instanceof EncoderError
+        && error.stage !== 'finalize' && shown === 0;
+      const failure = stalled ? (wasHidden ? 'restart' : 'stalled') : canTryLower ? 'quality' : 'error';
+      send({ type: 'exportFailed', failure });
     } finally {
       tidy();
       if (exporting.current === controller) exporting.current = null;

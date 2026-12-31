@@ -2,6 +2,7 @@ import { ease, FPS } from '../core/timeline';
 import { rng } from '../core/rng';
 import { type AssetReq, type Scene, type ScenePhoto, STAGE, type Template } from './contract';
 import { coverPhoto, fitText, sized } from './shared/draw';
+import { sampleAtVideoFrame } from './shared/video-timing';
 
 // A postcard: a street photo fills the screen and creeps one way, a word on each side, while one cut-out object
 // after another takes the exact middle on the beat. Nothing turns, fades or casts a shadow: the sticker settles in place.
@@ -75,6 +76,10 @@ function momentAt(frame: number, scene: Scene) {
   return { shot, pulse, ground: grounds[shot]!, sticker: stickers[pulse] ?? null };
 }
 
+function sampleAt(photo: ScenePhoto, frame: number, start: number) {
+  return sampleAtVideoFrame(photo, frame - start);
+}
+
 /** The size a sticker's picture is drawn at, inside its white edge if it has one. A photo keeps one size. */
 function stickerSize(sticker: ScenePhoto, scene: Scene) {
   // Steps of the golden ratio from a seeded start: a handful of photos still covers the whole range of sizes.
@@ -95,9 +100,14 @@ export const sticker: Template = {
   frames: (count) => totalFrames(count),
   durationFor: (count) => totalFrames(count) / FPS,
   assetsAt(frame, scene) {
-    const { ground, sticker } = momentAt(frame, scene);
-    const reqs: AssetReq[] = ground ? [{ id: ground.id, tier: 'L' }] : [];
-    return sticker ? [...reqs, { id: sticker.id, tier: sticker.cutout ? 'C' : 'S' }] : reqs;
+    const { shot, pulse, ground, sticker } = momentAt(frame, scene);
+    const groundSample = ground ? sampleAt(ground, frame, CUTS[shot]!) : undefined;
+    const reqs: AssetReq[] = ground
+      ? [{ id: ground.id, tier: 'L', ...(groundSample === undefined ? {} : { sample: groundSample }) }]
+      : [];
+    if (!sticker) return reqs;
+    const stickerSample = sampleAt(sticker, frame, startOf(pulse));
+    return [...reqs, { id: sticker.id, tier: sticker.cutout ? 'C' : 'S', ...(stickerSample === undefined ? {} : { sample: stickerSample }) }];
   },
   draw(ctx, frame, scene, assets) {
     const { width, height } = STAGE;
@@ -110,7 +120,7 @@ export const sticker: Template = {
       const run = DRIFT * (frame - (CUTS[shot]! + CUTS[shot + 1]! - 1) / 2);
       const x = Math.cos(way) * run - BLEED;
       const y = Math.sin(way) * run - BLEED;
-      coverPhoto(ctx, assets(ground.id, 'L'), ground, x, y, width + 2 * BLEED, height + 2 * BLEED);
+      coverPhoto(ctx, assets(ground.id, 'L', sampleAt(ground, frame, CUTS[shot]!)), ground, x, y, width + 2 * BLEED, height + 2 * BLEED);
     }
 
     if (sticker) {
@@ -126,7 +136,7 @@ export const sticker: Template = {
         ctx.fillStyle = '#fff';
         ctx.fillRect(x - size.edge, y - size.edge, size.width + 2 * size.edge, size.height + 2 * size.edge);
       }
-      ctx.drawImage(assets(sticker.id, sticker.cutout ? 'C' : 'S'), x, y, size.width, size.height);
+      ctx.drawImage(assets(sticker.id, sticker.cutout ? 'C' : 'S', sampleAt(sticker, frame, startOf(pulse))), x, y, size.width, size.height);
       ctx.restore();
     }
 
