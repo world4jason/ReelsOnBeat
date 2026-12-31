@@ -1,0 +1,174 @@
+import { expect, type Page, test } from '@playwright/test';
+import { cutShort } from './fixtures/errors';
+import { makeMany, makePhotos, PHOTOS } from './fixtures/photos';
+
+let pageErrors: Error[];
+
+test.beforeEach(async ({ page }) => {
+  pageErrors = [];
+  page.on('pageerror', (error) => {
+    if (!cutShort(error)) pageErrors.push(error);
+  });
+});
+
+test.afterEach(() => {
+  expect(pageErrors).toEqual([]);
+});
+
+async function dragTile(page: Page, fromIndex: number, toIndex: number) {
+  const from = page.getByTestId('library-tile').nth(fromIndex).locator('button').first();
+  const to = page.getByTestId('library-tile').nth(toIndex).locator('button').first();
+  const start = (await from.boundingBox())!;
+  const end = (await to.boundingBox())!;
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(start.x + start.width / 2 - 12, start.y + start.height / 2, { steps: 3 });
+  await page.mouse.move(end.x + 8, end.y + end.height / 2, { steps: 12 });
+  await page.mouse.up();
+  // Let dnd-kit release its 50ms post-drag click-suppression capture listener.
+  await page.waitForTimeout(80);
+}
+
+test('desktop puts Guide, Media, AI and Drafts in the header without a Home tab', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto('/zh-tw');
+
+  const desktopNav = page.getByTestId('desktop-nav');
+  await expect(desktopNav).toBeVisible();
+  await expect(page.getByTestId('mobile-nav')).toBeHidden();
+  await expect(desktopNav.getByRole('tab')).toHaveText(['教學', '素材', 'AI', '草稿夾']);
+  await expect(desktopNav.getByRole('tab', { name: '首頁' })).toHaveCount(0);
+
+  await desktopNav.getByRole('tab', { name: '教學' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '怎麼玩 ReelsOnBeat' })).toBeVisible();
+
+  await desktopNav.getByRole('tab', { name: '素材' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '管理你的素材' })).toBeVisible();
+
+  await desktopNav.getByRole('tab', { name: 'AI' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '用 AI 做短片' })).toBeVisible();
+
+  await desktopNav.getByRole('tab', { name: '草稿夾' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '草稿夾' })).toBeVisible();
+
+  // Clicking the brand logo returns to the home template gallery.
+  await page.getByRole('link', { name: 'ReelsOnBeat home' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '選一個模板，剪出你的回憶。' })).toBeVisible();
+});
+
+test('mobile shows a 5-tab bottom bar with Home on the left, Drafts on the right, and hides it in the editor', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/zh-tw');
+
+  const mobileNav = page.getByTestId('mobile-nav');
+  await expect(mobileNav).toBeVisible();
+  await expect(page.getByTestId('desktop-nav')).toBeHidden();
+  await expect(mobileNav.getByRole('tab')).toHaveText(['首頁', '教學', '素材', 'AI', '草稿夾']);
+
+  // Verify visual left-to-right order in the viewport.
+  const boxes = await mobileNav.getByRole('tab').evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const rect = node.getBoundingClientRect();
+      return { left: rect.left, bottom: rect.bottom };
+    }),
+  );
+  for (let i = 1; i < boxes.length; i++) {
+    expect(boxes[i]!.left).toBeGreaterThan(boxes[i - 1]!.left);
+  }
+  expect(boxes[0]!.bottom).toBeLessThanOrEqual(667);
+
+  await mobileNav.getByRole('tab', { name: '教學' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '怎麼玩 ReelsOnBeat' })).toBeVisible();
+
+  await mobileNav.getByRole('tab', { name: '草稿夾' }).click();
+  await expect(page.getByTestId('drafts-empty')).toBeVisible();
+
+  await mobileNav.getByRole('tab', { name: '首頁' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '選一個模板，剪出你的回憶。' })).toBeVisible();
+
+  // Add media via the Media tab and verify the bottom bar hides upon entering the editor.
+  await mobileNav.getByRole('tab', { name: '素材' }).click();
+  const photos = await makeMany(page, 6);
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('library-add-empty').click();
+  await (await chooser).setFiles(photos);
+  await expect(page.getByTestId('library-tile')).toHaveCount(6);
+  await expect(page.getByTestId('mobile-tab-badge-media')).toHaveText('6');
+
+  await page.getByRole('button', { name: '直接開剪' }).click();
+  await expect(page.getByTestId('preview-canvas')).toBeVisible();
+  await expect(page.getByTestId('mobile-nav')).toHaveCount(0);
+});
+
+test('media library supports adding, reordering, undo delete, persistence across reload, and applying to any template', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto('/zh-tw#media');
+
+  const photos = await makePhotos(page, PHOTOS);
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('library-add-empty').click();
+  await (await chooser).setFiles(photos);
+
+  const tiles = page.getByTestId('library-tile');
+  await expect(tiles).toHaveCount(6);
+  await expect(page.getByTestId('desktop-tab-badge-media')).toHaveText('6');
+
+  // Reorder the 6th tile to the 1st position.
+  await dragTile(page, 5, 0);
+  await expect.poll(() =>
+    tiles.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-name'))),
+  ).toEqual(['photo-6.jpg', 'photo-1.jpg', 'photo-2.jpg', 'photo-3.jpg', 'photo-4.jpg', 'photo-5.jpg']);
+
+  // Remove the 2nd item and restore it with Undo.
+  await tiles.nth(1).getByRole('button', { name: '刪除第 2 個素材' }).click();
+  await expect(tiles).toHaveCount(5);
+  await page.getByTestId('library-undo-bar').getByRole('button', { name: '復原' }).click();
+  await expect(tiles).toHaveCount(6);
+
+  // Order survives a full page reload.
+  await page.waitForTimeout(250);
+  await page.reload();
+  await expect(tiles).toHaveCount(6);
+  expect(
+    await tiles.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-name'))),
+  ).toEqual(['photo-6.jpg', 'photo-1.jpg', 'photo-2.jpg', 'photo-3.jpg', 'photo-4.jpg', 'photo-5.jpg']);
+
+  // Return to Home, confirm ready banner, and apply pooled media to a chosen template.
+  await page.getByRole('button', { name: '去選模板套用' }).click();
+  await expect(page.getByTestId('home-library-banner')).toContainText('素材庫已備妥 6 個素材');
+
+  await page.locator('[data-testid="template-card"][data-id="nest"] button').first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: '用素材庫的 6 個素材開始' }).click();
+  await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'nest');
+
+  // Confirm editor received the exact reordered list, and editing inside the editor does not mutate Media Library.
+  await page.getByRole('button', { name: '素材', exact: true }).click();
+  expect(
+    await page.getByTestId('photo-tile').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-name'))),
+  ).toEqual(['photo-6.jpg', 'photo-1.jpg', 'photo-2.jpg', 'photo-3.jpg', 'photo-4.jpg', 'photo-5.jpg']);
+  await page.getByRole('dialog', { name: '素材' }).getByRole('button', { name: '刪除第 1 個素材', exact: true }).click();
+  await expect(page.getByTestId('photo-tile')).toHaveCount(5);
+  await page.getByRole('button', { name: '完成', exact: true }).click();
+
+  // Save draft -> lands in Drafts tab with Delete Draft support.
+  await page.getByRole('button', { name: '回上一頁' }).click();
+  await page.getByRole('alertdialog', { name: '回首頁？' }).getByRole('button', { name: '儲存草稿' }).click();
+  await expect(page.getByTestId('active-draft-card')).toBeVisible();
+  await expect(page.getByTestId('active-draft-card')).toContainText('5 個素材');
+  await expect(page.getByTestId('desktop-tab-badge-drafts')).toHaveText('1');
+
+  // Verify Media Library kept all 6 original items independently of the draft edit.
+  await page.getByTestId('desktop-tab-media').click();
+  await expect(tiles).toHaveCount(6);
+  expect(
+    await tiles.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-name'))),
+  ).toEqual(['photo-6.jpg', 'photo-1.jpg', 'photo-2.jpg', 'photo-3.jpg', 'photo-4.jpg', 'photo-5.jpg']);
+
+  // Return to Drafts and delete the saved draft.
+  await page.getByTestId('desktop-tab-drafts').click();
+  await page.getByRole('button', { name: '刪除草稿' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: '刪除', exact: true }).click();
+  await expect(page.getByTestId('active-draft-card')).toHaveCount(0);
+  await expect(page.getByTestId('drafts-empty')).toBeVisible();
+});

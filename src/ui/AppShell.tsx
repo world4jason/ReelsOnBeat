@@ -20,19 +20,22 @@ import { fieldLabels } from './field-labels';
 import { loadSamples } from './sample-photos';
 import { buildScene, initialState, reducer } from './editor-state';
 import DoneScreen from './screens/DoneScreen';
+import DraftsTab from './screens/DraftsTab';
 import EditorScreen from './screens/EditorScreen';
 import { CinemaCopyMode, DEFAULT_CINEMA_COPY } from './screens/CinemaCopyMode';
 import { cinemaProfileIndex, cinemaYears } from '../templates/cinema';
 import FailedAlert from './screens/FailedAlert';
+import GuideTab from './screens/GuideTab';
 import HomeScreenSheet from './HomeScreenSheet';
-import HistoryList from './screens/HistoryList';
 import HomeScreen from './screens/HomeScreen';
+import MediaLibraryTab from './screens/MediaLibraryTab';
 import PairSheet from './screens/PairSheet';
 import { mediaRangeHint } from './screens/media-hint';
 import PhotoSheet from './screens/PhotoSheet';
 import ProjectScreen from './screens/ProjectScreen';
 import PreparingScreen from './screens/PreparingScreen';
 import { QuoteFields } from './screens/QuoteFields';
+import StudioShell from './StudioShell';
 import { CaptionMode, CreditsMode, TitleMode } from './screens/TextMode';
 import filmCredits from '../templates/local/credits-default.json';
 import endCredits from '../templates/local/end-roll-default.json';
@@ -43,6 +46,7 @@ import Toasts from './Toasts';
 import { useHistory } from './use-history';
 import { LOCAL_DRAFT_ID } from '../storage/history';
 import { useMediaImport } from '../features/import/use-media-import';
+import { useMediaLibrary } from '../features/media-library/use-media-library';
 import { useVideoExport } from '../features/export/use-video-export';
 import { useDraftStorage } from '../features/drafts/use-draft-storage';
 import { useProjectNavigation } from '../features/navigation/use-project-navigation';
@@ -59,6 +63,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const [swapped, setSwapped] = useState(false);
   const [pairsOpen, setPairsOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [storyOpen, setStoryOpen] = useState(false);
   const [captionId, setCaptionId] = useState<string | null>(null);
   const [localAudio, setLocalAudio] = useState<TimelineAudio>();
   const [titleOpen, setTitleOpen] = useState(false);
@@ -74,6 +79,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const [appended, setAppended] = useState(false);
   /** Counts the wishes to open something, so that a record read too late is dropped. */
   const opening = useRef(0);
+  const mediaLibrary = useMediaLibrary();
   const mediaImport = useMediaImport({
     state,
     locale,
@@ -88,7 +94,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     openingRef: opening,
     onBackAttempt: () => { if (!leavingRef.current) setLeaving({ trigger: null }); },
   });
-  const { ready, projectPage } = navigation;
+  const { ready, tab, importFocused } = navigation;
   const draftStorage = useDraftStorage({ state, dispatch, locale, openingRef: opening });
   const {
     localDraft, localDraftRef, draftReady, draftCheckFailed, draftSaving, draftFailed,
@@ -103,8 +109,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   });
   const { replaceDraftAction, draftActionTrigger } = newProjectGuard;
   const selectTemplate = useTemplateSelection(dispatch);
-  const inProject = state.phase === 'home' && !!projectPage;
-  const history = useHistory(state.phase === 'home' && !inProject);
+  const history = useHistory(state.phase === 'home');
   const url = state.result?.url;
   const { templateId, subtitle, credits, photos, seed, pairGroups, cinemaCopy } = state;
   const removalMinimum = getTemplateLimit(templateId, state.adjustments[templateId]).min;
@@ -161,6 +166,24 @@ export default function AppShell({ locale }: { locale: Locale }) {
   }
   function replace(index?: number) {
     newProjectGuard.requestNewProject(() => launchReplacement(index));
+  }
+
+  function startFromLibrary(wantedTemplate?: TemplateId) {
+    if (mediaLibrary.items.length === 0) {
+      openPicker(wantedTemplate);
+      return;
+    }
+    newProjectGuard.requestNewProject(() => {
+      opening.current += 1;
+      const [nextSeed] = crypto.getRandomValues(new Uint32Array(1));
+      const editorPhotos = mediaLibrary.cloneForEditor();
+      setAppended(false);
+      setExportName('');
+      setExportQuality(defaultExportQuality());
+      setLocalAudio(undefined);
+      navigation.clearHashForEditor(false);
+      dispatch({ type: 'startedFromLibrary', photos: editorPhotos, seed: nextSeed!, templateId: wantedTemplate, locale });
+    });
   }
 
   async function trySamples(id: TemplateId) {
@@ -220,18 +243,21 @@ export default function AppShell({ locale }: { locale: Locale }) {
     if (!saved || turn !== opening.current) return;
     draftStorage.restoreBaseline(saved);
     const restored = saved.photos.map((photo) => ({ ...photo, thumb: URL.createObjectURL(photo.small) }));
+    navigation.clearHashForEditor(false);
     dispatch({ type: 'restored', project: saved.project, photos: restored });
   }
 
   async function leaveEditor() {
     if (!await draftStorage.saveBeforeLeave(state)) return;
     setLeaving(null);
+    navigation.returnToTab('drafts');
     startOver();
   }
 
   async function discardEditor() {
     if (!await draftStorage.discardDraft()) return;
     setLeaving(null);
+    navigation.returnToTab(localDraftRef.current ? 'drafts' : 'home');
     startOver();
   }
 
@@ -241,6 +267,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     // Asked before any thumbnail URL is made: a record that is not shown must leave none behind.
     if (!saved || turn !== opening.current) return;
     const restored = saved.photos.map((photo) => ({ ...photo, thumb: URL.createObjectURL(photo.small) }));
+    navigation.clearHashForEditor(false);
     dispatch({ type: 'restored', project: saved.project, photos: restored });
   }
 
@@ -256,6 +283,16 @@ export default function AppShell({ locale }: { locale: Locale }) {
     });
   }
 
+  const historyNotice = history.unavailable
+    ? t.historyUnavailable
+    : history.openFailed
+      ? t.historyOpenFailed
+      : history.deleteFailed
+        ? t.historyDeleteFailed
+        : null;
+
+  const draftsCount = (localDraft ? 1 : 0) + history.projects.length;
+
   // Photos being added count after the ones already there.
   const before = state.photos.length;
   // The first screen is there at once; only one that replaces another fades in.
@@ -266,7 +303,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
       data-import-state={state.importStage === 'none' ? undefined : state.importStage}
       data-import-progress-done={state.importStage === 'usable' ? state.progress.done : undefined}
       data-import-progress-total={state.importStage === 'usable' ? state.progress.total : undefined}>
-      {ready && !inProject && (
+      {ready && (
         <input
           ref={mediaImport.input}
           type="file"
@@ -288,36 +325,92 @@ export default function AppShell({ locale }: { locale: Locale }) {
         <UnsupportedScreen t={t} reason={state.unsupported} />
       ) : (
         <>
-          {inProject && (
-            <ProjectScreen key={projectPage} locale={locale} importing={projectPage === '#import'}
-              onCancel={navigation.leaveProject} onDone={importProject} />
-          )}
-          {state.phase === 'home' && !projectPage && (
-            <HomeScreen
-              t={t}
+          {state.phase === 'home' && (
+            <StudioShell
               locale={locale}
-              ready={ready && draftReady}
-              onPick={openPicker}
-              onSamples={trySamples}
-              draft={localDraft}
-              onResumeDraft={resumeDraft}
-              draftSaving={draftSaving}
-              draftFailed={draftFailed}
-              history={
-                history.projects.length > 0 && (
-                  <HistoryList t={t} locale={locale} projects={history.projects} onOpen={reopen} onDelete={history.remove} />
-                )
-              }
-              notice={
-                history.unavailable
-                  ? t.historyUnavailable
-                  : history.openFailed
-                    ? t.historyOpenFailed
-                    : history.deleteFailed
-                      ? t.historyDeleteFailed
-                      : null
-              }
-            />
+              t={t}
+              ready={ready}
+              tab={tab}
+              onTab={(nextTab) => navigation.openTab(nextTab)}
+              mediaCount={mediaLibrary.items.length}
+              draftsCount={draftsCount}
+              inert={storyOpen}
+            >
+              {tab === 'home' && (
+                <HomeScreen
+                  t={t}
+                  locale={locale}
+                  ready={ready && draftReady}
+                  libraryPhotos={mediaLibrary.items}
+                  onPick={openPicker}
+                  onUseLibrary={startFromLibrary}
+                  onOpenMedia={() => navigation.openTab('media')}
+                  onSamples={trySamples}
+                  onStoryOpenChange={setStoryOpen}
+                  notice={historyNotice}
+                />
+              )}
+              {tab === 'guide' && (
+                <GuideTab
+                  locale={locale}
+                  onBrowseTemplates={() => navigation.openTab('home')}
+                  onOpenMedia={() => navigation.openTab('media')}
+                  onOpenAI={() => navigation.openTab('ai')}
+                />
+              )}
+              {tab === 'media' && (
+                <MediaLibraryTab
+                  locale={locale}
+                  t={t}
+                  items={mediaLibrary.items}
+                  importing={mediaLibrary.importing}
+                  progress={mediaLibrary.progress}
+                  error={mediaLibrary.error}
+                  notice={mediaLibrary.notice}
+                  removedId={mediaLibrary.removed?.photo.id ?? null}
+                  onAddFiles={(files) => { void mediaLibrary.addFiles(files); }}
+                  onCancelImport={mediaLibrary.cancelImport}
+                  onReorder={mediaLibrary.reorder}
+                  onRemove={mediaLibrary.remove}
+                  onUndoRemove={mediaLibrary.undoRemove}
+                  onExpireRemoval={mediaLibrary.expireRemoval}
+                  onDismissNotice={mediaLibrary.dismissNotice}
+                  onClearAll={mediaLibrary.clearAll}
+                  onBrowseTemplates={() => navigation.openTab('home')}
+                  onStartNow={() => startFromLibrary()}
+                />
+              )}
+              {(tab === 'ai' || importFocused) && (
+                <ProjectScreen
+                  key={importFocused ? '#import' : '#ai'}
+                  locale={locale}
+                  importing={importFocused}
+                  embedded
+                  onCancel={navigation.leaveProject}
+                  onDone={importProject}
+                />
+              )}
+              {tab === 'drafts' && !importFocused && (
+                <DraftsTab
+                  locale={locale}
+                  t={t}
+                  ready={ready && draftReady}
+                  draft={localDraft}
+                  draftSaving={draftSaving}
+                  draftFailed={draftFailed}
+                  draftDiscarding={draftDiscarding}
+                  draftDiscardFailed={draftDiscardFailed}
+                  projects={history.projects}
+                  notice={historyNotice}
+                  onResumeDraft={() => { void resumeDraft(); }}
+                  onDeleteDraft={() => { void draftStorage.deleteSavedDraft(); }}
+                  onOpenProject={reopen}
+                  onDeleteProject={history.remove}
+                  onBrowseTemplates={() => navigation.openTab('home')}
+                  onOpenMedia={() => navigation.openTab('media')}
+                />
+              )}
+            </StudioShell>
           )}
           {state.phase === 'preparing' && (
             <PreparingScreen
@@ -549,7 +642,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               </div>
             </AlertDialog>
           )}
-          {!inProject && <HomeScreenSheet t={t} phase={state.phase} />}
+          {tab !== 'ai' && <HomeScreenSheet t={t} phase={state.phase} />}
           <Toasts t={t} toasts={state.toasts} onExpire={expireToast} />
         </>
       )}
