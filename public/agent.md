@@ -67,7 +67,7 @@ editor blocks export until the minimum is met. Never repeat media to reach it.
 | plane-window | 8 | 85 | Varies by slot and clip |
 | month-book | 12 | 84 | About 6.8 seconds |
 | retro-play | 6 | 26 | Varies by slot and clip |
-| city-recap | 12 | 66 | Varies by slot and clip |
+| city-recap | 12 | 70 | Varies by slot and clip |
 | keep-smiling | 8 | 24 | About 2.3 seconds |
 | cinema-memories | 27 | 37 | About 1.0 seconds |
 | cinema-2026 | 60 | 94 | About 0.5 seconds |

@@ -10,6 +10,7 @@ import { cameraRollOnBeat } from './local/camera-roll';
 import { monthBookOnBeat, monthBookPhotoCapacity } from './local/month-book';
 import { planeWindowOnBeat } from './local/plane-window';
 import { RECORD_OPENING_PHOTOS, travelRecordOnBeat } from './local/travel-record';
+import { RETRO_PLAYER_START } from './local/retro-play';
 import { yearDumpOnBeat, yearDumpPhotoCapacity } from './local/year-dump';
 import { photoDumpOnBeat, photoDumpPhotoCapacity } from './local/photo-dump';
 import { sceneAtPhotoOffset, scoreSourceFrameAt, scoreTimingFor } from './score-timing';
@@ -35,7 +36,7 @@ const credits = new Set(['credits', 'year-finale', 'end-roll']);
 // Start the editable sequence after those opening appearances so a still is
 // not shown twice at the cut from title card to montage.
 const openingPhotos: Partial<Record<TemplateId, number>> = {
-  'city-recap': 3, 'wild-travel': 3, 'love-film': 3, 'film-trip': 3,
+  'city-recap': 7, 'wild-travel': 3, 'love-film': 3, 'film-trip': 3,
   'travel-record': RECORD_OPENING_PHOTOS,
   'city-moments': 7, 'end-roll': 1, 'plane-window': 1,
 };
@@ -249,6 +250,8 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
       const {native,view,sample} = position(frame);
       const display = credits.has(id) && frame >= intro
         ? {...view, creditFrame:intro + (frame-intro)*(nativeEnd-1-intro)/Math.max(1,total-1-intro)}
+        // A clip can lengthen the series page. Count player time from where that page ends.
+        : id === 'retro-play' ? {...view, outputFrame:frame - shots[0]!.end + RETRO_PLAYER_START, remainingFrames:total - frame}
         : view;
       base.draw(ctx,native,display,(assetId,tier,requestedSample) => get(assetId,tier,(frame < intro ? requestedSample : undefined) ?? sample(assetId) ?? requestedSample),pixelScale);
     },

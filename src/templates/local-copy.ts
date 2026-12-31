@@ -35,7 +35,7 @@ export const localCopy: Partial<Record<TemplateId, { title?: string; subtitle?: 
   'photo-dump': {title:'PHOTO DUMP',subtitle:''},
   'city-moments': {title:'',subtitle:''},
   'here-with-me': {title:'Here With Me',subtitle:''},
-  'retro-play': {title:'Memories',subtitle:''},
+  'retro-play': {title:'Memories',subtitle:'Vlog.'},
   'cinema-memories': {title:'Memories', subtitle:'To Remember'},
   'cinema-2026': {title:'2026', subtitle:'My memory'},
   'credits': { title:'2026' },
