@@ -133,9 +133,13 @@ test('media library supports adding, reordering, undo delete, persistence across
     await tiles.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-name'))),
   ).toEqual(['photo-6.jpg', 'photo-1.jpg', 'photo-2.jpg', 'photo-3.jpg', 'photo-4.jpg', 'photo-5.jpg']);
 
-  // Return to Home, confirm ready banner, and apply pooled media to a chosen template.
+  // Return to Home, confirm ready banner, minimum badges, and apply pooled media to a chosen template.
   await page.getByRole('button', { name: '去選模板套用' }).click();
   await expect(page.getByTestId('home-library-banner')).toContainText('素材庫已備妥 6 個素材');
+  await expect(page.locator('[data-testid="template-card"][data-id="love-film"] [data-testid="template-min-badge"]')).toHaveText('至少 6 個');
+  await expect(page.locator('[data-testid="template-card"][data-id="love-film"] [data-testid="template-min-badge"]')).toHaveAttribute('data-ready', 'true');
+  await expect(page.locator('[data-testid="template-card"][data-id="calling"] [data-testid="template-min-badge"]')).toHaveText('至少 61 個');
+  await expect(page.locator('[data-testid="template-card"][data-id="calling"] [data-testid="template-min-badge"]')).not.toHaveAttribute('data-ready', 'true');
 
   await page.locator('[data-testid="template-card"][data-id="nest"] button').first().click();
   const dialog = page.getByRole('dialog');
