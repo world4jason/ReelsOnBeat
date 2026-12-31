@@ -21,5 +21,6 @@ test('new projects, the gallery and ZIP schema use the same released templates',
   await expect(page.locator('main')).toHaveAttribute('data-import-state', 'completed');
   const canvas = page.getByTestId('preview-canvas');
   await expect(canvas).toBeVisible();
+  await expect(canvas).toHaveAttribute('data-template', /.+/);
   expect(released).toContain(await canvas.getAttribute('data-template'));
 });

@@ -5,6 +5,11 @@ import { offered, templates } from '../src/templates/registry.ts';
 import { hiddenTemplateIds, isTemplateReleased } from '../src/templates/release-status.ts';
 import { initialState, reducer } from '../src/ui/editor-state.ts';
 
+import { mixedPhotoCapacity } from '../src/templates/media-capacity.ts';
+import { sampleScene } from '../src/ui/sample-photos.ts';
+import { mediaRangeHint } from '../src/ui/screens/media-hint.ts';
+import { zhHant } from '../src/i18n/zh-Hant';
+
 const releasedIds = offered.map(({ id }) => id);
 assert.deepEqual(zipTemplateIds, releasedIds);
 assert.ok(isTemplateReleased(initialState.templateId), 'a new project starts with a released template');
@@ -34,6 +39,10 @@ for (const id of hiddenTemplateIds) {
     photos: [],
   };
   const restored = reducer(initialState, { type: 'restored', project, photos: [] });
+  const scene = sampleScene(id, 'zh-Hant');
+  const withClip = { ...scene, photos: [{ ...scene.photos[0], videoSeconds: 4, samples: 120 }] };
+  assert.notEqual(mediaRangeHint(id, zhHant), zhHant.mediaRangeArchived);
+  assert.notEqual(mixedPhotoCapacity(id, withClip, restored.adjustments[id]), undefined);
   assert.equal(restored.templateId, id, `${id} saved work reopens`);
   assert.equal(templates[restored.templateId].id, id);
   assert.equal(reducer(restored, { type: 'templateSet', templateId: id }), restored,

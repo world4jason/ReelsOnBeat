@@ -4,12 +4,12 @@ import { isRecap, preset } from './adjustments';
 import type { Adjustment, MusicChoice } from './adjustments';
 import type { Scene, TemplateId } from './contract';
 import { sourceMediaCount } from './media-requirements';
-import { offered, templates } from './registry';
+import { templateCatalog, templates } from './registry';
 import { fixedMusicPhotoCount } from './fixed-music';
 
 const capacities = new Map<string, number>();
 const mixedCapacities = new Map<string, number>();
-const mixedCapacityTemplateIds = new Set([...offered.map(template => template.id), 'timeline', 'year-finale', 'wild-travel']);
+const mixedCapacityTemplateIds = new Set([...templateCatalog.map(template => template.id), 'timeline', 'year-finale', 'wild-travel']);
 const photo = (index: number) => ({
   id: `capacity-${index}`, aspect: 1, caption: '', cutout: false,
 });

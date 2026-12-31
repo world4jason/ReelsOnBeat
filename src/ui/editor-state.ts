@@ -134,7 +134,7 @@ export function importedAdjustment(templateId: TemplateId, adjustment?: Adjustme
 function restoredMixes(saved: Adjustments): Adjustments {
   const defaults = newMixes();
   const result = { ...defaults, ...saved };
-  for (const template of offered) {
+  for (const template of templateCatalog) {
     result[template.id] = {
       ...defaults[template.id],
       ...saved[template.id],

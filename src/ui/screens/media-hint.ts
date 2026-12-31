@@ -3,11 +3,11 @@ import type { Dictionary, Locale } from '../../i18n';
 import { SAMPLES } from '../../config/samples';
 import type { Template, TemplateId } from '../../templates/contract';
 import { sourceMediaCount } from '../../templates/media-requirements';
-import { offered, templates } from '../../templates/registry';
+import { templateCatalog, templates } from '../../templates/registry';
 import type { Adjustment } from '../../templates/adjustments';
 import { getTemplateLimit } from '../template-limits';
 
-const capacityTemplateIds = new Set([...offered.map(({ id }) => id), 'timeline', 'year-finale', 'wild-travel']);
+const capacityTemplateIds = new Set([...templateCatalog.map(({ id }) => id), 'timeline', 'year-finale', 'wild-travel']);
 
 export function minimumHint(id: TemplateId, locale: Locale, adjustment?: Adjustment) {
   const { min: count } = getTemplateLimit(id, adjustment);
