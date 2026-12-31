@@ -2,6 +2,7 @@ import { ease, FPS } from '../../core/timeline';
 import type { AssetLookup, AssetReq, Ctx2D, Scene, Template } from '../contract';
 import { full, type Layer } from '../shared/beat-panels';
 import { coverPhoto, fitText } from '../shared/draw';
+import { sampleAtVideoFrame } from '../shared/video-timing';
 import { FIRST_BEAT_FRAME, nextDistinctSlot, planYearDump, schedule, SOURCE_FRAMES } from './year-dump-schedule';
 
 const width = 720, height = 1280;
@@ -32,10 +33,9 @@ function layout(frame: number, plan?: Plan): Panel[] {
 function resolve(scene: Scene, panel: Panel, frame: number, plan?: Plan) {
   const item = plan?.items[panel.slot];
   const photo = scene.photos[(item?.index ?? panel.slot) % scene.photos.length]!;
-  const progress = item && photo.samples
-    ? (frame - item.start) / ((photo.videoSeconds || photo.samples / FPS) * FPS)
-    : panel.t;
-  const sample = photo.samples ? Math.min(photo.samples - 1, Math.max(0, Math.floor(photo.samples * progress))) : undefined;
+  const sample = photo.samples
+    ? item ? sampleAtVideoFrame(photo, frame - item.start) : Math.min(photo.samples - 1, Math.max(0, Math.floor(photo.samples * panel.t)))
+    : undefined;
   return { photo, sample };
 }
 

@@ -1,6 +1,7 @@
 import { ease, FPS } from '../core/timeline';
 import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, type ScenePhoto, STAGE, type Template } from './contract';
 import { coverPhoto, fitText, measure } from './shared/draw';
+import { sampleAtVideoFrame, videoDurationSeconds } from './shared/video-timing';
 
 // A year begins in the dark, cuts to "but...", then becomes a fast travel reel.
 const TOTAL = 1066;
@@ -89,6 +90,7 @@ function activeShot(frame: number, scene: Scene) {
 
 function sampleAt(photo: ScenePhoto, shot: Shot, frame: number) {
   if (!photo.samples) return undefined;
+  if (clipDuration(photo) > 0) return sampleAtVideoFrame(photo, frame - shot.start);
   const progress = Math.max(0, Math.min(0.999999, (frame - shot.start) / (shot.end - shot.start)));
   return Math.floor(progress * photo.samples);
 }
@@ -310,9 +312,7 @@ export function callingExtended(scene: Scene): Template {
 }
 
 function clipDuration(photo: ScenePhoto) {
-  const seconds = (photo as ScenePhoto & { videoSeconds?: number }).videoSeconds;
-  if (Number.isFinite(seconds) && (seconds ?? 0) > 0) return seconds!;
-  return photo.samples && photo.samples > 0 ? photo.samples / 30 : 0;
+  return videoDurationSeconds(photo);
 }
 
 /** A short fixed opening, followed by one ordered item per musical beat. */
@@ -357,11 +357,7 @@ function activeBeatShot(plan: CallingBeatPlan, frame: number) {
 
 function beatSample(photo: ScenePhoto, shot: CallingBeatShot, frame: number) {
   if (!photo.samples) return undefined;
-  const seconds = clipDuration(photo);
-  const progress = seconds > 0
-    ? Math.min(1, Math.max(0, (frame - shot.start) / (seconds * FPS)))
-    : Math.min(0.999999, Math.max(0, (frame - shot.start) / Math.max(1, shot.end - shot.start)));
-  return Math.min(photo.samples - 1, Math.floor(progress * photo.samples));
+  return sampleAtVideoFrame(photo, frame - shot.start);
 }
 
 /** Build the matched, media-length-driven version for the current ordered items. */

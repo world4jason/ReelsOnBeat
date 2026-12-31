@@ -1,6 +1,7 @@
 import { ease, FPS } from '../../core/timeline';
 import type { AssetLookup, AssetReq, Ctx2D, Scene, ScenePhoto, Template } from '../contract';
 import { coverPhoto, fitText } from '../shared/draw';
+import { sampleAtVideoFrame } from '../shared/video-timing';
 
 const W = 1280;
 const H = 720;
@@ -45,13 +46,7 @@ function slotAt(frame: number) {
 }
 
 function sampleAt(photo: ScenePhoto, start: number, frame: number): number | undefined {
-  if (!photo.samples) return undefined;
-  const seconds = photo.videoSeconds && Number.isFinite(photo.videoSeconds) && photo.videoSeconds > 0
-    ? photo.videoSeconds
-    : photo.samples / FPS;
-  const elapsed = Math.max(0, (frame - start) / FPS);
-  // Advance video samples at 1x speed and hold the last frame if the clip is shorter than its slot.
-  return Math.min(photo.samples - 1, Math.floor((elapsed / seconds) * photo.samples));
+  return sampleAtVideoFrame(photo, frame - start);
 }
 
 function line(
