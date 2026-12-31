@@ -127,8 +127,9 @@ export default function AppShell({ locale }: { locale: Locale }) {
     dispatch,
     onCloseSheet: () => setSheetOpen(false),
     onSucceeded: async (snapshot, _result, projectId) => {
+      const cleanupEpoch = draftStorage.exportCleanupToken();
       const saved = await history.save(snapshot, projectId, snapshot.videoLocale ?? locale);
-      if (saved) await draftStorage.removeAfterExport(snapshot);
+      if (saved) await draftStorage.removeAfterExport(snapshot, cleanupEpoch);
     },
   });
   const captioned = photos.findIndex((photo) => photo.id === captionId);
@@ -208,6 +209,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   }
 
   async function returnToEditor() {
+    draftStorage.invalidateExportCleanup();
     if (!state.samplePreview) await draftStorage.saveDraft(state).catch(() => {});
     dispatch({ type: 'resultClosed' });
   }

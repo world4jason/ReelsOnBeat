@@ -24,6 +24,14 @@ function draftSignature(project: Project): string {
   return JSON.stringify(sort({ ...project, updatedAt: 0 }));
 }
 
+function draftProject(snapshot: EditorState, locale: Locale, updatedAt: number) {
+  const stableSnapshot = snapshot.importStage === 'usable' && snapshot.incoming.length
+    ? { ...snapshot, photos: [...snapshot.photos, ...snapshot.incoming] }
+    : snapshot;
+  const project = { ...toProject(stableSnapshot, LOCAL_DRAFT_ID, stableSnapshot.videoLocale ?? locale, updatedAt), draft: true };
+  return { stableSnapshot, project };
+}
+
 type Options = { state: EditorState; dispatch: Dispatch<Action>; locale: Locale; openingRef: MutableRefObject<number> };
 
 export function useDraftStorage({ state, dispatch, locale, openingRef }: Options) {
@@ -38,6 +46,7 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
   const draftQueue = useRef<Promise<void>>(Promise.resolve());
   const draftBaselineLoad = useRef<Promise<SavedProject | null> | null>(null);
   const draftWriteEpoch = useRef(0);
+  const exportCleanupEpoch = useRef(0);
   const draftWritesBlocked = useRef(false);
   const pendingDraftWrites = useRef(0);
   const lastDraftWrite = useRef<{ signature: string; write: Promise<void> } | null>(null);
@@ -51,11 +60,8 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
 
   const saveDraft = useCallback((snapshot: EditorState): Promise<void> => {
     if ((!snapshot.photos.length && !snapshot.incoming.length) || draftWritesBlocked.current) return Promise.resolve();
-    const stableSnapshot = snapshot.importStage === 'usable' && snapshot.incoming.length
-      ? { ...snapshot, photos: [...snapshot.photos, ...snapshot.incoming] }
-      : snapshot;
-    const project = { ...toProject(stableSnapshot, LOCAL_DRAFT_ID, stableSnapshot.videoLocale ?? locale, Date.now()), draft: true };
-    const signature = JSON.stringify({ ...project, updatedAt: 0 });
+    const { stableSnapshot, project } = draftProject(snapshot, locale, Date.now());
+    const signature = draftSignature(project);
     if (lastDraftWrite.current?.signature === signature) return lastDraftWrite.current.write;
     const epoch = draftWriteEpoch.current;
     const baseline = getDraftBaseline();
@@ -126,12 +132,54 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
     return () => { live = false; };
   }, [dispatch, locale, openingRef]);
 
-  const previousDraftPhotos = useRef(state.photos);
+  const clearEmptyDraft = useCallback(async (snapshot: EditorState): Promise<boolean> => {
+    if (snapshot.samplePreview) return true;
+    try {
+      const { project } = draftProject(snapshot, locale, 0);
+      const expectedSignature = draftSignature(project);
+      const expectedWriteSignature = expectedSignature;
+      const epoch = draftWriteEpoch.current;
+      const removal = draftQueue.current.catch(() => {}).then(async () => {
+        if (epoch !== draftWriteEpoch.current || draftWritesBlocked.current) return true;
+        const current = await loadLocalDraftInfo();
+        if (epoch !== draftWriteEpoch.current || draftWritesBlocked.current) return true;
+        if (current && draftSignature(current) === expectedSignature) {
+          await deleteLocalDraft();
+          if (epoch !== draftWriteEpoch.current || draftWritesBlocked.current) return true;
+          localDraftRef.current = null;
+          setLocalDraft(null);
+          setDraftCheckFailed(false);
+          draftBaselineLoad.current = Promise.resolve(null);
+          if (lastDraftWrite.current?.signature === expectedWriteSignature) lastDraftWrite.current = null;
+        }
+        return true;
+      });
+      draftQueue.current = removal.then(() => {}, () => {});
+      await removal;
+      return true;
+    } catch (error) {
+      console.warn(error);
+      setDraftFailed(true);
+      return false;
+    }
+  }, [locale]);
+
+  const previousNonemptyDraft = useRef<EditorState | null>(null);
   useEffect(() => {
-    if (state.phase === 'home') previousDraftPhotos.current = state.photos;
-    if (state.phase !== 'edit' || !state.photos.length || state.samplePreview) return;
-    if (previousDraftPhotos.current !== state.photos) {
-      previousDraftPhotos.current = state.photos;
+    if (state.phase === 'home') {
+      previousNonemptyDraft.current = null;
+      return;
+    }
+    if (state.phase !== 'edit' || state.samplePreview) return;
+    if (!state.photos.length && !state.incoming.length) {
+      const previous = previousNonemptyDraft.current;
+      previousNonemptyDraft.current = null;
+      if (previous) void clearEmptyDraft(previous).catch(() => {});
+      return;
+    }
+    const previous = previousNonemptyDraft.current;
+    previousNonemptyDraft.current = state;
+    if (previous && previous.photos !== state.photos) {
       if (state.importStage !== 'usable') {
         void saveDraft(state).catch(() => {});
         return;
@@ -139,7 +187,7 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
     }
     if (state.importStage === 'usable') return;
     void saveDraft(state).catch(() => {});
-  }, [state, saveDraft]);
+  }, [state, saveDraft, clearEmptyDraft]);
 
   useEffect(() => {
     if (state.phase !== 'edit' || state.importStage !== 'usable' || state.samplePreview) return;
@@ -195,16 +243,25 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
     setDraftDiscardFailed(false);
   }
 
-  async function removeAfterExport(snapshot: EditorState): Promise<boolean> {
-    if (snapshot.samplePreview) return true;
+  function invalidateExportCleanup() {
+    exportCleanupEpoch.current += 1;
+    // An unchanged editor needs a fresh save queued after any cleanup already in flight.
+    lastDraftWrite.current = null;
+  }
+
+  function exportCleanupToken() {
+    return exportCleanupEpoch.current;
+  }
+
+  async function removeAfterExport(snapshot: EditorState, cleanupEpoch: number): Promise<boolean> {
+    if (snapshot.samplePreview || cleanupEpoch !== exportCleanupEpoch.current) return true;
     try {
-      const stableSnapshot = snapshot.importStage === 'usable' && snapshot.incoming.length
-        ? { ...snapshot, photos: [...snapshot.photos, ...snapshot.incoming] }
-        : snapshot;
-      const expected = { ...toProject(stableSnapshot, LOCAL_DRAFT_ID, stableSnapshot.videoLocale ?? locale, 0), draft: true };
+      const { project: expected } = draftProject(snapshot, locale, 0);
       const expectedSignature = draftSignature(expected);
       const removal = draftQueue.current.catch(() => {}).then(async () => {
+        if (cleanupEpoch !== exportCleanupEpoch.current) return true;
         const current = await loadLocalDraftInfo();
+        if (cleanupEpoch !== exportCleanupEpoch.current) return true;
         const currentSignature = current ? draftSignature(current) : null;
         if (currentSignature === expectedSignature) {
           await deleteLocalDraft();
@@ -212,7 +269,7 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
           setLocalDraft(null);
           setDraftCheckFailed(false);
           draftBaselineLoad.current = Promise.resolve(null);
-          const expectedWriteSignature = JSON.stringify({ ...expected, updatedAt: 0 });
+          const expectedWriteSignature = draftSignature(expected);
           if (lastDraftWrite.current?.signature === expectedWriteSignature) lastDraftWrite.current = null;
         }
         return true;
@@ -279,6 +336,8 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
     saveDraft,
     restoreBaseline,
     resetForStartOver,
+    invalidateExportCleanup,
+    exportCleanupToken,
     removeAfterExport,
     saveBeforeLeave,
     discardDraft,

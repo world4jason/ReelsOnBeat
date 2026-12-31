@@ -1,16 +1,12 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { makeMany, pickPhotos } from './fixtures/photos';
 import { openMobileEditor, startExport } from './helpers/export';
 import { waitForDraft } from './helpers/draft';
 
-test('shows a finished video before history finishes and keeps a newer draft', async ({ page }) => {
+async function holdHistoryCommit(page: Page) {
   await page.addInitScript(() => {
     type TestWindow = Window & {
       __historyCommitHeld?: boolean;
-      __historyCommitReleased?: boolean;
-      __draftCheckedAfterHistory?: boolean;
-      __draftCheckCompleted?: boolean;
-      __draftDeleteAttempted?: boolean;
       __releaseHistoryCommit?: () => void;
     };
     const testWindow = window as TestWindow;
@@ -18,7 +14,6 @@ test('shows a finished video before history finishes and keeps a newer draft', a
     IDBDatabase.prototype.transaction = function (this: IDBDatabase, ...args: Parameters<typeof nativeTransaction>) {
       const transaction = nativeTransaction.apply(this, args);
       let hasVideoHistory = false;
-      let checksCurrentDraft = false;
       const openStore = transaction.objectStore.bind(transaction);
       const held = new Proxy(transaction, {
         get(target, key) {
@@ -30,17 +25,6 @@ test('shows a finished video before history finishes and keeps a newer draft', a
                   const value = project as { id?: string; draft?: boolean } | null;
                   if (value && value.id !== '__recap_studio_local_draft__' && value.draft !== true) hasVideoHistory = true;
                   return (object.put as (...args: unknown[]) => IDBRequest).apply(object, [project, ...rest]);
-                };
-                if (method === 'get' && name === 'projects') return (key: IDBValidKey, ...rest: unknown[]) => {
-                  if (testWindow.__historyCommitReleased && key === '__recap_studio_local_draft__') {
-                    checksCurrentDraft = true;
-                    testWindow.__draftCheckedAfterHistory = true;
-                  }
-                  return (object.get as (...args: unknown[]) => IDBRequest).apply(object, [key, ...rest]);
-                };
-                if (method === 'delete' && name === 'projects') return (key: IDBValidKey, ...rest: unknown[]) => {
-                  if (testWindow.__historyCommitReleased && key === '__recap_studio_local_draft__') testWindow.__draftDeleteAttempted = true;
-                  return (object.delete as (...args: unknown[]) => IDBRequest).apply(object, [key, ...rest]);
                 };
                 const value = Reflect.get(object, method, object);
                 return typeof value === 'function' ? value.bind(object) : value;
@@ -55,17 +39,9 @@ test('shows a finished video before history finishes and keeps a newer draft', a
             target.oncomplete = (event) => {
               testWindow.__historyCommitHeld = true;
               testWindow.__releaseHistoryCommit = () => {
-                testWindow.__historyCommitReleased = true;
                 target.oncomplete = null;
                 (value as ((this: IDBTransaction, event: Event) => void) | null)?.call(target, event);
               };
-            };
-            return true;
-          }
-          if (key === 'oncomplete' && checksCurrentDraft) {
-            target.oncomplete = (event) => {
-              (value as ((this: IDBTransaction, event: Event) => void) | null)?.call(target, event);
-              testWindow.__draftCheckCompleted = true;
             };
             return true;
           }
@@ -76,8 +52,30 @@ test('shows a finished video before history finishes and keeps a newer draft', a
       return held;
     } as typeof IDBDatabase.prototype.transaction;
   });
+}
+
+async function localDraftPhotoCount(page: Page): Promise<number | null> {
+  return page.evaluate(() => new Promise<number | null>((resolve, reject) => {
+    const open = indexedDB.open('pw1');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const request = db.transaction('projects').objectStore('projects').get('__recap_studio_local_draft__');
+      request.onerror = () => { db.close(); reject(request.error); };
+      request.onsuccess = () => {
+        const project = request.result as { draft?: boolean; photos?: unknown[] } | undefined;
+        db.close();
+        resolve(project?.draft ? project.photos?.length ?? 0 : null);
+      };
+    };
+  }));
+}
+
+test('shows a finished video before history finishes and keeps a newer draft', async ({ page }) => {
+  await holdHistoryCommit(page);
 
   await openMobileEditor(page);
+  await expect(page.locator('article[data-photo-index]')).toHaveCount(15);
   await startExport(page, 720);
   await expect(page.getByRole('heading', { name: '影片做好了' })).toBeVisible({ timeout: 90_000 });
   await expect.poll(() => page.evaluate(() => (window as Window & { __historyCommitHeld?: boolean }).__historyCommitHeld)).toBe(true);
@@ -87,11 +85,46 @@ test('shows a finished video before history finishes and keeps a newer draft', a
   await pickPhotos(page, await makeMany(page, 7));
   await waitForDraft(page, 7);
   await page.evaluate(() => (window as Window & { __releaseHistoryCommit?: () => void }).__releaseHistoryCommit?.());
-  await expect.poll(() => page.evaluate(() => (window as Window & { __draftCheckedAfterHistory?: boolean }).__draftCheckedAfterHistory)).toBe(true);
-  await expect.poll(() => page.evaluate(() => (window as Window & { __draftCheckCompleted?: boolean }).__draftCheckCompleted)).toBe(true);
-  await page.waitForTimeout(50);
-  await expect.poll(() => page.evaluate(() => (window as Window & { __draftDeleteAttempted?: boolean }).__draftDeleteAttempted ?? false)).toBe(false);
+  await page.waitForTimeout(100);
+  await expect.poll(() => localDraftPhotoCount(page)).toBe(7);
 
   await page.reload();
-  await expect(page.getByTestId('photo-tile')).toHaveCount(7);
+  await expect(page.locator('article[data-photo-index]')).toHaveCount(7);
+});
+
+test('returning to editing before history finishes keeps the exported draft', async ({ page }) => {
+  await holdHistoryCommit(page);
+  await openMobileEditor(page);
+  await expect(page.locator('article[data-photo-index]')).toHaveCount(15);
+  await startExport(page, 720);
+  await expect(page.getByRole('heading', { name: '影片做好了' })).toBeVisible({ timeout: 90_000 });
+  await expect.poll(() => page.evaluate(() => (window as Window & { __historyCommitHeld?: boolean }).__historyCommitHeld)).toBe(true);
+
+  await page.getByRole('button', { name: '回去修改', exact: true }).click();
+  await expect(page.locator('article[data-photo-index]')).toHaveCount(15);
+  await page.evaluate(() => (window as Window & { __releaseHistoryCommit?: () => void }).__releaseHistoryCommit?.());
+  await page.waitForTimeout(150);
+  await expect.poll(() => localDraftPhotoCount(page)).toBe(15);
+
+  await page.reload();
+  await expect(page.locator('article[data-photo-index]')).toHaveCount(15);
+});
+
+test('deleting the last media clears the old draft before reload', async ({ page }) => {
+  await page.goto('/zh-tw');
+  await pickPhotos(page, await makeMany(page, 6));
+  await waitForDraft(page, 6);
+
+  const sheet = page.getByRole('dialog', { name: '照片' });
+  await page.getByRole('button', { name: '6 張照片', exact: true }).click();
+  for (let remaining = 6; remaining > 0; remaining -= 1) {
+    await sheet.getByRole('button', { name: '刪除第 1 個素材', exact: true }).click();
+  }
+  await expect(sheet.getByTestId('photo-tile')).toHaveCount(0);
+  await sheet.getByRole('button', { name: '完成', exact: true }).click();
+  await expect.poll(() => localDraftPhotoCount(page)).toBeNull();
+
+  await page.reload();
+  await expect(page.locator('article[data-photo-index]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '選取照片或影片' })).toBeVisible();
 });
