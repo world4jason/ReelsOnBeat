@@ -11,7 +11,8 @@ const FACES = [
 const CARDS = [
   { id: 'party-recap', count: 35, frame: 60, lines: [[0.24, 0.415, 0.775, 0.5], [0.24, 0.526, 0.765, 0.57]], hidden: 20 },
   { id: 'recap-2025', count: 48, frame: 108, lines: [[0.4, 0.454, 0.6, 0.49], [0.385, 0.507, 0.615, 0.54]], hidden: 76 },
-  { id: 'travel-2025', count: 12, frame: 100, lines: [[0.16, 0.446, 0.84, 0.529], [0.35, 0.636, 0.64, 0.655]], hidden: 8 },
+  // From frame 8 the digit on the test photo shows where the title will be.
+  { id: 'travel-2025', count: 12, frame: 100, lines: [[0.16, 0.446, 0.84, 0.529], [0.35, 0.636, 0.64, 0.655]], hidden: 6 },
 ] as const;
 
 for (const card of CARDS) {
