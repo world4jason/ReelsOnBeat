@@ -161,6 +161,9 @@ export default function PhotoGrid({ t, photos, included, minimum, lockAtMinimum,
       onDragCancel={() => setDragging(null)}
       accessibility={accessibility}
     >
+      {(spans.length > durations.size || spans.some(span => span.lane > 0)) && (
+        <p className="mb-2 text-xs leading-4 text-white/75">{t.mediaDurationNote}</p>
+      )}
       <ul ref={grid} className={css.grid} aria-label={t.photos}>
         <SortableContext items={ids} strategy={rectSortingStrategy}>
           {photos.map((photo, index) => (
