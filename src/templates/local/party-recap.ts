@@ -71,13 +71,13 @@ function draw(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
       for (let i = 0; i < INTRO_SLOTS; i++) {
         const box = boxes[i]!;
         const start = frame < INTRO_TRIPTYCH_END ? 0 : INTRO_SECOND_CUT_END;
-        const end = frame < INTRO_TRIPTYCH_END ? INTRO_TRIPTYCH_END : INTRO_END;
+        const end = frame < INTRO_TRIPTYCH_END ? INTRO_TRIPTYCH_END : INTRO_TAIL_END;
         const progress = (frame - start) / Math.max(1, end - start);
         const zoom = 1.04 + progress * 0.045 + i * 0.006;
         paintSlot(ctx, scene, get, i, frame, start, end, box, zoom);
       }
       // The reference returns to the three-panel title composition before its flash cut.
-      if (frame >= INTRO_SECOND_CUT_END) {
+      if (frame >= INTRO_SECOND_CUT_END || frame < INTRO_TRIPTYCH_END) {
         ctx.fillStyle = 'rgba(5,4,12,.27)';
         ctx.fillRect(0, boxes[1]!.y, W, boxes[1]!.height);
         title(ctx, scene);
@@ -105,8 +105,10 @@ function draw(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
       { x: 0, y: H / 3, width: W, height: H / 3 },
       { x: 0, y: H * 2 / 3, width: W, height: H / 3 },
     ];
-    paintSlot(ctx, scene, get, 0, frame, INTRO_END, INTRO_TAIL_END, boxes[0]!);
-    paintSlot(ctx, scene, get, 1, frame, INTRO_END, INTRO_TAIL_END, boxes[1]!);
+    const progress = (frame - INTRO_SECOND_CUT_END) / (INTRO_TAIL_END - INTRO_SECOND_CUT_END);
+    for (let i = 0; i < 2; i++) {
+      paintSlot(ctx, scene, get, i, frame, INTRO_SECOND_CUT_END, INTRO_TAIL_END, boxes[i]!, 1.04 + progress * 0.045 + i * 0.006);
+    }
     paintSlot(ctx, scene, get, 3, frame, INTRO_END, INTRO_TAIL_END, boxes[2]!);
     ctx.fillStyle = 'rgba(5,4,12,.27)';
     ctx.fillRect(0, boxes[1]!.y, W, boxes[1]!.height);
@@ -161,7 +163,7 @@ export const template: Template = {
     if (frame < INTRO_END) {
       if (frame < INTRO_TRIPTYCH_END || frame >= INTRO_SECOND_CUT_END) {
         const start = frame < INTRO_TRIPTYCH_END ? 0 : INTRO_SECOND_CUT_END;
-        const end = frame < INTRO_TRIPTYCH_END ? INTRO_TRIPTYCH_END : INTRO_END;
+        const end = frame < INTRO_TRIPTYCH_END ? INTRO_TRIPTYCH_END : INTRO_TAIL_END;
         const indices = [0, 1, 2];
         return indices.flatMap(index => requestFor(scene, index, frame, start, end));
       }
@@ -171,7 +173,7 @@ export const template: Template = {
       return requestFor(scene, index, frame, start, end);
     }
     if (frame < INTRO_TAIL_END) {
-      return [0, 1, 3].flatMap(index => requestFor(scene, index, frame, INTRO_END, INTRO_TAIL_END));
+      return [0, 1, 3].flatMap(index => requestFor(scene, index, frame, index === 3 ? INTRO_END : INTRO_SECOND_CUT_END, INTRO_TAIL_END));
     }
     const mosaic = mosaicAt(frame);
     if (mosaic) {
