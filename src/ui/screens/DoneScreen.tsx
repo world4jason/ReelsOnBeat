@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DOMAIN } from '../../config/brand';
 import type { Dictionary } from '../../i18n';
 import { detectInApp, isIos } from '../../platform/env';
 import {
@@ -82,7 +83,7 @@ export default function DoneScreen({
     if (linking.current) return;
     linking.current = true;
     // The public home page in this page's language, whichever host served this one.
-    const url = `${location.origin}${location.pathname}`;
+    const url = `https://${DOMAIN}${location.pathname}`;
     void shareLink(t.inviteText, url).then((next) => {
       linking.current = false;
       if (next === 'copied') setLinkLabel(t.copied);
