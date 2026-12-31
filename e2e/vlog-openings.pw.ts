@@ -18,7 +18,9 @@ const openTimeline = async (page: Page) => {
 
 const seekFrame = async (page: Page, frame: number) => {
   const canvas = page.getByTestId('preview-canvas');
-  await page.getByRole('slider', { name: '時間軸定位', exact: true }).fill(String(frame));
+  const scrubber = page.getByRole('slider', { name: '時間軸定位', exact: true });
+  await scrubber.fill(String(frame === 0 ? 1 : 0));
+  await scrubber.fill(String(frame));
   await expect(canvas).toHaveAttribute('data-frame', String(frame));
 };
 
