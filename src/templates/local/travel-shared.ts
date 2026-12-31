@@ -3,7 +3,7 @@ import type { AssetLookup, AssetReq, Ctx2D, Scene, ScenePhoto, Template, Templat
 import { coverPhoto, fitText } from '../shared/draw';
 import { transitionAt } from './batch-motion';
 
-type Look = 'wild' | 'film' | 'recap' | 'plane' | 'city';
+type Look = 'wild' | 'film' | 'plane' | 'city';
 type Config = { id: TemplateId; seconds: number; cuts: number[]; look: Look };
 type Shot = { start: number; end: number; photo: number };
 type Plan = { shots: Shot[] };
@@ -56,7 +56,7 @@ function req(scene: Scene, config: Config, frame: number, total: number, plans: 
   if (!scene.photos.length) return [];
   const plan = planFor(scene, total, config.cuts, plans);
   const currentPlan = active(plan, Math.max(0, frame));
-  const useFade = config.look !== 'recap' && config.look !== 'plane';
+  const useFade = config.look !== 'plane';
   const transition = useFade ? transitionAt(plan.shots, Math.max(0, frame), 8) : undefined;
   const { shot } = currentPlan;
   const currentPhoto = scene.photos[shot.photo]!;
@@ -77,9 +77,6 @@ function req(scene: Scene, config: Config, frame: number, total: number, plans: 
     const old = scene.photos[other.photo]!;
     const at = Math.min(frame, other.end - 1);
     add(old, at, other.start, other.end);
-  }
-  if (config.look === 'recap' && frame < 120 && scene.photos.length > 1) {
-    for (let i = 0; i < 4; i++) add(scene.photos[i] ?? currentPhoto, frame, 0, 120);
   }
   if (config.look === 'plane' && frame >= 130 && frame < 310 && scene.photos.length > 1) {
     const offset = Math.floor(frame / 24);
@@ -160,46 +157,6 @@ function drawFilm(ctx: Ctx2D, frame: number, scene: Scene, image: CanvasImageSou
   }
 }
 
-function drawRecap(ctx: Ctx2D, frame: number, scene: Scene, photos: readonly ScenePhoto[], image: CanvasImageSource, photo: ScenePhoto, total: number, get: AssetLookup) {
-  const intro = 120;
-  const date = scene.subtitle.trim();
-  const endDate = expandMonth(date);
-  if (frame < intro && photos.length > 1) {
-    const imgs = photos.slice(0, 4);
-    for (let i = 0; i < 4; i++) {
-      const p = imgs[i] ?? photo;
-      const x = (i % 2) * W / 2, y = Math.floor(i / 2) * H / 2;
-      ctx.save(); ctx.beginPath(); ctx.rect(x, y, W / 2 - 3, H / 2 - 3); ctx.clip();
-      coverPhoto(ctx, imageFor(get, p, frame, 0, intro), p, x, y, W / 2, H / 2, 1.08); ctx.restore();
-    }
-    ctx.fillStyle = '#fff'; ctx.fillRect(W / 2 - 3, 0, 6, H); ctx.fillRect(0, H / 2 - 3, W, 6);
-  } else coverPhoto(ctx, image, photo, 0, 0, W, H, 1.035 + .035 * smooth(frame / total));
-  tint(ctx, '#10201b', .14);
-  if (frame < intro) {
-    const p = smooth(frame / 24);
-    ctx.fillStyle = `rgba(8,12,15,${.38 + p * .15})`; ctx.fillRect(0, H * .32, W, H * .22);
-    label(ctx, date, H * .455, 48, '#faf2e7', { weight: 500 });
-    label(ctx, 'TRAVEL', H * .555, 205, '#fff', { weight: 900, max: W * .88 });
-    label(ctx, 'recap', H * .605, 82, '#fff', { italic: true, family: 'Brush Script MT, Segoe Script, cursive', weight: 600 });
-    label(ctx, scene.title.trim() ? 'Video by ' + scene.title.trim() : '', H * .675, 28, '#fff', { weight: 500 });
-  } else {
-    label(ctx, 'TRAVEL  RECAP', H * .095, 26, '#fff', { weight: 700 });
-    ctx.fillStyle = '#dcad68'; ctx.fillRect(W * .35, H * .11, W * .3, 3);
-  }
-  if (frame > total - 50) label(ctx, endDate, H * .89, 24, '#fff', { weight: 500 });
-}
-
-function expandMonth(value: string) {
-  const match = /^([a-z]{3,9})\.?\s+(.+)$/i.exec(value.trim());
-  if (!match) return value.toUpperCase();
-  const months: Record<string, string> = {
-    jan: 'January', feb: 'February', mar: 'March', apr: 'April', may: 'May', jun: 'June',
-    jul: 'July', aug: 'August', sep: 'September', oct: 'October', nov: 'November', dec: 'December',
-  };
-  const month = Object.entries(months).find(([short, full]) => short === match[1]!.toLowerCase() || full.toLowerCase() === match[1]!.toLowerCase())?.[1];
-  return `${month ?? match[1]} ${match[2]}`.toUpperCase();
-}
-
 function drawPlane(ctx: Ctx2D, frame: number, scene: Scene, image: CanvasImageSource, photo: ScenePhoto, total: number, get: AssetLookup, outputScale: number) {
   if (frame < 130) {
     ctx.fillStyle = '#050708'; ctx.fillRect(0, 0, W, H);
@@ -267,7 +224,7 @@ export function createTravelTemplate(config: Config): Template {
       if (!scene.photos.length) return;
       const plan = planFor(scene, total, config.cuts, plans);
       const current = active(plan, frame);
-      const useFade = config.look !== 'recap' && config.look !== 'plane';
+      const useFade = config.look !== 'plane';
       const transition = useFade ? transitionAt(plan.shots, frame, 8) : undefined;
       const shot = transition?.beat ?? current.shot;
       const previous = transition?.previous;
@@ -285,7 +242,6 @@ export function createTravelTemplate(config: Config): Template {
       switch (config.look) {
         case 'wild': drawWild(ctx, frame, scene, image, photo, total); break;
         case 'film': drawFilm(ctx, frame, scene, image, photo, total, outputScale); break;
-        case 'recap': drawRecap(ctx, frame, scene, scene.photos, image, photo, total, get); break;
         case 'plane': drawPlane(ctx, frame, scene, image, photo, total, get, outputScale); break;
         case 'city': drawCity(ctx, frame, scene, image, photo, total); break;
       }

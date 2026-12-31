@@ -187,7 +187,9 @@ function montage(base: Template, scene: Scene, key: string, alternateBpm?: numbe
   }
   if (!slots.length) return undefined;
   shots.forEach((shot,i) => {
-    const slot = shots.length === 1 ? slots.length - 1 : Math.round(i * (slots.length - 1) / (shots.length - 1));
+    const authored = base.montageSlot?.(i, shot.start, shot.end - shot.start);
+    const slot = authored !== undefined ? Math.max(0, slots.findIndex(s => s.start === authored))
+      : shots.length === 1 ? slots.length - 1 : Math.round(i * (slots.length - 1) / (shots.length - 1));
     const native = slots[slot]!;
     shot.source = native.start;
     shot.stop = slots[slot+1]?.start ?? nativeEnd;

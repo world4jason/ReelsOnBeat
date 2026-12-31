@@ -82,6 +82,8 @@ export interface Template {
   frames(n: number): number;
   partialFrames?(n: number): number | undefined;
   durationFor(n: number): number;
+  /** The native start frame whose shot a paced cut should borrow, for a template with its own order of transitions. */
+  montageSlot?(index: number, start: number, length: number): number;
   assetsAt(frame: number, scene: Scene): AssetReq[];
   draw(ctx: Ctx2D, frame: number, scene: Scene, assets: AssetLookup, pixelScale?: number): void;
 }
