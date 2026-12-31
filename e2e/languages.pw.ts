@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { BRAND, DOMAIN, YEAR } from '../src/config/brand';
+import { AGENT_GUIDE_URL, BRAND, BUGFIX_TEMPLATE_URL, DOMAIN, INSTAGRAM_URL, ISSUES_URL, YEAR } from '../src/config/brand';
 import { dictionaries } from '../src/i18n';
 import { cutShort } from './fixtures/errors';
 
@@ -187,11 +187,15 @@ test('llms.txt leads agents to the project guide, schema and localized ZIP impor
   const site = `https://${DOMAIN}`;
   expect(links).toEqual(expect.arrayContaining([
     `${site}/agent.md`, `${site}/project-v1.schema.json`, `${site}/en/licenses`, SOURCE,
+    AGENT_GUIDE_URL, BUGFIX_TEMPLATE_URL, INSTAGRAM_URL, ISSUES_URL,
   ]));
 
   const guide = await page.request.get('/agent.md');
   expect(guide.status()).toBe(200);
-  expect(await guide.text()).toContain('project.json');
+  const guideText = await guide.text();
+  for (const part of ['project.json', 'Discuss the edit before you build', ISSUES_URL, INSTAGRAM_URL, BUGFIX_TEMPLATE_URL]) {
+    expect(guideText).toContain(part);
+  }
   const schema = await page.request.get('/project-v1.schema.json');
   expect(schema.status()).toBe(200);
   expect(await schema.json()).toMatchObject({ properties: { version: { const: 1 } } });

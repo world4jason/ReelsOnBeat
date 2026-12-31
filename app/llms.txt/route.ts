@@ -1,4 +1,4 @@
-import { BRAND, DOMAIN, SOURCE_URL } from '../../src/config/brand';
+import { AGENT_GUIDE_URL, BRAND, BUGFIX_TEMPLATE_URL, DOMAIN, INSTAGRAM, INSTAGRAM_URL, ISSUES_URL, SOURCE_URL } from '../../src/config/brand';
 import { zhHant } from '../../src/i18n/zh-Hant';
 import { templateName } from '../../src/ui/template-names';
 import { guideStats, templateLimits } from '../../src/ui/template-limits';
@@ -31,6 +31,10 @@ export function GET() {
 5. 一般分享選 1080p，保留高畫質選 4K。開始匯出後用真實牆鐘計時，直到出現下載連結。勿用工具等待時間或進度百分比推算。
 6. 下載並播放成品，核對解析度、片長、聲音、大小與碼率。傳 LINE 請用「傳送檔案」，直接傳影片可能壓到 720p。未經同意不要發布。
 
+## 主動和使用者討論剪法
+
+製作前先讀 [完整指南](${AGENT_GUIDE_URL})（免登入）。看過素材後，主動和使用者討論剪法、素材順序與模板，使用者同意後才製作。
+
 ## 三項限制
 
 - 每張照片或每支影片算一個素材。遵守每款上下限，數量不足請補素材或換模板，不重複湊數。超量請先和使用者確認取捨。
@@ -50,10 +54,15 @@ ${tables}
 
 可直接操作網站或依指南製作 ZIP，沒有自動產片 API。只在私人對話傳送使用者授權的檔案。
 請使用者保留 ZIP 原檔，開啟下方匯入頁，不必解壓縮。回報前移除私人資訊。
+遇到問題時，主動依回報範本整理草稿，已知的先填，只問缺少的內容。使用者確認後，再由 GitHub 或 Instagram 私訊 @${INSTAGRAM} 送出。
 
 - [使用說明](${site}/zh-tw/help)
 - [回報問題，複製範本](${site}/zh-tw/feedback)
+- [GitHub 回報表單](${ISSUES_URL})
+- [Instagram @${INSTAGRAM}](${INSTAGRAM_URL})
+- [修 bug 範本，給改程式碼的 agent](${BUGFIX_TEMPLATE_URL})
 - [Agent guide](${site}/agent.md)
+- [Agent guide，免登入](${AGENT_GUIDE_URL})
 - [Project schema v1](${site}/project-v1.schema.json)
 - [繁體中文](${site}/zh-tw#import)
 - [简体中文](${site}/zh-cn#import)

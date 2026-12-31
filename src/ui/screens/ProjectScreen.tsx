@@ -1,6 +1,6 @@
 import { editorTemplate } from '../../templates/editor-template';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BRAND } from '../../config/brand';
+import { AGENT_GUIDE_PATH, BRAND } from '../../config/brand';
 import { dictionaries, fill, type Dictionary, type Locale } from '../../i18n';
 import { ProjectError, zipTemplateIds } from '../../projects/format';
 import type { Draft } from '../../projects/import';
@@ -18,12 +18,12 @@ const primary = 'flex min-h-12 w-full items-center justify-center gap-2 rounded-
 function Prompts({ t }: { t: Dictionary }) {
   const [copied, setCopied] = useState('');
   const [manual, setManual] = useState('');
-  async function copy(prompt: string) {
+  async function copy(name: string, prompt: string) {
     setCopied('');
     setManual('');
     try {
       await navigator.clipboard.writeText(prompt);
-      setCopied(prompt);
+      setCopied(name);
     } catch {
       setManual(prompt);
     }
@@ -33,15 +33,20 @@ function Prompts({ t }: { t: Dictionary }) {
       <p className="mb-5 text-kit-text-2">{fill(t.aiIntro, zipTemplateIds.length)}</p>
       <div className="divide-y divide-kit-line rounded-2xl bg-kit-surface-2 px-4">
         {[
+          { name: 'ChatGPT', source: t.attachedFiles, prompt: t.filesPrompt },
+          { name: 'Claude', source: t.attachedFiles, prompt: t.filesPrompt },
+          { name: 'Gemini', source: t.attachedFiles, prompt: t.filesPrompt },
+          { name: 'Codex', source: t.localFolder, prompt: t.folderPrompt },
           { name: 'Grok Bot', source: 'X', prompt: t.grokPrompt },
           { name: 'Muse', source: 'Instagram · Threads', prompt: t.musePrompt },
+          { name: t.otherAssistants, source: t.attachedFiles, prompt: t.filesPrompt },
         ].map(({ name, source, prompt }) => (
           <button key={name} type="button" className="flex w-full items-center justify-between gap-2 py-4 text-left"
-            onClick={() => copy(prompt)}>
+            onClick={() => copy(name, prompt)}>
             <span><strong className="block text-base">{name}</strong><span className="text-sm text-kit-text-2">{source}</span></span>
             <span aria-live="polite" className="flex items-center gap-2 rounded-lg bg-kit-surface px-3 py-2 text-sm font-semibold">
-              <Icon name={copied === prompt ? 'check' : 'copy'} className="size-4" />
-              {copied === prompt ? t.copied : t.copyPrompt}
+              <Icon name={copied === name ? 'check' : 'copy'} className="size-4" />
+              {copied === name ? t.copied : t.copyPrompt}
             </span>
           </button>
         ))}
@@ -53,6 +58,7 @@ function Prompts({ t }: { t: Dictionary }) {
         </label>
       )}
       <p className="mt-4 text-sm text-kit-text-2">{t.aiAccess}</p>
+      <a href={AGENT_GUIDE_PATH} className="mt-2 inline-flex min-h-10 items-center text-sm font-semibold underline underline-offset-4">{t.agentGuide}</a>
     </>
   );
 }

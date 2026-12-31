@@ -1,4 +1,4 @@
-import { BRAND, YEAR } from '../config/brand';
+import { AGENT_GUIDE_URL, BRAND, YEAR } from '../config/brand';
 import { MIN_PHOTOS } from '../core/timeline';
 
 export const zhHant = {
@@ -10,14 +10,20 @@ export const zhHant = {
 
   createAI: '用 AI 做短片',
   aiIntro: '複製提示詞，貼給你的 AI 助理。ZIP 可使用全部 {n} 款模板，各款所需素材數不同。選好風格後，存下助理傳來的 ZIP 檔。',
-  grokPrompt: '請閱讀我今年在 X 的貼文，用我的照片和影片製作一支年度回顧短片。問我喜歡什麼風格，或根據我的貼文推薦。請先閱讀 https://recap-studio-private.world4jason.workers.dev/agent.md 並遵循步驟。如果指南要求登入，請提醒我自行登入；不要索取密碼。',
-  musePrompt: '請看看我今年在 Instagram 和 Threads 的貼文，把最美好的回憶做成一支年度回顧短片。問我喜歡什麼風格，或給我一個驚喜。請先閱讀 https://recap-studio-private.world4jason.workers.dev/agent.md 並遵循步驟。如果指南要求登入，請提醒我自行登入；不要索取密碼。',
+  agentGuide: '查看 AI 會讀的完整指南',
+  otherAssistants: '其他 AI 助理',
+  attachedFiles: '你附上的照片和影片',
+  localFolder: '電腦裡的資料夾',
+  filesPrompt: `請用我附上的照片和影片製作一支回顧短片。如果我還沒附上素材，請提醒我；素材較多時，我可以壓縮成一個 ZIP 給你。問我喜歡什麼風格，或根據素材推薦。製作前，先跟我討論怎麼剪、素材怎麼排序，並給我具體建議。請先閱讀 ${AGENT_GUIDE_URL} 並遵循步驟，製作可下載的專案 ZIP。如果無法開啟指南或製作 ZIP，請直接告訴我。不要索取密碼。`,
+  folderPrompt: `請用這台電腦上某個資料夾裡的照片和影片製作一支回顧短片。先問我要用哪個資料夾，只讀取該資料夾，不要更改原始檔案。問我喜歡什麼風格，或根據素材推薦。製作前，先跟我討論怎麼剪、素材怎麼排序，並給我具體建議。請先閱讀 ${AGENT_GUIDE_URL} 並遵循步驟，製作專案 ZIP，並告訴我存放位置。如果指南要求登入，請提醒我自行登入；不要索取密碼。`,
+  grokPrompt: `請閱讀我今年在 X 的貼文，用我的照片和影片製作一支年度回顧短片。問我喜歡什麼風格，或根據我的貼文推薦。製作前，先跟我討論怎麼剪、素材怎麼排序，並給我具體建議。請先閱讀 ${AGENT_GUIDE_URL} 並遵循步驟。如果指南要求登入，請提醒我自行登入；不要索取密碼。`,
+  musePrompt: `請看看我今年在 Instagram 和 Threads 的貼文，把最美好的回憶做成一支年度回顧短片。問我喜歡什麼風格，或給我一個驚喜。製作前，先跟我討論怎麼剪、素材怎麼排序，並給我具體建議。請先閱讀 ${AGENT_GUIDE_URL} 並遵循步驟。如果指南要求登入，請提醒我自行登入；不要索取密碼。`,
   copyPrompt: '複製提示詞',
   manualCopy: '請選取並複製下方的提示詞。',
-  aiAccess: 'AI 助理需要讀取你的貼文和影音。如果指南要求登入，請自行登入，別把密碼傳給助理。ReelsOnBeat 只在這台裝置上開啟 ZIP 檔。',
+  aiAccess: '依助理不同，素材可以來自你附上的檔案、電腦資料夾或社群貼文。附件上限和能否製作 ZIP，取決於助理和你的方案。如果指南要求登入，請自行登入，別把密碼傳給助理。ReelsOnBeat 只在這台裝置上開啟 ZIP 檔。',
   openProject: '開啟回顧短片',
   videoPickHint: '影片建議 5–10 秒、精華放開頭；太長只用開頭，太短會定格。',
-  importHint: '選擇從 Grok Bot 或 Muse 存下的 ZIP 檔，不用解壓縮。可匯入 6–187 個素材；各模板的最低數量不同。',
+  importHint: '選擇從 AI 助理存下的 ZIP 檔，不用解壓縮。可匯入 6–187 個素材；各模板的最低數量不同。',
   chooseZip: '選擇 ZIP 檔',
   openingProject: '正在開啟回顧短片…',
   badArchive: '請選擇原始 ZIP 檔，或請助理重新打包，不要加入其他檔案或密碼。',

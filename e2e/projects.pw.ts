@@ -3,6 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { TextReader, Uint8ArrayReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js';
 import { EIGHT, makeMany, makePhotos, type PhotoFile, pickPhotos } from './fixtures/photos';
 import { colourClip, probeMp4, sampleFrames } from './helpers/mp4';
+import { AGENT_GUIDE_URL } from '../src/config/brand';
 import { startExport } from './helpers/export';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -19,18 +20,34 @@ async function project(files: PhotoFile[], overrides: Record<string, unknown> = 
   return { name: 'my-wrapped.zip', mimeType: 'application/zip', buffer: Buffer.from(await zip.close()) };
 }
 
-test('both bot prompts can be copied by hand when clipboard access is unavailable', async ({ page }) => {
+test('every assistant prompt can be copied by hand when clipboard access is unavailable', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
   await page.goto('/zh-tw');
   await page.getByRole('link', { name: '用 AI 做短片' }).click();
-  for (const [bot, source] of [['Grok Bot', '在 X 的貼文'], ['Muse', '在 Instagram 和 Threads 的貼文']] as const) {
+  for (const [bot, source] of [
+    ['ChatGPT', '我附上的照片和影片'], ['Claude', '我附上的照片和影片'], ['Gemini', '我附上的照片和影片'],
+    ['Codex', '這台電腦上某個資料夾'], ['Grok Bot', '在 X 的貼文'], ['Muse', '在 Instagram 和 Threads 的貼文'],
+    ['其他 AI 助理', '我附上的照片和影片'],
+  ] as const) {
     await page.getByRole('button', { name: new RegExp(bot) }).click();
     const prompt = page.getByRole('textbox');
     await expect(prompt).toHaveValue(new RegExp(source));
-    await expect(prompt).toHaveValue(/\/agent\.md/);
+    await expect(prompt).toHaveValue(new RegExp(AGENT_GUIDE_URL));
   }
   await button(page, '回到 ReelsOnBeat').click();
   await expect(button(page, '選取照片或影片')).toBeVisible();
+});
+
+test('only the chosen assistant shows as copied, even when prompts match', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText: async (text: string) => { document.documentElement.dataset.copied = text; } },
+  }));
+  await page.goto('/zh-tw');
+  await page.getByRole('link', { name: '用 AI 做短片' }).click();
+  await page.getByRole('button', { name: /^Claude/ }).click();
+  await expect(page.getByRole('button', { name: /^Claude/ })).toContainText('已複製');
+  await expect(page.getByRole('button', { name: /複製提示詞/ })).toHaveCount(6);
+  await expect(page.locator('html')).toHaveAttribute('data-copied', new RegExp(AGENT_GUIDE_URL));
 });
 
 test('a ZIP opened from the preview link plays a clip, cancels, and can be opened again', async ({ page }) => {

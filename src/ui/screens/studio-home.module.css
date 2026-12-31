@@ -108,8 +108,13 @@
 .footer nav { display: flex; gap: 14px; }
 .footer a { color: inherit; text-decoration: none; }
 .pickBar { position: sticky; bottom: 0; z-index: 10; display: flex; justify-content: center; align-items: center; gap: 15px; padding: 13px 16px max(13px, env(safe-area-inset-bottom)); margin: 0 -52px; border-top: 1px solid rgb(255 255 255 / 8%); background: rgb(9 10 12 / 92%); backdrop-filter: blur(18px); }
-.pickHint { color: #9699a0; font-size: 11px; }
 .pickButton { min-width: 190px; border-radius: 8px; }
+.guideLinks { display: flex; gap: 14px; margin: 0; font-size: 12px; white-space: nowrap; }
+.guideLinks a { display: inline-flex; min-height: 32px; align-items: center; color: #c4c6cb; text-decoration: underline; text-underline-offset: 4px; }
+.guideLinks a:first-child { color: #fff; font-weight: 600; }
+.projectActions { display: flex; gap: 8px; }
+.projectButton { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 1px solid rgb(255 255 255 / 14%); border-radius: 8px; background: #1b1c20; color: #f3f4f6; font-weight: 600; white-space: nowrap; }
+.projectButton:hover { background: #26272c; }
 
 @media (min-width: 1200px) {
   .preview { aspect-ratio: 16 / 8.1; }
@@ -152,20 +157,26 @@
   .libraryName { padding: 8px 8px 0; font-size: 11px; }
   .libraryMeta { padding: 3px 8px 8px; font-size: 9px; }
   .pickBar { justify-content: space-between; gap: 8px; margin-inline: -16px; padding: 9px 12px max(9px, env(safe-area-inset-bottom)); }
-  .pickHint { max-width: 135px; font-size: 9px; line-height: 1.25; }
   .pickButton { min-width: 150px; min-height: 42px; font-size: 13px; }
   .footer { padding-bottom: 66px; font-size: 9px; }
   .footer nav { gap: 7px; }
 }
 
 .clipHint { font-size: 12px; line-height: 1.4; color: #c4c6cb; max-width: 40em; }
-@media (max-width: 950px) {
+@media (max-width: 1250px) {
   .pickBar { flex-wrap: wrap; }
   .clipHint { order: -1; flex: 1 0 100%; max-width: none; text-align: center; }
-  .pickHint { flex: 1; }
 }
 @media (max-width: 600px) {
   .footer { flex-direction: column; font-size: 12px; gap: 8px; padding-bottom: 28px; }
   .footer nav { flex-wrap: wrap; gap: 0 14px; color: #b7bac2; }
   .footer nav a { display: inline-flex; min-height: 40px; align-items: center; }
+}
+@media (max-width: 600px) {
+  .pickBar { gap: 8px; }
+  .guideLinks { flex: 1 0 100%; justify-content: center; }
+  .pickBar .clipHint { display: none; }
+  .projectActions { flex: 1 0 100%; }
+  .projectButton { flex: 1; padding: 0 8px; }
+  .pickButton { flex: 1; }
 }

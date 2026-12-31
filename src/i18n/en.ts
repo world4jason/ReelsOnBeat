@@ -1,4 +1,4 @@
-import { BRAND, YEAR } from '../config/brand';
+import { AGENT_GUIDE_URL, BRAND, YEAR } from '../config/brand';
 import { MIN_PHOTOS } from '../core/timeline';
 import type { zhHant } from './zh-Hant';
 
@@ -11,15 +11,21 @@ export const en: Record<keyof typeof zhHant, string> = {
   browserLanguage: 'Use browser language',
 
   createAI: 'Create with AI',
-  aiIntro: 'Copy a prompt and paste it into your bot. ZIP projects can use any of the {n} templates, each with its own minimum item count. Choose a style together, then save the ZIP it sends you.',
-  grokPrompt: 'Read my X posts from this year and make a year recap video from my photos and videos. Ask what style I prefer or recommend one based on my posts. First read https://recap-studio-private.world4jason.workers.dev/agent.md and follow its steps. If the guide asks for sign-in, remind me to sign in myself. Do not ask me for my password.',
-  musePrompt: 'Look through my Instagram and Threads posts from this year and make a recap video of my best memories. Ask what style I prefer or surprise me. First read https://recap-studio-private.world4jason.workers.dev/agent.md and follow its steps. If the guide asks for sign-in, remind me to sign in myself. Do not ask me for my password.',
+  aiIntro: 'Copy a prompt and paste it into your AI assistant. ZIP projects can use any of the {n} templates, each with its own minimum item count. Choose a style together, then save the ZIP it sends you.',
+  agentGuide: 'See the full guide your AI will read',
+  otherAssistants: 'Other AI assistants',
+  attachedFiles: 'Photos and videos you attach',
+  localFolder: 'A folder on your computer',
+  filesPrompt: `Make a recap video from the photos and videos I attach. If I have not attached any yet, ask me for them. I can send many files as one ZIP. Ask what style I prefer or recommend one based on my media. Before making it, discuss the edit and the order of my media with me and give me specific suggestions. First read ${AGENT_GUIDE_URL} and follow its steps to make a project ZIP I can download. If you cannot open the guide or create the ZIP, tell me. Do not ask me for my password.`,
+  folderPrompt: `Make a recap video from photos and videos in a folder on this computer. Ask me which folder to use, read only that folder and leave the originals unchanged. Ask what style I prefer or recommend one based on my media. Before making it, discuss the edit and the order of my media with me and give me specific suggestions. First read ${AGENT_GUIDE_URL} and follow its steps to make a project ZIP, then tell me where you saved it. If the guide asks for sign-in, remind me to sign in myself. Do not ask me for my password.`,
+  grokPrompt: `Read my X posts from this year and make a year recap video from my photos and videos. Ask what style I prefer or recommend one based on my posts. Before making it, discuss the edit and the order of my media with me and give me specific suggestions. First read ${AGENT_GUIDE_URL} and follow its steps. If the guide asks for sign-in, remind me to sign in myself. Do not ask me for my password.`,
+  musePrompt: `Look through my Instagram and Threads posts from this year and make a recap video of my best memories. Ask what style I prefer or surprise me. Before making it, discuss the edit and the order of my media with me and give me specific suggestions. First read ${AGENT_GUIDE_URL} and follow its steps. If the guide asks for sign-in, remind me to sign in myself. Do not ask me for my password.`,
   copyPrompt: 'Copy prompt',
   manualCopy: 'Select and copy the prompt below.',
-  aiAccess: 'Your bot needs access to your posts and media. If the guide asks you to sign in, sign in yourself and never share your password with the bot. ReelsOnBeat opens the ZIP on this device.',
+  aiAccess: 'Depending on your assistant, media can come from files you attach, a folder on your computer or your social posts. File limits and ZIP support depend on your assistant and plan. If the guide asks you to sign in, sign in yourself and never share your password with the bot. ReelsOnBeat opens the ZIP on this device.',
   openProject: 'Open a ReelsOnBeat project',
   videoPickHint: 'Use 5–10 second clips. Put highlights first. Longer clips may be trimmed and shorter ones may freeze.',
-  importHint: 'Choose the ZIP you saved from Grok Bot or Muse. Keep it zipped. ZIP files accept 6–187 items; the minimum for export depends on the template.',
+  importHint: 'Choose the ZIP you saved from your AI assistant. Keep it zipped. ZIP files accept 6–187 items; the minimum for export depends on the template.',
   chooseZip: 'Choose ZIP file',
   openingProject: 'Opening your ReelsOnBeat project…',
   badArchive: 'Choose the original project ZIP. Ask your bot to repackage it without extra files or a password.',
