@@ -1,5 +1,5 @@
 import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, type ScenePhoto, type Template } from '../contract';
-import { clamp, image, photo, photoRequest, smooth, text, uniqueRequests } from './collage-utils';
+import { clamp, photo, smooth, text, uniqueRequests } from './collage-utils';
 import { sampleAtVideoFrame, videoDurationSeconds } from '../shared/video-timing';
 import { FPS } from '../../core/timeline';
 
@@ -128,11 +128,12 @@ function drawPage(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
     const start = revealStart(i);
     const alpha = smooth((frame-start)/18);
     if (alpha <= .001) continue;
-    const p = image(scene,get,monthPhoto(i, scene.photos.length),frame,0,TOTAL,'S');
+    const item = scene.photos[monthPhoto(i, scene.photos.length)]!;
+    const source = get(item.id, 'S', sampleAtVideoFrame(item, frame - start));
     const w=160,h=143;
     const dx=x+(CELL_W-w)/2, dy=y+42;
     ctx.save(); ctx.globalAlpha*=alpha*.92;
-    photo(ctx,p.source,p.item,dx,dy,w,h,{zoom:1.025+.035*clamp((frame-start)/42),radius:1,border:'#d9d1de33',borderWidth:1});
+    photo(ctx,source,item,dx,dy,w,h,{zoom:1.025+.035*clamp((frame-start)/42),radius:1,border:'#d9d1de33',borderWidth:1});
     ctx.restore();
   }
   if (frame > 445) {
@@ -147,7 +148,11 @@ export const template: Template = {
   frames:pageFrames,durationFor:count=>pageFrames(count)/FPS,
   assetsAt(frame,scene):AssetReq[]{
     const current=[] as AssetReq[];
-    for(let i=0;i<Math.min(MONTHS.length,scene.photos.length);i++) if(frame>revealStart(i)) current.push(photoRequest(scene,monthPhoto(i, scene.photos.length),frame,TOTAL,'S'));
+    for(let i=0;i<Math.min(MONTHS.length,scene.photos.length);i++) if(frame>revealStart(i)) {
+      const photoData = scene.photos[monthPhoto(i, scene.photos.length)]!;
+      const sample = sampleAtVideoFrame(photoData, frame - revealStart(i));
+      current.push({ id: photoData.id, tier: 'S', ...(sample === undefined ? {} : { sample }) });
+    }
     return uniqueRequests(current);
   },
   draw(ctx,frame,scene,get){drawPage(ctx,frame,scene,get);},

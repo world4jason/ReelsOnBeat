@@ -90,7 +90,6 @@ function activeShot(frame: number, scene: Scene) {
 
 function sampleAt(photo: ScenePhoto, shot: Shot, frame: number) {
   if (!photo.samples) return undefined;
-  if (clipDuration(photo) > 0) return sampleAtVideoFrame(photo, frame - shot.start);
   const progress = Math.max(0, Math.min(0.999999, (frame - shot.start) / (shot.end - shot.start)));
   return Math.floor(progress * photo.samples);
 }
@@ -282,8 +281,10 @@ export const calling: Template = {
   },
 };
 
-export type CallingBeatShot = { start: number; end: number; index: number };
-export type CallingBeatPlan = { total: number; shots: CallingBeatShot[]; used: number; clipped: boolean };
+export type CallingBeatShot = { start: number; end: number; index: number; sampling?: 'slot' | 'source' };
+export type CallingBeatPlan = {
+  total: number; shots: CallingBeatShot[]; used: number; clipped: boolean; replayOpeningVideo?: boolean;
+};
 
 // The original includes a held title shot and several multi-beat cuts.
 // Keep those cuts, then continue at one beat per additional still.
@@ -297,7 +298,7 @@ export function callingPhotoCapacity() {
 }
 
 export function callingExtended(scene: Scene): Template {
-  const shots = shotPlan(scene).slice();
+  const shots: CallingBeatShot[] = shotPlan(scene).map(shot => ({ ...shot, sampling: 'slot' }));
   let beats = 0;
   let clipped = false;
   for (let index = ORIGINAL_ITEMS; index < scene.photos.length; index++) {
@@ -306,9 +307,11 @@ export function callingExtended(scene: Scene): Template {
     beats += Math.max(1, Math.ceil(clipDuration(scene.photos[index]!) / BEAT_SECONDS - 1e-7));
     const end = Math.min(MAX_BEAT_FRAMES, extensionBoundary(beats));
     clipped = end < extensionBoundary(beats);
-    shots.push({ start, end, index });
+    shots.push({ start, end, index, sampling: 'source' });
   }
-  return callingOnBeat(scene.photos, { shots, used: shots.length + 1, total: shots.at(-1)!.end, clipped });
+  return callingOnBeat(scene.photos, {
+    shots, used: shots.length + 1, total: shots.at(-1)!.end, clipped, replayOpeningVideo: false,
+  });
 }
 
 function clipDuration(photo: ScenePhoto) {
@@ -335,13 +338,16 @@ export function callingBeatPlan(photos: readonly ScenePhoto[]): CallingBeatPlan 
     const beatCount = seconds > 0 ? Math.max(1, Math.ceil(seconds * FPS / beatFrames - 1e-7)) : 1;
     const requestedEnd = Math.round(firstBeat + (beat + beatCount) * beatFrames);
     const end = Math.min(MAX_BEAT_FRAMES, requestedEnd);
-    shots.push({ start, end, index });
+    shots.push({ start, end, index, sampling: 'source' });
     if (end < requestedEnd) clipped = true;
     beat += beatCount;
   }
   const firstBeatOrFade = firstBeat + BEAT_FADE_FRAMES;
   const total = Math.min(MAX_BEAT_FRAMES, Math.max(firstBeatOrFade, shots.at(-1)?.end ?? firstBeatOrFade));
-  return { total, shots, used: Math.min(photos.length, shots.length + (includesOpeningVideo ? 0 : photos.length ? 1 : 0)), clipped };
+  return {
+    total, shots, used: Math.min(photos.length, shots.length + (includesOpeningVideo ? 0 : photos.length ? 1 : 0)),
+    clipped, replayOpeningVideo: includesOpeningVideo,
+  };
 }
 
 function activeBeatShot(plan: CallingBeatPlan, frame: number) {
@@ -357,6 +363,7 @@ function activeBeatShot(plan: CallingBeatPlan, frame: number) {
 
 function beatSample(photo: ScenePhoto, shot: CallingBeatShot, frame: number) {
   if (!photo.samples) return undefined;
+  if (shot.sampling === 'slot') return sampleAt(photo, shot, frame);
   return sampleAtVideoFrame(photo, frame - shot.start);
 }
 
@@ -372,7 +379,7 @@ export function callingOnBeat(photos: readonly ScenePhoto[], plan = callingBeatP
       const montageStart = plan.shots[0]?.start ?? Math.round(BEAT_START_SECONDS * FPS);
       if (frame < montageStart || !plan.shots.length) {
         const photo = scene.photos[0]!;
-        const sample = clipDuration(photo) > 0
+        const sample = plan.replayOpeningVideo && clipDuration(photo) > 0
           ? 0
           : photo.samples ? Math.floor(Math.max(0, frame) / INTRO_END * photo.samples) % photo.samples : undefined;
         return [{ id: photo.id, tier: 'L', ...(sample === undefined ? {} : { sample }) }];
@@ -386,7 +393,8 @@ export function callingOnBeat(photos: readonly ScenePhoto[], plan = callingBeatP
       if (!scene.photos.length) return;
       const montageStart = plan.shots[0]?.start ?? Math.round(BEAT_START_SECONDS * FPS);
       if (frame < INTRO_END) {
-        drawIntro(ctx, frame, scene, assets, clipDuration(photos[0] ?? scene.photos[0]!) > 0);
+        const firstPhoto = photos[0] ?? scene.photos[0]!;
+        drawIntro(ctx, frame, scene, assets, plan.replayOpeningVideo === true && clipDuration(firstPhoto) > 0);
       } else if (frame < montageStart) {
         drawBut(ctx, frame);
       } else if (plan.shots.length) {

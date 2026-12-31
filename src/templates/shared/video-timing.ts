@@ -26,7 +26,7 @@ export function sampleAtVideoFrame(
   if (!Number.isFinite(samples) || (samples ?? 0) <= 0 || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
     return undefined;
   }
-  const elapsedSeconds = Number.isFinite(elapsedFrames) ? Math.max(0, elapsedFrames / fps) : 0;
-  const sample = Math.floor(elapsedSeconds / durationSeconds * samples!);
+  const elapsed = Number.isFinite(elapsedFrames) ? Math.max(0, elapsedFrames) : 0;
+  const sample = Math.floor(elapsed * samples! / (durationSeconds * fps));
   return Math.min(samples! - 1, Math.max(0, sample));
 }
