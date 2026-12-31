@@ -27,6 +27,11 @@ const TITLE_FACES = [
   ['Kaushan Script', 'kaushan-script'], ['Mr Dafoe', 'mr-dafoe'], ['Ms Madi', 'ms-madi'],
   ['Protest Revolution', 'protest-revolution'], ['Racing Sans One', 'racing-sans-one'], ['Rubik', 'rubik'],
   ['Source Serif 4', 'source-serif-4'], ['Square Peg', 'square-peg'],
+  ['Bebas Neue', 'bebas-neue'], ['Bodoni Moda', 'bodoni-moda'], ['Caveat', 'caveat'],
+  ['Cookie', 'cookie'], ['Dancing Script', 'dancing-script'], ['Kalam', 'kalam'],
+  ['Pacifico', 'pacifico'], ['Permanent Marker', 'permanent-marker'], ['Sacramento', 'sacramento'],
+  ['Satisfy', 'satisfy'], ['Shadows Into Light', 'shadows-into-light'],
+  ['UnifrakturMaguntia', 'unifrakturmaguntia'], ['Yellowtail', 'yellowtail'],
 ] as const;
 
 export default function LicensesScreen({ locale }: { locale: Locale }) {

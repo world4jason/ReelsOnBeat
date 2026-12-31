@@ -45,7 +45,11 @@ export const NOTE_FONT = '"Amatic SC"';
 export const loadCanvasFonts = () =>
   Promise.all([
     ...['Anton', SERIF_FONT, POSTER_FONT, NOTE_FONT, '"EB Garamond"', '"Protest Revolution"', '"Kaushan Script"',
-      '"Square Peg"', '"Ms Madi"', '"Racing Sans One"', '"Mr Dafoe"'].map((family) => `400 120px ${family}`),
+      '"Square Peg"', '"Ms Madi"', '"Racing Sans One"', '"Mr Dafoe"', '"Bebas Neue"', '"UnifrakturMaguntia"',
+      '"Permanent Marker"', '"Sacramento"', '"Pacifico"', '"Shadows Into Light"', '"Cookie"', '"Yellowtail"',
+      '"Satisfy"'].map((family) => `400 120px ${family}`),
+    '400 120px "Bodoni Moda"', '700 120px "Bodoni Moda"', '700 120px Kalam',
+    '700 120px "Dancing Script"', '700 120px Caveat',
     '900 120px "Fira Sans Extra Condensed"', '800 120px "Source Serif 4"',
     '300 120px Figtree', '500 120px Figtree', '900 120px Figtree', '700 120px Rubik', 'italic 700 120px Rubik',
   ].map((font) => document.fonts.load(font)));

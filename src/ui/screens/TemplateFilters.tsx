@@ -43,6 +43,8 @@ const styleByTemplate: Record<TemplateId, TemplateStyle> = {
   rollover: 'collage', sticker: 'collage', portal: 'collage', mosaic: 'collage',
   flash: 'quick', polaroid: 'cinematic', film: 'cinematic', grid: 'collage',
   months: 'collage', timeline: 'quick',
+  'alive-condensed-wide': 'quick', 'alive-ghost': 'quick',
+  'alive-serif-wide': 'quick', 'alive-lyric': 'quick',
   ...generatedTemplateStyles,
 };
 
@@ -95,6 +97,8 @@ const themeTagsByTemplate: Record<TemplateId, readonly ThemeTag[]> = {
   'platform-diary': ['travel', 'today-vlog', 'recap'],
   'year-laurels': ['year', 'recap', 'travel'],
   'tokyo-flash': ['travel', 'today-vlog'],
+  'alive-condensed-wide': ['travel', 'recap'], 'alive-ghost': ['travel', 'recap'],
+  'alive-serif-wide': ['travel', 'recap'], 'alive-lyric': ['travel', 'recap'],
   ...generatedTemplateThemeTags,
 };
 

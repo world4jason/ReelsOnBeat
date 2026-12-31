@@ -40,6 +40,10 @@ export const localNames = {
   "year-in-motion": "光影開年",
   "platform-diary": "月台日記",
   "year-laurels": "年度桂冠",
+  "alive-condensed-wide": "紅字奔月・粗體橫",
+  "alive-ghost": "紅字奔月・巨影",
+  "alive-serif-wide": "紅字奔月・襯線橫",
+  "alive-lyric": "紅字奔月",
   "year-finale": "跨年雙影",
   "wild-travel": "山野旅映"
 , ...generatedLocalNames } as const;

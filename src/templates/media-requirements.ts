@@ -25,6 +25,11 @@ const sourceMediaCounts: Partial<Record<SourceMediaKey, number>> = {
   'to-the-moon': 28,
   // Nine grid cells, fifteen story shots and one closing photo.
   'dtmf-grid': 25,
+  // Alive lyric designs: measured mother-film shot counts (condensed/ghost/serif/lyric).
+  'alive-condensed-wide': 10,
+  'alive-ghost': 61,
+  'alive-serif-wide': 37,
+  'alive-lyric': 28,
   // The source advances through 35 distinct colour-card images.
   'season-end': 35,
   // Eight separately labelled frames appear in the grid reference.

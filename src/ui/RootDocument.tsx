@@ -1,3 +1,17 @@
+import '@fontsource/bebas-neue/latin-400.css';
+import '@fontsource/bodoni-moda/latin-400.css';
+import '@fontsource/bodoni-moda/latin-700.css';
+import '@fontsource/caveat/latin-700.css';
+import '@fontsource/cookie/latin-400.css';
+import '@fontsource/dancing-script/latin-700.css';
+import '@fontsource/kalam/latin-700.css';
+import '@fontsource/pacifico/latin-400.css';
+import '@fontsource/permanent-marker/latin-400.css';
+import '@fontsource/sacramento/latin-400.css';
+import '@fontsource/satisfy/latin-400.css';
+import '@fontsource/shadows-into-light/latin-400.css';
+import '@fontsource/unifrakturmaguntia/latin-400.css';
+import '@fontsource/yellowtail/latin-400.css';
 import '@fontsource/anton/latin-400.css';
 import '@fontsource/eb-garamond/latin-400.css';
 import '@fontsource/figtree/latin-300.css';

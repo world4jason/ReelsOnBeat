@@ -63,6 +63,7 @@ const pulses: Record<string,number> = {
   'pop-grid:carefree':96, 'travel-2025':105.6, 'plane-window':98.93, 'city-recap':126.48,
   'city-moments':115, 'year-finale:0':70.2, 'year-finale:1':78.2, 'season-end':118.68,
   'end-roll':132.6, 'thank-year':71.6, 'retro-play':117.38,
+  'alive-condensed-wide':175, 'alive-serif-wide':175, 'alive-lyric':175, 'alive-ghost':180,
 };
 
 function playableFrames(photo: ScenePhoto) {
@@ -120,6 +121,14 @@ export function photoCapacity(base: Template, scene: Scene): number | undefined 
   if (!(a.lengthMode === 'minute' || (!a.lengthMode && a.option === 3))) return undefined;
   if (base.id === 'keep-smiling') return 24;
   if (base.id === 'to-the-moon') return MOON_CAPACITY;
+  // Alive lyric designs own their minute schedule. Capacities match the
+  // assetsAt probe behind the guides: condensed shows 39 distinct stills
+  // (collage tiles included); ghost's 207-shot schedule is capped by
+  // MAX_PHOTOS (187) like every other template.
+  if (base.id === 'alive-condensed-wide') return 39;
+  if (base.id === 'alive-ghost') return 187;
+  if (base.id === 'alive-serif-wide') return 92;
+  if (base.id === 'alive-lyric') return 74;
   if (base.id === 'photo-dump') return photoDumpPhotoCapacity();
   // Native beats fill the minute with 107 photos (guides: 35-107); the cue count is not the cap.
   if (base.id === 'season-end') return 107;
@@ -329,6 +338,13 @@ function photoTemplate(base:Template, scene:Scene):Template {
   if (id === 'cinema-memories' || id === 'cinema-2026') return finishShortTail(base, scene, base, fixedCount);
   // The grid story schedules any photo count itself, on the matched track's beat.
   if (id === 'dtmf-grid') return finishShortTail(base, scene, base, fixedCount);
+  // Alive lyric designs schedule every count themselves on their own beat grid
+  // (175 BPM, ghost 180); never route them through generic extension or montage.
+  if (id === 'alive-condensed-wide' || id === 'alive-ghost' || id === 'alive-serif-wide' || id === 'alive-lyric') {
+    if (a?.lengthMode === 'minute' || a?.lengthMode === 'original' || !a?.lengthMode) {
+      return finishShortTail(base, scene, base, fixedCount);
+    }
+  }
   // Owns its cuts up to the minute, on the beats of the full song.
   if (id === 'to-the-moon') return moonCut(count);
   if (id === 'keep-smiling') return finishShortTail(base, scene, smilingCut(count, a?.lengthMode ?? 'original', scene), fixedCount);
