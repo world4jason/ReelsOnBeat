@@ -22,7 +22,7 @@ const MINUTE_LIMIT = 60 * FPS;
 const openings: Partial<Record<TemplateId, number>> = {
   cinema: 446, credits: 151, 'love-film': 267, 'wild-travel': 198,
   'travel-record': 148, 'photo-dump': 204, 'film-trip': 162, 'pop-grid': 147,
-  'travel-2025': 120, 'plane-window': 310, 'city-recap': 155, 'year-finale': 116,
+  'travel-2025': 120, 'plane-window': 310, 'city-recap': 155, 'city-moments': 140, 'year-finale': 116,
   'season-end': 170, 'thank-year': 164, 'retro-play': 228, 'end-roll': 171,
 };
 const heroOpener = new Set(['credits', 'year-finale', 'retro-play', 'thank-year']);
@@ -32,7 +32,7 @@ const credits = new Set(['credits', 'year-finale', 'end-roll']);
 // Start the editable sequence after those opening appearances so a still is
 // not shown twice at the cut from title card to montage.
 const openingPhotos: Partial<Record<TemplateId, number>> = {
-  'city-recap': 3, 'wild-travel': 3, 'love-film': 3, 'film-trip': 3, 'end-roll': 1,
+  'city-moments': 7, 'city-recap': 3, 'wild-travel': 3, 'love-film': 3, 'film-trip': 3, 'end-roll': 1,
 };
 const skippedOpeningCues: Partial<Record<TemplateId, readonly number[]>> = {
   'city-recap': [287, 301, 386],

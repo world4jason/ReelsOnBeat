@@ -84,6 +84,46 @@ test('DtMF follows the reference story, then continues with new photos in order'
   await expect.poll(() => visible(599)).toEqual([26]);
 });
 
+test('City Moments opens on three stacked rows, then fills a 2x2 grid', async ({ page }) => {
+  await page.goto('/zh-tw');
+  const palette = ['#c0392b', '#1f618d', '#1e8449', '#b9770e', '#7d3c98', '#117a65', '#d35fb7', '#808b96'];
+  const photos = await makePhotos(page, Array.from({ length: 12 }, (_, index) => ({
+    ...SMALL[index % SMALL.length]!, color: palette[index % palette.length]!,
+  })));
+  await page.locator('[data-testid="template-card"][data-id="city-moments"]').getByRole('button').first().click();
+  await pickPhotos(page, photos);
+
+  const canvas = page.getByTestId('preview-canvas');
+  await expect(canvas).toHaveAttribute('data-template', 'city-moments');
+  const timeline = await openTimeline(page);
+  // Sample away from the title: left column at the height of each row, then the grid corners.
+  const spots = { top: [.1, .1], middle: [.1, .55], bottom: [.1, .9], topRight: [.9, .1], bottomRight: [.9, .9] } as const;
+  const colours = () => canvas.evaluate((element, points) => {
+    const target = element as HTMLCanvasElement;
+    const context = target.getContext('2d')!;
+    return points.map(([x, y]) => Array.from(context.getImageData(Math.round(x * target.width), Math.round(y * target.height), 1, 1).data.slice(0, 3)));
+  }, Object.values(spots));
+  const rgb = (index: number | null) => index === null ? [0, 0, 0]
+    : [1, 3, 5].map(at => Number.parseInt(palette[index]!.slice(at, at + 2), 16));
+  const shows = async (frame: number, expected: readonly (number | null)[]) => {
+    await seekFrame(page, frame);
+    await expect.poll(async () => (await colours()).every((colour, spot) =>
+      colour.every((channel, at) => Math.abs(channel - rgb(expected[spot]!)[at]!) < 35)), { message: `frame ${frame}` }).toBe(true);
+  };
+  await shows(3, [null, null, null, null, null]);
+  await shows(13, [0, null, null, 0, null]);
+  await shows(28, [0, 1, null, 0, null]);
+  await shows(44, [0, 1, 2, 0, 2]);
+  await shows(75, [0, 1, 2, 0, 2]);
+  await shows(76, [3, null, null, null, null]);
+  await shows(92, [3, null, null, null, 4]);
+  await shows(108, [3, 5, 5, null, 4]);
+  await shows(139, [3, 5, 5, 6, 4]);
+  // Seeking needs a change, so return to the opening flash last.
+  await shows(0, [0, 1, 2, 0, 2]);
+  await expect.poll(() => activeAt(timeline, 140)).toEqual([7]);
+});
+
 test('Shibuya assigns a near-exact beat clip one beat and samples it at source speed', async ({ page }) => {
   await page.goto('/zh-tw');
   const photos = await makePhotos(page, Array.from({ length: 9 }, (_, index) => SMALL[index % SMALL.length]!));
