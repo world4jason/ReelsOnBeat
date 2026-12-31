@@ -9,10 +9,16 @@ const output = 'work/quality-roundtrip';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch(process.env.BROWSER_PATH ? { executablePath: process.env.BROWSER_PATH } : { channel: 'chrome' });
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, acceptDownloads: true });
+  const page = await browser.newPage({ viewport: { width: 430, height: 880 }, acceptDownloads: true });
   page.setDefaultTimeout(20_000);
   page.on('pageerror', error => console.error('pageerror:', error.message));
   const button = name => page.getByRole('button', { name, exact: true });
+  async function confirmMobileExport() {
+    await button('製作影片').click();
+    const sheet = page.getByRole('dialog', { name: '匯出設定' });
+    assert.equal(await sheet.getByRole('combobox').inputValue(), '2160');
+    await sheet.getByRole('button', { name: '開始匯出' }).click();
+  }
   await page.goto(baseURL);
   console.log('home ready');
   await page.locator('[data-testid="template-card"][data-id="sticker"]').getByRole('button').first().click();
@@ -28,10 +34,10 @@ try {
   }
   console.log('upload editor ready');
   const qualitySelect = page.locator('select[aria-label="匯出畫質"]:visible').first();
-  assert.equal(await qualitySelect.inputValue(), '2160', 'New projects must default to 4K');
+  assert.equal(await qualitySelect.inputValue(), '2160', 'Mobile projects must default to 4K');
   const musicToggle = button('關閉配樂');
   if (await musicToggle.isVisible()) await musicToggle.click();
-  await button('製作影片').click();
+  await confirmMobileExport();
   console.log('first 4K export started');
   const saveFirst = page.waitForEvent('download', { timeout: 300_000 });
   await page.getByRole('link', { name: '下載影片檔', exact: true }).click({ timeout: 300_000 });
@@ -43,7 +49,7 @@ try {
   await page.locator('[data-testid="preview-canvas"][data-template="sticker"]').waitFor();
   assert.equal(await page.locator('select[aria-label="匯出畫質"]:visible').first().inputValue(), '2160', '4K must remain selected after returning to edit');
   console.log('4K selection persisted after return');
-  await button('製作影片').click();
+  await confirmMobileExport();
   const saveSecond = page.waitForEvent('download', { timeout: 300_000 });
   await page.getByRole('link', { name: '下載影片檔', exact: true }).click({ timeout: 300_000 });
   await (await saveSecond).saveAs(output + '/second-4k.mp4');
