@@ -37,6 +37,13 @@ export function coverPhoto(
 /** Anton for Latin letters and digits, the locale's own face for the rest. */
 export const displayFont = (scene: Scene) => `Anton, ${scene.fontStack}`;
 
+/** The site's own Instrument Serif, see `app/globals.css`. */
+export const SERIF_FONT = '"Wr Serif"';
+
+/** A canvas does not wait for web fonts. Load the ones templates draw with before the first frame. */
+export const loadCanvasFonts = () =>
+  Promise.all(['Anton', SERIF_FONT].map((family) => document.fonts.load(`400 120px ${family}`)));
+
 // Measurements belong to the canvas and its loaded fonts. Bound the working set while
 // scrubbing through sizes or editing text in a long-lived preview.
 const metrics = new WeakMap<Ctx2D, Map<string, TextMetrics>>();
