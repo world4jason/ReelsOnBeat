@@ -200,6 +200,7 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   exportSettings: '导出设置',
   exportFileName: '文件名',
   exportResolution: '导出分辨率',
+  exportEstimate: '视频目标 {rate} Mbps（VBR）· 约 {size} MB，不含音频',
   startExport: '开始导出',
   keepOpen: '请保持屏幕常亮',
   dontSwitch: '先别切到别的 App',

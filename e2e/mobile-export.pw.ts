@@ -13,8 +13,10 @@ test('mobile export can be cancelled and renamed without losing the edit', async
   const start = sheet.getByRole('button', { name: /開始匯出|開始製作/ });
   await make.click();
   await expect(quality).toHaveValue('2160');
+  await expect(sheet.locator('#export-estimate')).toHaveText(/影像目標 \d+ Mbps.*約 \d+ MB/);
   await name.fill('夏日回憶');
   await quality.selectOption('1080');
+  await expect(sheet.locator('#export-estimate')).toContainText('12 Mbps');
   await start.click();
   await expect(page.getByRole('progressbar')).toBeVisible();
   await page.getByRole('button', { name: '取消', exact: true }).click();

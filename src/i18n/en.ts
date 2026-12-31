@@ -201,6 +201,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   exportSettings: 'Export settings',
   exportFileName: 'File name',
   exportResolution: 'Export resolution',
+  exportEstimate: 'Video target {rate} Mbps VBR · ~{size} MB before audio',
   startExport: 'Start export',
   keepOpen: 'Keep the screen on',
   dontSwitch: 'Don’t switch to another app yet',

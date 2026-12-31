@@ -199,6 +199,7 @@ export const zhHant = {
   exportSettings: '匯出設定',
   exportFileName: '檔案名稱',
   exportResolution: '匯出解析度',
+  exportEstimate: '影像目標 {rate} Mbps（VBR）· 約 {size} MB，未含音訊',
   startExport: '開始匯出',
   keepOpen: '請保持螢幕開啟',
   dontSwitch: '先別切到別的 App',

@@ -7,7 +7,7 @@ import { isFixedMusicTemplate } from '../../templates/fixed-music';
 import { mediaCapacity } from '../../templates/media-capacity';
 import { editorTemplate } from '../../templates/editor-template';
 import { type CSSProperties, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { exportDimensions, type ExportQuality } from '../../core/export-size';
+import { exportDimensions, exportVideoBitrate, type ExportQuality } from '../../core/export-size';
 import { FPS, MIN_PHOTOS } from '../../core/timeline';
 import { type Dictionary, type Locale, fill } from '../../i18n';
 import { readTimelineAudio, type TimelineAudio } from '../../media/timeline-audio';
@@ -494,6 +494,7 @@ export default function EditorScreen({
     <p className={css.previewHint}>{t.previewQuality.replace('{quality}', quality === 2160 ? '4K' : quality + 'p')}</p>
   );
   const outputSize = exportDimensions(stageFor(tpl), quality);
+  const videoMbps = exportVideoBitrate(quality) / 1_000_000;
   const videoCount = indices.filter(index => photos[index]?.videoOriginal || photos[index]?.motion).length;
   const editorFrame = useRef<HTMLDivElement>(null);
   const playheadFrame = useRef(0);
@@ -869,11 +870,15 @@ export default function EditorScreen({
         <input id="export-file-name" aria-label={t.exportFileName} type="text" autoComplete="off" enterKeyHint="done" maxLength={100}
           placeholder={VIDEO_FILE_NAME.slice(0, -4)} value={exportName} onChange={event => onExportNameChange(event.currentTarget.value)} />
         <label htmlFor="export-resolution">{t.exportResolution}</label>
-        <select id="export-resolution" aria-label={t.exportResolution} value={quality} onChange={event => onQualityChange(event.target.value === '2160' ? 2160 : event.target.value === '1080' ? 1080 : 720)}>
+        <select id="export-resolution" aria-describedby="export-estimate" aria-label={t.exportResolution} value={quality} onChange={event => onQualityChange(event.target.value === '2160' ? 2160 : event.target.value === '1080' ? 1080 : 720)}>
           <option value="720">720p</option>
           <option value="1080">1080p</option>
           <option value="2160">4K</option>
         </select>
+        <output id="export-estimate" htmlFor="export-resolution" className="text-xs text-kit-text-2 tabular-nums">
+          {t.exportEstimate.replace('{rate}', String(videoMbps))
+            .replace('{size}', String(Math.round(totalFrames / FPS * videoMbps / 8)))}
+        </output>
       </div>
     </EditorSheet>}
     {framingPhoto && <FramingDialog photo={framingPhoto} stage={stageFor(tpl)}

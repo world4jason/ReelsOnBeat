@@ -197,6 +197,7 @@ export const ja: Record<keyof typeof zhHant, string> = {
   exportSettings: '書き出し設定',
   exportFileName: 'ファイル名',
   exportResolution: '書き出し解像度',
+  exportEstimate: '映像目標 {rate} Mbps（VBR）・音声を除き約 {size} MB',
   startExport: '書き出す',
   keepOpen: '画面をつけたままにしてください',
   dontSwitch: '完了するまでほかのアプリに切り替えないでください',
