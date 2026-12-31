@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { AGENT_GUIDE_PATH, BRAND } from '../config/brand';
+import { BRAND, INSTAGRAM, INSTAGRAM_URL, ISSUES_URL } from '../config/brand';
 import { LOCALE_PATH, type Locale } from '../i18n';
 import { guideStats } from './template-limits';
 import css from './HelpFeedbackPage.module.css';
@@ -19,7 +19,8 @@ const copy = {
     video: '影片幾秒？', videoCopy: '每支建議 5–10 秒，把精華放開頭。預設原速播放，不加速、不減速，也不改後續素材進場時間。長於格位就裁切，短於格位會以片段最後一幀定格補滿。超過 10 秒可在編輯器挑選片段；只有你主動選擇延長時，格位才會延長。素材 20 個以上時，3–5 秒也夠。',
     quality: '畫質與保存', qualityCopy: '一般分享建議 1080p；有 4K 素材、想保留細節時選 4K。傳 LINE 請用「傳送檔案」，直接傳影片可能被壓成 720p。',
     private: '免費使用，不用註冊。草稿只存在這台裝置的這個瀏覽器。',
-    agent: '也可以把這個網址丟給你的 AI agent，請它照操作指南幫你做。',
+    agent: '也可以請 AI 幫你做。到「用 AI 做短片」複製提示詞。',
+    send: '填好後傳到', or: '或',
     copy: '複製回報範本', copied: '已複製', copyFailed: '無法直接複製，請選取下方文字手動複製。',
     reportLead: '裝置型號：\n瀏覽器：\n操作者（本人／agent）：\n想做什麼：\n照片幾張、影片幾支、最長影片幾秒：\n使用模板：\n卡在哪一步：\n畫面訊息或截圖：\n預期結果：\n匯出畫質與實際等待秒數（用碼表計時）：\n成品檔案大小與片長：\n重現步驟：\n重新整理後草稿還在嗎：',
   },
@@ -33,7 +34,8 @@ const copy = {
     video: '视频多长？', videoCopy: '每支建议 5–10 秒，精华放开头。默认原速播放，不加速、不减速，也不改后续素材进场时间。长于格位就裁切，短于格位会用片段最后一帧定格补满。超过 10 秒可在编辑器选择片段；只有你主动选择延长时，格位才会延长。素材 20 个以上时，3–5 秒也够。',
     quality: '画质与保存', qualityCopy: '一般分享建议 1080p；有 4K 素材、想保留细节时选 4K。传 LINE 请用“传送文件”，直接发送视频会被压成 720p。',
     private: '免费使用，不用注册。草稿只保存在这台设备的这个浏览器。',
-    agent: '也可以把这个网址发给你的 AI agent，请它照操作指南帮你制作。',
+    agent: '也可以请 AI 帮你制作。到“用 AI 做短片”复制提示词。',
+    send: '填好后发到', or: '或',
     copy: '复制反馈模板', copied: '已复制', copyFailed: '无法直接复制，请选中下方文字手动复制。',
     reportLead: '设备型号：\n浏览器：\n操作者（本人／agent）：\n想做什么：\n照片几张、视频几支、最长视频几秒：\n使用模板：\n卡在哪一步：\n画面提示或截图：\n预期结果：\n导出画质与实际等待秒数（用计时器）：\n成品大小与时长：\n重现步骤：\n刷新后草稿还在吗：',
   },
@@ -47,7 +49,8 @@ const copy = {
     video: 'How long should clips be?', videoCopy: 'Aim for 5–10 seconds and put the best moment first. Clips play at normal speed by default; the editor does not speed them up or slow them down, and later items keep their entry times. Clips longer than a slot are trimmed; shorter clips freeze on the selected segment’s last frame. For clips over 10 seconds, choose a segment in the editor. A slot only gets longer when you choose to extend it. With 20 or more items, 3–5 seconds is enough.',
     quality: 'Quality and saving', qualityCopy: 'Use 1080p for everyday sharing. Choose 4K to retain detail from 4K media. On LINE, use “Send as a file” to avoid compression to 720p.',
     private: 'Free, no account needed. Drafts stay in this browser on this device.',
-    agent: 'You can also share this site with your AI agent and ask it to follow the guide.',
+    agent: 'You can also ask an AI assistant to help. Copy a prompt from “Create with AI”.',
+    send: 'Send it through', or: 'or',
     copy: 'Copy feedback template', copied: 'Copied', copyFailed: 'Copy is unavailable. Select the text below to copy it manually.',
     reportLead: 'Device model:\nBrowser:\nOperator (me / agent):\nWhat I wanted to make:\nPhoto count, clip count, longest clip in seconds:\nTemplate:\nWhere I got stuck:\nOn-screen message or screenshot:\nExpected result:\nExport quality and actual wait in seconds (wall-clock):\nOutput file size and duration:\nSteps to reproduce:\nDid the draft remain after refresh?:',
   },
@@ -61,7 +64,8 @@ const copy = {
     video: '動画の長さは？', videoCopy: '1 本 5～10 秒を目安に、見せたい場面を先頭に置いてください。通常速度で再生し、自動で速くしたり遅くしたりせず、後の素材の開始時刻も変えません。枠より長い動画は切り、短い動画は選択区間の最後のコマで止めて補います。10 秒を超える場合は編集画面で区間を選べます。枠は自分で延長を選んだときだけ長くなります。素材が 20 個以上なら 3～5 秒でも十分です。',
     quality: '画質と保存', qualityCopy: '通常の共有は 1080p がおすすめです。4K 素材の細部を残す場合は 4K を選びます。LINE では「ファイルとして送信」を使うと 720p への圧縮を避けられます。',
     private: '無料で登録不要です。下書きはこの端末のこのブラウザーに保存されます。',
-    agent: 'このサイトを AI agent に共有し、操作ガイドに沿って作成を頼むこともできます。',
+    agent: 'AIアシスタントにも頼めます。「AIで作る」からプロンプトをコピーしてください。',
+    send: '記入後の送信先：', or: 'または',
     copy: 'フィードバック用テンプレートをコピー', copied: 'コピーしました', copyFailed: 'コピーできません。下の文章を選択して手動でコピーしてください。',
     reportLead: '端末モデル：\nブラウザー：\n操作した人（本人／agent）：\n作りたかったもの：\n写真の枚数、動画の本数、最長動画の秒数：\nテンプレート：\n問題が起きた手順：\n画面のメッセージまたはスクリーンショット：\n期待した結果：\n書き出し画質と実際の待ち時間（秒）：\n完成ファイルのサイズと長さ：\n再現手順：\n再読み込み後も下書きは残っていますか：',
   },
@@ -98,7 +102,7 @@ export default function HelpFeedbackPage({ locale, page }: Props) {
           <section><h2>{t.video}</h2><p>{t.videoCopy}</p></section>
           <section><h2>{t.quality}</h2><p>{t.qualityCopy}</p></section>
           <p className={css.note}>{t.private}</p>
-          <p className={css.agent}><a href={AGENT_GUIDE_PATH}>{t.agent}</a></p>
+          <p className={css.agent}><a href={`${LOCALE_PATH[locale]}#ai`}>{t.agent}</a></p>
         </article>
       ) : (
         <article className={css.article}>
@@ -107,6 +111,7 @@ export default function HelpFeedbackPage({ locale, page }: Props) {
           <button type="button" className={css.copy} onClick={() => void copyTemplate()}>{t.copy}</button>
           <output className={css.status} aria-live="polite">{status}</output>
           <textarea ref={text} className={css.template} rows={14} readOnly value={t.reportLead} aria-label={t.feedback} onFocus={event => event.currentTarget.select()} />
+          <p className={css.agent}>{t.send} <a href={ISSUES_URL}>GitHub</a> {t.or} <a href={INSTAGRAM_URL}>Instagram @{INSTAGRAM}</a></p>
         </article>
       )}
     </main>

@@ -1,4 +1,4 @@
-import { BRAND, YEAR } from '../config/brand';
+import { AGENT_GUIDE_URL, BRAND, YEAR } from '../config/brand';
 import { MIN_PHOTOS } from '../core/timeline';
 import type { zhHant } from './zh-Hant';
 
@@ -11,14 +11,20 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
 
   createAI: '用 AI 做短片',
   aiIntro: '复制提示词，粘贴给你的 AI 助手。ZIP 可使用全部 {n} 款模板，各款所需素材数量不同。选好风格后，保存助手发来的 ZIP 文件。',
-  grokPrompt: '请阅读我今年在 X 的帖子，用我的照片和视频制作一支年度回顾短片。问我喜欢什么风格，或根据我的帖子推荐。请先阅读 https://recap-studio-private.world4jason.workers.dev/agent.md 并遵循步骤。如果指南要求登录，请提醒我自行登录；不要索取密码。',
-  musePrompt: '请看看我今年在 Instagram 和 Threads 的帖子，把最美好的回忆做成一支年度回顾短片。问我喜欢什么风格，或给我一个惊喜。请先阅读 https://recap-studio-private.world4jason.workers.dev/agent.md 并遵循步骤。如果指南要求登录，请提醒我自行登录；不要索取密码。',
+  agentGuide: '查看 AI 会读的完整指南',
+  otherAssistants: '其他 AI 助手',
+  attachedFiles: '你附上的照片和视频',
+  localFolder: '电脑里的文件夹',
+  filesPrompt: `请用我附上的照片和视频制作一支回顾短片。如果我还没附上素材，请提醒我；素材较多时，我可以打包成一个 ZIP 给你。问我喜欢什么风格，或根据素材推荐。制作前，先跟我讨论怎么剪、素材怎么排序，并给我具体建议。请先阅读 ${AGENT_GUIDE_URL} 并遵循步骤，制作可下载的项目 ZIP。如果无法打开指南或制作 ZIP，请直接告诉我。不要索取密码。`,
+  folderPrompt: `请用这台电脑上某个文件夹里的照片和视频制作一支回顾短片。先问我要用哪个文件夹，只读取该文件夹，不要更改原始文件。问我喜欢什么风格，或根据素材推荐。制作前，先跟我讨论怎么剪、素材怎么排序，并给我具体建议。请先阅读 ${AGENT_GUIDE_URL} 并遵循步骤，制作项目 ZIP，并告诉我保存位置。如果指南要求登录，请提醒我自行登录；不要索取密码。`,
+  grokPrompt: `请阅读我今年在 X 的帖子，用我的照片和视频制作一支年度回顾短片。问我喜欢什么风格，或根据我的帖子推荐。制作前，先跟我讨论怎么剪、素材怎么排序，并给我具体建议。请先阅读 ${AGENT_GUIDE_URL} 并遵循步骤。如果指南要求登录，请提醒我自行登录；不要索取密码。`,
+  musePrompt: `请看看我今年在 Instagram 和 Threads 的帖子，把最美好的回忆做成一支年度回顾短片。问我喜欢什么风格，或给我一个惊喜。制作前，先跟我讨论怎么剪、素材怎么排序，并给我具体建议。请先阅读 ${AGENT_GUIDE_URL} 并遵循步骤。如果指南要求登录，请提醒我自行登录；不要索取密码。`,
   copyPrompt: '复制提示词',
   manualCopy: '请选择并复制下方的提示词。',
-  aiAccess: 'AI 助手需要读取你的帖子和影音。如果指南要求登录，请自行登录，不要把密码传给助手。ReelsOnBeat 只在本设备上打开 ZIP 文件。',
+  aiAccess: '根据助手不同，素材可以来自你附上的文件、电脑文件夹或社交帖子。附件上限和能否制作 ZIP，取决于助手和你的方案。如果指南要求登录，请自行登录，不要把密码传给助手。ReelsOnBeat 只在本设备上打开 ZIP 文件。',
   openProject: '打开回顾短片',
   videoPickHint: '视频建议 5–10 秒，精华放开头。默认原速，长片裁切、短片最后一帧定格，后续素材按原时间进场。超过 10 秒可选片段；手动延长才会改变拍点。',
-  importHint: '选择从 Grok Bot 或 Muse 保存的 ZIP 文件，无需解压。可导入 6–187 个素材；各模板的最低数量不同。',
+  importHint: '选择从 AI 助手保存的 ZIP 文件，无需解压。可导入 6–187 个素材；各模板的最低数量不同。',
   chooseZip: '选择 ZIP 文件',
   openingProject: '正在打开回顾短片…',
   badArchive: '请选择原始 ZIP 文件，或请助手重新打包，不要加入其他文件或密码。',

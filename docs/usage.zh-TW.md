@@ -78,8 +78,8 @@ ReelsOnBeat 在瀏覽器裡把照片和短片套進模板，做成 MP4。素材�
 
 ## 請 AI 助理幫忙
 
-把 [AI 助理指南](../public/agent.md)交給助理。能操作瀏覽器的助理可以使用全部模板。只能產生檔案的助理也可以為目前開放的模板製作 ZIP。從首頁選「匯入 ZIP」，直接選擇壓縮檔，不必解壓縮。匯入格式接受 6–187 個素材，匯出時仍需滿足模板的最低數量。
+首頁的「用 AI 做短片」提供 ChatGPT、Claude、Gemini、Codex、Grok Bot 和 Muse 的提示詞。ChatGPT、Claude 和 Gemini 使用你附上的檔案，Codex 讀取你指定的資料夾，Grok Bot 和 Muse 讀取你的貼文。其他助理可直接使用 [AI 助理指南](../public/agent.md)。能操作瀏覽器的助理可以使用全部模板。只能產生檔案的助理也可以為目前開放的模板製作 ZIP。從首頁選「匯入 ZIP」，直接選擇壓縮檔，不必解壓縮。匯入格式接受 6–187 個素材，匯出時仍需滿足模板的最低數量。
 
 ## 回報問題或提供建議
 
-到 [GitHub Issues](https://github.com/world4jason/ReelsOnBeat/issues/new/choose) 選「回報問題」或「使用意見」。Issue 是公開的，請勿附上私人照片、影片或密碼。
+到 [GitHub Issues](https://github.com/world4jason/ReelsOnBeat/issues/new/choose) 選「回報問題」或「使用意見」。也可以在 Instagram 私訊 [@world4jason](https://www.instagram.com/world4jason/)。Issue 是公開的，請勿附上私人照片、影片或密碼。

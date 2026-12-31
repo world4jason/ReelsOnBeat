@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { BRAND, DOMAIN, YEAR } from '../src/config/brand';
+import { AGENT_GUIDE_URL, BRAND, BUGFIX_TEMPLATE_URL, DOMAIN, INSTAGRAM_URL, ISSUES_URL, YEAR } from '../src/config/brand';
 import { dictionaries } from '../src/i18n';
 import { cutShort } from './fixtures/errors';
 
@@ -25,15 +25,15 @@ const en = dictionaries.en;
 const OTHERS = [
   {
     path: '/zh-cn', lang: 'zh-Hans', label: '简体中文', ogLocale: 'zh_CN', picture: '/og/zh-hans.jpg', manifest: '/zh-cn.webmanifest',
-    heading: `制作你的 ${YEAR} 年度回顾视频`, pick: '从相册选照片', licences: '授权与隐私', source: '源代码',
+    heading: '选一个模板，剪出你的回忆。', pick: '选择照片或视频', licences: '授权与隐私', source: '源代码',
   },
   {
     path: '/en', lang: 'en', label: 'English', ogLocale: 'en_US', picture: '/og/en.jpg', manifest: '/en.webmanifest',
-    heading: `Make your ${YEAR} recap video`, pick: 'Choose photos', licences: 'Licenses & privacy', source: 'Source code',
+    heading: 'Choose a template and cut your memories.', pick: 'Choose photos or clips', licences: 'Licenses & privacy', source: 'Source code',
   },
   {
     path: '/ja', lang: 'ja', label: '日本語', ogLocale: 'ja_JP', picture: '/og/ja.jpg', manifest: '/ja.webmanifest',
-    heading: `${YEAR}年の思い出をショート動画に`, pick: '写真を選ぶ', licences: 'ライセンスとプライバシー', source: 'ソースコード',
+    heading: 'テンプレートを選んで、思い出を映像に。', pick: '写真や動画を選ぶ', licences: 'ライセンスとプライバシー', source: 'ソースコード',
   },
 ] as const;
 
@@ -114,7 +114,7 @@ test('a saved choice wins over browser languages until reset, even after visitin
   await nav.getByRole('button', { name: '繁體中文' }).click();
   await expect(page).toHaveURL('/zh-tw');
   await page.goto('/en');
-  await expect(page.getByRole('button', { name: 'Choose photos' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Choose photos or clips' })).toBeEnabled();
   await page.goto('/', { waitUntil: 'commit' });
   await expect(page).toHaveURL('/zh-tw');
   await nav.getByRole('button', { expanded: false }).click();
@@ -134,23 +134,23 @@ test('blocked storage still allows automatic and manual language selection', asy
   const nav = page.getByRole('navigation');
   await nav.getByRole('button', { expanded: false }).click();
   await nav.getByRole('button', { name: 'English' }).click();
-  await expect(page.getByRole('button', { name: 'Choose photos' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Choose photos or clips' })).toBeEnabled();
 });
 
 const homes = [
-  ['/ja', 'ja', `${YEAR}年の振り返り動画を写真で無料作成`],
-  ['/zh-tw', 'zh-Hant', `${YEAR} 年度回顧影片製作・免費照片短片`],
-  ['/zh-cn', 'zh-Hans', `${YEAR} 年度回顾视频制作・免费照片短片`],
-  ['/en', 'en', `Free ${YEAR} Recap Video Maker – Your ${YEAR} Wrapped`],
+  ['/ja', 'ja', 'テンプレートを選んで、思い出を映像に。', `${YEAR}年の振り返り動画を写真で無料作成`],
+  ['/zh-tw', 'zh-Hant', '選一個模板，剪出你的回憶。', `${YEAR} 年度回顧影片製作・免費照片短片`],
+  ['/zh-cn', 'zh-Hans', '选一个模板，剪出你的回忆。', `${YEAR} 年度回顾视频制作・免费照片短片`],
+  ['/en', 'en', 'Choose a template and cut your memories.', `Free ${YEAR} Recap Video Maker`],
 ] as const;
 
 test('each home page has a localized search listing, language links and a shared-link card', async ({ page }) => {
-  for (const [path, locale, title] of homes) {
+  for (const [path, locale, headline, title] of homes) {
     await page.goto(path);
     const t = dictionaries[locale];
     await expect(page).toHaveTitle(`${title} | ${BRAND}`);
     await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', t.homeDescription);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(t.headline);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(headline);
     await expect(page.locator('link[rel="canonical"]')).toHaveJSProperty('href', `https://${DOMAIN}${path}`);
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', BRAND);
     await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', t.tagline);
@@ -187,11 +187,15 @@ test('llms.txt leads agents to the project guide, schema and localized ZIP impor
   const site = `https://${DOMAIN}`;
   expect(links).toEqual(expect.arrayContaining([
     `${site}/agent.md`, `${site}/project-v1.schema.json`, `${site}/en/licenses`, SOURCE,
+    AGENT_GUIDE_URL, BUGFIX_TEMPLATE_URL, INSTAGRAM_URL, ISSUES_URL,
   ]));
 
   const guide = await page.request.get('/agent.md');
   expect(guide.status()).toBe(200);
-  expect(await guide.text()).toContain('project.json');
+  const guideText = await guide.text();
+  for (const part of ['project.json', 'Discuss the edit before you build', ISSUES_URL, INSTAGRAM_URL, BUGFIX_TEMPLATE_URL]) {
+    expect(guideText).toContain(part);
+  }
   const schema = await page.request.get('/project-v1.schema.json');
   expect(schema.status()).toBe(200);
   expect(await schema.json()).toMatchObject({ properties: { version: { const: 1 } } });

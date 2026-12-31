@@ -3,6 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { TextReader, Uint8ArrayReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js';
 import { EIGHT, makeMany, makePhotos, type PhotoFile, pickPhotos } from './fixtures/photos';
 import { colourClip, probeMp4, sampleFrames } from './helpers/mp4';
+import { AGENT_GUIDE_URL } from '../src/config/brand';
 import { startExport } from './helpers/export';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -19,18 +20,38 @@ async function project(files: PhotoFile[], overrides: Record<string, unknown> = 
   return { name: 'my-wrapped.zip', mimeType: 'application/zip', buffer: Buffer.from(await zip.close()) };
 }
 
-test('both bot prompts can be copied by hand when clipboard access is unavailable', async ({ page }) => {
+test('every assistant prompt can be copied by hand when clipboard access is unavailable', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
   await page.goto('/zh-tw');
   await page.getByRole('link', { name: '用 AI 做短片' }).click();
-  for (const [bot, source] of [['Grok Bot', '在 X 的貼文'], ['Muse', '在 Instagram 和 Threads 的貼文']] as const) {
+  for (const [bot, source] of [
+    ['ChatGPT', '我附上的照片和影片'], ['Claude', '我附上的照片和影片'], ['Gemini', '我附上的照片和影片'],
+    ['Codex', '這台電腦上某個資料夾'], ['Grok Bot', '在 X 的貼文'], ['Muse', '在 Instagram 和 Threads 的貼文'],
+    ['其他 AI 助理', '我附上的照片和影片'],
+  ] as const) {
     await page.getByRole('button', { name: new RegExp(bot) }).click();
     const prompt = page.getByRole('textbox');
     await expect(prompt).toHaveValue(new RegExp(source));
-    await expect(prompt).toHaveValue(/\/agent\.md/);
+    await expect(prompt).toHaveValue(new RegExp(AGENT_GUIDE_URL));
+    await expect(prompt).toHaveAccessibleName(new RegExp(`${bot}.*`));
+    const promptLength = await prompt.evaluate((element: HTMLTextAreaElement) => element.value.length);
+    await expect.poll(() => prompt.evaluate((element: HTMLTextAreaElement) =>
+      [element.selectionStart, element.selectionEnd])).toEqual([0, promptLength]);
   }
   await button(page, '回到 ReelsOnBeat').click();
   await expect(button(page, '選取照片或影片')).toBeVisible();
+});
+
+test('only the chosen assistant shows as copied, even when prompts match', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText: async (text: string) => { document.documentElement.dataset.copied = text; } },
+  }));
+  await page.goto('/zh-tw');
+  await page.getByRole('link', { name: '用 AI 做短片' }).click();
+  await page.getByRole('button', { name: /^Claude/ }).click();
+  await expect(page.getByRole('button', { name: /^Claude/ })).toContainText('已複製');
+  await expect(page.getByRole('button', { name: /複製提示詞/ })).toHaveCount(6);
+  await expect(page.locator('html')).toHaveAttribute('data-copied', new RegExp(AGENT_GUIDE_URL));
 });
 
 test('a ZIP opened from the preview link plays a clip, cancels, and can be opened again', async ({ page }) => {
@@ -108,6 +129,7 @@ test('bad archives, missing or unreadable media, unsupported effects and counts 
     [{ name: 'oops.zip', mimeType: 'application/zip', buffer: Buffer.from('oops') }, /原始 ZIP 檔/],
     [await project(files.slice(0, 5)), /6–187/],
     [await project(six, { media: Array.from({ length: 188 }, (_, i) => 'media/' + i + '.jpg') }), /6–187/],
+    [await project(files.slice(0, 24), { template: 'pile' }), /剪輯設定/],
     [await project(six, { version: 2 }), /剪輯設定/],
     [await project(six, { speed: 101 }), /剪輯設定/],
     [await project(six, { effects: { drift: 'wide' } }), /剪輯設定/],
@@ -141,18 +163,18 @@ test('cancelling during photo preparation leaves the next draft usable', async (
 test('same-tab ZIP review and editor agree and export stays downloadable', async ({ page }, info) => {
   await page.goto('/zh-tw');
   await page.locator('a[href="#import"]').click();
-  await choose(page, await project(await makeMany(page, 24), { template: 'pile' }));
+  await choose(page, await project(await makeMany(page, 24), { template: 'rollover' }));
   const scrubber = page.locator('input[type=range][max="449"]').first();
   await expect(scrubber).toBeAttached({ timeout: 20000 });
   await button(page, '完成').click();
-  await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'pile');
+  await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'rollover');
   await expect(scrubber).toBeAttached();
   await startExport(page, 720);
   const link = page.getByRole('link', { name: '下載影片檔' });
   await expect(link).toBeVisible({ timeout: 90000 });
   const download = page.waitForEvent('download');
   await link.click();
-  const path = info.outputPath('pile.mp4');
+  const path = info.outputPath('rollover.mp4');
   await (await download).saveAs(path);
   expect((await probeMp4(await readFile(path))).frames).toBe(450);
   await expect(link).toBeVisible();

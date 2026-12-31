@@ -19,6 +19,11 @@ const actual = templateLimits.map(({ id, min, max }) => `${templateName('zh-Hant
 assert.deepEqual(documented.sort(), actual.sort(), 'docs/usage.zh-TW.md must list every template and its limits');
 
 const agent = read('public/agent.md');
+const suggestions = agent.slice(agent.indexOf('| Mood |'), agent.indexOf('Adapt these ideas'));
+assert.ok(suggestions.includes('| Mood |'), 'assistant guide should list template suggestions');
+for (const id of hiddenTemplateIds) {
+  assert.ok(!suggestions.includes(id), 'assistant guide recommends a hidden template: ' + id);
+}
 const zipRows = [...agent.matchAll(/^\| ([\w-]+) \| (\d+) \| (\d+) \|/gm)].map(([, id, min, max]) => `${id} ${min} ${max}`);
 assert.deepEqual([...zipTemplateIds].sort(), offered.map(({ id }) => id).sort(), 'ZIP imports must cover the public gallery');
 const zipLimits = offered.map(({ id }) => `${id} ${minimumMedia(id)} ${mediaCapacity(id, initialState.adjustments[id])}`);

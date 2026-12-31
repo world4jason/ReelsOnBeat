@@ -1,5 +1,5 @@
 import { type MouseEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AGENT_GUIDE_PATH, BRAND, SOURCE_URL } from '../../config/brand';
+import { BRAND, SOURCE_URL } from '../../config/brand';
 import { type Dictionary, fill, LOCALE_PATH, type Locale, videoStrings } from '../../i18n';
 import type { Project } from '../../storage/history';
 import { stageFor, type Template, type TemplateId } from '../../templates/contract';
@@ -20,7 +20,7 @@ const FEATURED_IDS: readonly TemplateId[] = ['cinema-memories', 'cinema', 'calli
 const studioCopy = {
   'zh-Hant': {
     projectActions: '專案入口', importZip: '匯入 ZIP', howTo: '怎麼玩',
-    helpLink: '使用說明', feedbackLink: '回報問題', agentLink: '給 AI agent 的操作指南',
+    helpLink: '使用說明', feedbackLink: '回報問題',
     eyebrow: '你的私人剪輯工作台',
     title: '選一個模板，剪出你的回憶。',
     featured: '精選模板',
@@ -38,7 +38,7 @@ const studioCopy = {
   },
   'zh-Hans': {
     projectActions: '项目入口', importZip: '导入 ZIP', howTo: '怎么玩',
-    helpLink: '使用说明', feedbackLink: '反馈问题', agentLink: '给 AI agent 的操作指南',
+    helpLink: '使用说明', feedbackLink: '反馈问题',
     eyebrow: '你的私人剪辑工作台',
     title: '选一个模板，剪出你的回忆。',
     featured: '精选模板', collection: '模板库',
@@ -50,7 +50,7 @@ const studioCopy = {
   },
   en: {
     projectActions: 'Project actions', importZip: 'Import ZIP', howTo: 'How it works',
-    helpLink: 'User guide', feedbackLink: 'Report a problem', agentLink: 'Guide for AI agents',
+    helpLink: 'User guide', feedbackLink: 'Report a problem',
     eyebrow: 'Your personal video studio',
     title: 'Choose a template and cut your memories.',
     featured: 'Featured templates', collection: 'Template library',
@@ -62,7 +62,7 @@ const studioCopy = {
   },
   ja: {
     projectActions: 'プロジェクト操作', importZip: 'ZIP を読み込む', howTo: '使い方',
-    helpLink: '使い方ガイド', feedbackLink: '問題を報告', agentLink: 'AI agent 向けガイド',
+    helpLink: '使い方ガイド', feedbackLink: '問題を報告',
     eyebrow: '自分だけの動画スタジオ',
     title: 'テンプレートを選んで、思い出を映像に。',
     featured: 'おすすめテンプレート', collection: 'テンプレート',
@@ -267,19 +267,6 @@ export default function HomeScreen({
               <p className={css.introMeta}>
                 {t.noSignup}<i /><Icon name="lock" className="size-3.5" />{t.noUpload}
               </p>
-              <nav aria-label={copy.projectActions} className="mt-5 grid gap-2 sm:grid-cols-2">
-                <a href="#import" className="kit-button kit-primary flex min-h-11 items-center justify-center gap-2 px-4">
-                  <Icon name="folder" className="size-4" />{copy.importZip}
-                </a>
-                <a href="#ai" className="kit-button flex min-h-11 items-center justify-center gap-2 border border-kit-line bg-kit-surface px-4 font-semibold text-kit-text hover:bg-kit-surface-2">
-                  <Icon name="sparkle" className="size-4" />{t.createAI}
-                </a>
-              </nav>
-              <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-kit-text-2">
-                <a href={`${LOCALE_PATH[locale]}/help`} className="inline-flex min-h-10 items-center font-semibold text-white underline underline-offset-4">{copy.howTo}</a>
-                <span aria-hidden="true">·</span>
-                <a href={AGENT_GUIDE_PATH} className="underline underline-offset-4">{copy.agentLink}</a>
-              </p>
             </div>
           </section>
 
@@ -333,8 +320,14 @@ export default function HomeScreen({
         </footer>
 
         <div className={`pick-bar ${css.pickBar}`}>
-          <span className={css.pickHint}>{t.localMedia}</span>
+          <p className={css.guideLinks}>
+            <a href={`${LOCALE_PATH[locale]}/help`}>{copy.howTo}</a>
+          </p>
           <span className={css.clipHint}>{t.videoPickHint}</span>
+          <nav aria-label={copy.projectActions} className={css.projectActions}>
+            <a href="#import" className={`kit-button ${css.projectButton}`}><Icon name="folder" className="size-4" />{copy.importZip}</a>
+            <a href="#ai" className={`kit-button ${css.projectButton}`}><Icon name="sparkle" className="size-4" />{t.createAI}</a>
+          </nav>
           <button type="button" aria-label={t.pickFromAlbum} data-return="pick" disabled={!ready} onClick={() => onPick()} className={`kit-button kit-primary ${css.pickButton}`}>
             <Icon name="plus" className="size-4.5" />{t.startWithMedia}
           </button>
