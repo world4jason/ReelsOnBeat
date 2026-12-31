@@ -7,7 +7,7 @@ import { LIMITS, sanitizeLine, sanitizeMultiline } from '../core/text';
 import { mediaLimit, MIN_PHOTOS } from '../core/timeline';
 import { dictionaries, type Locale } from '../i18n';
 import { originalStillSource, restoreOriginalStillSource, type PhotoAsset } from '../media/photo-pipeline';
-import { CINEMA_COPY_LIMIT, CINEMA_DESCRIPTION_LIMIT, type CinemaCopy, type PhotoFraming, type TemplateId } from '../templates/contract';
+import { CINEMA_COPY_LIMIT, CINEMA_DESCRIPTION_LIMIT, readVideoEdit, type CinemaCopy, type PhotoFraming, type TemplateId, type VideoEdit } from '../templates/contract';
 import { FPS } from '../core/timeline';
 
 export type { PhotoFraming };
@@ -16,7 +16,7 @@ const DB_NAME = STORAGE_NS;
 export const HISTORY_CAP = 10;
 export const LOCAL_DRAFT_ID = '__recap_studio_local_draft__';
 
-export type ProjectPhoto = { id: string; name: string; width: number; height: number; caption: string; videoSeconds?: number; framing?: PhotoFraming };
+export type ProjectPhoto = { id: string; name: string; width: number; height: number; caption: string; videoSeconds?: number; videoEdit?: VideoEdit; framing?: PhotoFraming };
 export type CopyDraft = { title: string | null; subtitle: string | null; credits: string | null; cinemaCopy?: CinemaCopy | null };
 
 export type Project = {
@@ -85,6 +85,7 @@ function parsePhoto(value: unknown): ProjectPhoto | null {
   const { id, name, width, height, caption, framing } = (value ?? {}) as Partial<Record<keyof ProjectPhoto, unknown>>;
   if (!isText(id) || !isText(name) || !isText(caption) || !isSize(width) || !isSize(height)) return null;
   const videoSeconds = (value as { videoSeconds?: unknown } | null)?.videoSeconds;
+  const videoEdit = readVideoEdit((value as { videoEdit?: unknown } | null)?.videoEdit, isSize(videoSeconds) ? videoSeconds : undefined);
   const point = framing as { x?: unknown; y?: unknown; zoom?: unknown } | undefined;
   const zoom = typeof point?.zoom === 'number' && Number.isFinite(point.zoom)
     ? Math.max(1, Math.min(5, point.zoom)) : undefined;
@@ -93,7 +94,8 @@ function parsePhoto(value: unknown): ProjectPhoto | null {
     : undefined;
   return {
     id, name, width, height, caption: sanitizeLine(caption, LIMITS.caption),
-    ...(isSize(videoSeconds) && { videoSeconds: Math.min(60, videoSeconds) }),
+    ...(isSize(videoSeconds) && { videoSeconds }),
+    ...(videoEdit && { videoEdit }),
     ...(parsedFraming && { framing: parsedFraming }),
   };
 }
@@ -319,7 +321,7 @@ export function loadProject(id: string): Promise<SavedProject | null> {
             videoOriginal: storedBlob(row.videoOriginal, row.videoOriginalType || 'video/mp4'),
           }),
           ...(isSize(row.videoSamples) && { videoSamples: Math.max(1, Math.floor(row.videoSamples)) }),
-          ...(videoSeconds !== undefined && { videoSeconds: Math.min(60, videoSeconds) }),
+          ...(videoSeconds !== undefined && { videoSeconds }),
           ...(row.detail instanceof Uint8Array && { detail: row.detail }),
           ...(isStoredBytes(row.cutout) && { cutout: storedBlob(row.cutout, 'image/png') }),
         };

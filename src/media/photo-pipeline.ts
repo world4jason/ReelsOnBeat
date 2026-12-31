@@ -3,7 +3,7 @@ import { DETAIL_HEIGHT, DETAIL_WIDTH, photoDetail } from '../core/photo-detail';
 import { MAX_PHOTOS } from '../core/timeline';
 import { readClip } from './clip';
 import type { Tier } from '../templates/contract';
-import type { PhotoFraming } from '../templates/contract';
+import type { PhotoFraming, VideoEdit } from '../templates/contract';
 
 /** Long edge of the two JPEG tiers kept for each photo. */
 const LARGE_EDGE = 2560;
@@ -34,6 +34,7 @@ export type PhotoAsset = {
   videoSamples?: number;
   /** Source video duration retained for beat-aware template timing. */
   videoSeconds?: number;
+  videoEdit?: VideoEdit;
   detail?: Uint8Array;
   /** A normalized source point to keep near the centre of cropped placements. */
   framing?: PhotoFraming;
