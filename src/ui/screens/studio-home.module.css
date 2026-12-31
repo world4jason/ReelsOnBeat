@@ -228,7 +228,8 @@
   flex: 1;
   overflow-x: auto;
   scrollbar-width: none;
-  padding: 1px 0;
+  padding: 1px 16px 1px 0;
+  mask-image: linear-gradient(to right, black calc(100% - 20px), transparent);
 }
 
 .pillRail::-webkit-scrollbar {
@@ -568,7 +569,7 @@
 }
 
 .shelfRail .cardItem {
-  flex: 0 0 212px;
+  flex: 0 0 198px;
   scroll-snap-align: start;
 }
 
@@ -704,7 +705,7 @@
 .cardVisual {
   position: relative;
   width: 100%;
-  aspect-ratio: 3 / 4.2;
+  aspect-ratio: 9 / 15.5;
   overflow: hidden;
   display: grid;
   place-items: center;
@@ -976,7 +977,7 @@
   }
 
   .shelfRail .cardItem {
-    flex: 0 0 176px;
+    flex: 0 0 166px;
   }
 
   .shelfRailWide .cardItemWide {
@@ -1093,7 +1094,7 @@
   }
 
   .shelfRail .cardItem {
-    flex: 0 0 158px;
+    flex: 0 0 152px;
   }
 
   .shelfRailWide .cardItemWide {

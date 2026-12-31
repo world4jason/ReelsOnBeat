@@ -421,7 +421,7 @@ export default function HomeScreen({
   }
 
   function openSwipeListen(event: MouseEvent<HTMLButtonElement>) {
-    const startItem = filtered[0] ?? shelves[0]?.items[0] ?? indexed[0];
+    const startItem = filtering ? filtered[0] : shelves[0]?.items[0] ?? indexed[0];
     if (!startItem) return;
     openStory(event, startItem.index);
   }

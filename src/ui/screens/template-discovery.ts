@@ -455,7 +455,7 @@ export const discoveryCopy = {
     shelves: {
       starter: {
         eyebrow: 'EASY START · ≤10 ITEMS',
-        title: '新手最快上手 · 10 個素材內就能剪',
+        title: '新手最快上手 · 10 個內就能剪',
         desc: '照片影片還不多？挑這幾款馬上就能出片。',
       },
       cinema: {
@@ -551,7 +551,7 @@ export const discoveryCopy = {
     shelves: {
       starter: {
         eyebrow: 'EASY START · ≤10 ITEMS',
-        title: '新手最快上手 · 10 个素材内就能剪',
+        title: '新手最快上手 · 10 个内就能剪',
         desc: '照片视频还不多？选这几款马上就能出片。',
       },
       cinema: {
