@@ -12,7 +12,11 @@ const frames = (n: number) => pacedFrames(n, 7.5);
 /** The photo cut to at `frame`, and the one still fading out under it. */
 function cutAt(frame: number, scene: Scene) {
   const n = scene.photos.length;
-  const segments = layout(accelerate(n, frames(n) - INTRO - OUTRO, 2, 0.5), INTRO);
+  const available = frames(n) - INTRO - OUTRO;
+  // Large legacy drafts and the editor's capacity probe can exceed 85 slots.
+  // Keep the six-frame minimum whenever it fits inside the original cut.
+  const minimum = Math.min(6, Math.floor(available / Math.max(1, n)));
+  const segments = layout(accelerate(n, available, 2, 0.5, minimum), INTRO);
   const hit = locate(segments, frame);
   if (!hit) return null;
   const { start, end } = segments[hit.index]!;
