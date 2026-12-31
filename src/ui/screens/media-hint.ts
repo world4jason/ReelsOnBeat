@@ -2,16 +2,16 @@ import { isFixedMusicTemplate } from '../../templates/fixed-music';
 import type { Dictionary, Locale } from '../../i18n';
 import { SAMPLES } from '../../config/samples';
 import type { Template, TemplateId } from '../../templates/contract';
-import { minimumMedia, sourceMediaCount } from '../../templates/media-requirements';
-import { mediaCapacity } from '../../templates/media-capacity';
+import { sourceMediaCount } from '../../templates/media-requirements';
 import { offered, templates } from '../../templates/registry';
 import type { Adjustment } from '../../templates/adjustments';
+import { getTemplateLimit } from '../template-limits';
 
 const capacityTemplateIds = new Set([...offered.map(({ id }) => id), 'timeline', 'year-finale', 'wild-travel']);
 
-export function minimumHint(id: TemplateId, locale: Locale) {
-  const count = minimumMedia(id);
-  if (isFixedMusicTemplate(id)) {
+export function minimumHint(id: TemplateId, locale: Locale, adjustment?: Adjustment) {
+  const { min: count } = getTemplateLimit(id, adjustment);
+  if (isFixedMusicTemplate(id, adjustment?.variant)) {
     if (locale === 'en') return `Exactly ${count} items`;
     if (locale === 'ja') return `素材${count}点固定`;
     if (locale === 'zh-Hans') return `固定 ${count} 个素材`;
@@ -24,10 +24,9 @@ export function minimumHint(id: TemplateId, locale: Locale) {
 }
 
 export function mediaRangeHint(id: TemplateId, t: Dictionary, adjustment?: Adjustment, hasClips = false) {
-  const minimum = minimumMedia(id, adjustment?.cameraPace, adjustment?.variant);
+  const { min: minimum, max: maximum } = getTemplateLimit(id, adjustment);
   if (!capacityTemplateIds.has(id)) return t.mediaRangeArchived;
   if (isFixedMusicTemplate(id, adjustment?.variant)) return t.mediaRangeFixed.replace('{minimum}', String(minimum));
-  const maximum = mediaCapacity(id, adjustment);
   const values = { minimum: String(minimum), maximum: String(maximum) };
   const replace = (template: string) => template.replace(/\{(minimum|maximum)\}/g, (_, key: keyof typeof values) => values[key]);
 

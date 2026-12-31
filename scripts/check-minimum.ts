@@ -72,6 +72,21 @@ for (const tpl of offered) {
           for (const at of [frame, end]) assert.deepEqual(template.assetsAt(at, scene).map(asset => asset.id), [String(index)], 'end-roll frame ' + at);
         });
       }
+      // Clips in the opening and in the last added slot never step backwards, even in the fade-out.
+      for (const slot of [0, min]) {
+        const clips = sceneFor(min + 1);
+        const withClip = { ...clips, photos: clips.photos.map((photo, i) => i === slot ? { ...photo, samples: 240, videoSeconds: 8 } : photo) };
+        const scene = editorScene(withClip, withClip.adjustment);
+        const template = editorTemplate(tpl, scene);
+        let previous = -1;
+        for (let frame = 0; frame < template.frames(min + 1); frame++) {
+          const request = template.assetsAt(frame, scene).find(asset => asset.id === String(slot));
+          if (!request) continue;
+          assert.ok(request.sample! >= previous, `end-roll clip ${slot} steps back at ${frame}`);
+          previous = request.sample!;
+        }
+        assert.ok(previous > 100, `end-roll clip ${slot} plays`);
+      }
       // With every slot filled once, the minute version keeps the opening and two-beat holds.
       const input = sceneFor(min);
       const scene = adjustedScene(input, { ...input.adjustment, lengthMode: 'minute' });

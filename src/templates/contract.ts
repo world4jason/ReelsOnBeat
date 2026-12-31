@@ -41,6 +41,8 @@ export const CINEMA_DESCRIPTION_LIMIT = 180;
 export type Scene = {
   creditFrame?: number;
   remainingFrames?: number;
+  /** Frame in the finished cut, when an extension replays an authored shot. */
+  outputFrame?: number;
   /** Project-wide soundtrack mute, independent of each template's assigned song. */
   musicDisabled?: boolean;
   /** A soundtrack planner already assigns each photo its own shot. */

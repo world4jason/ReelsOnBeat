@@ -4,7 +4,7 @@ import { mediaCountHint, mediaRangeHint, minimumHint, referenceSeconds } from '.
 import { requiredMedia } from '../../templates/media-requirements';
 import { mediaUsage } from '../../templates/media-usage';
 import { isFixedMusicTemplate } from '../../templates/fixed-music';
-import { mediaCapacity, mixedPhotoCapacity } from '../../templates/media-capacity';
+import { mixedPhotoCapacity } from '../../templates/media-capacity';
 import { editorTemplate } from '../../templates/editor-template';
 import { type CSSProperties, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { exportDimensions, type ExportQuality } from '../../core/export-size';
@@ -12,8 +12,9 @@ import { FPS, MIN_PHOTOS } from '../../core/timeline';
 import { type Dictionary, type Locale, fill } from '../../i18n';
 import { readTimelineAudio, type TimelineAudio } from '../../media/timeline-audio';
 import type { Hold } from '../../render/preview-player';
-import { stageFor, type PhotoFraming, type Scene, type TemplateId } from '../../templates/contract';
+import { stageFor, type PhotoFraming, type Scene, type Template, type TemplateId } from '../../templates/contract';
 import { fieldLabels } from '../field-labels';
+import { getTemplateLimit } from '../template-limits';
 import { pairLabel } from '../../templates/pair-groups';
 import { offered, templates } from '../../templates/registry';
 import type { Photo, EditorState } from '../editor-state';
@@ -34,7 +35,7 @@ import { dismissSheet, EditorSheet } from './EditorSheet';
 import { ExportBar, ExportOverlay } from './ExportScreen';
 import PreviewCanvas from './PreviewCanvas';
 import TemplatePicker from './TemplatePicker';
-import { frameTimecode, renderedTimeline } from './timeline-model';
+import { frameTimecode, renderedTimeline, videoSlotHints } from './timeline-model';
 import PhotoGrid from './PhotoGrid';
 import ExportQualityEstimate from './ExportQualityEstimate';
 import PixelInspector from './PixelInspector';
@@ -143,8 +144,10 @@ type TimelinePlaybackUI = {
 };
 type TimelinePlaybackElement = keyof TimelinePlaybackUI;
 
-function MediaDock({ t, lockAtMinimum, photos, spans, used, included, minimum, total, frame, playing, track, disabled, setPlaybackElement, onReplace, onReorder, onRemove, onSeek, onToggle, onAdd, canAdd, onFrame, appended }: {
+function MediaDock({ t, template, scene, lockAtMinimum, photos, spans, used, included, minimum, total, frame, playing, track, disabled, setPlaybackElement, onReplace, onReorder, onRemove, onSeek, onToggle, onAdd, canAdd, onFrame, appended }: {
   t: Dictionary;
+  template: Template;
+  scene: Scene;
   photos: readonly Photo[];
   onAdd: () => void;
   canAdd: boolean;
@@ -168,6 +171,7 @@ function MediaDock({ t, lockAtMinimum, photos, spans, used, included, minimum, t
   onToggle: () => void;
 }) {
   const [detailed, setDetailed] = useState(false);
+  const videoHints = useMemo(() => videoSlotHints(template, scene), [template, scene]);
   const grid = useRef<HTMLDivElement>(null);
   const previousCount = useRef(photos.length);
   useLayoutEffect(() => {
@@ -215,7 +219,7 @@ function MediaDock({ t, lockAtMinimum, photos, spans, used, included, minimum, t
         </button>
       </div>
       <div ref={grid} hidden={detailed} className={css.gridScroll}>
-        <PhotoGrid {...{ t, photos, spans, minimum, lockAtMinimum, included, disabled, onReplace, onRemove, onReorder, onFrame, onAdd, canAdd }} />
+        <PhotoGrid {...{ t, photos, spans, minimum, lockAtMinimum, included, disabled, onReplace, onRemove, onReorder, onFrame, onAdd, canAdd, videoHints }} />
       </div>
       {detailed && (
       <div className={css.actualTimeline}>
@@ -422,7 +426,7 @@ export default function EditorScreen({
   const timelineTrack = !musicDisabled && soundtrackIsAvailable && selectedSoundtrack(preview, tpl)
     ? preview.localAudio?.name ?? fixedTrackLabel(id, active, !!tpl.soundtrack, t)
     : undefined;
-  const photoLimit = mediaCapacity(id, value);
+  const photoLimit = getTemplateLimit(id, value).max;
   const nativeSeconds = referenceSeconds(templates[id]);
   const fixedMusic = isFixedMusicTemplate(id, value?.variant);
   const maxSeconds = Number((fixedMusic ? nativeSeconds : Math.max(60, nativeSeconds)).toFixed(2));
@@ -497,15 +501,18 @@ export default function EditorScreen({
   const qualityEstimate = <ExportQualityEstimate t={t} stage={stageFor(tpl)} quality={quality}
     durationSeconds={totalFrames / FPS} withAudio={!!timelineTrack} has4KSource={has4KSource} />;
   const qualityPicker = (
-    <label className={css.quality}>
-      畫質
-      <select aria-label="匯出畫質" value={quality} disabled={locked}
-        onChange={event => onQualityChange(event.target.value === '2160' ? 2160 : event.target.value === '1080' ? 1080 : 720)}>
-        <option value="720">720p</option>
-        <option value="1080">1080p</option>
-        <option value="2160">4K</option>
-      </select>
-    </label>
+    <div className={css.qualityControl}>
+      <label className={css.quality}>
+        畫質
+        <select aria-label="匯出畫質" value={quality} disabled={locked}
+          onChange={event => onQualityChange(event.target.value === '2160' ? 2160 : event.target.value === '1080' ? 1080 : 720)}>
+          <option value="720">720p</option>
+          <option value="1080">1080p</option>
+          <option value="2160">4K</option>
+        </select>
+      </label>
+      <p className={css.qualityHint}>{t.exportQualityHint}</p>
+    </div>
   );
   const editorFrame = useRef<HTMLDivElement>(null);
   const playheadFrame = useRef(0);
@@ -601,7 +608,7 @@ export default function EditorScreen({
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
         <Icon name="image" className="size-8.5 opacity-85" />
         <p className="mt-2.5 text-base font-medium tabular-nums">{fill(t.needMoreToPreview, missing)}</p>
-        <p className="mt-1 text-[13px] text-white/80">{id === 'timeline' ? t.timelineRange : minimumHint(id, locale) ?? t.range}</p>
+        <p className="mt-1 text-[13px] text-white/80">{id === 'timeline' ? t.timelineRange : minimumHint(id, locale, value) ?? t.range}</p>
         {shortfall > 0 && <p className="mt-1 max-w-[90%] text-xs text-white/65">{outputRequirement}</p>}
         <button
           type="button"
@@ -793,7 +800,7 @@ export default function EditorScreen({
               <>
                 {!missing && empty < 0 && qualityPicker}
                 <span className={missing ? css.minimum : 'sr-only'} data-testid="duration">
-                  {missing ? minimumHint(id, locale) ?? t.atLeast : fill(t.length, seconds)}
+                  {missing ? minimumHint(id, locale, value) ?? t.atLeast : fill(t.length, seconds)}
                 </span>
                 {!missing && empty >= 0 ? (
                   <button type="button" className={css.make} disabled={importing} onClick={onOpenPairs}>
@@ -811,7 +818,7 @@ export default function EditorScreen({
         </aside>
         {!importing && (
           <MediaDock
-            t={t} appended={appended} onAdd={onAdd} onFrame={setFramingId} canAdd={photos.length < photoLimit}
+            t={t} template={tpl} scene={preview} appended={appended} onAdd={onAdd} onFrame={setFramingId} canAdd={photos.length < photoLimit}
             used={used}
             included={included}
             photos={photos}
@@ -894,11 +901,12 @@ export default function EditorScreen({
         <input id="export-file-name" aria-label={t.exportFileName} type="text" autoComplete="off" enterKeyHint="done" maxLength={100}
           placeholder={VIDEO_FILE_NAME.slice(0, -4)} value={exportName} onChange={event => onExportNameChange(event.currentTarget.value)} />
         <label htmlFor="export-resolution">{t.exportResolution}</label>
-        <select id="export-resolution" aria-describedby="export-estimate" aria-label={t.exportResolution} value={quality} onChange={event => onQualityChange(event.target.value === '2160' ? 2160 : event.target.value === '1080' ? 1080 : 720)}>
+        <select id="export-resolution" aria-describedby="export-quality-hint export-estimate" aria-label={t.exportResolution} value={quality} onChange={event => onQualityChange(event.target.value === '2160' ? 2160 : event.target.value === '1080' ? 1080 : 720)}>
           <option value="720">720p</option>
           <option value="1080">1080p</option>
           <option value="2160">4K</option>
         </select>
+        <p id="export-quality-hint" className={css.qualityHint}>{t.exportQualityHint}</p>
         <div id="export-estimate">{qualityEstimate}</div>
         {timelineTrack && !preview.localAudio && <p className="text-xs leading-5 text-kit-text-2">{t.musicRightsNotice}</p>}
       </div>

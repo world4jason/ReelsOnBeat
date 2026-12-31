@@ -171,6 +171,7 @@ export default function PhotoSheet({
       title={<>{t.photos}<span className="ml-1.5 text-sm font-normal text-kit-text-2 tabular-nums">{fill(t.sheetCount, photos.length)}</span></>}>
       <p className="pt-2 text-sm text-kit-text-2">{onCaption ? t.sheetHint : t.sheetHintPlain}</p>
       <p className="pt-1 text-sm text-kit-text-2">{rangeHint}</p>
+      <p className="pt-1 text-sm text-kit-text-2">{t.videoPickHint}</p>
       <DndContext
         id="photos"
         sensors={sensors}

@@ -77,9 +77,16 @@ export function appendNativeBeats(base: Template, scene: Scene, sourceCount: num
   const creditStart = base.id === 'end-roll' ? END_ROLL_INTRO : 0;
   const creditFrameAt = (frame: number) => frame < creditStart ? frame
     : creditStart + (frame - creditStart) * (nativeFrames - 1 - creditStart) / (total - 1 - creditStart);
-  function position(frame: number) {
+  function position(frame: number): { view: Scene; native: number; id?: string; sample?: number } {
     if (frame < start) return { view: source, native: frame };
-    if (frame >= end) return { view: shots.at(-1)?.view ?? source, native: start + frame - end };
+    if (frame >= end) {
+      const last = shots.at(-1);
+      const closingView = { view: last?.view ?? source, native: start + frame - end };
+      // The end roll fades out on its last shot, so a clip there keeps playing.
+      return base.id === 'end-roll' && last?.photo.samples
+        ? { ...closingView, id: last.photo.id, sample: sampleAtVideoFrame(last.photo, frame - last.start) }
+        : closingView;
+    }
     const shot = shots.find(item => frame < item.end)!;
     const progress = (frame - shot.start) / (shot.end - shot.start);
     const native = base.id === 'pairs'
@@ -104,7 +111,7 @@ export function appendNativeBeats(base: Template, scene: Scene, sourceCount: num
       const { native, view, id, sample } = position(frame);
       const display = base.id === 'end-roll' || base.id === 'season-end'
         ? { ...view, creditFrame: creditFrameAt(frame), remainingFrames: total - frame }
-        : view;
+        : base.id === 'cinema' ? { ...view, outputFrame: frame, remainingFrames: total - frame } : view;
       base.draw(ctx, native, display, (key, tier, requested) =>
         get(key, tier, key === id && sample !== undefined ? sample : requested), pixelScale);
     },
