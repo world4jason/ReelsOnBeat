@@ -21,6 +21,8 @@ const sourceMediaCounts: Partial<Record<SourceMediaKey, number>> = {
   'camera-roll': 15,
   // The reference uses eight separate couple images.
   'here-with-me': 8,
+  // The reference cuts between 28 separate clips.
+  'to-the-moon': 28,
   // Nine grid cells, fifteen story shots and one closing photo.
   'dtmf-grid': 25,
   // The source advances through 35 distinct colour-card images.

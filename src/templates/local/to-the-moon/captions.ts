@@ -1,0 +1,94 @@
+import type { Ctx2D } from '../../contract';
+import { NATIVE_FRAMES, repriseFrame } from './storyboard';
+
+type Face = 'slab' | 'plain' | 'heavy' | 'uncial' | 'narrow' | 'thin' | 'round';
+type Caption = Readonly<{ text: string; from: number; to: number; x: number; y: number; width: number; color: string; face: Face }>;
+
+const FACES: Record<Face, (px: number) => string> = {
+  slab: px => `900 ${px}px Superclarendon, Rockwell, "Arial Black"`,
+  plain: px => `400 ${px}px Helvetica, Arial`,
+  heavy: px => `900 ${px}px "Arial Black", Arial`,
+  uncial: px => `400 ${px}px Luminari, "Instrument Serif"`,
+  narrow: px => `italic 400 ${px}px Impact, Anton`,
+  thin: px => `400 ${px}px "Gill Sans", "League Spartan"`,
+  round: px => `700 ${px}px Futura, "League Spartan"`,
+};
+const RED = '#f5000f', GOLD = '#ffb400', ORANGE = '#ff9800', YELLOW = '#ffd800', SNOW = '#fdf3fb', INK = '#050505';
+
+/** Words, frames, centres and widths read off the reference, in a 1080 × 1920 frame. */
+const CAPTIONS: readonly Caption[] = ([
+  ['Take', 0, 40, 605, 965, 265, RED, 'slab'], ['Me', 20, 40, 873, 1020, 165, RED, 'slab'],
+  ['To', 40, 48, 290, 650, 172, SNOW, 'slab'], ['To', 48, 53, 540, 1362, 172, GOLD, 'plain'],
+  ['To', 53, 63, 345, 487, 220, INK, 'uncial'], ['To', 63, 68, 860, 1350, 207, RED, 'heavy'],
+  ['To', 68, 73, 540, 1362, 172, GOLD, 'plain'], ['To', 73, 79, 812, 680, 172, SNOW, 'slab'],
+  ['To', 79, 84, 860, 1350, 207, RED, 'heavy'], ['To', 84, 89, 540, 985, 125, INK, 'slab'],
+  ['To', 89, 94, 402, 712, 324, ORANGE, 'heavy'], ['To', 94, 97, 290, 650, 172, SNOW, 'slab'],
+  ['To', 97, 100, 540, 985, 125, INK, 'slab'], ['The', 100, 137, 750, 615, 195, ORANGE, 'slab'],
+  ['Moon', 117, 137, 845, 755, 305, ORANGE, 'slab'], ['Where we both', 137, 173, 545, 1425, 810, '#fff', 'slab'],
+  ['Fall in love', 173, 212, 540, 1425, 600, YELLOW, 'slab'], ["My mind's", 286, 308, 290, 1395, 475, YELLOW, 'slab'],
+  ['AWAKE', 308, 334, 545, 545, 392, '#ff2438', 'heavy'], ['I feel', 334, 394, 540, 1595, 330, INK, 'slab'],
+  ['So', 394, 416, 540, 1365, 195, GOLD, 'plain'], ['So', 416, 422, 770, 520, 190, '#fff', 'slab'],
+  ['So', 422, 428, 540, 440, 195, INK, 'uncial'], ['So', 428, 432, 540, 1395, 195, INK, 'uncial'],
+  ['So', 432, 440, 540, 1390, 228, RED, 'heavy'], ['So', 440, 444, 540, 1420, 200, GOLD, 'plain'],
+  ['So', 444, 448, 540, 1420, 145, '#12526f', 'heavy'], ['So', 448, 454, 540, 1395, 155, '#b0623a', 'thin'],
+  ['SO', 454, 458, 545, 1415, 116, '#ff3030', 'narrow'], ['So', 458, 470, 530, 1420, 195, '#ff2f92', 'round'],
+] as const).map(([text, from, to, x, y, width, color, face]) => ({ text, from, to, x, y, width, color, face }));
+
+const REPRISED: readonly Caption[] = CAPTIONS.map(item => ({ ...item, from: repriseFrame(item.from), to: repriseFrame(item.to - 1) + 1 }));
+
+/** Slab captions use small capitals after their first letter, whatever the installed face offers. */
+function pieces(caption: Caption): readonly (readonly [string, number])[] {
+  return caption.face === 'slab'
+    ? [[caption.text[0]!, 1], [caption.text.slice(1).toUpperCase(), 0.76]]
+    : [[caption.text, 1]];
+}
+
+function paint(ctx: Ctx2D, caption: Caption, fontStack: string) {
+  const font = (px: number) => `${FACES[caption.face](px)}, ${fontStack}`;
+  const parts = pieces(caption);
+  const widths = parts.map(([text, scale]) => { ctx.font = font(100 * scale); return ctx.measureText(text).width; });
+  const size = 100 * caption.width / Math.max(1, widths.reduce((sum, width) => sum + width, 0));
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = ctx.strokeStyle = caption.color;
+  ctx.lineJoin = 'miter';
+  let x = caption.x - caption.width / 2;
+  parts.forEach(([text, scale], i) => {
+    ctx.font = font(size * scale);
+    ctx.fillText(text, x, caption.y + size * 0.36);
+    if (caption.face === 'slab') {
+      // The reference face is heavier than any installed slab.
+      ctx.lineWidth = size * 0.045;
+      ctx.strokeText(text, x, caption.y + size * 0.36);
+    }
+    x += widths[i]! * size / 100;
+  });
+}
+
+/** Captions follow the words in the song. They stop where the closing card starts. */
+export function drawCaptions(ctx: Ctx2D, frame: number, cardStart: number, fontStack: string) {
+  if (frame >= cardStart) return;
+  ctx.save();
+  for (const caption of frame < NATIVE_FRAMES ? CAPTIONS : REPRISED)
+    if (frame >= caption.from && frame < caption.to) paint(ctx, caption, fontStack);
+  ctx.restore();
+}
+
+/** Two stacked lines set to the same width, like the closing mark of the reference. */
+export function drawMark(ctx: Ctx2D, title: string, subtitle: string, fontStack: string) {
+  const lines = [title, subtitle].map(line => line.trim()).filter(Boolean);
+  ctx.save();
+  ctx.fillStyle = 'rgba(225,225,225,.86)';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const font = (px: number) => `900 ${px}px Superclarendon, Rockwell, "Arial Black", ${fontStack}`;
+  const sizes = lines.map(line => { ctx.font = font(100); return Math.min(150, 100 * 340 / Math.max(1, ctx.measureText(line).width)); });
+  const height = sizes.reduce((sum, size) => sum + size * 0.98, 0);
+  let y = 740 - height / 2;
+  lines.forEach((line, i) => {
+    ctx.font = font(sizes[i]!);
+    ctx.fillText(line, 540, y + sizes[i]! * 0.49, 900);
+    y += sizes[i]! * 0.98;
+  });
+  ctx.restore();
+}

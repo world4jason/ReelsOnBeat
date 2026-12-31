@@ -29,6 +29,7 @@ const stills: Partial<Record<TemplateId, number>> = {
   'recap-2025': 80,
   'party-recap': 55,
   'moments-cinema': 140,
+  'to-the-moon': 225,
   'keep-smiling': 186, 'year-finale': 311, 'wild-travel': 53, 'dtmf-grid': 90, 'camera-roll': 48, 'year-dump': 72,
   'year-in-motion': 218, 'platform-diary': 216, 'year-laurels': 75,
   'end-roll': 410, 'travel-record': 145, 'photo-dump': 150, 'love-film': 175, 'season-end': 85,

@@ -63,6 +63,7 @@ const LOCALIZED_NAMES: Record<Exclude<Locale, 'zh-Hant'>, Partial<Record<LocalId
     'year-in-motion': '光影开年',
     'platform-diary': '月台日记',
     'year-laurels': '年度桂冠',
+    'to-the-moon': '带我去月球',
   },
   en: {
     'shibuya-night': 'Shibuya Nights',
@@ -106,6 +107,7 @@ const LOCALIZED_NAMES: Record<Exclude<Locale, 'zh-Hant'>, Partial<Record<LocalId
     'year-in-motion': 'Year in Motion',
     'platform-diary': 'Platform Diary',
     'year-laurels': 'Year in Laurels',
+    'to-the-moon': 'To the Moon',
   },
   ja: {
     'shibuya-night': '渋谷の夜',
@@ -149,6 +151,7 @@ const LOCALIZED_NAMES: Record<Exclude<Locale, 'zh-Hant'>, Partial<Record<LocalId
     'year-in-motion': '光の年明け',
     'platform-diary': 'ホーム日記',
     'year-laurels': '一年の月桂冠',
+    'to-the-moon': '月まで連れて',
   },
 };
 

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "to-the-moon",
+  "name": "帶我去月球",
+  "orientation": "portrait",
+  "originalFrames": 513,
+  "durations": ["original", "30", "45", "60"],
+  "music": true,
+  "style": "quick",
+  "themeTags": ["travel", "recap"],
+  "copy": { "title": "TO THE", "subtitle": "MOON" },
+  "editableCopy": { "title": "片尾第一行", "subtitle": "片尾第二行" }
+}

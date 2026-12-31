@@ -5,9 +5,9 @@ Help the user turn their own social posts into an editable recap video.
 Choose the route that matches your tools:
 
 - **You can operate a browser and select local files:** follow "Operate the website".
-  All 46 templates are available there and you can export the MP4.
+  All 47 templates are available there and you can export the MP4.
 - **You can only create files:** follow "Build the file". Deliver one downloadable ZIP
-  and one preview link in the private conversation. All 46 templates accept a ZIP.
+  and one preview link in the private conversation. All 47 templates accept a ZIP.
 
 Keep the settings and JSON inside the project. The user only needs to choose a mood.
 
@@ -85,6 +85,7 @@ editor blocks export until the minimum is met. Never repeat media to reach it.
 | osaka-neon | 32 | 57 | About 0.9 seconds |
 | flight-abc | 14 | 60 | About 0.9 seconds |
 | tokyo-flash | 23 | 137 | About 0.3 seconds |
+| to-the-moon | 28 | 80 | About 0.2 seconds |
 | year-in-motion | 35 | 35 | About 7.8 seconds |
 | platform-diary | 29 | 29 | About 0.5 seconds |
 | year-laurels | 42 | 42 | About 0.8 seconds |

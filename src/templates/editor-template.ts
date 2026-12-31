@@ -1,4 +1,6 @@
 import { smilingCut } from './local/keep-smiling';
+import { moonCut } from './local/to-the-moon/template';
+import { CAPACITY as MOON_CAPACITY } from './local/to-the-moon/storyboard';
 import { FPS } from '../core/timeline';
 import { availableMatchedMusic } from '../media/matched-music';
 import { atSpeed } from './adjustments';
@@ -113,6 +115,7 @@ export function photoCapacity(base: Template, scene: Scene): number | undefined 
   if (scene.localAudio) return undefined;
   if (!(a.lengthMode === 'minute' || (!a.lengthMode && a.option === 3))) return undefined;
   if (base.id === 'keep-smiling') return 24;
+  if (base.id === 'to-the-moon') return MOON_CAPACITY;
   if (base.id === 'photo-dump') return photoDumpPhotoCapacity();
   // Native beats fill the minute with 107 photos (guides: 35-107); the cue count is not the cap.
   if (base.id === 'season-end') return 107;
@@ -315,6 +318,8 @@ export function editorTemplate(base:Template, scene:Scene):Template {
   if (id === 'cinema-memories' || id === 'cinema-2026') return finishShortTail(base, scene, base, fixedCount);
   // The grid story schedules any photo count itself, on the matched track's beat.
   if (id === 'dtmf-grid') return finishShortTail(base, scene, base, fixedCount);
+  // Owns its cuts up to the minute, on the beats of the full song.
+  if (id === 'to-the-moon') return moonCut(count);
   if (id === 'keep-smiling') return finishShortTail(base, scene, smilingCut(count, a?.lengthMode ?? 'original', scene), fixedCount);
   if (reference) return finishShortTail(base, scene, extendReference(base, scene, reference), fixedCount);
   const sourceCount = sourceMediaCount(id, a?.variant);
