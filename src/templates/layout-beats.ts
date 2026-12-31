@@ -132,12 +132,13 @@ function buildLayoutOnBeat(base: Template, scene: Scene): Template | undefined {
   }
   if (markers.length === 0) return undefined;
 
-  // Keep the first authored state and each state that introduces a new upload.
-  // Pure removals and layer refinements do not consume extra music beats.
-  const visible = new Set<string>();
+  // A sticker that returns in the original pattern needs another beat. Other
+  // layouts keep only the first appearance of each upload, as before.
+  const firstSeen = new Set<string>();
   const timingMarkers = markers.filter((marker) => {
-    const newIds = marker.ids.filter((id) => !visible.has(id));
-    newIds.forEach((id) => visible.add(id));
+    const newIds = marker.ids.filter((id) => !firstSeen.has(id));
+    newIds.forEach((id) => firstSeen.add(id));
+    if (base.id === 'sticker') return marker.addedIds.length > 0;
     marker.addedIds = newIds;
     return newIds.length > 0;
   });
