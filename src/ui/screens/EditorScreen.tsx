@@ -12,7 +12,7 @@ import { FPS, MIN_PHOTOS } from '../../core/timeline';
 import { type Dictionary, type Locale, fill } from '../../i18n';
 import { readTimelineAudio, type TimelineAudio } from '../../media/timeline-audio';
 import type { Hold } from '../../render/preview-player';
-import { stageFor, type PhotoFraming, type Scene, type Template, type TemplateId } from '../../templates/contract';
+import { stageFor, type PhotoFraming, type Scene, type Template, type TemplateId, type VideoEdit } from '../../templates/contract';
 import { fieldLabels } from '../field-labels';
 import { getTemplateLimit } from '../template-limits';
 import { pairLabel } from '../../templates/pair-groups';
@@ -315,6 +315,7 @@ export default function EditorScreen({
   onUndoRemoval,
   onRemovalExpire,
   onFramePhoto,
+  onVideoEdit,
   onOpenPhotos,
   onOpenPairs,
   onEditTitle,
@@ -358,6 +359,7 @@ export default function EditorScreen({
   onUndoRemoval: () => void;
   onRemovalExpire: () => void;
   onFramePhoto: (id: string, framing: PhotoFraming) => void;
+  onVideoEdit: (id: string, videoEdit: VideoEdit) => void;
   onOpenPhotos: () => void;
   onOpenPairs: () => void;
   onEditTitle: () => void;
@@ -914,9 +916,13 @@ export default function EditorScreen({
         {timelineTrack && !preview.localAudio && <p className="text-xs leading-5 text-kit-text-2">{t.musicRightsNotice}</p>}
       </div>
     </EditorSheet>}
-    {framingPhoto && <FramingDialog t={t} photo={framingPhoto} stage={stageFor(tpl)}
+    {framingPhoto && <FramingDialog locale={locale} t={t} photo={framingPhoto} scene={preview} stage={stageFor(tpl)}
       onClose={() => setFramingId(null)}
-      onSet={framing => { onFramePhoto(framingPhoto.id, framing); setFramingId(null); }} />}
+      onSet={(framing, videoEdit) => {
+        onFramePhoto(framingPhoto.id, framing);
+        if (videoEdit) onVideoEdit(framingPhoto.id, videoEdit);
+        setFramingId(null);
+      }} />}
     </>
   );
 }

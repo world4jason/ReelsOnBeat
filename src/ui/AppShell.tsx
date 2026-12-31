@@ -12,7 +12,7 @@ import { editorScene } from './editor-scene';
 import { isRecap } from '../templates/adjustments';
 import { requiredMedia } from '../templates/media-requirements';
 import { getTemplateLimit } from './template-limits';
-import type { PhotoFraming, TemplateId } from '../templates/contract';
+import type { PhotoFraming, TemplateId, VideoEdit } from '../templates/contract';
 import type { Draft } from '../projects/import';
 import { drawsCaption, templates } from '../templates/registry';
 import AlertDialog, { ALERT_ROW, returnTarget } from './AlertDialog';
@@ -360,6 +360,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               onRemovalExpire={dropRemoval}
               onOpenPairs={() => setPairsOpen(true)}
               onFramePhoto={(id, framing: PhotoFraming) => dispatch({ type: 'framingSet', id, framing })}
+              onVideoEdit={(id, videoEdit: VideoEdit) => dispatch({ type: 'videoEditSet', id, videoEdit })}
               onOpenPhotos={() => setSheetOpen(true)}
               onSetText={(title, subtitle) => dispatch({ type: 'textSet', title, subtitle })}
               onSetCinemaCopy={value => dispatch({ type: 'cinemaCopySet', value })}
