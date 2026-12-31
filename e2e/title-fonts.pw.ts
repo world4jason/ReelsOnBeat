@@ -20,6 +20,20 @@ for (const card of CARDS) {
     await page.goto('/zh-tw');
     const files = await makeMany(page, card.count, EIGHT);
     await page.locator(`[data-testid="template-card"][data-id="${card.id}"]`).getByRole('button').first().click();
+    if (card.id === 'party-recap') {
+      // At F20 the first photo fills the screen. Its white fixture digit would
+      // otherwise be counted as title ink in the middle of the frame.
+      const jpeg = await page.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 540;
+        canvas.height = 960;
+        const ctx = canvas.getContext('2d')!;
+        ctx.fillStyle = '#b03a2e';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/jpeg').split(',')[1]!;
+      });
+      files[0] = { ...files[0]!, buffer: Buffer.from(jpeg, 'base64') };
+    }
     const chooser = page.waitForEvent('filechooser');
     await page.getByRole('dialog').getByRole('button', { name: /模板選素材|選取照片或影片/ }).click();
     await (await chooser).setFiles(files);
