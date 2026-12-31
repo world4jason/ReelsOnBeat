@@ -24,7 +24,7 @@ export const viewport: Viewport = { themeColor: '#000000', colorScheme: 'dark' }
 
 export default function RootDocument({ locale, children }: { locale: Locale; children: ReactNode }) {
   return (
-    <html lang={locale}>
+    <html lang={locale} suppressHydrationWarning>
       <body className="bg-black font-sans text-kit-text antialiased">
         {children}
       </body>

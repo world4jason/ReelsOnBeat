@@ -73,7 +73,7 @@ function Review({ locale, draft, onDone, onCancel }: Props & { draft: Draft }) {
   const scene = useMemo(() => editorScene(buildScene(draft, locale), adjustment), [draft, locale, adjustment]);
   const tpl = useMemo(() => editorTemplate(templates[draft.templateId], scene), [draft.templateId, scene]);
   return (
-    <div className={css.editor}>
+    <div className={`${css.editor} z-40`}>
       <div className={css.frame}>
         <h1 className="py-3 text-center text-base font-semibold">{t.projectPreview}</h1>
         <div className={css.stage}>

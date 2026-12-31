@@ -638,7 +638,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
             >
               <div className="grid">
                 <button type="button" className={ALERT_ROW} onClick={newProjectGuard.cancelReplacement}>{t.keepDraft}</button>
-                <button type="button" className={`${ALERT_ROW} font-bold`} onClick={newProjectGuard.startNew}>{t.startNew}</button>
+                <button type="button" className={`${ALERT_ROW} font-bold`} onClick={(event) => newProjectGuard.startNew(event.currentTarget.closest('dialog'))}>{t.startNew}</button>
               </div>
             </AlertDialog>
           )}

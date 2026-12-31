@@ -176,3 +176,91 @@ test('media library supports adding, reordering, undo delete, persistence across
   await expect(page.getByTestId('active-draft-card')).toHaveCount(0);
   await expect(page.getByTestId('drafts-empty')).toBeVisible();
 });
+
+test('mobile StoryViewer picker works right after swipe and across saved-draft confirmation, and mobile export settings stay above the editor', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/zh-tw');
+
+  // 1. Mobile StoryViewer: swipe and immediately tap 選取照片或影片 (must not be swallowed during settle).
+  await page.locator('[data-testid="template-card"][data-id="vlog-three"] button').first().click();
+  const stage = page.getByTestId('story-stage');
+  await expect(stage).toBeVisible();
+  const box = (await stage.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.5, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(60);
+
+  const photos = await makeMany(page, 6);
+  const swipePick = page.waitForEvent('filechooser');
+  await page.getByRole('dialog').getByRole('button', { name: /模板選素材|選取照片或影片/ }).click();
+  await (await swipePick).setFiles(photos);
+  await expect(page.getByTestId('preview-canvas')).toBeVisible({ timeout: 15_000 });
+
+  // 2. Save a draft so StoryViewer hits the existing-draft AlertDialog flow.
+  await page.getByRole('button', { name: '回上一頁' }).click();
+  await page.getByRole('alertdialog', { name: '回首頁？' }).getByRole('button', { name: '儲存草稿' }).click();
+  await expect(page.getByTestId('active-draft-card')).toBeVisible();
+
+  await page.getByTestId('mobile-tab-home').click();
+  await page.locator('[data-testid="template-card"][data-id="vlog-three"] button').first().click();
+  await expect(stage).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: /模板選素材|選取照片或影片/ }).click();
+  const draftAlert = page.getByRole('alertdialog');
+  await expect(draftAlert).toBeVisible();
+  // Escape dismisses only the draft alert, keeping StoryViewer open.
+  await page.keyboard.press('Escape');
+  await expect(draftAlert).toHaveCount(0);
+  await expect(stage).toBeVisible();
+
+  // Confirming 開始新作品 closes the modal dialog cleanly and launches the file picker.
+  await page.getByRole('dialog').getByRole('button', { name: /模板選素材|選取照片或影片/ }).click();
+  await expect(draftAlert).toBeVisible();
+  const afterDraftPick = page.waitForEvent('filechooser');
+  await draftAlert.getByRole('button', { name: '開始新作品' }).click();
+  await afterDraftPick;
+
+  // Close StoryViewer and enter Memories To Remember sample mode.
+  await page.getByRole('button', { name: '關閉' }).click();
+  await page.locator('[data-testid="template-card"][data-id="cinema-memories"] button').first().click();
+  await page.getByRole('button', { name: '用範例試編' }).click();
+  await expect(page.getByTestId('preview-canvas')).toBeVisible({ timeout: 15_000 });
+
+  // 3. Tapping 製作影片 on mobile must paint the Export Settings sheet ABOVE .editor (never buried behind z-index).
+  await page.getByRole('button', { name: '製作影片', exact: true }).click();
+  const exportSheet = page.getByRole('dialog', { name: '匯出設定', exact: true });
+  await expect(exportSheet).toBeVisible();
+  await expect(exportSheet.getByRole('textbox', { name: '檔案名稱' })).toBeVisible();
+  await expect(exportSheet.getByRole('combobox', { name: '匯出解析度' })).toHaveValue('2160');
+  await expect(exportSheet.getByRole('button', { name: '開始匯出', exact: true })).toBeVisible();
+
+  const layering = await exportSheet.evaluate((dialog) => {
+    const backdrop = dialog.parentElement!;
+    const editor = backdrop.previousElementSibling as HTMLElement | null;
+    const editorZ = editor ? getComputedStyle(editor).zIndex : null;
+    const backdropZ = getComputedStyle(backdrop).zIndex;
+    return {
+      editorZ,
+      backdropZ,
+      editorCoversBackdrop: editorZ !== null && editorZ !== 'auto' && Number(editorZ) >= Number(backdropZ),
+    };
+  });
+  expect(layering.editorCoversBackdrop).toBe(false);
+  expect(Number(layering.backdropZ)).toBeGreaterThanOrEqual(20);
+
+  // Cancel export settings, confirm editor responds again, and verify Text sheet also renders above .editor.
+  await exportSheet.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(exportSheet).toHaveCount(0);
+  await page.getByRole('button', { name: '文字', exact: true }).click();
+  const textSheet = page.getByRole('dialog');
+  await expect(textSheet).toBeVisible();
+  const textLayering = await textSheet.evaluate((dialog) => {
+    const backdrop = dialog.parentElement!;
+    const editor = document.querySelector<HTMLElement>('[inert]');
+    const editorZ = editor ? getComputedStyle(editor).zIndex : null;
+    const backdropZ = getComputedStyle(backdrop).zIndex;
+    return editorZ !== null && editorZ !== 'auto' && Number(editorZ) >= Number(backdropZ);
+  });
+  expect(textLayering).toBe(false);
+});
