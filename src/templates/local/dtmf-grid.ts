@@ -48,10 +48,39 @@ const SLOTS = GRID.length + STORY.length + 1;
 // Extra photos replay the story's layouts with new pictures. A pass is 23
 // beats at 111.9 BPM, so later passes start on the beat without drifting.
 const PASS = 23 * 30 * 60 / 111.9;
-const passStart = (pass: number) => pass === 1 ? CLOSING_START : GRID_END + Math.round(pass * PASS);
+const LATE_START = 19 * 30;
+const rawPassStart = (pass: number) => pass === 1 ? CLOSING_START : GRID_END + Math.round(pass * PASS);
+const LATE_PASS_STARTS: Readonly<Record<number, number>> = { 2: 886, 3: 1256, 4: 1626 };
+const passBoundary = (pass: number) => LATE_PASS_STARTS[pass] ?? rawPassStart(pass);
+// Story cuts measured against the numbered reference soundtrack. The pile
+// retains its fast original cadence except for the specifically heard 34s run.
+const LATE_CUE_STARTS: Readonly<Record<number, Readonly<Record<number, number>>>> = {
+  1: { 4: 582, 5: 661, 6: 670, 12: 726, 13: 763, 14: 818 },
+  2: {
+    0: 886, 1: 897, 2: 925, 3: 941, 4: 951,
+    5: 1033, 6: 1039, 7: 1047, 8: 1059, 9: 1071, 10: 1079, 11: 1087,
+    12: 1095, 13: 1128, 14: 1192,
+  },
+  3: { 0: 1256, 1: 1272, 2: 1289, 3: 1304, 4: 1321, 12: 1465, 13: 1495, 14: 1562 },
+  4: { 0: 1626, 1: 1642, 2: 1658, 3: 1674, 4: 1690 },
+};
+const storyCueStart = (pass: number, slot: number) => {
+  const raw = rawPassStart(pass) + STORY[slot]!.start - GRID_END;
+  return LATE_CUE_STARTS[pass]?.[slot] ?? raw;
+};
+const storyCueEnd = (pass: number, slot: number, start: number) => {
+  // Keep each layout phase connected when its next cut moves to a measured hit.
+  if (slot === 0) return storyCueStart(pass, 5);
+  if (slot >= 5 && slot <= 11) return storyCueStart(pass, 12);
+  if (slot === 12) return storyCueStart(pass, 13);
+  if (slot === 13) return storyCueStart(pass, 14);
+  if (slot === 14) return passBoundary(pass + 1);
+  const rawStart = rawPassStart(pass) + STORY[slot]!.start - GRID_END;
+  return STORY[slot]!.end + rawPassStart(pass) - GRID_END + start - rawStart;
+};
 /** First frame of the story item at `index`, counted across passes. */
 const storyStart = (index: number) =>
-  passStart(Math.floor(index / STORY.length)) + STORY[index % STORY.length]!.start - GRID_END;
+  storyCueStart(Math.floor(index / STORY.length), index % STORY.length);
 
 function capacity() {
   let story = STORY.length;
@@ -80,20 +109,22 @@ function layersAt(frame: number, count: number): Layer[] {
   if (frame < GRID_END) return GRID.flatMap((cue, index) => frame >= cue.start ? [{ ...cue, index }] : []);
   if (frame >= start) return [{ start, end: total, rect: FULL, push: true, fadeOut: true, index: used - 1 }];
   let pass = 0;
-  while (frame >= passStart(pass + 1)) pass++;
-  const offset = passStart(pass) - GRID_END;
+  while (frame >= passBoundary(pass + 1)) pass++;
   return STORY.flatMap((cue, slot) => {
     const index = GRID.length + pass * STORY.length + slot;
-    return index < used - 1 && frame >= cue.start + offset && frame < cue.end + offset
-      ? [{ ...cue, start: cue.start + offset, end: cue.end + offset, index }] : [];
+    const start = storyCueStart(pass, slot);
+    const end = storyCueEnd(pass, slot, start);
+    return index < used - 1 && frame >= start && frame < end
+      ? [{ ...cue, start, end, index }] : [];
   });
 }
 
 function opacity(layer: Layer, frame: number, count: number) {
   const closing = layer.index === ending(count).used - 1;
   if (closing) return (1 - clamp((frame - (layer.end - CLOSING_FRAMES)) / (CLOSING_FRAMES - 1))) ** 1.25;
-  const fadeIn = layer.fadeIn ? clamp((frame - layer.start + 0.5) / 15.5) : 1;
-  const fadeOut = layer.fadeOut ? clamp((layer.end - frame - 0.5) / 15.5) : 1;
+  const lateCut = layer.start >= LATE_START;
+  const fadeIn = layer.fadeIn && !lateCut ? clamp((frame - layer.start + 0.5) / 15.5) : 1;
+  const fadeOut = layer.fadeOut && !lateCut ? clamp((layer.end - frame - 0.5) / 15.5) : 1;
   return Math.min(fadeIn, fadeOut);
 }
 

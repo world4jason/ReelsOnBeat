@@ -43,15 +43,23 @@ assert.equal(native.frames, 569);
 for (const [frame, expected] of storyboard) assert.deepEqual(native.at(frame), expected, `reference frame ${frame}`);
 
 const capacity = mediaCapacity(id, adjustment);
+assert.equal(capacity, 74, 'beat alignment must preserve the 74-item capacity');
 let previousFrames = 0;
 for (let count = 1; count <= capacity; count++) {
   const { frames, at, scene, template } = cut(count);
   assert.ok(frames > previousFrames && frames <= 1800, `${count} items must lengthen the cut, got ${frames}`);
   previousFrames = frames;
   let highest = 0;
-  for (let frame = 7; frame < frames; frame++) for (const item of at(frame)) {
-    assert.ok(item <= highest + 1, `${count} items: ${item} skips ahead of ${highest + 1} at ${frame}`);
-    highest = Math.max(highest, item);
+  if (count >= 25) for (let frame = 0; frame < 7; frame++) {
+    assert.ok(at(frame).length > 0, `${count} items: opening frame ${frame} is empty`);
+  }
+  for (let frame = 7; frame < frames; frame++) {
+    const visible = at(frame);
+    if (count >= 25) assert.ok(visible.length > 0, `${count} items: frame ${frame} is empty`);
+    for (const item of visible) {
+      assert.ok(item <= highest + 1, `${count} items: ${item} skips ahead of ${highest + 1} at ${frame}`);
+      highest = Math.max(highest, item);
+    }
   }
   assert.equal(highest, count, `${count} items must all appear`);
   const usage = mediaUsage(template, scene, renderedTimeline(template, scene));
@@ -61,6 +69,25 @@ for (let count = 1; count <= capacity; count++) {
 assert.equal(cut(capacity).frames, 1800);
 assert.equal(cut(capacity + 1).frames, 1800);
 assert.deepEqual(cut(capacity + 1).at(1799), [capacity]);
+
+// Extension cuts after 19s follow measured soundtrack accents. The rapid
+// stack at 34s keeps its observed minimum spacing and does not drop a layer.
+const extended = cut(74);
+const lateCueStarts = [
+  [29, 582], [37, 726], [38, 763], [39, 818],
+  [40, 886], [41, 897], [42, 925], [43, 941], [44, 951],
+  [45, 1033], [46, 1039], [47, 1047], [48, 1059], [49, 1071], [50, 1079], [51, 1087],
+  [52, 1095], [53, 1128], [54, 1192],
+  [55, 1256], [56, 1272], [57, 1289], [58, 1304], [59, 1321],
+  [60, 1401], [61, 1409], [62, 1417], [63, 1425], [64, 1433], [65, 1441], [66, 1449],
+  [67, 1465], [68, 1495], [69, 1562],
+  [70, 1626], [71, 1642], [72, 1658], [73, 1674], [74, 1690],
+];
+for (const [item, frame] of lateCueStarts) {
+  assert.ok(extended.at(frame).includes(item), `item ${item} must start on measured cue frame ${frame}`);
+  assert.ok(!extended.at(frame - 1).includes(item), `item ${item} must not appear before cue frame ${frame}`);
+}
+assert.deepEqual(extended.at(1094), [45, 46, 47, 48, 49, 50, 51], 'the quick stack must hold all seven layers to the full-frame cut');
 
 // A clip starts at its own cut and plays at source speed.
 const clip = cut(25, 23);
