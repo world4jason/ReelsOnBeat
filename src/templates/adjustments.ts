@@ -30,7 +30,7 @@ const stills: Partial<Record<TemplateId, number>> = {
   'moments-cinema': 140,
   'keep-smiling': 186, 'year-finale': 311, 'wild-travel': 53, 'dtmf-grid': 90, 'camera-roll': 48, 'year-dump': 72,
   'year-in-motion': 218, 'platform-diary': 216, 'year-laurels': 75,
-  'end-roll': 410, 'travel-record': 145, 'photo-dump': 150, 'love-film': 73, 'season-end': 85,
+  'end-roll': 410, 'travel-record': 145, 'photo-dump': 150, 'love-film': 175, 'season-end': 85,
   'film-trip': 89, 'pop-grid': 116, 'here-with-me': 124, 'travel-2025': 73, 'city-moments': 70,
   'thank-year': 94, 'plane-window': 86, 'month-book': 470, 'retro-play': 197, 'city-recap': 95,
   credits: 65, cinema: 315, 'cinema-memories': 213, 'cinema-2026': 212,
@@ -62,7 +62,7 @@ export type Adjustment = {
 export const recapLengths = [0, 30, 45, 60] as const; // 0 keeps the original cut.
 const recapIds = ['cinema', 'calling', ...localIds] as const;
 export const isRecap = (id: TemplateId) => recapIds.some(key => id === key);
-const originalOnlyScoreIds = new Set<TemplateId>(['year-dump', 'photo-dump', 'thank-year', 'city-moments']);
+const originalOnlyScoreIds = new Set<TemplateId>(['year-dump', 'thank-year', 'city-moments']);
 
 export const timelineSpeed = { ...SPEED, step: 25 };
 export type Adjustments = Partial<Record<TemplateId, Adjustment>>;

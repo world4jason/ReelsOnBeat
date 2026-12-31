@@ -23,7 +23,7 @@ export const localCopy: Partial<Record<TemplateId, { title?: string; subtitle?: 
   'film-trip': { title: 'TRAVEL', subtitle:'Your Name' },
   'plane-window': { title: 'TRAVEL', subtitle:'' },
   'city-recap': { title: 'TRAVEL', subtitle:'RECAP' },
-  'love-film': { title:'THANK YOU', subtitle:'' },
+  'love-film': { title:'THANK YOU', subtitle:'for being here with me' },
   'camera-roll': { title:'', subtitle:'' },
   'month-book': { title:'2026', subtitle:'' },
   'season-end': { title:'2026', subtitle:'Comes to an End.' },

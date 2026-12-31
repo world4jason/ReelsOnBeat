@@ -124,7 +124,10 @@ for (const tpl of offered) {
       assert.equal(extended.frames, originalCut.frames, id + ' retains its soundtrack length');
     } else {
       assert.equal(extended.usage.used, min + 1, id + ' must include the next item');
-      if (id === 'sticker') {
+      if (id === 'photo-dump') {
+        assert.equal(originalCut.frames, 1890, 'photo-dump keeps the full native 63-second soundtrack');
+        assert.equal(extended.frames, originalCut.frames, 'photo-dump adds its next slot without shifting the native soundtrack');
+      } else if (id === 'sticker') {
         // The sticker track fills positions in the original 25s before extending.
         assert.equal(min, 24);
         assert.equal(originalCut.frames, 25 * FPS);
@@ -133,7 +136,7 @@ for (const tpl of offered) {
       } else assert.ok(extended.frames > originalCut.frames, id + ' must extend by adding a photo');
     }
     const full = cut(187);
-    const expectedMaxFrames = cappedAtMinimum ? originalCut.frames : id === 'year-dump' ? 1911 : 60 * FPS;
+    const expectedMaxFrames = cappedAtMinimum ? originalCut.frames : id === 'year-dump' ? 1911 : id === 'photo-dump' ? 1890 : 60 * FPS;
     assert.ok(full.frames <= expectedMaxFrames && full.frames >= extended.frames, id + ' must respect the maximum');
     if (id === 'year-dump') {
       assert.equal(tpl.frames(12), 1911, 'reference keeps the full original');

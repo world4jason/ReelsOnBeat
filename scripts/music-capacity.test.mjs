@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { FPS } from '../src/core/timeline.ts';
-import { editorTemplate } from '../src/templates/editor-template.ts';
+import { editorTemplate, photoCapacity } from '../src/templates/editor-template.ts';
 import { fixedMusicPhotoCount } from '../src/templates/fixed-music.ts';
 import { mediaCapacity } from '../src/templates/media-capacity.ts';
 import { minimumMedia } from '../src/templates/media-requirements.ts';
@@ -24,6 +24,19 @@ const sceneFor = (id, count, videoAt = -1) => {
 assert.equal(offered.length, 48, 'the capacity audit covers the 48 active templates');
 const activeFixed = offered.filter(({ id }) => fixedMusicPhotoCount(id) !== undefined).map(({ id }) => id).sort();
 assert.deepEqual(activeFixed, ['mosaic', 'platform-diary', 'portal', 'year-in-motion', 'year-laurels']);
+
+
+const photoDumpAdjustment = initialState.adjustments['photo-dump'];
+assert.equal(mediaCapacity('photo-dump', photoDumpAdjustment), 89, 'photo-dump uses its 89 reference slots');
+for (const music of ['original', 'carefree', 'inspired', 'dreams']) {
+  const adjustment = { ...photoDumpAdjustment, lengthMode: 'minute', music };
+  const photoDump = editorScene(sceneFor('photo-dump', 89), adjustment);
+  const photoDumpCut = editorTemplate(templates['photo-dump'], photoDump);
+  assert.equal(photoCapacity(templates['photo-dump'], photoDump), 89, `photo-dump ${music} capacity`);
+  assert.equal(photoDumpCut.frames(89), 1890, `photo-dump ${music} preserves the 63-second original`);
+  assert.ok(photoDumpCut.assetsAt(1889, photoDump).some(({ id }) => id === photoDump.photos[88]?.id),
+    `photo-dump ${music} shows the 89th slot at the end`);
+}
 
 const popAdjustment = initialState.adjustments['pop-grid'];
 assert.equal(minimumMedia('pop-grid'), 8, 'pop-grid keeps all eight original cells as its minimum');
