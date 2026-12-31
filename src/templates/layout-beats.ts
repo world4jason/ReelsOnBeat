@@ -1,5 +1,6 @@
 import { FPS, MAX_PHOTOS } from '../core/timeline';
 import type { AssetLookup, Scene, ScenePhoto, Template } from './contract';
+import { sampleAtVideoFrame } from './shared/video-timing';
 
 const MAX_FRAMES = 60 * FPS;
 const PULSE_BY_MUSIC: Readonly<Record<string, number>> = {
@@ -137,6 +138,7 @@ function buildLayoutOnBeat(base: Template, scene: Scene): Template | undefined {
   const timingMarkers = markers.filter((marker) => {
     const newIds = marker.ids.filter((id) => !visible.has(id));
     newIds.forEach((id) => visible.add(id));
+    marker.addedIds = newIds;
     return newIds.length > 0;
   });
 
@@ -215,6 +217,18 @@ function buildLayoutOnBeat(base: Template, scene: Scene): Template | undefined {
     ? timingMarkers.at(-1)!.source
     : sourceTotal - 1;
   const anchors = [...timingMarkers, { source: finalSource, output: endFrame - 1, ids: [], addedIds: [], signature: '' }];
+  const visibilityEnds = new Map<number, number>();
+  for (let index = 0; index < timingMarkers.length; index++) {
+    const marker = timingMarkers[index]!;
+    const nextSource = timingMarkers[index + 1]?.source ?? sourceTotal;
+    let lastVisible = marker.source;
+    for (let source = marker.source + 1; source < nextSource; source++) {
+      const ids = new Set(base.assetsAt(source, scene).map((request) => request.id));
+      if (!marker.addedIds.every((id) => ids.has(id))) break;
+      lastVisible = source;
+    }
+    visibilityEnds.set(marker.source, lastVisible);
+  }
   const videoStarts = new Map<string, number>();
   for (const marker of timingMarkers) {
     for (const id of marker.ids) {
@@ -241,14 +255,14 @@ function buildLayoutOnBeat(base: Template, scene: Scene): Template | undefined {
     }
     const fraction = (frame - leftMarker.output) / Math.max(1, rightMarker.output - leftMarker.output);
     const interpolated = leftMarker.source + (rightMarker.source - leftMarker.source) * fraction;
-    return Math.max(0, Math.min(rightMarker.source - 1, interpolated));
+    const lastVisible = visibilityEnds.get(leftMarker.source) ?? rightMarker.source - 1;
+    return Math.max(leftMarker.source, Math.min(rightMarker.source - 1, lastVisible, interpolated));
   };
   const sampleAt = (id: string, outputFrame: number) => {
     const photo = photoById.get(id);
     const start = videoStarts.get(id);
-    if (!photo?.samples || !photo.videoSeconds || start === undefined) return undefined;
-    const elapsedSeconds = Math.max(0, outputFrame - start) / FPS;
-    return Math.min(photo.samples - 1, Math.floor((elapsedSeconds / photo.videoSeconds) * photo.samples));
+    if (!photo || start === undefined) return undefined;
+    return sampleAtVideoFrame(photo, outputFrame - start);
   };
   const requestsAt = (frame: number, currentScene: Scene) =>
     base.assetsAt(Math.round(sourceAt(frame)), currentScene).map((request) => {

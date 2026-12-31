@@ -199,9 +199,9 @@ export async function sampleInChromium(
 }
 
 /** A short camera input with a hard colour change. The output must contain both halves. */
-export async function colourClip(page: Page) {
+export async function colourClip(page: Page, switchAtFrame = 30) {
   const moduleUrl = await serveMediabunny(page);
-  const bytes = await page.evaluate(async (url) => {
+  const bytes = await page.evaluate(async ({ url, switchAtFrame }) => {
     const mb: typeof import('mediabunny') = await import(url);
     const canvas = document.createElement('canvas');
     canvas.width = 180;
@@ -212,12 +212,12 @@ export async function colourClip(page: Page) {
     output.addVideoTrack(source, { frameRate: 30 });
     await output.start();
     for (let i = 0; i < 60; i++) {
-      ctx.fillStyle = i < 30 ? '#0000ff' : '#00ff00';
+      ctx.fillStyle = i < switchAtFrame ? '#0000ff' : '#00ff00';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       await source.add(i / 30, 1 / 30);
     }
     await output.finalize();
     return [...new Uint8Array(output.target.buffer!)];
-  }, moduleUrl);
+  }, { url: moduleUrl, switchAtFrame });
   return { name: 'moving.mp4', mimeType: 'video/mp4', buffer: Buffer.from(bytes) };
 }
