@@ -22,11 +22,11 @@ const plan = (scene: Scene) => {
 function middleCard(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
   ctx.fillStyle = '#09090a'; ctx.fillRect(0, 0, W, H);
   const photo = scene.photos[0]!;
-  const reveal = ease.smooth((frame - INTRO_END) / 36);
+  const reveal = 0.78 + 0.22 * ease.smooth((frame - INTRO_END) / 36);
   if (reveal > 0.01) {
     const image = get(photo.id, 'L', photo.samples ? Math.min(photo.samples - 1, Math.floor((frame / TITLE_END) * photo.samples)) : undefined);
     ctx.save();
-    ctx.globalAlpha *= reveal * 0.34;
+    ctx.globalAlpha *= reveal;
     coverPhoto(ctx, image, photo, 0, 0, W, H, 1.035);
     ctx.restore();
   }
@@ -48,6 +48,12 @@ function draw(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
   if (!scene.photos.length) return;
   if (frame < INTRO_END) {
     intro(ctx, frame);
+    const photo = scene.photos[0]!;
+    const sample = photo.samples ? Math.min(photo.samples - 1, Math.floor((frame / TITLE_END) * photo.samples)) : undefined;
+    ctx.save();
+    ctx.globalAlpha *= 0.92;
+    coverPhoto(ctx, get(photo.id, 'L', sample), photo, 0, 0, W, H, 1.035);
+    ctx.restore();
     return;
   }
   if (frame < TITLE_END) {
@@ -80,7 +86,12 @@ export const template: Template = {
   id: 'retro-play', soundtrack: 'retro-play', stage: PLANE,
   frames: () => TOTAL, durationFor: () => TOTAL / FPS,
   assetsAt(frame, scene): AssetReq[] {
-    if (frame < INTRO_END) return [];
+    if (frame < INTRO_END) {
+      const photo = scene.photos[0];
+      if (!photo) return [];
+      const sample = photo.samples ? Math.min(photo.samples - 1, Math.floor((frame / TITLE_END) * photo.samples)) : undefined;
+      return [{ id: photo.id, tier: 'L', ...(sample === undefined ? {} : { sample }) }];
+    }
     if (frame < TITLE_END) {
       const photo = scene.photos[0]!;
       const sample = photo.samples ? Math.min(photo.samples - 1, Math.floor((frame / TITLE_END) * photo.samples)) : undefined;

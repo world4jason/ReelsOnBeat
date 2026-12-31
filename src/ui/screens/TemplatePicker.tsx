@@ -15,6 +15,11 @@ import type { Photo } from '../editor-state';
 import { templateName } from '../template-names';
 import css from './template-picker.module.css';
 
+// Use the first montage beat for cuts whose default still is a dark title card.
+const montageFrames: Partial<Record<TemplateId, number>> = {
+  'season-end': 178, 'recap-2025': 15, 'moments-cinema': 25, 'retro-play': 246,
+};
+
 function rangeLabel(locale: Locale, minimum: number, maximum: number, fixed = false) {
   if (fixed) {
     if (locale === 'en') return `Fixed ${minimum} media items`;
@@ -50,6 +55,23 @@ function rangeStatus(locale: Locale, count: number, minimum: number, maximum: nu
 
 // One still per template. Only the small local thumbnails needed for the
 // chosen frames are decoded. Discard their references after painting.
+function paintFallback(canvas: HTMLCanvasElement, name: string) {
+  const context = canvas.getContext('2d');
+  canvas.dataset.thumbnailFallback = 'true';
+  if (!context) return;
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  const gradient = context.createLinearGradient(0, 0, canvas.width, canvas.height);
+  gradient.addColorStop(0, '#444b55');
+  gradient.addColorStop(1, '#272c34');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = '#f4f5f7';
+  context.font = '600 12px system-ui, sans-serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText(name, canvas.width / 2, canvas.height / 2, canvas.width - 12);
+}
+
 export default function TemplatePicker({ locale, t, scene, photos, disabled, onSelect, adjustments }: {
   locale: Locale; t: Dictionary; scene: Scene; photos: readonly Photo[]; disabled: boolean; onSelect: (id: TemplateId) => void;
   adjustments?: Adjustments;
@@ -159,13 +181,13 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
       const generation = (generations.get(canvas) ?? 0) + 1;
       generations.set(canvas, generation);
       if (photos.length < MIN_PHOTOS) {
-        clear(canvas);
+        paintFallback(canvas, templateName(locale, t, tpl.id));
         return;
       }
       void (async () => {
         await fontReady;
         const current = latestScene();
-        const frame = representativeFrame(tpl.id);
+        const frame = montageFrames[tpl.id] ?? representativeFrame(tpl.id);
         const stillScene = tpl.id === current.templateId ? current :
           { ...current, templateId: tpl.id, credits: undefined, ...localCopy[tpl.id] };
         const assetIds = [...new Set(tpl.assetsAt(frame, stillScene).map(asset => asset.id))];
@@ -175,6 +197,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
           if (cancelled || !nearby.has(canvas) || generations.get(canvas) !== generation) return;
           const ctx = canvas.getContext('2d');
           if (!ctx) return;
+          delete canvas.dataset.thumbnailFallback;
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           ctx.save();
           try {
@@ -189,7 +212,11 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
         } finally {
           for (const id of assetIds) imagePromises.delete(id);
         }
-      })().catch(() => { /* A revoked thumbnail can disappear while leaving or editing. */ });
+      })().catch(() => {
+        if (!cancelled && nearby.has(canvas) && generations.get(canvas) === generation) {
+          paintFallback(canvas, templateName(locale, t, tpl.id));
+        }
+      });
     };
 
     const syncNearby = () => {
@@ -237,7 +264,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
       nearby.clear();
       imagePromises.clear();
     };
-  }, [photos, choices, scene.templateId, scene.title, scene.subtitle, scene.pairGroups, scene.credits]);
+  }, [photos, choices, locale, t, scene.templateId, scene.title, scene.subtitle, scene.pairGroups, scene.credits]);
   return (
     <>
     <p className={css.selectedName} aria-live="polite">

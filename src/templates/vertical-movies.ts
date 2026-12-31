@@ -328,7 +328,12 @@ function makeTemplate(
     frames: (n) => durationFor(cuts, n),
     durationFor: (n) => durationFor(cuts, n) / FPS,
     assetsAt(frame, scene) {
-      if (!scene.photos.length || frame < pageStart) return [];
+      if (!scene.photos.length) return [];
+      if (frame < pageStart) {
+        const sourceFrame = Math.floor((frame * 138) / pageStart);
+        const photo = scene.photos[0]!;
+        return sourceFrame < 70 ? [sampleRequest(photo, 0, 70, sourceFrame)] : [];
+      }
       const starts = plannedStarts(cuts, scene.photos.length),
         total = durationFor(cuts, scene.photos.length);
       if (frame < cuts.mediaStarts[0]!) {
@@ -366,6 +371,15 @@ function makeTemplate(
         ctx.translate(-640, -360);
         intro(ctx, sourceFrame);
         ctx.restore();
+        if (sourceFrame < 70) {
+          const photo = scene.photos[0];
+          if (photo) {
+            ctx.save();
+            ctx.globalAlpha *= 0.92 * (1 - smooth(sourceFrame / 70));
+            coverPhoto(ctx, get(photo.id, 'L', sampleAt(photo, 0, 70, sourceFrame)), photo, 0, 0, W, H, 1.025);
+            ctx.restore();
+          }
+        }
         return;
       }
       if (frame < cuts.mediaStarts[0]!) {

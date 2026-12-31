@@ -80,8 +80,14 @@ async function previewSamples(page, entries, templateId, totalFrames, outputDir)
     }
   }
 
+  if (templateId === 'retro-play' || templateId === 'cinema') {
+    for (const cut of templateId === 'retro-play' ? [70, 228] : [70, 138]) {
+      for (const offset of [-1, 0, 1]) addSample(samples, cut + offset, 'opening transition', totalFrames);
+    }
+  }
+
   const videoIndices = entries.flatMap((entry, slot) => entry.kind === 'video' ? [slot] : []);
-  await page.getByRole('button', { name: '照片網格', exact: true }).click();
+  await page.getByRole('button', { name: /^(素材|照片)網格$/, exact: true }).click();
   const toggle = page.getByRole('button', { name: '時間軸', exact: true });
   if (await toggle.isVisible()) await toggle.click();
   await page.getByTestId('rendered-timeline').waitFor();

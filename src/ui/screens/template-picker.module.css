@@ -104,6 +104,10 @@
   object-fit: cover;
 }
 
+.rail canvas[data-thumbnail-fallback] {
+  background: linear-gradient(135deg, #444b55, #272c34);
+}
+
 .rail button[aria-pressed="true"] canvas {
   border-color: #16866e;
 }
@@ -181,7 +185,11 @@
     color: #bcffeb;
     box-shadow: none;
   }
-  .rail button[aria-pressed="true"] canvas { border-color: transparent; }
+  .rail canvas[data-thumbnail-fallback] {
+  background: linear-gradient(135deg, #444b55, #272c34);
+}
+
+.rail button[aria-pressed="true"] canvas { border-color: transparent; }
   .rail button[aria-pressed="true"] .cardStatus { color: #ffc97a; }
   .selectedName { margin-top: 4px; }
   .selectedName :is(.limits, .mix, .caveat) { display: none; }
