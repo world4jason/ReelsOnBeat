@@ -32,7 +32,7 @@ const credits = new Set(['credits', 'year-finale', 'end-roll']);
 // Start the editable sequence after those opening appearances so a still is
 // not shown twice at the cut from title card to montage.
 const openingPhotos: Partial<Record<TemplateId, number>> = {
-  'city-recap': 3, 'wild-travel': 3, 'love-film': 3, 'film-trip': 3,
+  'city-recap': 7, 'wild-travel': 3, 'love-film': 3, 'film-trip': 3,
 };
 const skippedOpeningCues: Partial<Record<TemplateId, readonly number[]>> = {
   'city-recap': [287, 301, 386],
