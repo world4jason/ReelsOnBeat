@@ -19,7 +19,7 @@ import { sampleAtVideoFrame } from '../shared/video-timing';
  *   frames 104–116  second collage: upper left (photo 4)
  *   frames 117–129  + upper right (photo 5)
  *   frames 130–142  + lower right (photo 6)
- *   frames 143–154  + lower left (photo 7)
+ *   frames 143–153  + lower left (photo 7)
  *   frames 154–167  upper half (photo 8)
  *   frames 168–179  + lower half (photo 9)
  *   frames 180–    full-screen hard cuts from photo 10, on the authored cues
