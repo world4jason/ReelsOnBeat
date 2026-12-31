@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { EIGHT, makeMany } from './fixtures/photos';
 
-test('city-recap fills four equal quadrants clockwise before cutting to photo 8', async ({ page }) => {
+test('city-recap fills four quadrants, then a two-photo split before photo 10 takes full screen', async ({ page }) => {
   await page.goto('/zh-tw');
   const files = await makeMany(page, 12, EIGHT);
   await page.locator('[data-testid="template-card"][data-id="city-recap"]').getByRole('button').first().click();
@@ -19,7 +19,9 @@ test('city-recap fills four equal quadrants clockwise before cutting to photo 8'
   for (const [frame, slots] of [
     [104, [4, 0, 0, 0]], [116, [4, 0, 0, 0]], [117, [4, 5, 0, 0]],
     [129, [4, 5, 0, 0]], [130, [4, 5, 0, 6]], [142, [4, 5, 0, 6]],
-    [143, [4, 5, 7, 6]], [148, [4, 5, 7, 6]], [154, [4, 5, 7, 6]], [155, [8, 8, 8, 8]],
+    [143, [4, 5, 7, 6]], [148, [4, 5, 7, 6]], [153, [4, 5, 7, 6]],
+    [154, [8, 8, 0, 0]], [155, [8, 8, 0, 0]], [167, [8, 8, 0, 0]],
+    [168, [8, 8, 9, 9]], [179, [8, 8, 9, 9]], [180, [10, 10, 10, 10]],
   ] as const) {
     await page.getByRole('slider', { name: '時間軸定位', exact: true }).fill(String(frame));
     await expect(canvas).toHaveAttribute('data-frame', String(frame));
@@ -30,7 +32,7 @@ test('city-recap fills four equal quadrants clockwise before cutting to photo 8'
         Array.from(ctx.getImageData(Math.floor(c.width * x), Math.floor(c.height * y), 1, 1).data.slice(0, 3))));
     });
     slots.forEach((slot, index) => {
-      const colour = slot ? EIGHT[slot - 1]!.color : '#000000';
+      const colour = slot ? EIGHT[(slot - 1) % EIGHT.length]!.color : '#000000';
       const rgb = [1, 3, 5].map(offset => parseInt(colour.slice(offset, offset + 2), 16));
       const error = Math.max(...pixels[index]!.map((value, channel) => Math.abs(value - rgb[channel]!)));
       expect(error, `frame ${frame}, quadrant ${index}, expected photo ${slot}`).toBeLessThan(45);
