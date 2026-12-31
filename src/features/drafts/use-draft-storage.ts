@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject } from 'react';
 import type { Locale } from '../../i18n';
-import { LOCAL_DRAFT_ID, deleteLocalDraft, loadLocalDraftInfo, loadProject, saveLocalDraft, type Project, type SavedProject } from '../../storage/history';
+import { LOCAL_DRAFT_ID, deleteLocalDraft, deleteLocalDraftIfVersion, loadLocalDraftInfo, loadProject, saveLocalDraft, type Project, type SavedProject } from '../../storage/history';
 import { toProject, type Action, type EditorState } from '../../ui/editor-state';
 
 const SESSION_KEY = 'reelsonbeat-active-editor-session';
@@ -22,6 +22,12 @@ function draftSignature(project: Project): string {
     return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => [key, sort(item)]));
   };
   return JSON.stringify(sort({ ...project, updatedAt: 0 }));
+}
+
+function sameDraftWriteVersion(a: Project, b: Project): boolean {
+  return a.id === b.id && a.updatedAt === b.updatedAt && a.locale === b.locale && a.seed === b.seed
+    && a.templateId === b.templateId && a.title === b.title && a.subtitle === b.subtitle
+    && a.photos.length === b.photos.length && a.photos.every((photo, index) => photo.id === b.photos[index]?.id);
 }
 
 function draftProject(snapshot: EditorState, locale: Locale, updatedAt: number) {
@@ -137,20 +143,26 @@ export function useDraftStorage({ state, dispatch, locale, openingRef }: Options
     try {
       const { project } = draftProject(snapshot, locale, 0);
       const expectedSignature = draftSignature(project);
-      const expectedWriteSignature = expectedSignature;
       const epoch = draftWriteEpoch.current;
       const removal = draftQueue.current.catch(() => {}).then(async () => {
         if (epoch !== draftWriteEpoch.current || draftWritesBlocked.current) return true;
         const current = await loadLocalDraftInfo();
         if (epoch !== draftWriteEpoch.current || draftWritesBlocked.current) return true;
-        if (current && draftSignature(current) === expectedSignature) {
-          await deleteLocalDraft();
+        const known = localDraftRef.current;
+        const sameKnownProject = current && known && known.locale === project.locale && known.seed === project.seed
+          && sameDraftWriteVersion(current, known);
+        const recordToDelete = current && (draftSignature(current) === expectedSignature
+          ? current : sameKnownProject ? known : null);
+        if (recordToDelete && await deleteLocalDraftIfVersion(recordToDelete)) {
           if (epoch !== draftWriteEpoch.current || draftWritesBlocked.current) return true;
           localDraftRef.current = null;
           setLocalDraft(null);
           setDraftCheckFailed(false);
           draftBaselineLoad.current = Promise.resolve(null);
-          if (lastDraftWrite.current?.signature === expectedWriteSignature) lastDraftWrite.current = null;
+          const knownSignature = known ? draftSignature(known) : null;
+          if (lastDraftWrite.current?.signature === expectedSignature || lastDraftWrite.current?.signature === knownSignature) {
+            lastDraftWrite.current = null;
+          }
         }
         return true;
       });

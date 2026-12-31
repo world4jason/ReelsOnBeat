@@ -455,3 +455,25 @@ export async function loadLocalDraftInfo(): Promise<Project | null> {
 export function deleteLocalDraft(): Promise<void> {
   return deleteProject(LOCAL_DRAFT_ID);
 }
+
+/** Delete the local draft only when the row still matches the version this tab saved or read. */
+export function deleteLocalDraftIfVersion(expected: Project): Promise<boolean> {
+  return transact('readwrite', (projects, photos) => {
+    const request = projects.get(LOCAL_DRAFT_ID);
+    let deleted = false;
+    request.onsuccess = () => {
+      const current = parseProject(request.result);
+      const sameVersion = current?.draft && expected.draft && current.id === expected.id
+        && current.updatedAt === expected.updatedAt && current.locale === expected.locale
+        && current.seed === expected.seed && current.templateId === expected.templateId
+        && current.title === expected.title && current.subtitle === expected.subtitle
+        && current.photos.length === expected.photos.length
+        && current.photos.every((photo, index) => photo.id === expected.photos[index]?.id);
+      if (!sameVersion) return;
+      projects.delete(LOCAL_DRAFT_ID);
+      photos.delete(photosOf(LOCAL_DRAFT_ID));
+      deleted = true;
+    };
+    return () => deleted;
+  });
+}
