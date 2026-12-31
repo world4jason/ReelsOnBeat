@@ -72,7 +72,7 @@ editor blocks export until the minimum is met. Never repeat media to reach it.
 | cinema-memories | 27 | 37 | About 1.0 seconds |
 | cinema-2026 | 60 | 94 | About 0.5 seconds |
 | shibuya-night | 9 | 27 | About 2.2 seconds |
-| travel-journal | 26 | 26 | About 2.3 seconds |
+| travel-journal | 26 | 28 | About 2.2–4.6 seconds per slot |
 | vlog-three | 29 | 51 | About 1.2 seconds |
 | little-moments | 26 | 67 | About 1.0 seconds |
 | vlog-two | 10 | 48 | About 1.4 seconds |
