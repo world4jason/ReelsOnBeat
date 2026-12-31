@@ -90,47 +90,46 @@ test('the language dropdown works with the keyboard and closes with Escape', asy
   await expect(page).toHaveURL('/ja');
 });
 
-for (const [locale, target] of [
-  ['ja-JP', '/ja'], ['en-GB', '/en'], ['zh-TW', '/zh-tw'], ['zh-HK', '/zh-tw'], ['zh-MO', '/zh-tw'],
-  ['zh', '/zh-cn'], ['zh-CN', '/zh-cn'], ['zh-SG', '/zh-cn'], ['zh-Hans-TW', '/zh-cn'],
-  ['zh-Hant-CN', '/zh-tw'], ['fr-FR', '/en'],
-] as const) {
+for (const locale of ['ja-JP', 'en-GB', 'zh-TW', 'zh-HK', 'zh-MO', 'zh', 'zh-CN', 'zh-SG', 'zh-Hans-TW', 'zh-Hant-CN', 'fr-FR'] as const) {
   test.describe(locale, () => {
     test.use({ locale });
-    test('/ follows the browser language and keeps the query and fragment', async ({ page }) => {
+    test('the root uses the fixed Traditional Chinese fallback and keeps the query and fragment', async ({ page }) => {
       await page.goto('/?from=test#photos', { waitUntil: 'commit' });
-      await expect(page).toHaveURL(target + '?from=test#photos');
-      await expect(page.getByRole('navigation')).toBeVisible();
+      await expect(page).toHaveURL('/zh-tw?from=test#photos');
+      await expect(page.getByRole('navigation', { name: '語言' })).toBeVisible();
     });
   });
 }
 
-test('a saved choice wins over browser languages until reset, even after visiting a shared link', async ({ page }) => {
+test('a saved choice wins over the fixed fallback until reset', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'languages', { value: ['de', 'ja', 'en'] }));
-  await page.goto('/', { waitUntil: 'commit' });
-  await expect(page).toHaveURL('/ja');
+  await page.goto('/?from=test#photos', { waitUntil: 'commit' });
+  await expect(page).toHaveURL('/zh-tw?from=test#photos');
   const nav = page.getByRole('navigation');
   await nav.getByRole('button', { expanded: false }).click();
-  await nav.getByRole('button', { name: '繁體中文' }).click();
-  await expect(page).toHaveURL('/zh-tw');
-  await page.goto('/en');
-  await expect(page.getByRole('button', { name: 'Choose photos or clips' })).toBeEnabled();
-  await page.goto('/', { waitUntil: 'commit' });
-  await expect(page).toHaveURL('/zh-tw');
+  await nav.getByRole('button', { name: 'English' }).click();
+  await expect(page).toHaveURL('/en?from=test#photos');
+
+  // A direct shared link still opens in the language named by that link.
+  await page.goto('/zh-cn?shared=1#preview');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hans');
+  await page.goto('/?from=test#photos', { waitUntil: 'commit' });
+  await expect(page).toHaveURL('/en?from=test#photos');
+
   await nav.getByRole('button', { expanded: false }).click();
-  await nav.getByRole('button', { name: '使用瀏覽器語言' }).click();
-  await expect(page).toHaveURL('/ja');
+  await nav.getByRole('button', { name: 'Use browser language' }).click();
+  await expect(page).toHaveURL('/zh-tw?from=test#photos');
   await page.goto('/', { waitUntil: 'commit' });
-  await expect(page).toHaveURL('/ja');
+  await expect(page).toHaveURL('/zh-tw');
 });
 
-test('blocked storage still allows automatic and manual language selection', async ({ page }) => {
+test('blocked storage keeps the fixed fallback and allows manual language selection', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'languages', { value: ['ja'] });
     Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError'); } });
   });
   await page.goto('/', { waitUntil: 'commit' });
-  await expect(page).toHaveURL('/ja');
+  await expect(page).toHaveURL('/zh-tw');
   const nav = page.getByRole('navigation');
   await nav.getByRole('button', { expanded: false }).click();
   await nav.getByRole('button', { name: 'English' }).click();
