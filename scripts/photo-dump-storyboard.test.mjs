@@ -124,4 +124,44 @@ for (const [id, first] of [[90,1481], [91,1599], [92,1733]]) {
     assert.equal(mixed.template.assetsAt(first + offset, mixed.scene).find(asset => +asset.id === id)?.sample, offset);
   }
 }
+// A clip that fills several visible cells is one moment. With a small set the
+// loop puts the same item in overlapping cards and grid cells.
+for (const count of [6, 9, 14]) {
+  const clips = Object.fromEntries(range(1, count).map(item => [item, 4]));
+  const { scene, template } = cut(count, clips);
+  for (let frame = 0; frame < 1890; frame++) {
+    const seen = new Map();
+    for (const { id: item, sample } of template.assetsAt(frame, scene)) {
+      assert.ok(!seen.has(item) || seen.get(item) === sample,
+        `${count} clips: ${item} shows samples ${seen.get(item)} and ${sample} at ${frame}`);
+      seen.set(item, sample);
+    }
+  }
+}
+
+// Opacity measured on the reference, 4, 8 and 12 frames into each fade.
+// Cells rising from black start slower than a dissolve between two pictures.
+// The tolerance is about one frame of the fade.
+const alphaAt = (frame, slot) => {
+  const drawn = [];
+  const ctx = new Proxy({ globalAlpha: 1 }, {
+    get: (target, key) => key in target ? target[key] : key === 'save' ? () => { target.kept = target.globalAlpha; }
+      : key === 'restore' ? () => { target.globalAlpha = target.kept; }
+      : key === 'drawImage' ? source => drawn.push([source, target.globalAlpha]) : () => {},
+    set: (target, key, value) => { target[key] = value; return true; },
+  });
+  full.template.draw(ctx, frame, full.scene, item => item);
+  return drawn.find(([item]) => Number(item) === slot)?.[1];
+};
+for (const [slot, start, measured] of [
+  [21, 286, [.15, .38, .67]],
+  [36, 555, [.23, .51, .84]], [38, 587, [.24, .56, .86]],
+  [44, 687, [.24, .53, .85]], [48, 753, [.22, .51, .82]], [51, 787, [.23, .52, .84]],
+  [87, 1378, [.18, .46, .79]], [88, 1404, [.22, .51, .81]], [89, 1429, [.21, .50, .82]],
+  [23, 320, [.26, .56, .87]], [24, 335, [.28, .57, .85]], [25, 353, [.28, .58, .84]],
+]) for (const [i, expected] of measured.entries()) {
+  const frame = start + 4 * (i + 1);
+  const actual = alphaAt(frame, slot);
+  assert.ok(Math.abs(actual - expected) <= .08, `slot ${slot} opacity at ${frame}: ${actual}, reference ${expected}`);
+}
 console.log(id, { capacity, frames: full.frames });
