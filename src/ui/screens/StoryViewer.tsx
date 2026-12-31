@@ -124,6 +124,10 @@ function MobileStoryViewer({
   }, []);
 
   function show(index: number) {
+    cancelAnimationFrame(raf.current);
+    clearTimeout(drag.current?.timer);
+    drag.current = null;
+    viewer.current?.removeAttribute('data-held');
     const next = wrap(index === at && finished.current ? at + 1 : index);
     finished.current = false;
     restoreCloseFocus.current = next !== at && document.activeElement === closeButton.current;
@@ -137,6 +141,14 @@ function MobileStoryViewer({
     setIncoming(null);
     setAt(next);
     setPaused(false);
+  }
+
+  function triggerDockAction(run: (id: TemplateId) => void) {
+    if (leaving.current) return;
+    const targetIndex = turn.current && turn.current.amount > 0.5 && incoming !== null ? incoming : at;
+    const targetId = offered[targetIndex]!.id;
+    if (busy.current || drag.current) show(targetIndex);
+    run(targetId);
   }
 
   function close() {
@@ -154,6 +166,11 @@ function MobileStoryViewer({
   }
 
   function settle(from: number, target: number, dir: Direction, velocity = 0) {
+    cancelAnimationFrame(raf.current);
+    if (!Number.isFinite(from) || !Number.isFinite(velocity)) {
+      show(at + target);
+      return;
+    }
     busy.current = true;
     place(from, dir);
     let x = from;
@@ -162,7 +179,7 @@ function MobileStoryViewer({
     const stiffness = 260;
     const damping = 2 * Math.sqrt(stiffness);
     const step = (time: number) => {
-      const dt = Math.min(32, time - then) / 1000;
+      const dt = Math.max(0, Math.min(32, time - then)) / 1000;
       then = time;
       v += (stiffness * (target - x) - damping * v) * dt;
       x += v * dt;
@@ -242,8 +259,8 @@ function MobileStoryViewer({
     const width = pager.clientWidth;
     if (axis === 'x') {
       const dir = dx === 0 ? turn.current?.dir ?? 1 : dx < 0 ? 1 : -1;
-      const go = !cancelled && (Math.abs(dx) > width * 0.2 || (Math.abs(vx) > 0.4 && Math.sign(vx) === Math.sign(dx)));
-      if (reduced()) show(at + (go ? dir : 0));
+      const go = !cancelled && width > 0 && (Math.abs(dx) > width * 0.2 || (Math.abs(vx) > 0.4 && Math.sign(vx) === Math.sign(dx)));
+      if (reduced() || width <= 0) show(at + (go ? dir : 0));
       else settle(clampTurn(-dx / width), go ? dir : 0, dir, -vx * 1000 / width);
       return;
     }
@@ -271,6 +288,7 @@ function MobileStoryViewer({
 
   useLayoutEffect(() => {
     function storyKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented || document.querySelector('dialog[role="alertdialog"][open]')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         close();
@@ -295,7 +313,7 @@ function MobileStoryViewer({
       aria-label={name}
       data-closing={closing ? '' : undefined}
       style={{ transformOrigin: origin }}
-      className="kit-story fixed inset-0 z-30 isolate flex flex-col overflow-clip text-white desk:items-center desk:justify-center"
+      className="kit-story fixed inset-0 z-40 isolate flex flex-col overflow-clip text-white desk:items-center desk:justify-center"
       onKeyDown={(event) => {
         if (event.key === 'Tab') {
           const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled');
@@ -393,7 +411,7 @@ function MobileStoryViewer({
           <button
             type="button"
             disabled={!ready || closing}
-            onClick={() => { if (!busy.current && !drag.current && !leaving.current) onUseLibrary(tpl.id); }}
+            onClick={() => triggerDockAction(onUseLibrary)}
             className="pointer-events-auto h-11 w-full rounded-full bg-white px-4 text-[15px] font-semibold text-black transition-opacity duration-150 enabled:hover:bg-[#e8e8e8] enabled:active:opacity-70 disabled:opacity-30"
           >
             {poolStartLabel(locale, libraryCount)}
@@ -403,12 +421,12 @@ function MobileStoryViewer({
           type="button"
           aria-label={t.cardPick.replace('{name}', name)}
           disabled={!ready || closing}
-          onClick={() => { if (!busy.current && !drag.current && !leaving.current) onPick(tpl.id); }}
+          onClick={() => triggerDockAction(onPick)}
           className={`pointer-events-auto h-11 flex-1 rounded-full px-4 text-[15px] font-semibold transition-opacity duration-150 enabled:active:opacity-70 disabled:opacity-30 ${libraryCount > 0 && onUseLibrary ? 'bg-white/15 text-white hover:bg-white/25 text-sm' : 'bg-white text-black enabled:hover:bg-[#e8e8e8]'}`}
         >
           {t.pickFromAlbum}
         </button>
-        <button type="button" disabled={!ready || closing} onClick={() => onSamples(tpl.id)}
+        <button type="button" disabled={!ready || closing} onClick={() => triggerDockAction(onSamples)}
           className="pointer-events-auto h-11 flex-1 rounded-full bg-white/15 px-2 text-sm font-semibold text-white hover:bg-white/25">
           {locale === 'zh-Hant' ? '用範例試編' : locale === 'zh-Hans' ? '用示例试编' : 'Edit sample'}
         </button>
@@ -470,6 +488,7 @@ function DesktopTemplateGallery({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented || document.querySelector('dialog[role="alertdialog"][open]')) return;
       if (event.key === ' ' && !event.altKey && !event.metaKey && !event.ctrlKey &&
           (!(event.target instanceof HTMLElement) || !event.target.closest('button, input, textarea, select, [contenteditable]') || event.target.closest('[data-template-index]'))) {
         event.preventDefault();
@@ -492,7 +511,7 @@ function DesktopTemplateGallery({
       open
       aria-modal="true"
       aria-label={name}
-      className="kit-gallery fixed inset-0 z-30 flex flex-col overflow-hidden text-white"
+      className="kit-gallery fixed inset-0 z-40 flex flex-col overflow-hidden text-white"
       onKeyDown={(event) => {
         if (event.key !== 'Tab') return;
         const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:enabled');

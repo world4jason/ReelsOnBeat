@@ -44,9 +44,10 @@ export function useNewProjectGuard({ phase, samplePreview, draftReady, hasDraft,
   }, [draftReady, draftCheckFailed, pendingDraftCheckAction]);
 
   function cancelReplacement() { setReplaceDraftAction(null); }
-  function startNew() {
+  function startNew(dialog?: HTMLDialogElement | null) {
     const action = replaceDraftAction;
     setReplaceDraftAction(null);
+    if (dialog?.open) dialog.close();
     action?.();
   }
 
