@@ -29,6 +29,18 @@ const paths: readonly Path[] = [
   [257, 399, wide, [106, 240, 76], [74, 205, 107], [5, 132, 181]],
   [284, 399, wide, [191, 168, 83], [198, 106, 115], [207, 6, 174]],
   [290, 399, wide, [243, 454, 86], [269, 503, 115], [316, 599, 184]],
+  [34, 133, wide, [45, 115, 42], [65, 82, 64], [100, 45, 100]],
+  [58, 151, tall, [315, 176, 42], [292, 135, 66], [270, 65, 106]],
+  [94, 177, tall, [28, 450, 46], [53, 480, 72], [100, 555, 116]],
+  [116, 201, wide, [334, 457, 44], [302, 470, 69], [254, 520, 110]],
+  [165, 246, wide, [25, 280, 42], [60, 235, 68], [106, 190, 112]],
+  [186, 264, tall, [340, 283, 40], [303, 242, 64], [260, 185, 104]],
+  [239, 326, wide, [24, 537, 44], [65, 490, 70], [120, 435, 116]],
+  [272, 354, tall, [340, 524, 40], [302, 481, 65], [255, 425, 110]],
+  [280, 389, wide, [32, 205, 40], [58, 183, 65], [104, 156, 104]],
+  [307, 383, tall, [337, 220, 38], [305, 192, 61], [265, 160, 100]],
+  [317, 391, wide, [26, 398, 38], [54, 430, 63], [103, 472, 105]],
+  [326, 400, tall, [338, 70, 40], [307, 98, 65], [276, 132, 110]],
 ];
 
 function arrange(scene: Scene) {
@@ -43,19 +55,13 @@ function arrange(scene: Scene) {
     }
   }
 
-  // Split the longest remaining exposure until every insert has a turn.
+  // Each insert gets its own path, so its identity and motion stay together.
   // Assign in entrance order, but paint in path order to preserve overlaps.
   const shots = paths.map(([start, end], layer) => ({ start, end, layer }));
-  while (shots.length < photos.length) {
-    const longest = shots.reduce((a, b) => a.end - a.start >= b.end - b.start ? a : b);
-    const cut = Math.floor((longest.start + longest.end) / 2);
-    shots.push({ ...longest, start: cut });
-    longest.end = cut;
-  }
   shots.sort((a, b) => a.start - b.start);
   const cards = shots.map(({ start, end, layer }, i) => ({
     start, layer,
-    // Short albums can repeat only after the previous copy has left.
+    // Short albums repeat only after the previous copy has left.
     end: Math.min(end, shots[i + photos.length]?.start ?? end),
     photo: photos[i % photos.length]!,
   }));
