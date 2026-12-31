@@ -4,7 +4,7 @@ import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, type Template 
 import { coverPhoto, fitText } from './shared/draw';
 import { sampleAtVideoFrame } from './shared/video-timing';
 import { drawMovieControls } from './movie-controls';
-import { drawCinemaBrand } from './cinema-brand';
+import { openingRibbon } from './cinema-brand';
 
 const TOTAL = 963;
 const W = 1280;
@@ -157,7 +157,7 @@ function profiles(ctx: Ctx2D, f: number, scene: Scene, get: AssetLookup) {
   const loading = f >= LOADING;
   const move = smooth(f, LOADING, LOADING + 15);
   const lift = smooth(f, LOADING + 22, LOADING + 37);
-  ctx.globalAlpha = smooth(f, PROFILES, 145) * (1 - smooth(f, 277, DETAIL));
+  ctx.globalAlpha = unit(f, PROFILES - 1, 143) * (1 - smooth(f, 277, DETAIL));
   if (!loading) {
     text(ctx, scene.cinemaCopy?.profileHeading || "Who's watching?", 640, 154, 38, '#fff', 'center', sans, 700, 720);
     text(ctx, 'MEMORIES FAVORITE', 640, 587, 17, '#ddd', 'center');
@@ -381,7 +381,7 @@ export const cinema: Template = {
     if (f < PROFILES) {
       const decodedFrame = f - 1;
       if (decodedFrame >= 0 && decodedFrame < 70) {
-        if (decodedFrame >= 2) drawCinemaBrand(ctx, W / 2, H / 2, 244, decodedFrame);
+        if (decodedFrame >= 2) openingRibbon(ctx, decodedFrame, false);
       } else if (decodedFrame >= 70 && decodedFrame < 120) {
         drawCinemaLights(ctx, decodedFrame);
       }

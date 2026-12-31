@@ -1,5 +1,5 @@
 import { intro } from './cinema';
-import { drawCinemaBrand as brand } from './cinema-brand';
+import { drawCinemaBrand as brand, openingRibbon } from './cinema-brand';
 import { drawPortraitLights } from './shared/portrait-lights';
 import { ease, FPS } from '../core/timeline';
 import type { AssetLookup, AssetReq, Ctx2D, Scene, ScenePhoto, Template, TemplateId } from './contract';
@@ -315,7 +315,7 @@ function makeTemplate(
   logoEnd: number,
 ): Template {
   const page = variant === 'memories' ? memoriesPage : recapPage;
-  const pageStart = variant === 'memories' ? logoEnd : 130;
+  const pageStart = variant === 'memories' ? logoEnd : 124;
   const photoFadeEnd = variant === 'memories' ? MEMORIES_PHOTO_FADE_END : 70;
   return {
     id,
@@ -387,7 +387,7 @@ function makeTemplate(
         } else {
           const decodedFrame = frame - 1;
           if (decodedFrame >= 0 && decodedFrame < 70) {
-            if (decodedFrame >= 3) brand(ctx, W / 2, H / 2, 244 * 3.08, decodedFrame);
+            if (decodedFrame >= 3) openingRibbon(ctx, decodedFrame, true);
           } else if (decodedFrame >= 70 && decodedFrame < 120) {
             drawPortraitLights(ctx, decodedFrame);
           }
@@ -395,7 +395,7 @@ function makeTemplate(
         return;
       }
       if (frame < cuts.mediaStarts[0]!) {
-        page(ctx, frame, scene, get, cuts);
+        ctx.save();        if (variant === 'recap2026') ctx.globalAlpha *= clamp((frame - 123) / 16);        page(ctx, frame, scene, get, cuts);        ctx.restore();
         return;
       }
       montage(ctx, frame, scene, get, starts, total, variant);
