@@ -89,7 +89,7 @@ assert.ok(popVideoCut.assetsAt(templates['pop-grid'].frames(8), popWithVideo).so
   'pop-grid previews an added video in the first appended beat');
 
 const recapAdjustment = initialState.adjustments['recap-moments'];
-assert.equal(minimumMedia('recap-moments'), 28, 'recap-moments keeps its 28 source cells as the minimum');
+assert.equal(minimumMedia('recap-moments'), 28, 'recap-moments keeps the 28-item minimum for existing drafts');
 const recapCapacity = mediaCapacity('recap-moments', recapAdjustment);
 assert.equal(recapCapacity, 90, 'recap-moments appends every source beat that fits before 60s');
 assert.equal(editorScene(sceneFor('recap-moments', 28), recapAdjustment).adjustment.lengthMode, 'original');

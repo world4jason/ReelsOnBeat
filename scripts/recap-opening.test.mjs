@@ -15,7 +15,10 @@ for (const count of [29, 90, 28]) {
   const photos = Array.from({ length: count }, (_, i) => ({ ...sample.photos[0], id: String(i + 1) }));
   const scene = editorScene({ ...sample, photos }, initialState.adjustments[id]);
   const template = editorTemplate(templates[id], scene);
-  const at = frame => template.assetsAt(frame, scene).map(item => Number(item.id)).sort((a, b) => a - b);
+  const at = frame => template.assetsAt(frame, scene).map(item => {
+    assert.equal(item.tier, 'L');
+    return Number(item.id);
+  }).sort((a, b) => a - b);
   const frames = template.frames(count);
   const used = new Set();
   for (let f = 0; f < frames; f++) {

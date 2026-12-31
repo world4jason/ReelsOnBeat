@@ -30,7 +30,7 @@ function sampleAt(photo: ScenePhoto, start: number, end: number, frame: number) 
   return Math.min(photo.samples - 1, Math.floor(progress * photo.samples));
 }
 
-function copy(ctx: Ctx2D, frame: number, scene: Scene, style: CopyStyle, openingEnd: number) {
+function copy(ctx: Ctx2D, frame: number, scene: Scene, style: CopyStyle) {
   if (style === 'little') {
     if (frame < 61) return;
     ctx.save();
@@ -176,7 +176,7 @@ export function createMomentsTemplate(options: Options): Template {
         }
         drawGrid(ctx, frame, scene, get, options.openingGrid, openingEnd, options.openingCells);
         if (options.copyStyle === 'recap') drawRecapLettering(ctx, scene);
-        else copy(ctx, frame, scene, options.copyStyle, openingEnd);
+        else copy(ctx, frame, scene, options.copyStyle);
         return;
       }
       const segment = segmentAt(frame, scene);
@@ -185,7 +185,7 @@ export function createMomentsTemplate(options: Options): Template {
       const progress = clamp((frame - segment.start) / Math.max(1, segment.end - segment.start - 1));
       coverPhoto(ctx, get(photo.id, 'L', sampleAt(photo, segment.start, segment.end, frame)), photo, 0, 0, W, H,
         photo.samples ? 1 : 1.025 + 0.045 * ease.inOutCubic(progress));
-      if (options.copyStyle === 'chapter' && frame < Math.min(segment.end, 100)) copy(ctx, frame, scene, options.copyStyle, openingEnd);
+      if (options.copyStyle === 'chapter' && frame < Math.min(segment.end, 100)) copy(ctx, frame, scene, options.copyStyle);
     },
   };
 }

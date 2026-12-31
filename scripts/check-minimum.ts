@@ -133,6 +133,13 @@ for (const tpl of offered) {
         assert.equal(originalCut.frames, 25 * FPS);
         assert.equal(extended.frames, originalCut.frames);
         assert.ok(frames(capacity) > extended.frames);
+      } else if (id === 'recap-moments') {
+        // 28-item drafts hold the last shot. Item 29 restores the final native cut.
+        assert.equal(min, 28);
+        assert.equal(originalCut.frames, 563);
+        assert.equal(extended.frames, 563);
+        assert.equal(cut(30).usage.used, 30);
+        assert.ok(frames(30) > extended.frames);
       } else assert.ok(extended.frames > originalCut.frames, id + ' must extend by adding a photo');
     }
     const full = cut(187);
@@ -194,6 +201,7 @@ for (const tpl of offered) {
       assert.equal(frames(min), 290, 'five opening photos followed by four full-screen shots');
     } else if (fixed !== undefined) assert.equal(min, fixed, id + ' fixed minimum');
     else if (sourceCount === undefined) assert.ok(frames(min) >= 15 * FPS, id + ' too short');
+    else if (id === 'recap-moments') assert.equal(sourceCount, 29, 'four overlays plus cover and 24 shots');
     else assert.equal(min, sourceCount, id + ' source slot count');
     if (min > MIN_PHOTOS) {
       if (sourceCount === undefined && fixed === undefined && id !== 'year-dump' && id !== 'sticker') assert.ok(frames(min - 1) < 15 * FPS, id + ' accepts fewer photos');
@@ -215,7 +223,7 @@ for (const tpl of offered) {
     const needed = requiredMedia(mixed);
     assert.ok(needed >= MIN_PHOTOS, id);
     const withStills = { ...mixed, photos: [...mixed.photos, ...sceneFor(needed).photos.slice(MIN_PHOTOS)] };
-    if (id === 'year-dump' || id === 'city-recap' || id === 'travel-2025') {
+    if (id === 'year-dump' || id === 'city-recap' || id === 'travel-2025' || id === 'recap-moments') {
       assert.equal(needed, min);
       assert.equal(editorTemplate(tpl, withStills).frames(needed), originalCut.frames, 'a clip keeps its opening slot');
     } else if (fixed !== undefined) assert.equal(needed, fixed, id + ' fixed mixed slots');
