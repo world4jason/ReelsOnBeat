@@ -24,7 +24,7 @@ const totalFrames = (photoCount: number) => Math.min(60 * FPS,
 const FEWEST = 6;
 /** Stage units a frame, and how far the photo behind is drawn past each edge so the drift never shows one. */
 const DRIFT = 0.3;
-const BLEED = 12;
+const BLEED = 32;
 /**
  * A sticker's long side runs from `small` to `large`, half of them under `median`. All are shares of the width.
  * `widest` is what stays clear of two words that each take all of `WORDS.widest` beside their inset.
