@@ -233,9 +233,9 @@ function detail(ctx: Ctx2D, f: number, scene: Scene, get: AssetLookup) {
   if (f > 291) cursor(ctx, 640 - 478 * m, 610 - 78 * m, unit(f, PLAYER - 4, PLAYER + 2));
 }
 
-function player(ctx: Ctx2D, f: number, title: string) {
+function player(ctx: Ctx2D, f: number, total: number, title: string) {
   const x = 86, y = 644;
-  const played = (W - 2 * x) * unit(f, PLAYER, TOTAL - 1);
+  const played = (W - 2 * x) * unit(f, PLAYER, total - 1);
   const shade = ctx.createLinearGradient(0, 565, 0, 720);
   shade.addColorStop(0, '#0000');
   shade.addColorStop(1, '#0009');
@@ -401,6 +401,9 @@ export const cinema: Template = {
     const legacyTitle = /^\d{4}$/u.test(scene.title.trim()) ? `${scene.title.trim()} Recap` : scene.title.trim();
     const playerTitle = scene.cinemaCopy?.title.trim() || legacyTitle;
     const episode = scene.cinemaCopy?.episode.trim();
-    player(ctx, f, episode ? `${playerTitle}  ·  ${episode}` : playerTitle);
+    // Extra photos replay the last shot, so the bar follows the finished cut.
+    const played = scene.outputFrame ?? f;
+    const total = scene.remainingFrames === undefined ? TOTAL : played + scene.remainingFrames;
+    player(ctx, played, total, episode ? `${playerTitle}  ·  ${episode}` : playerTitle);
   },
 };
