@@ -7,7 +7,7 @@ import { mediaCapacity } from '../../templates/media-capacity';
 import { offered, templates } from '../../templates/registry';
 import type { Adjustment } from '../../templates/adjustments';
 
-const capacityTemplateIds = new Set([...offered.map(({ id }) => id), 'timeline']);
+const capacityTemplateIds = new Set([...offered.map(({ id }) => id), 'timeline', 'year-finale', 'wild-travel']);
 
 export function minimumHint(id: TemplateId, locale: Locale) {
   const count = minimumMedia(id);

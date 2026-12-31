@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { makeMany, pickPhotos } from './fixtures/photos';
 import { colourClip } from './helpers/mp4';
+import { waitForDraft } from './helpers/draft';
 
 async function openMixedClipEditor(page: Page) {
   await page.goto('/zh-tw');
@@ -61,9 +62,28 @@ test.describe('desktop', () => {
 
 test('updates the range for the selected year-finale version', async ({ page }) => {
   await page.goto('/zh-tw');
-  const card = page.locator('[data-testid="template-card"][data-id="year-finale"]');
-  await card.getByRole('button').click();
-  await pickPhotos(page, await makeMany(page, 13), '用年度片尾字幕模板選照片');
+  await pickPhotos(page, await makeMany(page, 13));
+  await waitForDraft(page, 13);
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open('pw1', 1);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction('projects', 'readwrite');
+      const request = tx.objectStore('projects').get('__recap_studio_local_draft__');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const draft = request.result;
+        if (!draft) return reject(new Error('expected local draft to restore'));
+        draft.templateId = 'year-finale';
+        tx.objectStore('projects').put(draft);
+      };
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { db.close(); reject(tx.error); };
+    };
+  }));
+  await page.reload();
+  await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'year-finale');
   await page.getByRole('button', { name: '模板與配樂' }).click();
   const summary = page.getByTestId('media-range-summary');
   await expect(summary).toContainText('固定 13 個素材');
