@@ -80,7 +80,6 @@ ReelsOnBeat 在瀏覽器裡把照片和短片套進模板，做成 MP4。素材�
 | 年度精選 | 60 | 94 | 約 0.5 秒 |
 | 來年呼喚 | 61 | 115 | 約 0.4 秒 |
 | 紅字奔月・巨影 | 61 | 207 | 請看編輯器提示 |
->>>>>>> 62d08bb (feat: raise MAX_PHOTOS 187 to 207 for alive-ghost full minute)
 
 ## 請 AI 助理幫忙
 

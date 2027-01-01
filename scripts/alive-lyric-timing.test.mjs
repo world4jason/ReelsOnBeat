@@ -6,10 +6,10 @@ const sceneOf = count => ({
   photos: Array.from({ length: count }, (_, i) => ({ id: String(i + 1), aspect: 1, caption: '', cutout: false })),
 });
 /** Draws on a stub canvas. Returns the words, and fails on media that was not requested. */
-function wordsAt(template, scene, frame) {
+function wordsAt(template, scene, frame, fonts = []) {
   const words = [];
   const ctx = new Proxy({}, {
-    get: (target, key) => key === 'fillText' ? text => words.push(text)
+    get: (target, key) => key === 'fillText' ? text => { words.push(text); fonts.push([text, target.font]); }
       : key === 'measureText' ? text => ({ width: text.length * 10 })
       : key in target ? target[key] : () => undefined,
     set: (target, key, value) => { target[key] = value; return true; },
@@ -40,7 +40,14 @@ for (const [variant, layout] of Object.entries(layouts)) {
     const short = sceneOf(count);
     for (let f = 0; f < template.frames(count); f++) wordsAt(template, short, f);
   }
-  if (variant === 'ghost') continue;
+  if (variant === 'ghost') {
+    // Only TAKE ME is sung after the first chorus; the rest is instrumental.
+    for (let f = 565; f < 1800; f++) {
+      const sung = f >= 1290 && f < 1308 ? ['TAKE'] : f >= 1308 && f < 1328 ? ['ME'] : [];
+      assert.deepEqual(wordsAt(template, scene, f), sung, `ghost F${f}`);
+    }
+    continue;
+  }
   assert.ok(!wordsAt(template, scene, CHORUS - 1).includes('TAKE'), `${variant} waits for the chorus`);
   assert.ok(wordsAt(template, scene, CHORUS).includes('TAKE'), `${variant} starts the chorus on the vocal`);
   assert.ok(wordsAt(template, scene, 1799).includes('ALIVE'), `${variant} ends on ALIVE`);
@@ -66,5 +73,17 @@ for (const [frame, word] of [[0, 'TAKE'], [20, 'ME'], [42, 'TO'], [105, 'THE'], 
     if (at[0] >= 0) assert.ok(!wordsAt(lyric, full, at[0]).includes(word), `lyric ${word} is not early`);
     assert.ok(wordsAt(lyric, full, at[1]).includes(word), `lyric ${word} is on time`);
   }
+}
+// The small handwriting over TO and LOVE changes face every 4 frames.
+for (const [id, layout, variant] of [['alive-lyric', PORTRAIT, 'lyric'], ['alive-condensed-wide', WIDE, 'condensed']]) {
+  const template = makeTemplate(id, layout, variant);
+  const faceAt = frame => {
+    const fonts = [];
+    wordsAt(template, sceneOf(CAPACITY_BY_VARIANT[variant]), frame, fonts);
+    return fonts.find(([text]) => text === 'to')?.[1].replace(/^.*px /, '');
+  };
+  const faces = Array.from({ length: 8 }, (_, i) => faceAt(42 + i * 4));
+  assert.ok(faces.every(Boolean), `${variant} shows the small to`);
+  assert.equal(new Set(faces).size, 8, `${variant} rotates 8 handwriting faces`);
 }
 console.log('alive lyric timing passed');

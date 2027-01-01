@@ -41,7 +41,8 @@ import { coverPhoto } from '../shared/draw';
  * hold, MY..FEEL pan in v2, ...) keep one photo while words change.
  * Collage tiles preview the next 8 shots, which then play in order.
  * Outro is always the last photo. Extension follows lyric order in
- * each design's grammar to 60s (175 beats; ghost 180).
+ * each design's grammar to 60s (175 beats). Ghost (180 beats) turns
+ * instrumental after its chorus, so its extension is mostly wordless.
  */
 
 export const BPM = 175;
@@ -243,17 +244,22 @@ const OUTRO_BEATS_BY_VARIANT: Record<Variant, number> = {
 
 function blocksFor(variant: Variant): Block[] {
   if (variant === 'ghost') {
-    // D A N N Y chorus-repeat structure on the mother 10-frame grid
-    // (180 BPM edit grid): 50.5 + ALIVE 6 + chorus 50.5 + drop 12 +
-    // chorus 50.5 + ALIVE 6.3 + outro 4.2 = 180 beats = 1800f.
+    // After the first chorus this remix is instrumental. Only TAKE ME is
+    // sung again, in the break at F1290, so every other cut is wordless.
+    const ones = (n: number) => Array<number>(n).fill(1);
+    const halves = (n: number) => Array<number>(n).fill(0.5);
     return [
       ...motherBlocks(variant),
       { kind: 'word', text: 'ALIVE', beats: [6] },
-      ...motherBlocks(variant),
-      { kind: 'repeat', text: '', beats: Array(24).fill(0.5) },
-      ...motherBlocks(variant),
-      { kind: 'word', text: 'ALIVE', beats: [6.3] },
-    ];
+      { kind: 'repeat', text: '', beats: [
+        0.5, ...ones(20), ...halves(8), ...ones(20), ...halves(8), ...ones(20), ...halves(8),
+      ] },
+      { kind: 'word', text: 'TAKE', beats: [1.8] },
+      { kind: 'word', text: 'ME', beats: [2] },
+      { kind: 'repeat', text: '', beats: [
+        1.2, ...ones(13), ...halves(16), ...ones(13), ...halves(14), 0.8,
+      ] },
+    ]; // 175.8 beats + outro 4.2 = 180 beats = 1800f
   }
   const chorus = motherBlocks(variant);
   const chorusBeats = chorus.flatMap(b => b.beats).reduce((sum, beats) => sum + beats, 0);
@@ -342,7 +348,7 @@ function planFor(scene: Scene, variant: Variant): Plan {
   const bodyEnd = body.at(-1)!.end;
   body.push({
     start: bodyEnd, end: outroEnd, blockStart: bodyEnd, shot: count - 1, photo: count - 1,
-    kind: 'outro', text: 'ALIVE', inBlock: 0, blockSlots: 1,
+    kind: 'outro', text: variant === 'ghost' && count > mother ? '' : 'ALIVE', inBlock: 0, blockSlots: 1,
   });
   const plan = { slots: body, total: outroEnd };
   byKey.set(variant, plan);
@@ -579,7 +585,7 @@ function serifLoveColumns(slot: Slot): [number, number, number][] | null {
 
 function drawScript(
   ctx: Ctx2D, text: string, layout: Layout, variant: Variant,
-  capFrac = 0.05, cyFrac = 0.52, cxFrac = 0.496, rotateFrame?: number,
+  capFrac: number, cyFrac: number, cxFrac: number, rotateFrame: number,
 ) {
   // Mother script cycles 8 styles every 4 frames. Adjacent phases
   // use deliberately distant handwriting families (thin cursive ->
@@ -587,7 +593,7 @@ function drawScript(
   // tall thin -> round script), not one face tweaked.
   const SCRIPT_ROTATION: Face[] = ['script', 'scriptKalam', 'scriptDancing',
     'scriptMarker', 'scriptCaveat', 'scriptPacifico', 'scriptShadows', 'scriptCookie'];
-  const phase = rotateFrame === undefined ? 0 : Math.floor(rotateFrame / 4) % 8;
+  const phase = Math.floor(rotateFrame / 4) % 8;
   drawWord(ctx, text, layout.width * cxFrac, layout.height * cyFrac, {
     cap: capPx(layout, variant, capFrac), face: SCRIPT_ROTATION[phase]!, color: WHITE,
     maxWidth: layout.width * 0.45,
@@ -807,7 +813,7 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
   const cy = H * layout.lyricY;
   if (text === 'TO') {
     drawWord(ctx, 'TO', cx, cy, { cap: cap(0.16), face: 'condensed', color: COND_RED, maxWidth: maxW });
-    drawScript(ctx, 'to', layout, variant, 0.100, 0.52);
+    drawScript(ctx, 'to', layout, variant, 0.100, 0.52, 0.496, framesIn);
     return;
   }
   if (text === 'LOVE' && slot.kind === 'repeat') {
@@ -816,7 +822,7 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
     drawWord(ctx, face === 'script' ? 'Love' : 'LOVE', cx, cy, {
       cap: cap(0.17), face, color: RED, maxWidth: maxW,
     });
-    if (face === 'condensed') drawScript(ctx, 'love', layout, variant, 0.090, 0.52);
+    if (face === 'condensed') drawScript(ctx, 'love', layout, variant, 0.090, 0.52, 0.496, frame - slot.blockStart);
     return;
   }
   if (text === 'SO' && slot.kind === 'repeat') {
@@ -969,7 +975,7 @@ function drawSlot(
   const text = slot.text;
 
   if (slot.kind === 'outro') {
-    if (variant === 'ghost') {
+    if (variant === 'ghost' && text) {
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, W, H);
       if (frame >= slot.end - 8) return; // mother: last 8f pure black
@@ -981,6 +987,7 @@ function drawSlot(
     }
     const zoom = 1; const wordZoomOut = variant === 'condensed' ? 1 + 0.37 * p : 1;
     coverPhoto(ctx, get(photo.id, 'L', sampleFor(photo, slot, frame)), photo, 0, 0, W, H, zoom);
+    if (!text) return;
     if (variant === 'serif') {
       // Mother: ALIVE zooms +29% over the outro, cy 0.489, fade to
       // black over the last 28f of the 152f outro.
