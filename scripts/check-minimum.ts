@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { VERTICAL_MOVIE_CUTS } from '../src/templates/vertical-cuts';
 import { stageFor } from '../src/templates/contract';
-import { FPS, MIN_PHOTOS } from '../src/core/timeline';
+import { FPS, MIN_PHOTOS, MAX_PHOTOS } from '../src/core/timeline';
 import { editorTemplate } from '../src/templates/editor-template';
 import { minimumMedia, recommendedPhotos, requiredMedia, sourceMediaCount } from '../src/templates/media-requirements';
 import { adjustedScene } from '../src/templates/adjustments';
@@ -47,7 +47,7 @@ for (const tpl of offered) {
       assert.equal(originalCut.frames, ref.sourceFrames);
       assert.equal(tpl.soundtrack, id);
       assert.equal(stageFor(tpl).width / stageFor(tpl).height, 9 / 16);
-      for (const n of [min, min + 1, 187]) {
+      for (const n of [min, min + 1, MAX_PHOTOS]) {
         const input = sceneFor(n);
         const scene = editorScene(input, input.adjustment);
         const template = editorTemplate(tpl, scene);
@@ -150,7 +150,7 @@ for (const tpl of offered) {
         assert.ok(frames(30) > extended.frames);
       } else assert.ok(extended.frames > originalCut.frames, id + ' must extend by adding a photo');
     }
-    const full = cut(187);
+    const full = cut(MAX_PHOTOS);
     const expectedMaxFrames = cappedAtMinimum ? originalCut.frames : id === 'year-dump' ? 1911 : id === 'photo-dump' ? 1890
       : id === 'city-moments' ? 61 * FPS : id === 'thank-year' ? 1833 : 60 * FPS;
     assert.ok(full.frames <= expectedMaxFrames && full.frames >= extended.frames, id + ' must respect the maximum');
@@ -182,7 +182,7 @@ for (const tpl of offered) {
     assert.ok(full.usage.used >= extended.usage.used, id + ' should retain the original material');
     assert.ok(capacity >= min, id + ' 60-second capacity must fit its minimum');
     assert.equal(full.usage.used, capacity, id + ' 60-second schedule capacity must match actual use');
-    if (capacity < 187) {
+    if (capacity < MAX_PHOTOS) {
       const atCapacity = cut(capacity);
       const overCapacity = cut(capacity + 1);
       assert.equal(atCapacity.usage.used, capacity, id + ' capacity final slot is visible');

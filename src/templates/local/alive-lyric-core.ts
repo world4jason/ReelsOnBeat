@@ -41,7 +41,7 @@ import { coverPhoto } from '../shared/draw';
  * hold, MY..FEEL pan in v2, ...) keep one photo while words change.
  * Collage tiles preview the next 8 shots, which then play in order.
  * Outro is always the last photo. Extension follows lyric order in
- * each design's grammar to 60s (175 beats; ghost 178).
+ * each design's grammar to 60s (175 beats; ghost 180).
  */
 
 export const BPM = 175;
@@ -112,16 +112,16 @@ function motherBlocks(variant: Variant): Block[] {
     return [
       { kind: 'word', text: 'TAKE', beats: [f(31)] },
       { kind: 'collage', text: 'TO', beats: [f(85)] },
-      { kind: 'word', text: 'THE', beats: [f(14)] },
-      { kind: 'word', text: 'MOON', beats: [f(17)] },
-      { kind: 'word', text: 'MOON', beats: [f(20)] },
+      { kind: 'word', text: 'THE', beats: [f(12)] },
+      { kind: 'word', text: 'MOON', beats: [f(19)] },
+      { kind: 'word', text: 'MOON_WHERE', beats: [f(20)] },
       { kind: 'word', text: 'Both', beats: [f(20)] },
       { kind: 'word', text: 'Fall', beats: [f(20)] },
       // LOVE 25 runs / 132f: script hold 13, thin 5, inset 4,
       // insetScript 5, then 12-style cycle x5f repeated truncated.
       // Slot 0 holds the Fall shot; split pair (7,8) shares triptych.
       { kind: 'repeat', text: 'LOVE',
-        beats: [13, 5, 4, 5, ...Array(21).fill(5)].map(f),
+        beats: [13, 5, 4, 5, ...Array(17).fill(5), 4, 6, 5, 5].map(f),
         holdPrev: true,
         holdSlots: Array.from({ length: 25 }, (_, i) => i === 7) },
       { kind: 'word', text: 'MY', beats: [f(12)] },
@@ -173,32 +173,47 @@ function motherBlocks(variant: Variant): Block[] {
   ]; // body 51 beats, 29 shots
 }
 
-// Extension in song order, 108 beats (body 51 + 108 + outro 16 = 175).
-// Uncertain lyric phrases are never shown whole: TONGUE-TIED and
-// FELL IN LOVE only.
-const EXTENSION: Block[] = [
-  { kind: 'word', text: 'ALIVE', beats: [6] },
-  { kind: 'word', text: 'CHASING', beats: [2] },
-  { kind: 'word', text: 'HEARTS', beats: [2] },
-  { kind: 'word', text: 'UNDER', beats: [2] },
-  { kind: 'word', text: 'INFLUENCE', beats: [3] },
-  { kind: 'collage', text: '', beats: [4] },
-  { kind: 'word', text: "I'M", beats: [2] },
-  { kind: 'word', text: 'OUT', beats: [2] },
-  { kind: 'word', text: 'MY DAMN MIND', beats: [3] },
-  { kind: 'word', text: 'TONGUE-TIED', beats: [4] },
-  { kind: 'word', text: 'YOU TOOK', beats: [2] },
-  { kind: 'word', text: 'MY BREATH', beats: [2] },
-  { kind: 'word', text: 'AWAY', beats: [3] },
-  { kind: 'word', text: 'FELL', beats: [2] },
-  { kind: 'word', text: 'IN', beats: [1], holdPrev: true },
-  { kind: 'word', text: 'LOVE', beats: [6] },
-  { kind: 'word', text: 'I LOST', beats: [2] },
-  { kind: 'word', text: 'MY SIGHT', beats: [2] },
-  { kind: 'word', text: 'IN FLASHING', beats: [2] },
-  { kind: 'word', text: 'LIGHTS', beats: [5] },
-  // Second chorus appended per variant.
+/** Beat where the second chorus starts on every 175 BPM soundtrack. */
+const SECOND_CHORUS_BEAT = 116;
+// Verse between the two choruses, as absolute beats on the soundtrack:
+// every word starts where it is sung. Empty text is instrumental.
+// The phrase sung before TONGUE-TIED is unclear, so it stays wordless.
+const VERSE: { at: number; text: string; kind?: Kind; holdPrev?: boolean }[] = [
+  { at: 57, text: '' },
+  { at: 60.5, text: 'CHASING' },
+  { at: 64, text: 'HEARTS' },
+  { at: 67, text: 'UNDER' },
+  { at: 68.5, text: 'INFLUENCE', holdPrev: true },
+  { at: 71, text: '', kind: 'collage' },
+  { at: 76.75, text: "I'M OUT" },
+  { at: 77.75, text: 'MY DAMN MIND' },
+  { at: 83.25, text: '' },
+  { at: 86.5, text: 'TONGUE-TIED' },
+  { at: 91.75, text: 'YOU TOOK' },
+  { at: 93, text: 'MY BREATH' },
+  { at: 95.25, text: 'AWAY' },
+  { at: 99.5, text: 'FELL' },
+  { at: 100.25, text: 'IN', holdPrev: true },
+  { at: 100.75, text: 'LOVE' },
+  { at: 104, text: '' },
+  { at: 107.75, text: 'I LOST' },
+  { at: 109, text: 'MY SIGHT' },
+  { at: 111.75, text: 'IN FLASHING' },
+  { at: 114.25, text: 'LIGHTS' },
 ];
+
+/** ALIVE holds from the end of the first chorus until the verse cuts in. */
+function verseBlocks(variant: Variant, chorusBeats: number): Block[] {
+  // The serif soundtrack keeps 0.37 s (one beat) more of the song's start.
+  const shift = variant === 'serif' ? 1 : 0;
+  const starts = VERSE.map(({ at }) => Math.min(at + shift, SECOND_CHORUS_BEAT - 1));
+  return [
+    { kind: 'word', text: 'ALIVE', beats: [starts[0]! - chorusBeats] },
+    ...VERSE.map(({ text, kind = 'word', holdPrev }, i): Block => ({
+      kind, text, holdPrev, beats: [(starts[i + 1] ?? SECOND_CHORUS_BEAT) - starts[i]!],
+    })),
+  ];
+}
 
 type Slot = {
   start: number; end: number; shot: number; photo: number; shotStart?: number;
@@ -234,20 +249,10 @@ function blocksFor(variant: Variant): Block[] {
       { kind: 'word', text: 'ALIVE', beats: [6.3] },
     ];
   }
-  if (variant === 'serif') {
-    // Body 51.5 + extension 56.5 (LIGHTS tail -0.5) + chorus 51.5
-    // + outro 15.5 = 175.
-    return [...motherBlocks(variant),
-      ...EXTENSION.map(b => b.text === 'LIGHTS' ? { ...b, beats: [5.15] } : b),
-      ...motherBlocks(variant)];
-  }
-  if (variant === 'condensed') {
-    // Mother body is 50.17 beats; LIGHTS tail +2.53 keeps 1800f.
-    return [...motherBlocks(variant),
-      ...EXTENSION.map(b => b.text === 'LIGHTS' ? { ...b, beats: [7.53] } : b),
-      ...motherBlocks(variant)];
-  }
-  return [...motherBlocks(variant), ...EXTENSION, ...motherBlocks(variant)];
+  const chorus = motherBlocks(variant);
+  const chorusBeats = chorus.flatMap(b => b.beats).reduce((sum, beats) => sum + beats, 0);
+  // The last photo holds ALIVE from the end of this chorus to 60 s.
+  return [...chorus, ...verseBlocks(variant, chorusBeats), ...chorus];
 }
 
 function buildSlots(variant: Variant, blocks: Block[]): Omit<Slot, 'photo'>[] {
@@ -362,14 +367,13 @@ const RED = '#e8000d';
 const COND_RED = '#a20004';
 const WHITE = '#ffffff';
 
-type Face = 'condensed' | 'ghostCond' | 'brush' | 'didone' | 'didoneThin' | 'didoneWide'
+type Face = 'condensed' | 'ghostCond' | 'didone' | 'didoneThin' | 'didoneWide'
   | 'blackletter' | 'bebasWide' | 'serifWide' | 'boldSans' | 'script'
   | 'scriptKalam' | 'scriptDancing' | 'scriptMarker' | 'scriptCaveat'
   | 'scriptPacifico' | 'scriptShadows' | 'scriptCookie' | 'scriptYellowtail' | 'scriptSatisfy';
 const FACES: Record<Face, { family: string; weight: number; squeeze: number; cap: number; shift: number }> = {
   condensed: { family: '"Bebas Neue", "Arial Narrow", Arial, sans-serif', weight: 400, squeeze: 0.65, cap: 0.70, shift: 0.145 },
-  ghostCond: { family: 'Anton, Impact, "Arial Narrow", sans-serif', weight: 400, squeeze: 0.68, cap: 0.72, shift: 0.145 },
-  brush: { family: '"Permanent Marker", "Amatic SC", cursive', weight: 400, squeeze: 0.9, cap: 0.66, shift: 0.15 },
+  ghostCond: { family: '"Bebas Neue", "Arial Narrow", Arial, sans-serif', weight: 400, squeeze: 0.98, cap: 0.70, shift: 0.145 },
   didone: { family: '"Bodoni Moda", "Playfair Display", Georgia, serif', weight: 700, squeeze: 0.45, cap: 0.72, shift: 0.19 },
   didoneThin: { family: '"Bodoni Moda", "Playfair Display", Georgia, serif', weight: 400, squeeze: 1.1, cap: 0.72, shift: 0.19 },
   didoneWide: { family: '"Bodoni Moda", "Playfair Display", Georgia, serif', weight: 700, squeeze: 1.0, cap: 0.72, shift: 0.19 },
@@ -407,7 +411,7 @@ const capPx = (layout: Layout, variant: Variant, frac: number) =>
 function drawWord(
   ctx: Ctx2D, text: string, cx: number, cy: number,
   opts: { cap: number; face: Face; color: string; maxWidth: number;
-    alpha?: number; blend?: GlobalCompositeOperation; outline?: boolean; squeeze?: number; weight?: number },
+    alpha?: number; blend?: GlobalCompositeOperation; squeeze?: number; weight?: number },
 ): { size: number; width: number } {
   const face = { ...FACES[opts.face], squeeze: opts.squeeze ?? FACES[opts.face].squeeze, weight: opts.weight ?? FACES[opts.face].weight };
   ctx.save();
@@ -426,15 +430,38 @@ function drawWord(
   }
   ctx.translate(cx, cy + face.shift * size * face.cap);
   ctx.scale(face.squeeze, 1);
-  if (opts.outline) {
-    ctx.strokeStyle = opts.color;
-    ctx.lineWidth = Math.max(2, size * 0.015);
-    ctx.strokeText(text, 0, 0);
-  } else {
-    ctx.fillText(text, 0, 0);
-  }
+  ctx.fillText(text, 0, 0);
   ctx.restore();
   return { size, width };
+}
+
+// Mother v2 fourth giant face: one thin line on a square grid.
+const SQUARE_GLYPHS: Record<string, [number, number][][]> = {
+  L: [[[0, 0], [0, 1], [1, 1]]],
+  O: [[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0], [1, 0]]],
+  V: [[[0, 0], [0.5, 1], [1, 0]]],
+  E: [[[1, 0], [0, 0], [0, 1], [1, 1]], [[0, 0.5], [1, 0.5]]],
+  S: [[[1, 0], [0, 0], [0, 0.5], [1, 0.5], [1, 1], [0, 1]]],
+};
+function drawSquareWord(ctx: Ctx2D, text: string, cx: number, cy: number, cap: number, width: number) {
+  const gap = 0.16;
+  const glyphW = width / (text.length + gap * (text.length - 1));
+  ctx.save();
+  ctx.strokeStyle = '#e60015';
+  ctx.lineWidth = cap * 0.055;
+  ctx.lineJoin = 'miter';
+  [...text].forEach((char, i) => {
+    const x = cx - width / 2 + i * glyphW * (1 + gap);
+    for (const line of SQUARE_GLYPHS[char] ?? []) {
+      ctx.beginPath();
+      line.forEach(([px, py], j) => {
+        if (j === 0) ctx.moveTo(x + px * glyphW, cy - cap / 2 + py * cap);
+        else ctx.lineTo(x + px * glyphW, cy - cap / 2 + py * cap);
+      });
+      ctx.stroke();
+    }
+  });
+  ctx.restore();
 }
 
 /** Background zoom per segment (mother zoom segments scale word too). */
@@ -458,18 +485,29 @@ const GHOST_TO: [number, number][] = [
   [1.35, 0.50], [1.55, 0.50], [0.74, 0.49], [0.63, 0.68], [0.63, 0.61],
   [0.53, 0.44], [0.42, 0.50], [0.42, 0.50], [0.84, 0.50],
 ];
-// Red giant: mother has 4 faces (D thin Didone, B brush, C bold
-// condensed, O outline) in a measured per-frame sequence.
-type GiantFace = 'D' | 'B' | 'C' | 'O';
+// Red giant: mother has 6 faces (D thin Didone, K bold Didone, B slanted
+// marker, H tall thin hand, C bold condensed, O square line) in a
+// measured per-frame sequence.
+type GiantFace = 'D' | 'K' | 'B' | 'H' | 'C' | 'O';
+/** Cap height (of frame height) and widest word (of frame width). */
+const GIANT_STYLE: Record<Exclude<GiantFace, 'O'>, {
+  face: Face; squeeze?: number; love: [number, number]; so: [number, number];
+}> = {
+  D: { face: 'didoneThin', squeeze: 0.8, love: [0.156, 0.72], so: [0.22, 0.49] },
+  K: { face: 'didoneWide', squeeze: 0.8, love: [0.156, 0.72], so: [0.2, 0.42] },
+  B: { face: 'scriptCaveat', squeeze: 1.15, love: [0.14, 0.68], so: [0.225, 0.5] },
+  H: { face: 'scriptShadows', squeeze: 0.58, love: [0.285, 0.47], so: [0.38, 0.33] },
+  C: { face: 'ghostCond', love: [0.17, 0.62], so: [0.24, 0.43] },
+};
 const GIANT_LOVE_SEQ: [number, GiantFace][] = [
   [0,'D'],[8,'B'],[12,'D'],[15,'O'],[20,'C'],[24,'O'],[25,'B'],[28,'D'],
-  [30,'C'],[32,'B'],[35,'C'],[39,'B'],[43,'C'],[47,'B'],[50,'C'],[54,'D'],
+  [30,'C'],[32,'B'],[35,'C'],[39,'B'],[43,'H'],[47,'B'],[50,'C'],[54,'D'],
   [59,'B'],[63,'O'],[67,'D'],[74,'B'],[78,'D'],[82,'O'],[85,'C'],[89,'D'],
-  [95,'C'],[102,'B'],[109,'C'],[113,'B'],[117,'C'],
+  [95,'K'],[102,'B'],[109,'H'],[113,'B'],[117,'C'],
 ];
 const GIANT_SO_SEQ: [number, GiantFace][] = [
-  [0,'D'],[7,'B'],[9,'D'],[12,'O'],[15,'C'],[17,'B'],[19,'D'],[22,'B'],
-  [25,'C'],[28,'B'],[30,'D'],[33,'B'],[35,'C'],[38,'D'],[40,'C'],[43,'O'],
+  [0,'D'],[7,'B'],[9,'D'],[12,'O'],[14,'C'],[17,'B'],[19,'D'],[22,'K'],
+  [25,'B'],[30,'H'],[33,'B'],[35,'C'],[38,'D'],[40,'B'],[43,'O'],
   [45,'D'],[52,'B'],[54,'D'],[57,'O'],[59,'C'],
 ];
 function giantFaceAt(text: string, offset: number): GiantFace {
@@ -483,35 +521,52 @@ function giantFaceAt(text: string, offset: number): GiantFace {
 // v3 LOVE 25 runs measured frame by frame: face, shown text,
 // max width fraction (mother bbox), geometry, invert-flash frames.
 export const SERIF_LOVE_RUNS: {
-  face: Face; shown: string; maxW: number;
-  geo?: 'inset' | 'inset2' | 'split'; flash?: number[];
+  face: Face; shown: string; maxW: number; squeeze?: number;
+  geo?: 'inset' | 'inset2' | 'pair' | 'split'; flash?: number[];
+  /** Photo cuts this many frames before the lettering changes. */
+  lead?: number;
 }[] = [
   { face: 'scriptYellowtail', shown: 'Love', maxW: 0.30 },
   { face: 'didoneThin', shown: 'Love', maxW: 0.31 },
-  { face: 'didoneWide', shown: 'Love', maxW: 0.36, geo: 'inset' },
-  { face: 'scriptSatisfy', shown: 'ove', maxW: 0.24, geo: 'inset2', flash: [0, 2, 4] },
+  { face: 'didoneWide', shown: 'Love', maxW: 0.36, squeeze: 1.2, geo: 'inset' },
+  { face: 'scriptSatisfy', shown: 'Love', maxW: 0.30, geo: 'inset2', flash: [0, 2, 4] },
   { face: 'bebasWide', shown: 'LOVE', maxW: 0.24 },
-  { face: 'scriptPacifico', shown: 'Love', maxW: 0.30 },
+  { face: 'scriptCookie', shown: 'Love', maxW: 0.21, geo: 'pair' },
   { face: 'blackletter', shown: 'Love', maxW: 0.29, geo: 'split' },
-  { face: 'didoneWide', shown: 'Love', maxW: 0.27, geo: 'split' },
+  { face: 'didoneWide', shown: 'Love', maxW: 0.27, squeeze: 0.95, geo: 'split' },
   { face: 'didone', shown: 'Love', maxW: 0.165 },
   { face: 'didoneThin', shown: 'LOVE', maxW: 0.31 },
-  { face: 'serifWide', shown: 'love', maxW: 0.27 },
-  { face: 'boldSans', shown: 'Love', maxW: 0.41 },
-  { face: 'condensed', shown: 'LOVE', maxW: 0.145 },
+  { face: 'didoneThin', shown: 'Love', maxW: 0.27 },
+  { face: 'boldSans', shown: 'Love', maxW: 0.41, squeeze: 1.25 },
+  { face: 'condensed', shown: 'LOVE', maxW: 0.145, squeeze: 0.72 },
   { face: 'didoneThin', shown: 'LOVE', maxW: 0.38 },
   { face: 'didoneWide', shown: 'Love', maxW: 0.32, flash: [0, 2, 4] },
   { face: 'didone', shown: 'Love', maxW: 0.165 },
   { face: 'bebasWide', shown: 'LOVE', maxW: 0.24, flash: [0, 1] },
-  { face: 'scriptPacifico', shown: 'Love', maxW: 0.30 },
-  { face: 'blackletter', shown: 'Love', maxW: 0.29 },
+  { face: 'scriptCookie', shown: 'Love', maxW: 0.21 },
+  { face: 'blackletter', shown: 'Love', maxW: 0.29, flash: [3, 4] },
   { face: 'didoneWide', shown: 'Love', maxW: 0.27 },
   { face: 'didone', shown: 'Love', maxW: 0.165 },
   { face: 'didoneThin', shown: 'LOVE', maxW: 0.31 },
-  { face: 'serifWide', shown: 'love', maxW: 0.27 },
-  { face: 'boldSans', shown: 'Love', maxW: 0.41 },
-  { face: 'condensed', shown: 'LOVE', maxW: 0.145 },
+  { face: 'didoneThin', shown: 'Love', maxW: 0.27, lead: 1 },
+  { face: 'boldSans', shown: 'Love', maxW: 0.41, squeeze: 1.25 },
+  { face: 'condensed', shown: 'LOVE', maxW: 0.145, squeeze: 0.72 },
 ];
+
+const serifLoveRun = (slot: Slot) => SERIF_LOVE_RUNS[slot.inBlock % SERIF_LOVE_RUNS.length]!;
+/** Side-by-side layouts as [x, width, photo] fractions. The right column
+ *  arrives first, then the centre, then a new left column. */
+function serifLoveColumns(slot: Slot): [number, number, number][] | null {
+  const geo = serifLoveRun(slot).geo;
+  if (geo === 'pair') return [[0, 0.67, slot.photo - 1], [0.67, 0.33, slot.photo]];
+  if (geo !== 'split') return null;
+  const first = serifLoveRun({ ...slot, inBlock: slot.inBlock - 1 }).geo === 'pair';
+  return [
+    [0, 0.325, first ? slot.photo - 2 : slot.photo + 1],
+    [0.325, 0.345, slot.photo],
+    [0.67, 0.33, slot.photo - 1],
+  ];
+}
 
 function drawScript(
   ctx: Ctx2D, text: string, layout: Layout, variant: Variant,
@@ -572,15 +627,17 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
       TAKE: { color: COND_RED, cap: 0.243 }, ME: { color: WHITE, cap: 0.242 },
       THE: { color: WHITE, cap: 0.181 }, FELL: { color: COND_RED, cap: 0.183 },
       IN: { color: WHITE, cap: 0.181 }, LOVE: { color: COND_RED, cap: 0.190 },
-      MY: { color: '#dfc2a1', cap: 0.183 }, "MIND'S": { color: '#bb5332', cap: 0.185 },
-      AWAKE: { color: '#bb5332', cap: 0.181 }, I: { color: '#483a4c', cap: 0.181 },
-      FEEL: { color: '#bcd6e8', cap: 0.181 }, SO: { color: COND_RED, cap: 0.189 },
+      MY: { color: WHITE, cap: 0.183 }, "MIND'S": { color: WHITE, cap: 0.185 },
+      AWAKE: { color: WHITE, cap: 0.181 }, I: { color: WHITE, cap: 0.181 },
+      FEEL: { color: WHITE, cap: 0.181 }, SO: { color: COND_RED, cap: 0.189 },
       ALIVE: { color: COND_RED, cap: 0.186 },
     };
     const s = style[text] ?? { color: WHITE, cap: 0.18 };
     drawWord(ctx, text, cxWord, cy, {
       cap: cap(s.cap), face: 'condensed', color: s.color, maxWidth: maxW,
-      alpha: text === 'FEEL' ? 0.60 : undefined, squeeze: condSqueeze,
+      // Mother: MY..FEEL show the photo inverted inside the letters.
+      blend: ['MY', "MIND'S", 'AWAKE', 'I', 'FEEL'].includes(text) ? 'difference' : undefined,
+      squeeze: condSqueeze,
     });
     if (text === 'LOVE' && framesIn >= 14) drawScript(ctx, 'love', layout, variant, 0.090, 0.500, 0.498, framesIn - 14);
     if (text === 'SO' && framesIn >= 16) drawScript(ctx, 'so', layout, variant, 0.090, 0.50, 0.50, framesIn - 16);
@@ -602,34 +659,39 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
       if (giant) {
         const offset = slot.inBlock * 5 + framesIn;
         const g = giantFaceAt(text, offset);
-        const face: Face = g === 'D' ? 'didoneThin' : g === 'B' ? 'brush' : 'ghostCond';
-        drawWord(ctx, text, cx, H * 0.49, {
-          cap: cap(text === 'LOVE' ? 0.155 : 0.215), face, color: '#e60015',
-          maxWidth: W * (text === 'LOVE' ? 0.72 : 0.50),
-          squeeze: g === 'D' ? 0.65 : g === 'C' ? 0.72 : g === 'O' ? 0.85 : undefined,
-          outline: g === 'O',
-        });
+        const isLove = text === 'LOVE';
+        if (g === 'O') {
+          drawSquareWord(ctx, text, cx, H * 0.49, cap(isLove ? 0.158 : 0.22), W * (isLove ? 0.69 : 0.47));
+        } else {
+          const { face, squeeze, love, so } = GIANT_STYLE[g];
+          const [capFrac, widthFrac] = isLove ? love : so;
+          drawWord(ctx, text, cx, H * 0.49, {
+            cap: cap(capFrac), face, squeeze, color: '#e60015', maxWidth: W * widthFrac,
+          });
+        }
       }
       drawWord(ctx, text, cx, H * (text === 'LOVE' ? 0.475 : 0.48), {
-        cap: cap(text === 'LOVE' ? 0.05 : 0.105), face: 'ghostCond', color: WHITE,
+        cap: cap(text === 'LOVE' ? 0.055 : 0.106), face: 'ghostCond', color: WHITE,
         maxWidth: maxW, blend: 'difference',
       });
       return;
     }
     if (text === 'MOON' || text === 'FEEL') {
       const isMoon = text === 'MOON';
-      drawWord(ctx, text, W * (isMoon ? 0.49 : 0.46), H * (isMoon ? 0.465 : 0.45), {
-        cap: cap(isMoon ? 0.22 : 0.25), face: 'ghostCond', color: WHITE,
+      drawWord(ctx, text, W * (isMoon ? 0.5 : 0.53), H * (isMoon ? 0.465 : 0.45), {
+        cap: cap(isMoon ? 0.219 : 0.25), face: 'ghostCond', color: WHITE,
         maxWidth: W * 1.0, alpha: 0.38,
       });
     }
     // Per-word measured cap/cx/cy (mother bbox).
     const spec: Record<string, [number, number, number]> = {
-      TAKE: [0.115, 0.46, 0.478], ME: [0.11, 0.51, 0.475],
-      THE: [0.11, 0.50, 0.47], MOON: [0.09, 0.48, 0.48],
-      WHERE: [0.085, 0.50, 0.485], WE: [0.09, 0.50, 0.495],
-      BOTH: [0.09, 0.50, 0.49], FELL: [0.09, 0.503, 0.487],
-      IN: [0.09, 0.50, 0.485], FEEL: [0.105, 0.48, 0.478],
+      TAKE: [0.109, 0.503, 0.486], ME: [0.119, 0.503, 0.484],
+      THE: [0.131, 0.503, 0.483], MOON: [0.095, 0.50, 0.487],
+      WHERE: [0.092, 0.50, 0.487], WE: [0.09, 0.50, 0.487],
+      BOTH: [0.09, 0.50, 0.487], FELL: [0.09, 0.50, 0.487],
+      IN: [0.09, 0.50, 0.487], FEEL: [0.114, 0.503, 0.487],
+      MY: [0.095, 0.503, 0.487], "MIND'S": [0.095, 0.503, 0.487],
+      'AW-': [0.094, 0.503, 0.487], AWAKE: [0.094, 0.50, 0.487], I: [0.104, 0.50, 0.487],
     };
     const [capFrac, cxFrac, cyFrac] = spec[text] ?? [std, 0.5, 0.48];
     drawWord(ctx, text, W * cxFrac, H * cyFrac, {
@@ -652,44 +714,45 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
       return;
     }
     if (text === 'TO') {
-      drawWord(ctx, 'TO', cx, H * 0.42, {
-        cap: cap(0.15), face: 'didone', color: WHITE, maxWidth: maxW,
+      // Mother: ME until the first tile arrives, then TO.
+      drawWord(ctx, collageFrame(slot, framesIn) < SERIF_TILE_ENTRY[0]! ? 'ME' : 'TO', cx, H * 0.4875, {
+        cap: cap(0.185), face: 'didone', color: WHITE, maxWidth: maxW,
       });
       return;
     }
     if (text === 'LOVE' && slot.kind === 'repeat') {
-      const run = SERIF_LOVE_RUNS[slot.inBlock % SERIF_LOVE_RUNS.length]!;
-      drawWord(ctx, run.shown, run.shown === 'ove' ? W * 0.545 : cx, cy, {
-        cap: cap(0.20), face: run.face, color: RED, maxWidth: W * run.maxW,
+      const current = serifLoveRun(slot);
+      const run = framesIn < (current.lead ?? 0)
+        ? serifLoveRun({ ...slot, inBlock: slot.inBlock - 1 }) : current;
+      drawWord(ctx, run.shown, cx, cy, {
+        cap: cap(0.20), face: run.face, color: RED, maxWidth: W * run.maxW, squeeze: run.squeeze,
       });
       return;
     }
-    if (text === 'MOON' || text === 'Both') {
+    if (text === 'MOON' || text === 'MOON_WHERE' || text === 'Both') {
       const isBoth = text === 'Both';
-      drawWord(ctx, text, cx, H * (isBoth ? 0.50 : 0.47), {
-        cap: cap(isBoth ? 0.244 : 0.16), face: 'didone',
-        color: isBoth ? RED : WHITE, maxWidth: maxW,
-      });
-      if (isBoth || slot.end - slot.start > beatFrame(1.75, variant)) {
-        const flankCap = cap(0.06);
-        drawWord(ctx, 'Where', W * 0.36, H * (isBoth ? 0.48 : 0.47), {
-          cap: flankCap, face: 'serifWide', color: WHITE, maxWidth: W * 0.3,
+      // Mother: MOON leaves two frames before the cut, Where/We stay.
+      if (text !== 'MOON_WHERE' || slot.end - frame > 2) {
+        drawWord(ctx, isBoth ? 'Both' : 'MOON', cx, cy, {
+          cap: cap(isBoth ? 0.265 : 0.19), face: 'didone',
+          color: isBoth ? RED : WHITE, maxWidth: maxW,
         });
-        if (isBoth || p > 0.35) {
-          drawWord(ctx, 'We', W * (isBoth ? 0.625 : 0.565), H * (isBoth ? 0.48 : 0.47), {
-            cap: flankCap, face: 'serifWide', color: WHITE, maxWidth: W * 0.3,
-          });
-        }
+      }
+      if (text !== 'MOON') {
+        const flank = { cap: cap(0.053), face: 'serifWide' as Face, color: WHITE, maxWidth: W * 0.3 };
+        drawWord(ctx, 'Where', W * 0.326, cy, flank);
+        if (isBoth || p > 0.35) drawWord(ctx, 'We', W * 0.644, cy, flank);
       }
       return;
     }
+    if (text === 'THE' && slot.end - frame <= 1) return; // mother: word leaves one frame early
     if (text === 'Fall') {
-      drawWord(ctx, 'Fall', cx + W * 0.028, H * 0.495, {
-        cap: cap(0.258), face: 'didone', color: RED, maxWidth: maxW,
+      drawWord(ctx, 'Fall', cx, cy, {
+        cap: cap(0.28), face: 'didone', color: RED, maxWidth: maxW,
       });
-      if (p > 0.4) {
-        drawWord(ctx, 'In', W * 0.44, H * 0.45, {
-          cap: cap(0.08), face: 'serifWide', color: WHITE, maxWidth: W * 0.2,
+      if (framesIn >= 14) {
+        drawWord(ctx, 'In', W * 0.38, H * 0.42, {
+          cap: cap(0.055), face: 'serifWide', color: WHITE, maxWidth: W * 0.2,
         });
       }
       return;
@@ -697,30 +760,30 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
     if (text === 'SO') {
       // Mother: steady 19f, blink 2on/2off with a 3f off slip,
       // steady tail fading to alpha 0.45 (frames relative to slot).
-      const ON = [21, 25, 29, 33, 37, 41, 45, 50, 54, 58, 62];
-      const inBlink = framesIn >= 19 && framesIn < 66;
+      const ON = [21, 25, 29, 33, 37, 41, 45, 49, 53, 57, 61];
+      const inBlink = framesIn >= 19 && framesIn < 65;
       const on = !inBlink || ON.some(o => framesIn >= o && framesIn < o + 2);
       if (on) {
-        const alpha = framesIn >= 66
-          ? 1 - 0.55 * clamp((framesIn - 66) / 13) : 1;
+        const alpha = framesIn >= 65
+          ? 1 - 0.55 * clamp((framesIn - 65) / 13) : 1;
         drawWord(ctx, 'SO', cx, cy, {
-          cap: cap(0.222), face: 'didone', color: '#241a12',
-          maxWidth: maxW, alpha,
+          cap: cap(0.222), face: 'didone', color: WHITE,
+          maxWidth: maxW, alpha, blend: 'difference',
         });
       }
       return;
     }
     const style: Record<string, { color: string; cap: number; face: Face; blend?: GlobalCompositeOperation }> = {
-      THE: { color: WHITE, cap: 0.11, face: 'didone' },
-      MY: { color: '#9283eb', cap: 0.182, face: 'didone' },
-      Minds: { color: '#111111', cap: 0.186, face: 'serifWide' },
-      AWAKE: { color: WHITE, cap: 0.16, face: 'didone', blend: 'difference' },
-      I: { color: WHITE, cap: 0.16, face: 'didone', blend: 'difference' },
-      FEEL: { color: WHITE, cap: 0.16, face: 'didone', blend: 'difference' },
+      THE: { color: WHITE, cap: 0.19, face: 'didone' },
+      MY: { color: WHITE, cap: 0.214, face: 'didone', blend: 'difference' },
+      Minds: { color: WHITE, cap: 0.202, face: 'serifWide', blend: 'difference' },
+      AWAKE: { color: WHITE, cap: 0.214, face: 'didone', blend: 'difference' },
+      I: { color: WHITE, cap: 0.214, face: 'didone', blend: 'difference' },
+      FEEL: { color: WHITE, cap: 0.214, face: 'didone', blend: 'difference' },
       ALIVE: { color: RED, cap: 0.20, face: 'didone' },
     };
     const s = style[text] ?? { color: WHITE, cap: 0.16, face: 'didone' as Face };
-    drawWord(ctx, text, cx, H * (({ THE: 0.46, MY: 0.49, Minds: 0.499, AWAKE: 0.48, I: 0.50, FEEL: 0.50 } as Record<string, number>)[text] ?? 0.50), {
+    drawWord(ctx, text, cx, cy, {
       cap: cap(s.cap), face: s.face, color: s.color, maxWidth: maxW, blend: s.blend,
     });
     return;
@@ -793,6 +856,13 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
   });
 }
 
+// Serif tile entries, main-shot return and length in the 85f mother slot.
+const SERIF_COLLAGE_FRAMES = 85;
+const SERIF_TILE_ENTRY = [23, 28, 33, 38, 44, 49, 54, 59];
+/** Frame inside the mother collage; shorter slots play it faster. */
+const collageFrame = (slot: Slot, framesIn: number) =>
+  Math.floor(framesIn * Math.max(1, SERIF_COLLAGE_FRAMES / (slot.end - slot.start)));
+
 // 3x3 outer-cell order, clockwise from top-left.
 const CELLS: [number, number][] = [
   [0, 0], [1, 0], [2, 0], [2, 1], [2, 2], [1, 2], [0, 2], [0, 1],
@@ -825,13 +895,14 @@ function drawCollage(
     // Main alone, tiles clockwise at measured entry frames (relative
     // to slot start), 1f invert flash on entry, main expands back
     // over tiles rel f64-73 anchored top/right, then holds.
-    const ENTRY = [23, 28, 33, 38, 44, 49, 54, 59];
+    const at = collageFrame(slot, framesIn);
+    const before = collageFrame(slot, framesIn - 1);
     CELLS.forEach(([c, r], i) => {
-      if (framesIn < ENTRY[i]!) return;
+      if (at < SERIF_TILE_ENTRY[i]!) return;
       const tile = photoAt(scene, tiles[i % tiles.length]!);
       coverPhoto(ctx, get(tile.id, 'L', sampleFor(tile, slot, frame)), tile,
         gx + c * cellW, gy + r * cellH, cellW, cellH, 1);
-      if (framesIn === ENTRY[i]) {
+      if (before < SERIF_TILE_ENTRY[i]!) {
         ctx.save();
         ctx.globalCompositeOperation = 'difference';
         ctx.fillStyle = '#ffffff';
@@ -839,8 +910,8 @@ function drawCollage(
         ctx.restore();
       }
     });
-    if (framesIn >= 64) {
-      const t = clamp((framesIn - 64) / 10);
+    if (at >= 64) {
+      const t = clamp((at - 64) / 10);
       // Right/top edges reach the frame first, left column last.
       const x = cellW * (1 - t) * (1 - t);
       const y = cellH * (1 - t);
@@ -899,7 +970,7 @@ function drawSlot(
       ctx.fillRect(0, 0, W, H);
       if (frame >= slot.end - 8) return; // mother: last 8f pure black
       drawWord(ctx, 'ALIVE', W / 2, H * 0.477, {
-        cap: capPx(layout, variant, 0.163), face: 'ghostCond',
+        cap: capPx(layout, variant, 0.161), face: 'ghostCond',
         color: '#e60015', maxWidth: W * 0.92,
       });
       return;
@@ -909,12 +980,12 @@ function drawSlot(
     if (variant === 'serif') {
       // Mother: ALIVE zooms +29% over the outro, cy 0.489, fade to
       // black over the last 28f of the 152f outro.
-      const zoomT = clamp(framesIn / 136);
+      const zoomT = clamp(framesIn / Math.min(136, slot.end - slot.start));
       drawWord(ctx, 'ALIVE', W / 2, H * 0.489, {
         cap: capPx(layout, variant, 0.315) * (1 + 0.29 * zoomT),
         face: 'didone', color: RED, maxWidth: W * 0.92,
       });
-      const fade = clamp((framesIn - 122) / 28);
+      const fade = clamp((framesIn - (slot.end - slot.start - 30)) / 28);
       if (fade > 0) {
         ctx.fillStyle = `rgba(0,0,0,${fade})`;
         ctx.fillRect(0, 0, W, H);
@@ -941,7 +1012,7 @@ function drawSlot(
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, W, H);
     drawWord(ctx, 'ALIVE', W / 2, H * 0.477, {
-      cap: capPx(layout, variant, 0.163), face: 'ghostCond',
+      cap: capPx(layout, variant, 0.161), face: 'ghostCond',
       color: '#e60015', maxWidth: W * 0.92,
     });
     return;
@@ -979,7 +1050,8 @@ function drawSlot(
   }
 
   const loveRun = variant === 'serif' && slot.kind === 'repeat' && slot.text === 'LOVE'
-    ? SERIF_LOVE_RUNS[slot.inBlock % SERIF_LOVE_RUNS.length]! : null;
+    ? serifLoveRun(slot) : null;
+  const columns = loveRun && serifLoveColumns(slot);
   if (loveRun?.geo === 'inset' || loveRun?.geo === 'inset2') {
     // Outer layer is the previous shot held; inner is the current.
     const outer = photoAt(scene, slot.photo - 1);
@@ -992,18 +1064,11 @@ function drawSlot(
       coverPhoto(ctx, get(photo.id, 'L', sampleFor(photo, slot, frame)), photo,
         (W - iw) / 2, (H - ih) / 2, iw, ih, 1);
     }
-  } else if (loveRun?.geo === 'split') {
-    // 3 columns 32.5 / 34.5 / 33, neighbouring shots in side columns;
-    // the pair of split runs shares one triptych (holdSlots).
-    const cols: [number, number, number][] = [
-      [0, W * 0.325, slot.photo - 1],
-      [W * 0.325, W * 0.345, slot.photo],
-      [W * 0.67, W * 0.33, slot.photo + 1],
-    ];
-    for (const [x, w, idx] of cols) {
+  } else if (columns) {
+    for (const [x, w, idx] of columns) {
       const colPhoto = photoAt(scene, idx);
       coverPhoto(ctx, get(colPhoto.id, 'L', sampleFor(colPhoto, slot, frame)), colPhoto,
-        x, 0, w, H, 1);
+        W * x, 0, W * w, H, 1);
     }
   } else {
     coverPhoto(ctx, get(photo.id, 'L', sampleFor(photo, slot, frame)), photo,
@@ -1030,13 +1095,30 @@ function drawSlot(
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
   }
+  if (variant === 'serif' && text === 'MOON' && framesIn < 2) {
+    // Mother: the cut to MOON lands as a two-frame greyscale negative.
+    ctx.save();
+    ctx.globalCompositeOperation = 'difference';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'saturation';
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
   drawLyric(ctx, slot, layout, frame, variant);
 }
+
+/** Serif follows the v3 mother's word timing, whose audio starts 0.37 s
+ *  earlier in the song than the v1 timing the other two share. */
+const SOUNDTRACK_BY_VARIANT: Record<Variant, TemplateId> = {
+  condensed: 'alive-lyric', lyric: 'alive-lyric', serif: 'alive-serif-wide', ghost: 'alive-ghost',
+};
 
 export function makeTemplate(id: TemplateId, layout: Layout, variant: Variant = 'lyric'): Template {
   return {
     id,
-    soundtrack: variant === 'ghost' ? 'alive-ghost' : 'alive-lyric',
+    soundtrack: SOUNDTRACK_BY_VARIANT[variant],
     stage: { width: layout.width, height: layout.height },
     frames: (n: number) => {
       const mother = MOTHER_SLOTS_BY_VARIANT[variant];
@@ -1055,9 +1137,10 @@ export function makeTemplate(id: TemplateId, layout: Layout, variant: Variant = 
       const sample = sampleFor(photo, slot, frame);
       const reqs: AssetReq[] = [{ id: photo.id, tier: 'L', ...(sample === undefined ? {} : { sample }) }];
       const loveGeo = variant === 'serif' && slot.kind === 'repeat' && slot.text === 'LOVE'
-        ? SERIF_LOVE_RUNS[slot.inBlock % SERIF_LOVE_RUNS.length]!.geo : undefined;
+        ? serifLoveRun(slot).geo : undefined;
+      const columns = loveGeo ? serifLoveColumns(slot) : null;
       const extra = slot.kind === 'collage' ? tilePhotos(scene, slot)
-        : loveGeo === 'split' ? [slot.photo - 1, slot.photo + 1]
+        : columns ? columns.map(([, , index]) => index)
         : loveGeo ? [slot.photo - 1] : [];
       for (const idx of extra) {
         const tile = photoAt(scene, idx);

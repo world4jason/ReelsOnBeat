@@ -11,6 +11,7 @@ import { callingExtended, callingOnBeat, callingPhotoCapacity } from './calling'
 import type { Scene, ScenePhoto, Template, TemplateId, VideoEdit } from './contract';
 import { layoutCapacity, layoutOnBeat, songPulse } from './layout-beats';
 import { cameraRollOnBeat } from './local/camera-roll';
+import { aliveLyricPhotoCapacity } from './local/alive-lyric-core';
 import { monthBookOnBeat, monthBookPhotoCapacity } from './local/month-book';
 import { planeWindowOnBeat } from './local/plane-window';
 import { RECORD_OPENING_PHOTOS, travelRecordOnBeat } from './local/travel-record';
@@ -124,10 +125,10 @@ export function photoCapacity(base: Template, scene: Scene): number | undefined 
   // Alive lyric designs own their minute schedule. Capacities match the
   // assetsAt probe behind the guides: condensed shows 39 distinct stills
   // (collage tiles included); ghost fills its full 207-shot schedule.
-  if (base.id === 'alive-condensed-wide') return 39;
-  if (base.id === 'alive-ghost') return 207;
-  if (base.id === 'alive-serif-wide') return 92;
-  if (base.id === 'alive-lyric') return 74;
+  if (base.id === 'alive-condensed-wide') return aliveLyricPhotoCapacity('condensed');
+  if (base.id === 'alive-ghost') return aliveLyricPhotoCapacity('ghost');
+  if (base.id === 'alive-serif-wide') return aliveLyricPhotoCapacity('serif');
+  if (base.id === 'alive-lyric') return aliveLyricPhotoCapacity('lyric');
   if (base.id === 'photo-dump') return photoDumpPhotoCapacity();
   // Native beats fill the minute with 107 photos (guides: 35-107); the cue count is not the cap.
   if (base.id === 'season-end') return 107;

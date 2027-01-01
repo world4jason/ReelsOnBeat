@@ -17,7 +17,7 @@ const numbered = input[0] === '--numbered'
   : null;
 const photos = numbered ? numbered.entries.map(entry => entry.path) : input.length ? input.map(file => resolve(file)) :
   (id === 'cinema' ? [11,10,2,5,9,6,8,1,12] : [10,2,1,5,8,9,6,12,11]).map(n => join(base, 'public/samples', String(n).padStart(2, '0') + '.webp'));
-if (photos.length < 6 || photos.length > 187) throw Error('Provide 6 to 187 photos or clips.');
+if (photos.length < 6 || photos.length > 207) throw Error('Provide 6 to 207 photos or clips.');
 for (const photo of photos) await stat(photo);
 await enterQueue('sample');
 await assertStudioIdentity();
