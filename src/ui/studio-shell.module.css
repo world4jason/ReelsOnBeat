@@ -240,8 +240,8 @@
   padding: 28px 0 16px;
   margin-top: 32px;
   border-top: 1px solid rgb(255 255 255 / 7%);
-  color: #7b7f88;
-  font-size: 11px;
+  color: #a0a3aa;
+  font-size: 12px;
 }
 
 .footer > div {
@@ -275,6 +275,7 @@
   border-radius: 6px;
   padding: 4px 2px;
   transition: color 150ms ease;
+  font-size: 12px;
 }
 
 .footer a:hover {

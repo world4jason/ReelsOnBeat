@@ -7,7 +7,8 @@ import { isFixedMusicTemplate } from '../../templates/fixed-music';
 import { mixedPhotoCapacity } from '../../templates/media-capacity';
 import { editorTemplate } from '../../templates/editor-template';
 import { type CSSProperties, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { exportDimensions, type ExportQuality } from '../../core/export-size';
+import { exportDimensions, exportQualityEstimate, exportVideoBitrate, type ExportQuality } from '../../core/export-size';
+import { formatDurationClock } from '../../core/duration';
 import { FPS, MIN_PHOTOS } from '../../core/timeline';
 import { LOCALE_PATH, type Dictionary, type Locale, fill } from '../../i18n';
 import { readTimelineAudio, type TimelineAudio } from '../../media/timeline-audio';
@@ -38,7 +39,7 @@ import PreviewCanvas from './PreviewCanvas';
 import TemplatePicker from './TemplatePicker';
 import { frameTimecode, renderedTimeline, videoSlotHints } from './timeline-model';
 import PhotoGrid from './PhotoGrid';
-import ExportQualityEstimate from './ExportQualityEstimate';
+import ExportQualityEstimate, { sizeRangeLabel } from './ExportQualityEstimate';
 import summaryCss from './media-summary.module.css';
 
 /** An icon alone: a word under it would reach the template's heading. The hit area is 44 px. */
@@ -531,18 +532,25 @@ export default function EditorScreen({
   const exportPreviewWarning = t.previewQuality.replace('{quality}', quality === 2160 ? '4K' : quality + 'p');
   const outputSize = exportDimensions(stageFor(tpl), quality);
   const has4KSource = photos.some(photo => Math.max(photo.width, photo.height) >= 3840);
-  const qualityEstimate = <ExportQualityEstimate locale={locale} t={t} stage={stageFor(tpl)} quality={quality}
-    durationSeconds={totalFrames / FPS} withAudio={!!timelineTrack} has4KSource={has4KSource}
-    hasVideo={photos.some(photo => !!(photo.videoOriginal || photo.motion))} />;
+  const hasVideo = photos.some(photo => !!(photo.videoOriginal || photo.motion));
+  const stage = stageFor(tpl);
+  const qualityEstimate = <ExportQualityEstimate locale={locale} t={t} stage={stage} quality={quality}
+    durationSeconds={totalFrames / FPS} withAudio={!!timelineTrack} has4KSource={has4KSource} hasVideo={hasVideo} />;
+  const qualityOptionLabel = (option: ExportQuality) => {
+    const estimate = exportQualityEstimate(stage, option, totalFrames / FPS, exportVideoBitrate(option), !!timelineTrack, hasVideo);
+    const name = option === 2160 ? '4K' : `${option}p`;
+    const size = sizeRangeLabel(estimate.estimatedMinBytes, estimate.estimatedMaxBytes);
+    return formatMessage(t.exportQualityOption, { quality: name, size });
+  };
   const qualityPicker = (
     <div className={css.qualityControl}>
       <label className={css.quality}>
         畫質
         <select aria-label="匯出畫質" value={quality} disabled={locked}
           onChange={event => onQualityChange(event.target.value === '2160' ? 2160 : event.target.value === '1080' ? 1080 : 720)}>
-          <option value="720">720p</option>
-          <option value="1080">1080p</option>
-          <option value="2160">4K</option>
+          <option value="720">{qualityOptionLabel(720)}</option>
+          <option value="1080">{qualityOptionLabel(1080)}</option>
+          <option value="2160">{qualityOptionLabel(2160)}</option>
         </select>
       </label>
     </div>
@@ -735,7 +743,7 @@ export default function EditorScreen({
           <div className={css.durationChoice} data-testid="media-range-summary" data-short={shortfall > 0 || overCapacity || omitted > 0}>
             <div className={summaryCss.content} aria-live="polite" data-testid="media-range-desktop-summary" aria-label={t.mediaRangeSummary}>
               <strong data-testid="cut-length" data-frames={totalFrames}>
-                {formatMessage(t.durationWithSeconds, { n: (totalFrames / FPS).toFixed(1) })} · {omitted > 0 ? formatMessage(t.placedCount, { used, total: photos.length }) : count}{samplePreview && ` · ${t.sampleEdit}`}
+                {formatMessage(t.durationWithSeconds, { n: formatDurationClock(totalFrames / FPS) })} · {omitted > 0 ? formatMessage(t.placedCount, { used, total: photos.length }) : count}{samplePreview && ` · ${t.sampleEdit}`}
               </strong>
               {usageNotice && <span className={summaryCss.usage}>{omitted > 0 ? fill(t.omittedMediaStatus, omitted) : t.repeatHint}</span>}
               {shortfall > 0 && <span className={summaryCss.alert}>{outputRequirement}</span>}
@@ -844,7 +852,7 @@ export default function EditorScreen({
           <section className={css.exportSummary} aria-label={t.videoInfo}>
             <h2>{t.videoInfo}</h2>
             <dl>
-              <div><dt>{t.durationShort}</dt><dd>{formatMessage(t.durationWithSeconds, { n: (totalFrames / FPS).toFixed(2) })}</dd></div>
+              <div><dt>{t.durationShort}</dt><dd>{formatMessage(t.durationWithSeconds, { n: formatDurationClock(totalFrames / FPS) })}</dd></div>
               <div><dt>{t.placed}</dt><dd>{fill(t.mediaCount, used)}</dd></div>
               <div><dt>{t.videoInfo}</dt><dd>{landscape ? t.landscape : t.portrait} · {outputSize.width} × {outputSize.height}</dd></div>
               <div><dt>{t.formatLabel}</dt><dd>MP4 · {FPS} fps</dd></div>
@@ -947,7 +955,7 @@ export default function EditorScreen({
       <div className={css.exportOptions}>
         <section className={css.exportMediaSummary} data-testid="media-range-summary" aria-label={t.mediaRangeSummary}>
           <h2>{t.mediaRangeSummary}</h2>
-          <p><strong>{templateName(locale, t, id)}</strong> · {formatMessage(t.durationWithSeconds, { n: (totalFrames / FPS).toFixed(2) })} · {count}{samplePreview ? ` · ${t.sampleEdit}` : ''}</p>
+          <p><strong>{templateName(locale, t, id)}</strong> · {formatMessage(t.durationWithSeconds, { n: formatDurationClock(totalFrames / FPS) })} · {count}{samplePreview ? ` · ${t.sampleEdit}` : ''}</p>
           <details>
             <summary>{t.mediaDetails}</summary>
             <div className={css.exportMediaDetails}>
@@ -969,9 +977,9 @@ export default function EditorScreen({
         <label htmlFor="export-resolution">{t.exportResolution}</label>
         <p className={css.qualityHint}>{t.lineExportQualityHint}</p>
         <select id="export-resolution" aria-describedby="export-quality-hint export-estimate" aria-label={t.exportResolution} value={quality} onChange={event => onQualityChange(event.target.value === '2160' ? 2160 : event.target.value === '1080' ? 1080 : 720)}>
-          <option value="720">720p</option>
-          <option value="1080">1080p</option>
-          <option value="2160">4K</option>
+          <option value="720">{qualityOptionLabel(720)}</option>
+          <option value="1080">{qualityOptionLabel(1080)}</option>
+          <option value="2160">{qualityOptionLabel(2160)}</option>
         </select>
         <p id="export-quality-hint" className={css.qualityHint}>{t.exportQualityHint}</p>
         <p className={css.exportPreviewWarning} data-testid="export-preview-warning">{exportPreviewWarning}</p>

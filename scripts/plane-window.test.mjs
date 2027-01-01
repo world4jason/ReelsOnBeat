@@ -64,10 +64,10 @@ const idsAt = (template, scene, frame) => template.assetsAt(frame, scene).map(re
   }
 }
 
-// The advertised minimum stays 8: a short set stops after its last photo
+// The minimum is the 17 reference photos. A shorter draft stops after its last photo
 // instead of cycling back to the first one, in every length mode.
 {
-  assert.equal(minimumMedia('plane-window'), 8);
+  assert.equal(minimumMedia('plane-window'), 17);
   for (const lengthMode of ['original', 'minute']) {
     const cut = editorTemplate(base, sceneOf(photosOf(8), { lengthMode }));
     assert.equal(cut.frames(8), 390, `${lengthMode} 8 photos`);

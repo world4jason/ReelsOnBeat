@@ -55,7 +55,7 @@ try {
   // The current editor can derive the duration directly from the media count.
   // A fixed cut has no length picker. Never label a shorter export as 60 s.
   const frames = Number(await page.getByTestId('cut-length').getAttribute('data-frames'));
-  // The Photo Dump minute preset keeps the full 63-second source soundtrack.
+  // The Photo Dump minute preset is the fixed 63-second reference cut.
   const expectedSeconds = id === 'photo-dump' && ['original', '60'].includes(length)
     ? 63 : ['original', 'follow'].includes(length) ? undefined : Number(length);
   if (!frames || (expectedSeconds !== undefined && frames !== expectedSeconds * 30)) {

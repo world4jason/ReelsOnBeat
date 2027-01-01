@@ -66,35 +66,35 @@ Photos and clips each count as one item. The editor blocks export until the mini
 | --- | ---: | ---: | --- |
 | cinema | 36 | 97 | About 0.5 seconds |
 | calling | 61 | 115 | About 0.4 seconds |
-| credits | 12 | 60 | Varies by slot |
+| credits | 31 | 60 | Varies by slot |
 | dtmf-grid | 25 | 74 | About 1.7 seconds |
 | camera-roll | 15 | 28 | Varies by slot |
-| year-dump | 20 | 133 | Up to about 0.5 seconds |
+| year-dump | 111 | 133 | Up to about 0.5 seconds |
 | end-roll | 36 | 121 | About 5.7 seconds for the first, then 0.5 seconds |
-| travel-record | 12 | 37 | Varies by slot |
-| photo-dump | 6 | 92 | Varies by slot. The 63-second cut repeats items when fewer than 92 are provided. |
-| love-film | 6 | 25 | Varies by slot |
+| travel-record | 17 | 37 | Varies by slot |
+| photo-dump | 92 | 92 | Varies by slot. Fixed 63-second cut. Apart from the 0.1-second cover, each item appears once. |
+| love-film | 18 | 25 | Varies by slot |
 | season-end | 35 | 107 | About 0.5 seconds |
-| film-trip | 7 | 35 | Varies by slot |
+| film-trip | 14 | 35 | Varies by slot |
 | pop-grid | 8 | 95 | About 2.3 seconds |
 | here-with-me | 8 | 16 | About 4.7 seconds |
-| travel-2025 | 9 | 46 | Varies by slot |
-| city-moments | 12 | 34 | Varies by slot |
-| thank-year | 13 | 61 | Varies by slot |
-| plane-window | 8 | 85 | Varies by slot |
+| travel-2025 | 31 | 46 | Varies by slot |
+| city-moments | 33 | 34 | Varies by slot |
+| thank-year | 61 | 61 | Varies by slot |
+| plane-window | 17 | 85 | Varies by slot |
 | month-book | 12 | 84 | About 6.8 seconds |
-| retro-play | 6 | 26 | Varies by slot |
-| city-recap | 12 | 71 | Varies by slot |
+| retro-play | 22 | 26 | Varies by slot |
+| city-recap | 52 | 71 | Varies by slot |
 | keep-smiling | 8 | 24 | About 2.3 seconds |
 | cinema-memories | 27 | 37 | About 1.0 seconds |
 | cinema-2026 | 60 | 94 | About 0.5 seconds |
 | shibuya-night | 9 | 27 | About 2.2 seconds |
-| travel-journal | 26 | 28 | About 2.2–4.6 seconds per slot |
+| travel-journal | 28 | 28 | About 2.2–4.6 seconds per slot |
 | vlog-three | 29 | 51 | About 1.2 seconds |
 | little-moments | 26 | 67 | About 1.0 seconds |
 | vlog-two | 10 | 48 | About 1.4 seconds |
 | vlog-one | 7 | 28 | About 2.0 seconds |
-| recap-moments | 28 | 90 | About 0.7 seconds |
+| recap-moments | 29 | 90 | About 0.7 seconds |
 | minute-vlog | 36 | 36 | About 1.7 seconds |
 | recap-2025 | 48 | 142 | About 0.4 seconds |
 | party-recap | 35 | 123 | About 0.5 seconds |
@@ -122,7 +122,7 @@ frame. Keep the original cuts unless the user explicitly asks to extend a shot.
 When available, extension adds whole beats and shifts later shots without shortening them.
 Every template adds its own bundled music. Leave out extra soundtracks and overlays.
 
-With 6 items, choose a template with a minimum of 6. The [user guide](https://github.com/world4jason/ReelsOnBeat/blob/main/docs/usage.zh-TW.md)
+With few items, choose a template whose minimum is no higher than your count. The [user guide](https://github.com/world4jason/ReelsOnBeat/blob/main/docs/usage.zh-TW.md)
 lists the minimum for every template.
 
 ## Operate the website

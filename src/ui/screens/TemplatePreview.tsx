@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FPS } from '../../core/timeline';
-import { SAMPLES } from '../../config/samples';
 import { selectedSoundtrack, soundtrackFile } from '../../media/soundtrack';
 import { soundtrackAvailable } from '../../media/audio-availability';
 import { isRecap } from '../../templates/adjustments';
@@ -12,8 +11,18 @@ import { loadSamples, posterFrame, sampleScene } from '../sample-photos';
 import { sourceMediaCount } from '../../templates/media-requirements';
 import { initialState } from '../editor-state';
 
+function samplePreviewScene(tpl: Template, locale: Locale) {
+  const scene = { ...sampleScene(tpl.id, locale), adjustment: initialState.adjustments[tpl.id] };
+  const slots = sourceMediaCount(tpl.id);
+  if (slots && slots > scene.photos.length && tpl.partialFrames?.(scene.photos.length) !== undefined) {
+    const stock = scene.photos;
+    scene.photos = Array.from({ length: slots }, (_, i) => stock[i % stock.length]!);
+  }
+  return scene;
+}
+
 export default function TemplatePreview({
-  tpl, locale, mode, size, paused = false, soundEnabled = false, allowCardAudio = false, onAudioBlocked, onProgress, onEnd, className,
+  tpl, locale, mode, size, paused = false, soundEnabled = false, allowCardAudio = false, seekFrame, onAudioBlocked, onProgress, onEnd, className,
 }: {
   tpl: Template;
   locale: Locale;
@@ -21,6 +30,8 @@ export default function TemplatePreview({
   size: 'card' | 'story';
   paused?: boolean;
   soundEnabled?: boolean;
+  /** Frame to seek to in an active story preview. */
+  seekFrame?: number;
   /** Mounts soundtrack audio on a single hovered desktop card when hover-to-listen is enabled. */
   allowCardAudio?: boolean;
   onAudioBlocked?: () => void;
@@ -34,6 +45,7 @@ export default function TemplatePreview({
   const playerRef = useRef<PreviewPlayer | null>(null);
   const audioClock = useRef(new AudioFrameClock());
   const frameRef = useRef(0);
+  const seekFrameRef = useRef<number | undefined>(seekFrame);
   const audioEnded = useRef(false);
   const previewEnded = useRef(false);
   const [trackReady, setTrackReady] = useState(false);
@@ -49,6 +61,16 @@ export default function TemplatePreview({
   useLayoutEffect(() => {
     callbacks.current = { onProgress, onEnd, onAudioBlocked };
   }, [onProgress, onEnd, onAudioBlocked]);
+
+  useLayoutEffect(() => {
+    seekFrameRef.current = seekFrame;
+    if (seekFrame === undefined || mode !== 'play') return;
+    const frame = Math.max(0, Math.min(tpl.frames(samplePreviewScene(tpl, locale).photos.length) - 1, Math.round(seekFrame)));
+    frameRef.current = frame;
+    previewEnded.current = false;
+    audioEnded.current = false;
+    playerRef.current?.seek(frame);
+  }, [seekFrame, tpl, locale, mode]);
 
   useLayoutEffect(() => {
     shouldPause.current = paused;
@@ -77,9 +99,9 @@ export default function TemplatePreview({
   useEffect(() => {
     const element = audio.current;
     if (!element || !enableAudioTrack) return;
-    const scene = { ...sampleScene(tpl.id, locale), adjustment: initialState.adjustments[tpl.id] };
+    const scene = samplePreviewScene(tpl, locale);
     const track = selectedSoundtrack(scene, tpl);
-    const duration = tpl.frames(SAMPLES.length) / FPS;
+    const duration = tpl.frames(scene.photos.length) / FPS;
     const isTemplateTrack = track === tpl.soundtrack;
     const lengthMode = scene.adjustment?.lengthMode;
     const trackOption = isTemplateTrack && isRecap(tpl.id)
@@ -136,7 +158,7 @@ export default function TemplatePreview({
       playerRef.current?.setFrameClock(null);
       return;
     }
-    const total = tpl.frames(SAMPLES.length);
+    const total = tpl.frames(samplePreviewScene(tpl, locale).photos.length);
     const startFrame = frameRef.current;
     const repeatAudio = element.loop;
     const requestedTime = startFrame / FPS;
@@ -181,7 +203,7 @@ export default function TemplatePreview({
       playerRef.current?.setFrameClock(null);
       element.pause();
     };
-  }, [tpl, locale, enableAudioTrack, trackReady, soundEnabled, paused, pageVisible]);
+  }, [tpl, locale, enableAudioTrack, trackReady, soundEnabled, paused, pageVisible, seekFrame]);
 
   useLayoutEffect(() => {
     if (mode === 'off') return;
@@ -197,14 +219,9 @@ export default function TemplatePreview({
 
     void loadSamples().then((blobs) => {
       if (disposed) return;
-      const scene = sampleScene(tpl.id, locale);
       // The gallery plays the complete demo with its own stock photos.
       // Only the editor shortens the cut when user media are missing.
-      const slots = sourceMediaCount(tpl.id);
-      if (slots && slots > scene.photos.length && tpl.partialFrames?.(scene.photos.length) !== undefined) {
-        const stock = scene.photos;
-        scene.photos = Array.from({ length: slots }, (_, i) => stock[i % stock.length]!);
-      }
+      const scene = samplePreviewScene(tpl, locale);
       const total = tpl.frames(scene.photos.length);
       const poster = posterFrame(tpl);
       player = new PreviewPlayer(node, (id) => blobs.get(id)!, (frame) => {
@@ -245,7 +262,7 @@ export default function TemplatePreview({
       playerRef.current = player;
       player.setPlaying(false);
       player.setScene(scene, tpl);
-      frameRef.current = mode === 'still' ? poster : 0;
+      frameRef.current = mode === 'still' ? poster : seekFrameRef.current ?? 0;
       player.seek(frameRef.current);
     }, () => {
       if (!disposed) delete node.dataset.live;

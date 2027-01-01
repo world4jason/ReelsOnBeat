@@ -71,8 +71,11 @@ export function EditorSheet({ t, title, label, doneLabel, doneClassName, covered
     const layer = backdrop.current;
     if (!keyboard || !viewport || !layer) return;
     const align = () => {
+      layer.style.left = viewport.offsetLeft + 'px';
       layer.style.top = viewport.offsetTop + 'px';
+      layer.style.width = viewport.width + 'px';
       layer.style.height = viewport.height + 'px';
+      layer.style.right = 'auto';
       layer.style.bottom = 'auto';
     };
     align();
@@ -81,8 +84,11 @@ export function EditorSheet({ t, title, label, doneLabel, doneClassName, covered
     return () => {
       viewport.removeEventListener('resize', align);
       viewport.removeEventListener('scroll', align);
+      layer.style.left = '';
       layer.style.top = '';
+      layer.style.width = '';
       layer.style.height = '';
+      layer.style.right = '';
       layer.style.bottom = '';
     };
   }, [keyboard]);

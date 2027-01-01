@@ -16,7 +16,7 @@ test('help and local feedback are reachable on a small phone', async ({ page }) 
   await expect(helpLink).toHaveAttribute('href', '/zh-tw/help');
   await helpLink.click();
   const guide = page.locator('article');
-  await expect(guide).toContainText('最少 6 個');
+  await expect(guide).toContainText('最少 7 個');
   await expect(guide).toContainText('5–10 秒');
   expect(await page.evaluate(() => document.body.scrollHeight / innerHeight)).toBeLessThanOrEqual(1.5);
   await page.getByRole('link', { name: /請 AI 幫你做/ }).click();
@@ -72,14 +72,14 @@ test('love-film shows clip cuts and holds without blocking export', async ({ pag
   await page.goto('/zh-tw');
   const long = await colourClip(page, 30, 45);
   const short = { ...await colourClip(page, 30, 3), name: 'short.mp4' };
-  const photos = await makeMany(page, 6);
+  const photos = await makeMany(page, 16);
   await page.locator('[data-testid="template-card"][data-id="love-film"] button').first().click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('5–10 秒');
   const chooser = page.waitForEvent('filechooser');
   await dialog.getByRole('button', { name: /選取照片或影片|模板選素材/ }).click();
   await (await chooser).setFiles([long, short, ...photos]);
-  await expect(page.locator('[data-photo-index="0"]')).toContainText('按原速裁切至 7.9 秒');
+  await expect(page.locator('[data-photo-index="0"]')).toContainText('按原速裁切至 4.4 秒');
   await expect(page.locator('[data-photo-index="1"]')).toContainText('最後一幀定格補滿');
   await expect(page.getByRole('button', { name: '製作影片', exact: true })).toBeEnabled();
 });

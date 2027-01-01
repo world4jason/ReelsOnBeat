@@ -144,8 +144,8 @@ test('media library supports adding, reordering, undo delete, persistence across
   // Return to Home, confirm ready banner, minimum badges, and apply pooled media to a chosen template.
   await page.getByRole('button', { name: '去選模板套用' }).click();
   await expect(page.getByTestId('home-library-banner')).toContainText('素材庫已備妥 6 個素材');
-  await expect(page.locator('[data-testid="template-card"][data-id="love-film"] [data-testid="template-min-badge"]')).toHaveText('至少 6 個');
-  await expect(page.locator('[data-testid="template-card"][data-id="love-film"] [data-testid="template-min-badge"]')).toHaveAttribute('data-ready', 'true');
+  await expect(page.locator('[data-testid="template-card"][data-id="love-film"] [data-testid="template-min-badge"]')).toHaveText('至少 18 個');
+  await expect(page.locator('[data-testid="template-card"][data-id="love-film"] [data-testid="template-min-badge"]')).not.toHaveAttribute('data-ready', 'true');
   await expect(page.locator('[data-testid="template-card"][data-id="calling"] [data-testid="template-min-badge"]')).toHaveText('至少 61 個');
   await expect(page.locator('[data-testid="template-card"][data-id="calling"] [data-testid="template-min-badge"]')).not.toHaveAttribute('data-ready', 'true');
 
@@ -303,6 +303,16 @@ test('mobile StoryViewer picker works right after swipe and across saved-draft c
   const compatibleCount = await page.locator('[role="group"][aria-label="模板"] button[data-template-id]').count();
   expect(compatibleCount).toBeGreaterThan(0);
   expect(compatibleCount).toBeLessThan(allTemplateCount);
+  const all = page.getByRole('button', { name: '全部', exact: true });
+  await expect(all).toHaveAttribute('aria-pressed', 'false');
+  await compatibleToggle.click();
+  await expect(compatibleToggle).toHaveAttribute('aria-pressed', 'false');
+  const cards = page.locator('[role="group"][aria-label="模板"] button[data-template-id]');
+  await expect(cards).toHaveCount(allTemplateCount);
+  await compatibleToggle.click();
+  await all.click();
+  await expect(compatibleToggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(cards).toHaveCount(allTemplateCount);
 });
 
 test('curated shelves, category pills, music vibe filters, hover audio toggle, swipe-listen, and similar switcher work cleanly', async ({ page }) => {
@@ -386,13 +396,13 @@ test('curated shelves, category pills, music vibe filters, hover audio toggle, s
   await expect(dialog).not.toHaveAttribute('aria-label', initialName!);
   await dialog.getByRole('button', { name: '關閉' }).click();
 
-  // 6. Adding 6 items to Media Library unlocks the dynamic "Fits your 6 items" category pill.
+  // 6. Adding 12 items to Media Library unlocks the dynamic "Fits your 12 items" category pill.
   await page.getByTestId('desktop-tab-media').click();
-  const photos = await makeMany(page, 6);
+  const photos = await makeMany(page, 12);
   const chooser = page.waitForEvent('filechooser');
   await page.getByTestId('library-add-empty').click();
   await (await chooser).setFiles(photos);
-  await expect(page.getByTestId('library-tile')).toHaveCount(6);
+  await expect(page.getByTestId('library-tile')).toHaveCount(12);
   await page.getByRole('button', { name: '去選模板套用' }).click();
 
   const fitsPill = page.getByTestId('category-pill-fits-library');
@@ -402,5 +412,5 @@ test('curated shelves, category pills, music vibe filters, hover audio toggle, s
     .locator('[data-testid="template-card"] [data-testid="template-min-badge"]')
     .evaluateAll((nodes) => nodes.map((n) => Number(n.getAttribute('data-min'))));
   expect(mins.length).toBeGreaterThanOrEqual(3);
-  expect(mins.every((m) => m <= 6)).toBe(true);
+  expect(mins.every((m) => m <= 12)).toBe(true);
 });

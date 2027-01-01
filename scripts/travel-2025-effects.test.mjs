@@ -8,7 +8,7 @@ import { initialState } from '../src/ui/editor-state.ts';
 import { sampleScene } from '../src/ui/sample-photos.ts';
 
 const id = 'travel-2025';
-assert.equal(minimumMedia(id), 9);
+assert.equal(minimumMedia(id), 31);
 assert.equal(mediaCapacity(id, initialState.adjustments[id]), 46);
 
 function runCut(count, videos = {}, lengthMode) {
@@ -35,7 +35,7 @@ function runCut(count, videos = {}, lengthMode) {
   return { cut, scene, frames, firstSeen };
 }
 
-// Minimum 9 items: opening tiles use photos 1..5, main montage runs cleanly.
+// A nine-item draft preview: opening tiles use photos 1..5, main montage runs cleanly.
 const min9 = runCut(9);
 assert.equal(min9.firstSeen.size, 9);
 assert.deepEqual(min9.cut.assetsAt(0, min9.scene).map(r => r.id), ['1']);

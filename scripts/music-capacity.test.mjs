@@ -66,7 +66,7 @@ assert.equal(soundtrackFileName('cinema-2026', 0, 0, 60), 'cinema-2026-60',
 assert.deepEqual(offered, templateCatalog.filter(({ id }) => isTemplateReleased(id)),
   'new-work capacity checks use the released catalog while hidden templates remain registered');
 const activeFixed = offered.filter(({ id }) => fixedMusicPhotoCount(id) !== undefined).map(({ id }) => id).sort();
-assert.deepEqual(activeFixed, ['mosaic', 'platform-diary', 'portal', 'year-in-motion', 'year-laurels']);
+assert.deepEqual(activeFixed, ['mosaic', 'photo-dump', 'platform-diary', 'portal', 'year-in-motion', 'year-laurels']);
 
 
 const photoDumpAdjustment = initialState.adjustments['photo-dump'];
@@ -75,7 +75,6 @@ for (const music of ['original', 'carefree', 'inspired', 'dreams']) {
   const adjustment = { ...photoDumpAdjustment, lengthMode: 'minute', music };
   const photoDump = editorScene(sceneFor('photo-dump', 92), adjustment);
   const photoDumpCut = editorTemplate(templates['photo-dump'], photoDump);
-  assert.equal(photoCapacity(templates['photo-dump'], photoDump), 92, `photo-dump ${music} capacity`);
   assert.equal(photoDumpCut.frames(92), 1890, `photo-dump ${music} preserves the 63-second original`);
   assert.ok(photoDumpCut.assetsAt(1889, photoDump).some(({ id }) => id === photoDump.photos[91]?.id),
     `photo-dump ${music} shows the 92nd slot at the end`);
@@ -103,7 +102,7 @@ assert.ok(popVideoCut.assetsAt(templates['pop-grid'].frames(8), popWithVideo).so
   'pop-grid previews an added video in the first appended beat');
 
 const recapAdjustment = initialState.adjustments['recap-moments'];
-assert.equal(minimumMedia('recap-moments'), 28, 'recap-moments keeps the 28-item minimum for existing drafts');
+assert.equal(minimumMedia('recap-moments'), 29, 'recap-moments needs every photo of its reference');
 const recapCapacity = mediaCapacity('recap-moments', recapAdjustment);
 assert.equal(recapCapacity, 90, 'recap-moments appends every source beat that fits before 60s');
 assert.equal(editorScene(sceneFor('recap-moments', 28), recapAdjustment).adjustment.lengthMode, 'original');

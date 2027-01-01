@@ -6,6 +6,7 @@ const fixedCounts: Partial<Record<TemplateId, number>> = {
   mosaic: 38,
   'year-finale': 13,
   'wild-travel': 11,
+  'photo-dump': 92, // Every cell of the 63-second reference, each shown once.
 };
 
 /** Returns the media ceiling for templates whose soundtrack cannot cover an extended cut. */

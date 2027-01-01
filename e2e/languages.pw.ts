@@ -25,15 +25,15 @@ const en = dictionaries.en;
 const OTHERS = [
   {
     path: '/zh-cn', lang: 'zh-Hans', label: '简体中文', ogLocale: 'zh_CN', picture: '/og/zh-hans.jpg', manifest: '/zh-cn.webmanifest',
-    heading: '选一个模板，剪出你的回忆。', pick: '选择照片或视频', licences: '授权与隐私', source: '源代码',
+    heading: '选一个模板，把照片变成视频', pick: '选照片或视频开始', licences: '授权与隐私', source: '查看 GitHub 公开源代码',
   },
   {
     path: '/en', lang: 'en', label: 'English', ogLocale: 'en_US', picture: '/og/en.jpg', manifest: '/en.webmanifest',
-    heading: 'Choose a template and cut your memories.', pick: 'Choose photos or clips', licences: 'Licenses & privacy', source: 'Source code',
+    heading: 'Turn your photos into a video', pick: 'Choose photos or clips', licences: 'Licenses & privacy', source: 'View public GitHub source',
   },
   {
     path: '/ja', lang: 'ja', label: '日本語', ogLocale: 'ja_JP', picture: '/og/ja.jpg', manifest: '/ja.webmanifest',
-    heading: 'テンプレートを選んで、思い出を映像に。', pick: '写真や動画を選ぶ', licences: 'ライセンスとプライバシー', source: 'ソースコード',
+    heading: '写真を動画にしよう', pick: '写真・動画を選んで開始', licences: 'ライセンスとプライバシー', source: 'GitHubで公開中のソースコード',
   },
 ] as const;
 
@@ -53,7 +53,7 @@ for (const other of OTHERS) {
     await expect(page).toHaveURL(other.path);
     await expect(page.locator('html')).toHaveAttribute('lang', other.lang);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(other.heading);
-    await expect(page.getByRole('button', { name: other.pick })).toBeEnabled();
+    await expect(page.getByTestId('home-primary-cta')).toBeEnabled();
     await expect(page.getByRole('link', { name: other.licences })).toHaveAttribute('href', `${other.path}/licenses`);
     await expect(page.getByRole('link', { name: other.source, exact: true })).toHaveAttribute('href', SOURCE);
     // No string fell through: nothing undefined, and no unfilled `{n}`.
@@ -133,14 +133,14 @@ test('blocked storage keeps the fixed fallback and allows manual language select
   const nav = page.getByRole('navigation');
   await nav.getByRole('button', { expanded: false }).click();
   await nav.getByRole('button', { name: 'English' }).click();
-  await expect(page.getByRole('button', { name: 'Choose photos or clips' })).toBeEnabled();
+  await expect(page.getByTestId('home-primary-cta')).toBeEnabled();
 });
 
 const homes = [
-  ['/ja', 'ja', 'テンプレートを選んで、思い出を映像に。', `${YEAR}年の振り返り動画を写真で無料作成`],
-  ['/zh-tw', 'zh-Hant', '選一個模板，剪出你的回憶。', `${YEAR} 年度回顧影片製作・免費照片短片`],
-  ['/zh-cn', 'zh-Hans', '选一个模板，剪出你的回忆。', `${YEAR} 年度回顾视频制作・免费照片短片`],
-  ['/en', 'en', 'Choose a template and cut your memories.', `Free ${YEAR} Recap Video Maker`],
+  ['/ja', 'ja', '写真を動画にしよう', `${YEAR}年の振り返り動画を写真で無料作成`],
+  ['/zh-tw', 'zh-Hant', '選一個模板，把照片變成影片', `${YEAR} 年度回顧影片製作・免費照片短片`],
+  ['/zh-cn', 'zh-Hans', '选一个模板，把照片变成视频', `${YEAR} 年度回顾视频制作・免费照片短片`],
+  ['/en', 'en', 'Turn your photos into a video', `Free ${YEAR} Recap Video Maker`],
 ] as const;
 
 test('each home page has a localized search listing, language links and a shared-link card', async ({ page }) => {
@@ -181,9 +181,14 @@ test('llms.txt leads agents to the assistant guide and support links', async ({ 
   expect(response.status()).toBe(200);
   expect(response.headers()['content-type']).toContain('text/plain');
   const text = await response.text();
-  expect(text).toMatch(/^# ReelsOnBeat\s+> .+MP4/);
+  expect(text).toMatch(/^# ReelsOnBeat\s+>/);
+  expect(text).toContain('使用者自行附素材給 AI 時，改由該 AI 服務依其政策處理。');
   expect(text).not.toContain('project-v1.schema.json');
   expect(text).not.toContain('#import');
+  expect(text).toContain('以純照片計算，可套用的模板數量如下：');
+  expect(text).toMatch(/- 7 張照片：可選 \d+ 款模板。/);
+  expect(text).toMatch(/- 12 張照片：可選 \d+ 款模板。/);
+  expect(text).toMatch(/- 30 張照片：符合 \d+ 款模板的最低需求，其中 \d+ 款能排入全部 30 張。/);
   const links = Array.from(text.matchAll(/\[[^\]]+\]\(([^)]+)\)/g), match => match[1]);
   const site = `https://${DOMAIN}`;
   expect(links).toEqual(expect.arrayContaining([
@@ -228,7 +233,10 @@ test('the home page links to the source code, in a new tab', async ({ page }) =>
   // The tab it opens stays off the network.
   await page.context().route(`${SOURCE}**`, (route) => route.fulfill({ contentType: 'text/html', body: 'source' }));
   await page.goto('/zh-tw');
-  const source = page.getByRole('link', { name: '原始碼', exact: true });
+  const source = page.getByRole('link', { name: '查看 GitHub 公開原始碼', exact: true });
+  await expect(source).toBeVisible();
+  await expect(source).toHaveCSS('font-size', '12px');
+  await expect(source).toHaveCSS('color', 'rgb(160, 163, 170)');
   await expect(source).toHaveAttribute('href', SOURCE);
   await expect(source).toHaveAttribute('target', '_blank');
   await expect(source).toHaveAttribute('rel', 'noopener');

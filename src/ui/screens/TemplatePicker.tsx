@@ -2,7 +2,7 @@ import { mediaRangeHint, referenceSeconds } from './media-hint';
 import { TemplateFilters, DEFAULT_TEMPLATE_FILTERS, matchesTemplateFilters, templateStyle, templateThemeTags } from './TemplateFilters';
 import { templateCopy } from '../template-copy';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
-import { MIN_PHOTOS } from '../../core/timeline';
+import { FEWEST_ITEMS } from '../../core/timeline';
 import type { Dictionary, Locale } from '../../i18n';
 import { representativeFrame } from '../../templates/adjustments';
 import type { Adjustments } from '../../templates/adjustments';
@@ -24,7 +24,7 @@ const montageFrames: Partial<Record<TemplateId, number>> = {
 function rangeStatus(locale: Locale, count: number, minimum: number, maximum: number, compact = false) {
   if (count < minimum) {
     const missing = minimum - count;
-    if (compact) return locale === 'en' ? `Need ${missing}` : locale === 'ja' ? `あと${missing}` : locale === 'zh-Hans' ? `还差 ${missing}` : `還差 ${missing}`;
+    if (compact) return locale === 'en' ? `Need ${missing} items` : locale === 'ja' ? `あと${missing}点` : locale === 'zh-Hans' ? `还差 ${missing} 个` : `還差 ${missing} 個`;
     if (locale === 'en') return `${count} items selected, ${missing} more needed`;
     if (locale === 'ja') return `現在${count}個、あと${missing}個必要`;
     if (locale === 'zh-Hans') return `已选 ${count} 个素材，还差 ${missing} 个`;
@@ -32,7 +32,7 @@ function rangeStatus(locale: Locale, count: number, minimum: number, maximum: nu
   }
   if (count > maximum) {
     const excess = count - maximum;
-    if (compact) return locale === 'en' ? `${excess} over` : locale === 'ja' ? `${excess}超過` : locale === 'zh-Hans' ? `超出 ${excess}` : `超出 ${excess}`;
+    if (compact) return locale === 'en' ? `${excess} items over` : locale === 'ja' ? `${excess}点超過` : locale === 'zh-Hans' ? `超出 ${excess} 个` : `超出 ${excess} 個`;
     if (locale === 'en') return `${count} items selected, ${excess} over the limit`;
     if (locale === 'ja') return `現在${count}個、上限を${excess}個超過`;
     if (locale === 'zh-Hans') return `已选 ${count} 个素材，超出 ${excess} 个`;
@@ -42,10 +42,10 @@ function rangeStatus(locale: Locale, count: number, minimum: number, maximum: nu
 }
 
 function pickerCopy(locale: Locale) {
-  if (locale === 'en') return { all: 'All', favorites: 'Favorites', search: 'Search templates', closeSearch: 'Close template search', filters: 'Filters', noFavorites: 'No favorites yet' };
-  if (locale === 'ja') return { all: 'すべて', favorites: 'お気に入り', search: 'テンプレートを検索', closeSearch: '検索を閉じる', filters: '絞り込み', noFavorites: 'お気に入りはまだありません' };
-  if (locale === 'zh-Hans') return { all: '全部', favorites: '收藏', search: '搜索模板', closeSearch: '关闭模板搜索', filters: '筛选', noFavorites: '还没有收藏的模板' };
-  return { all: '全部', favorites: '收藏', search: '搜尋模板', closeSearch: '關閉模板搜尋', filters: '篩選', noFavorites: '還沒有收藏的模板' };
+  if (locale === 'en') return { compatible: 'Fits my media', all: 'All', favorites: 'Favorites', search: 'Search templates', clearSearch: 'Clear search', closeSearch: 'Close template search', filters: 'Filters', noFavorites: 'No favorites yet' };
+  if (locale === 'ja') return { compatible: '対応のみ', all: 'すべて', favorites: 'お気に入り', search: 'テンプレートを検索', clearSearch: '検索をクリア', closeSearch: '検索を閉じる', filters: '絞り込み', noFavorites: 'お気に入りはまだありません' };
+  if (locale === 'zh-Hans') return { compatible: '只看适用模板', all: '全部', favorites: '收藏', search: '搜索模板', clearSearch: '清除搜索', closeSearch: '关闭模板搜索', filters: '筛选', noFavorites: '还没有收藏的模板' };
+  return { compatible: '只看適用模板', all: '全部', favorites: '收藏', search: '搜尋模板', clearSearch: '清除搜尋', closeSearch: '關閉模板搜尋', filters: '篩選', noFavorites: '還沒有收藏的模板' };
 }
 
 // One still per template. Only the small local thumbnails needed for the
@@ -85,6 +85,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
     return hasClips ? photos.length >= minimum : photos.length >= minimum && photos.length <= maximum;
   }, [hasClips, photos.length, limits]);
   const [filters, setFilters] = useState(DEFAULT_TEMPLATE_FILTERS);
+  const [mobile, setMobile] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [search, setSearch] = useState('');
@@ -93,6 +94,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
   useEffect(() => {
     const query = window.matchMedia('(max-width: 950px)');
     const resetMobileFilters = () => {
+      setMobile(query.matches);
       if (!query.matches) return;
       setFilters(DEFAULT_TEMPLATE_FILTERS);
       setFiltersOpen(false);
@@ -208,7 +210,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
       const { canvas, tpl } = card;
       const generation = (generations.get(canvas) ?? 0) + 1;
       generations.set(canvas, generation);
-      if (photos.length < MIN_PHOTOS) {
+      if (photos.length < FEWEST_ITEMS) {
         paintFallback(canvas, templateName(locale, t, tpl.id));
         return;
       }
@@ -293,22 +295,42 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
       imagePromises.clear();
     };
   }, [photos, choices, locale, t, scene.templateId, scene.title, scene.subtitle, scene.pairGroups, scene.credits]);
+  const desktopInput = useRef<HTMLInputElement>(null);
+  const mobileInput = useRef<HTMLInputElement>(null);
+  function searchField(isMobile: boolean) {
+    const input = isMobile ? mobileInput : desktopInput;
+    return (
+      <div className={isMobile ? css.searchMobile : css.searchField}>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 4.6 4.6"/></svg>
+        <input ref={input} autoFocus={isMobile} aria-label={copy.search} placeholder={copy.search} value={search} onChange={event => setSearch(event.currentTarget.value)} />
+        {search && <button type="button" className={css.clearSearch} onClick={() => {
+          setSearch('');
+          input.current?.focus();
+        }}>{copy.clearSearch}</button>}
+      </div>
+    );
+  }
   return (
     <div className={css.pickerShell}>
     <div className={css.controls}>
       <div className={css.searchDesktop}>
-        <label className={css.searchField}>
-          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 4.6 4.6"/></svg>
-          <input aria-label={copy.search} placeholder={copy.search} value={search} onChange={event => setSearch(event.currentTarget.value)} />
-        </label>
+        {searchField(false)}
       </div>
       <div className={css.quickFilters}>
-        <button type="button" aria-label={copy.all} aria-pressed={!favoritesOnly} onClick={() => setFavoritesOnly(false)}>{copy.all}</button>
+        <button type="button" aria-label={copy.all} aria-pressed={!favoritesOnly && !(mobile && filters.compatibleOnly)} onClick={() => {
+          setFavoritesOnly(false);
+          if (mobile) setFilters(DEFAULT_TEMPLATE_FILTERS);
+        }}>{copy.all}</button>
         <button type="button" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(current => !current)}>
           <Icon name="star" filled={favoritesOnly} className="size-3.5" />
           {copy.favorites}
           {favorites.length > 0 && <span>{favorites.length}</span>}
         </button>
+        {mobile && <button type="button" data-testid="filter-compatible-only"
+          aria-pressed={filters.compatibleOnly}
+          onClick={() => setFilters(current => ({ ...current, compatibleOnly: !current.compatibleOnly }))}>
+          {copy.compatible} <span>{compatibleCount}</span>
+        </button>}
       </div>
       <button type="button" className={css.mobileSearchToggle} aria-label={mobileSearchOpen ? copy.closeSearch : copy.search} aria-expanded={mobileSearchOpen} onClick={() => {
         if (mobileSearchOpen) setSearch('');
@@ -320,10 +342,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
         <Icon name="tune" className="size-4" />
         {copy.filters}
       </button>
-      {mobileSearchOpen && <label className={css.searchMobile}>
-        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 4.6 4.6"/></svg>
-        <input autoFocus aria-label={copy.search} placeholder={copy.search} value={search} onChange={event => setSearch(event.currentTarget.value)} />
-      </label>}
+      {mobileSearchOpen && searchField(true)}
     </div>
     {filtersOpen && <div className={css.filterDrawer}>
       <TemplateFilters value={filters} onChange={setFilters} locale={locale} compact resultCount={choices.length} totalCount={offered.length} compatibleCount={compatibleCount} />

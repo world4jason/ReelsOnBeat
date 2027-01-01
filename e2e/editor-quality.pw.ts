@@ -33,7 +33,7 @@ test('an unsupported 4K export offers 1080p and keeps the picker in sync', async
     VideoEncoder.isConfigSupported = config =>
       Math.min(config.width, config.height) >= 2160 ? Promise.resolve({ supported: false, config }) : check(config);
   });
-  await openTemplate(page, 'love-film', 8);
+  await openTemplate(page, 'love-film', 18);
   const picker = page.getByRole('combobox', { name: '匯出畫質' });
   await picker.selectOption('2160');
   await page.getByRole('button', { name: '製作影片', exact: true }).click();

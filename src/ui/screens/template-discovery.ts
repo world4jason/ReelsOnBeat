@@ -375,7 +375,7 @@ export function similarTemplates(
   targetId: TemplateId,
   all: readonly Template[],
   limit = 4,
-): { tpl: Template; index: number; min: number; vibe: MusicVibe }[] {
+): { tpl: Template; index: number; min: number; fixed: boolean; vibe: MusicVibe }[] {
   const indexed = indexTemplates(all);
   const current = indexed.find((item) => item.tpl.id === targetId);
   if (!current) return [];
@@ -396,7 +396,7 @@ export function similarTemplates(
     })
     .sort((a, b) => b.score - a.score || Math.abs(a.item.min - current.min) - Math.abs(b.item.min - current.min))
     .slice(0, limit)
-    .map(({ item }) => ({ tpl: item.tpl, index: item.index, min: item.min, vibe: item.vibe }));
+    .map(({ item }) => ({ tpl: item.tpl, index: item.index, min: item.min, fixed: item.fixed, vibe: item.vibe }));
 }
 
 /** Compact card media range copy: removes the verbose second sentence while preserving every limit cue. */

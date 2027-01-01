@@ -10,7 +10,7 @@ type Props = { locale: Locale; page: 'help' | 'feedback' };
 const copy = {
   'zh-Hant': {
     help: '怎麼玩', feedback: '回報問題', back: '回到 ReelsOnBeat', steps: '三步驟', preparation: '準備多少？',
-    minimum: () => '照片和影片都能混用，最少 6 個就能開始做。',
+    minimum: () => '照片和影片都能混用，最少 7 個就能開始做。',
     twelve: () => '一般抓 12～30 個最剛好，大部分模板都能直接套用；每張模板卡片左上角都有標「至少幾個」，不夠時也會提醒還差幾個。',
     step1: '選照片和影片，素材只在你的裝置處理，不會上傳。',
     step2: '選模板、改標題和順序，配樂都配好了。',
@@ -25,7 +25,7 @@ const copy = {
   },
   'zh-Hans': {
     help: '怎么玩', feedback: '反馈问题', back: '返回 ReelsOnBeat', steps: '三步完成', preparation: '准备多少素材？',
-    minimum: () => '照片和视频都能混用，最少 6 个就能开始做。',
+    minimum: () => '照片和视频都能混用，最少 7 个就能开始做。',
     twelve: () => '一般准备 12～30 个最顺手，大多数模板都能直接套用；每张模板卡片左上角都标了「至少几个」，不够时也会提醒还差几个。',
     step1: '选择照片和视频，素材只在你的设备处理，不会上传。',
     step2: '选模板、改标题和顺序，配乐都已配好。',
@@ -40,7 +40,7 @@ const copy = {
   },
   en: {
     help: 'How it works', feedback: 'Report a problem', back: 'Back to ReelsOnBeat', steps: 'Three steps', preparation: 'How much media?',
-    minimum: () => 'Mix photos and clips freely—you can start with as few as 6 items.',
+    minimum: () => 'Mix photos and clips freely—you can start with as few as 7 items.',
     twelve: () => 'Around 12–30 items works nicely with most templates. Each template card shows its minimum count on the badge, and the editor tells you if you need a few more.',
     step1: 'Choose photos and clips. They stay on your device and are not uploaded.',
     step2: 'Choose a template, edit the title and order. The music is already set.',
@@ -55,7 +55,7 @@ const copy = {
   },
   ja: {
     help: '使い方', feedback: '問題を報告', back: 'ReelsOnBeat に戻る', steps: '3 ステップ', preparation: '素材はいくつ必要？',
-    minimum: () => '写真と動画は混ぜて使えて、最少 6 件から作れます。',
+    minimum: () => '写真と動画は混ぜて使えて、最少 7 件から作れます。',
     twelve: () => '12〜30 件ほどあるとほとんどのテンプレートにそのまま合います。各カード左上の「最低〇件」バッジを目安にしてください。不足数も画面に表示されます。',
     step1: '写真と動画を選択します。素材は端末内で処理され、アップロードされません。',
     step2: 'テンプレート、タイトル、順序を選びます。音楽は設定済みです。',

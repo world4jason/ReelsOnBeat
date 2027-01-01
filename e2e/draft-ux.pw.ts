@@ -93,7 +93,7 @@ test('draft and history labels stay clear across replacement, media, and leave f
   const history = page.getByTestId('history-row').filter({ hasText: '2026' });
   await expect(history).toBeVisible();
   await expect(history).toContainText('12:45');
-  await expect(history).toContainText('63.0 秒');
+  await expect(history).toContainText('片長 01:03');
   await expect(history).toContainText('31.1 MB');
   await expect(history).toContainText('1080p');
   await expect(history.getByTestId('history-open-project')).toBeVisible();

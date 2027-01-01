@@ -7,7 +7,7 @@ export const dynamic = 'force-static';
 
 export function GET() {
   const site = 'https://' + DOMAIN;
-  const { six, twelve, thirty, total } = guideStats;
+  const { seven, twelve, thirty, total } = guideStats;
   const tables = [false, true].map(landscape => {
     const list = templateLimits.filter(t => t.landscape === landscape).sort((a, b) => a.min - b.min);
     const lines = list.map(({ id, min, max }) => {
@@ -44,7 +44,11 @@ export function GET() {
 
 ## 準備素材
 
-6 個可用 ${six} 款，12 個可用 ${twelve} 款。30 個達 ${guideStats.thirtyMinimum} 款的最低門檻，其中 ${thirty} 款能把 30 張照片全部排入。
+以純照片計算，可套用的模板數量如下：
+- 7 張照片：可選 ${seven} 款模板。
+- 12 張照片：可選 ${twelve} 款模板。
+- 30 張照片：符合 ${guideStats.thirtyMinimum} 款模板的最低需求，其中 ${thirty} 款能排入全部 30 張。
+
 影片建議每支 5–10 秒，寧長勿短，精華放開頭。超過 10 秒可在構圖視窗選取片段，20 個素材以上每支 3–5 秒也夠。
 
 ## 模板表（${total} 款模板）

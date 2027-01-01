@@ -8,6 +8,7 @@ import { mediaCapacity } from '../src/templates/media-capacity';
 import { hiddenTemplateIds } from '../src/templates/release-status';
 import { offered } from '../src/templates/registry';
 import { initialState } from '../src/ui/editor-state';
+import { FEWEST_ITEMS } from '../src/core/timeline';
 import { templateName } from '../src/ui/template-names';
 
 const read = (file: string) => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
@@ -30,6 +31,7 @@ assert.deepEqual(agentRows.sort(), editorLimits.sort(), 'public/agent.md must li
 for (const file of ['README.md', 'public/agent.md']) {
   assert.match(read(file), new RegExp(`\\b${offered.length} (?:款模板|templates)`), `${file} must state the template count`);
 }
+assert.equal(Math.min(...templateLimits.map(({ min }) => min)), FEWEST_ITEMS, 'FEWEST_ITEMS must match the smallest template');
 console.log(`Guides match ${offered.length} templates.`);
 
 const guide = await GET().text();

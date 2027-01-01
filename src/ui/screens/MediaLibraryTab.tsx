@@ -1,7 +1,7 @@
 import { closestCenter, DndContext, type DragEndEvent, DragOverlay } from '@dnd-kit/core';
 import { rectSortingStrategy, SortableContext, useSortable } from '@dnd-kit/sortable';
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MAX_PHOTOS, MIN_PHOTOS } from '../../core/timeline';
+import { MAX_PHOTOS, FEWEST_ITEMS } from '../../core/timeline';
 import type { MediaLibraryNotice } from '../../features/media-library/use-media-library';
 import { type Dictionary, fill, type Locale } from '../../i18n';
 import type { StorageError } from '../../storage/history';
@@ -36,7 +36,7 @@ const copy = {
     summary: (photos: number, videos: number, total: number) =>
       `${photos} 張照片 · ${videos} 支影片 · 共 ${total} 個素材`,
     compatReady: (count: number) => `目前可套用 ${count} 款模板`,
-    compatShort: (shortfall: number) => `再加 ${shortfall} 個即可開始套用模板（最少 ${MIN_PHOTOS} 個）`,
+    compatShort: (shortfall: number) => `再加 ${shortfall} 個即可開始套用模板（最少 ${FEWEST_ITEMS} 個）`,
     importing: (done: number, total: number) => `正在讀取素材 ${done} / ${total}`,
     quotaError: '瀏覽器儲存空間不足，無法保存更多素材。請刪減部分檔案或清出空間後再試。',
     storageError: '無法寫入本機素材庫（可能是私密瀏覽模式），目前僅保留在這次分頁中。',
@@ -65,7 +65,7 @@ const copy = {
     summary: (photos: number, videos: number, total: number) =>
       `${photos} 张照片 · ${videos} 支视频 · 共 ${total} 个素材`,
     compatReady: (count: number) => `当前可套用 ${count} 款模板`,
-    compatShort: (shortfall: number) => `再加 ${shortfall} 个即可开始套用模板（最少 ${MIN_PHOTOS} 个）`,
+    compatShort: (shortfall: number) => `再加 ${shortfall} 个即可开始套用模板（最少 ${FEWEST_ITEMS} 个）`,
     importing: (done: number, total: number) => `正在读取素材 ${done} / ${total}`,
     quotaError: '浏览器存储空间不足，无法保存更多素材。请删减部分文件或清出空间后再试。',
     storageError: '无法写入本地素材库（可能是隐私浏览模式），目前仅保留在当前标签页中。',
@@ -94,7 +94,7 @@ const copy = {
     summary: (photos: number, videos: number, total: number) =>
       `${photos} photos · ${videos} clips · ${total} total`,
     compatReady: (count: number) => `Fits ${count} templates`,
-    compatShort: (shortfall: number) => `Add ${shortfall} more to unlock templates (min ${MIN_PHOTOS})`,
+    compatShort: (shortfall: number) => `Add ${shortfall} more to unlock templates (min ${FEWEST_ITEMS})`,
     importing: (done: number, total: number) => `Reading media ${done} / ${total}`,
     quotaError: 'Browser storage is full. Remove a few items or free up space to save more media.',
     storageError: 'Could not save to local browser storage. Items stay available for this tab session.',
@@ -123,7 +123,7 @@ const copy = {
     summary: (photos: number, videos: number, total: number) =>
       `写真 ${photos} 枚 · 動画 ${videos} 本 · 合計 ${total} 件`,
     compatReady: (count: number) => `${count} 種類のテンプレートに対応`,
-    compatShort: (shortfall: number) => `あと ${shortfall} 件でテンプレートが使えます（最少 ${MIN_PHOTOS} 件）`,
+    compatShort: (shortfall: number) => `あと ${shortfall} 件でテンプレートが使えます（最少 ${FEWEST_ITEMS} 件）`,
     importing: (done: number, total: number) => `素材を読み込み中 ${done} / ${total}`,
     quotaError: 'ブラウザーの空き容量が不足しています。いくつか減らしてからお試しください。',
     storageError: 'ローカル保存に書き込めませんでした。このタブを閉じるまで一時保持されます。',
@@ -456,9 +456,9 @@ export default function MediaLibraryTab({
         <>
           <div className={css.statsBar} data-testid="library-summary">
             <span className={css.statsPrimary}>{c.summary(photoCount, videoCount, items.length)}</span>
-            <span className={`${css.compatPill}${items.length < MIN_PHOTOS ? ` ${css.compatPillShort}` : ''}`}>
-              {items.length < MIN_PHOTOS
-                ? c.compatShort(MIN_PHOTOS - items.length)
+            <span className={`${css.compatPill}${items.length < FEWEST_ITEMS ? ` ${css.compatPillShort}` : ''}`}>
+              {items.length < FEWEST_ITEMS
+                ? c.compatShort(FEWEST_ITEMS - items.length)
                 : c.compatReady(compatibleTemplates)}
             </span>
           </div>

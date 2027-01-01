@@ -1,12 +1,12 @@
 import { AGENT_GUIDE_URL, BRAND, DOMAIN, YEAR } from '../config/brand';
-import { MIN_PHOTOS } from '../core/timeline';
+import { FEWEST_ITEMS } from '../core/timeline';
 import type { zhHant } from './zh-Hant';
 
 /** `{s}` is the plural ending of the number in `{n}`, see `fill`. */
 export const en: Record<keyof typeof zhHant, string> = {
   tagline: `Turn your ${YEAR} photos and clips into a short recap video`,
   homeTitle: `Free ${YEAR} Recap Video Maker`,
-  homeDescription: `Make a ${YEAR} recap from at least ${MIN_PHOTOS} photos or clips. Free for friends and testers, no sign-up. Media is processed in this browser and is not uploaded to ReelsOnBeat servers.`,
+  homeDescription: `Make a ${YEAR} recap from at least ${FEWEST_ITEMS} photos or clips. Free for friends and testers, no sign-up. Media is processed in this browser and is not uploaded to ReelsOnBeat servers.`,
   language: 'Language',
   browserLanguage: 'Use browser language',
 
@@ -91,7 +91,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   mediaRangeMixedTimed: 'Duration-based: at least {minimum} items',
   mediaClipCapacityNote: 'Clips are trimmed or frozen to fit their slots; only a manual extension shifts later beats.',
   templateSticker: 'Stickers',
-  stepPick: `Pick at least ${MIN_PHOTOS} items`,
+  stepPick: `Pick at least ${FEWEST_ITEMS} items`,
   textPanel: 'Text',
   editorSections: 'Editor sections',
   textLocationHint: 'This text appears in the video. Its placement follows the template design.',
@@ -159,7 +159,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   cameraRollTiming: '116 BPM · 3.73s intro',
   callingTiming: '134 BPM · 5.36s intro',
   followingMediaTiming: 'Follows the media · up to {n}s',
-  durationWithSeconds: 'Duration {n}s',
+  durationWithSeconds: 'Duration {n}',
   photoCapacityHint: 'At this pace, up to about {capacity} photos fit within {seconds}s. Fewer photos make a shorter video.',
   pacingUsage: 'This edit uses {used}/{total} items, with {n} left out.',
   pacingClipped: 'The {n}s limit is reached, so the last item ends early.',
@@ -227,11 +227,11 @@ export const en: Record<keyof typeof zhHant, string> = {
   photoCount: '{n} photo{s}',
   mediaGrid: 'Media grid',
   length: `About {n}s`,
-  atLeast: `At least ${MIN_PHOTOS} items`,
+  atLeast: `At least ${FEWEST_ITEMS} items`,
   needMore: '{n} more items to go',
   needMoreToPreview: 'Add {n} more item{s} to preview',
   overCapacity: 'Remove {n} items before exporting',
-  range: `At least ${MIN_PHOTOS} items, then up to the number that fits within 60 seconds`,
+  range: `At least ${FEWEST_ITEMS} items, then up to the number that fits within 60 seconds, or the original length if longer`,
   pickMore: 'Add more items',
   addPhotos: 'Add items',
   sheetDone: 'Done',
@@ -262,7 +262,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   soft: 'Soft',
   original: 'Original',
   dynamic: 'Dynamic',
-  durationLabel: '{n}s',
+  durationLabel: '{n}',
   nestAmount: 'Inset size',
   nestChoice: 'Position',
   nestOptions: 'Auto|Center|Corners',
@@ -331,7 +331,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   previousTemplates: 'Scroll to earlier templates',
   nextTemplates: 'Scroll to later templates',
   scrollTemplatesHint: 'Swipe left or right to see more templates',
-  noTemplateResults: 'No matching templates. Clear the filters.',
+  noTemplateResults: 'No matching templates.',
   fillSlot: 'Add media to slot {n}',
   pause: 'Pause',
   scrubber: 'Preview position',
@@ -354,7 +354,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   shareCompressionNotice: 'Sending a video directly in LINE compresses it to 720p. To preserve quality, send it as a file, use AirDrop, or share a cloud link.',
   actualFileInfo: 'Export {resolution} · {duration} · {size} · average total bitrate {bitrate}',
   resultDetails: 'File {name} · Template {template}',
-  photoDumpTiming: 'After the opening collage, the cut follows the original through strips, centred shots, 2×2 and 3×3 grids, quick cuts and a film roll, changing on the beat; longer clips are trimmed to their slot. Fewer than 92 items loop to fill every slot, and only the first 92 are used.',
+  photoDumpTiming: 'After the opening collage, the cut follows the original through strips, centred shots, 2×2 and 3×3 grids, quick cuts and a film roll, changing on the beat; longer clips are trimmed to their slot. It takes exactly 92 items over 63 seconds. Apart from a 0.1-second preview at the start, each is shown once.',
   preview: 'Video preview',
 
   make: 'Make video',
@@ -363,6 +363,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   exportSettings: 'Export settings',
   exportFileName: 'File name',
   exportQuality: 'Export quality',
+  exportQualityOption: '{quality} · about {size}',
   exportResolution: 'Export resolution',
   exportQualityHint: 'Choose 1080p for sharing or 4K to keep more detail.',
   startExport: 'Start export',
@@ -455,6 +456,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   mediabunnySource: 'This site uses Mediabunny to write the video file. You can get its source code here:',
 
   // The site's own source code, on the home page and the licenses page.
+  footerSourceLink: 'View public GitHub source',
   sourceLink: 'Source code',
   sourcePublic: 'The ReelsOnBeat project code is on GitHub:',
   sourceTermsBefore: 'You can use, change and share it for free for noncommercial purposes under the ',

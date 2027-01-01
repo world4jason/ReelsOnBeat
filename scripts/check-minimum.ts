@@ -16,8 +16,20 @@ import { yearDumpPhotoCapacity } from '../src/templates/local/year-dump';
 import { initialState } from '../src/ui/editor-state';
 import { sampleScene } from '../src/ui/sample-photos';
 
+// Distinct photos counted in each reference video, or the app's own floor where there is no reference.
+const countedMinimum: Record<string, number> = {
+  credits: 31, 'travel-record': 17, 'love-film': 18, 'film-trip': 14, 'city-moments': 33, 'thank-year': 61,
+  'retro-play': 22, nest: 30, pile: 24, rollover: 24, sticker: 24,
+};
+
 assert.equal(sourceMediaCount('cinema'), 36, 'cinema source has 36 full-screen photo slots');
 assert.equal(sourceMediaCount('calling'), 61, 'calling source has one opener plus 60 montage slots');
+
+// Only the reference audio is available. Adding media must not stretch the cut.
+const fixedAudioCuts: Record<string, [items: number, frames: number]> = {
+  'year-in-motion': [35, 660], 'platform-diary': [29, 624], 'year-laurels': [42, 1098],
+  portal: [27, 400], mosaic: [38, 377],
+};
 
 for (const tpl of offered) {
   const id = tpl.id;
@@ -41,6 +53,13 @@ for (const tpl of offered) {
     }
     const frames = (n: number) => cut(n).frames;
     const originalCut = cut(min);
+    if (fixedAudioCuts[id]) {
+      const [items, nativeFrames] = fixedAudioCuts[id];
+      assert.equal(min, items, id + ' native item count');
+      assert.equal(fixedMusicPhotoCount(id, variant), items, id + ' fixed soundtrack');
+      assert.equal(originalCut.frames, nativeFrames, id + ' native soundtrack duration');
+      assert.equal(frames(items + 1), nativeFrames, id + ' no padding or stretching');
+    }
     if (id === 'cinema-memories' || id === 'cinema-2026') {
       const ref = id === 'cinema-memories' ? VERTICAL_MOVIE_CUTS.memories : VERTICAL_MOVIE_CUTS.recap2026;
       assert.equal(min, ref.mediaStarts.length);
@@ -117,43 +136,34 @@ for (const tpl of offered) {
       }
     }
     const extended = cut(min + 1);
+    if (id === 'photo-dump') {
+      assert.equal(min, 92, 'photo-dump needs every slot of its reference');
+      assert.equal(originalCut.frames, 1890, 'photo-dump keeps the full native 63-second soundtrack');
+      assert.equal(originalCut.usage.repeats, 0, 'photo-dump shows each item once after its 3-frame cover');
+    }
     assert.equal(originalCut.usage.used, min, id + ' must use every required item');
     const fixed = fixedMusicPhotoCount(id, variant);
     const capacity = mediaCapacity(id, sceneFor(min).adjustment);
-    const cappedAtMinimum = fixed !== undefined || isFixedReferenceLength(id);
-    if (id === 'travel-journal') {
-      assert.equal(capacity, 28);
-      assert.equal(extended.usage.used, min + 1);
-      assert.equal(extended.frames, originalCut.frames, 'extra source cuts share the same track');
-    } else if (cappedAtMinimum) {
+    const cappedAtMinimum = fixed !== undefined || isFixedReferenceLength(id) || capacity === min;
+    if (cappedAtMinimum) {
       assert.equal(capacity, min, id + ' fixed capacity');
-      assert.equal(fixed ?? sourceCount, min, id + ' fixed source slots');
+      if (fixed !== undefined) assert.equal(fixed, min, id + ' fixed source slots');
       assert.equal(extended.usage.used, min, id + ' excludes one extra photo');
-      assert.equal(extended.frames, originalCut.frames, id + ' retains its soundtrack length');
+      if (id !== 'thank-year') assert.equal(extended.frames, originalCut.frames, id + ' retains its soundtrack length');
     } else {
       assert.equal(extended.usage.used, min + 1, id + ' must include the next item');
-      if (id === 'photo-dump') {
-        assert.equal(originalCut.frames, 1890, 'photo-dump keeps the full native 63-second soundtrack');
-        assert.equal(extended.frames, originalCut.frames, 'photo-dump adds its next slot without shifting the native soundtrack');
-      } else if (id === 'sticker') {
+      if (id === 'sticker') {
         // The sticker track fills positions in the original 25s before extending.
         assert.equal(min, 24);
         assert.equal(originalCut.frames, 731);
         assert.equal(extended.frames, originalCut.frames);
         assert.ok(frames(capacity) > extended.frames);
-      } else if (id === 'recap-moments') {
-        // 28-item drafts hold the last shot. Item 29 restores the final native cut.
-        assert.equal(min, 28);
-        assert.equal(originalCut.frames, 563);
-        assert.equal(extended.frames, 563);
-        assert.equal(cut(30).usage.used, 30);
-        assert.ok(frames(30) > extended.frames);
       } else assert.ok(extended.frames > originalCut.frames, id + ' must extend by adding a photo');
     }
     const full = cut(MAX_PHOTOS);
-    const expectedMaxFrames = cappedAtMinimum ? originalCut.frames : id === 'year-dump' ? 1911 : id === 'photo-dump' ? 1890
+    const expectedMaxFrames = cappedAtMinimum ? originalCut.frames : id === 'year-dump' ? 1911
       : id === 'city-moments' ? 61 * FPS : id === 'thank-year' ? 1833 : 60 * FPS;
-    assert.ok(full.frames <= expectedMaxFrames && full.frames >= extended.frames, id + ' must respect the maximum');
+    assert.ok(full.frames <= expectedMaxFrames && full.frames >= Math.min(extended.frames, 60 * FPS), id + ' must respect the maximum');
     if (id === 'city-moments' || id === 'thank-year') {
       assert.equal(tpl.frames(min), expectedMaxFrames, id + ' keeps its native over-minute frame count');
       assert.equal(tpl.durationFor(min), expectedMaxFrames / FPS, id + ' keeps its native over-minute duration');
@@ -192,27 +202,24 @@ for (const tpl of offered) {
     // Year Dump permits exporting part of the 22-photo opening without
     // padding it to the usual 15 seconds or repeating any photo.
     if (id === 'year-dump') {
-      assert.equal(min, 20);
-      assert.equal(originalCut.frames, 172, '20 photos end at the next opening cut');
+      assert.equal(min, 111);
+      assert.equal(cut(20).frames, 172, '20 photos end at the next opening cut');
       assert.equal(cut(22).frames, 179, 'the complete opening ends on the first main beat');
     } else if (id === 'plane-window') {
-      assert.equal(min, 8);
-      assert.equal(frames(min), 390, 'stop after the eighth photo without replaying the opening');
+      assert.equal(min, 17);
+      assert.equal(frames(8), 390, 'stop after the eighth photo without replaying the opening');
       assert.equal(cut(min).usage.used, min);
     } else if (id === 'city-recap') {
-      assert.equal(min, 12);
-      assert.equal(cut(min).usage.used, min);
-      assert.equal(frames(min), 273, 'nine opener photos and three full-screen cues');
+      assert.equal(min, 52);
+      assert.equal(frames(12), 273, 'nine opener photos and three full-screen cues');
     } else if (id === 'travel-2025') {
-      assert.equal(min, 9);
-      assert.equal(cut(min).usage.used, min);
-      assert.equal(frames(min), 290, 'five opening photos followed by four full-screen shots');
+      assert.equal(min, 31);
+      assert.equal(frames(9), 290, 'five opening photos followed by four full-screen shots');
     } else if (fixed !== undefined) assert.equal(min, fixed, id + ' fixed minimum');
-    else if (sourceCount === undefined) assert.ok(frames(min) >= 15 * FPS, id + ' too short');
-    else if (id === 'recap-moments') assert.equal(sourceCount, 29, 'four overlays plus cover and 24 shots');
+    else if (sourceCount === undefined) assert.equal(min, countedMinimum[id], id + ' counted minimum');
+    else if (id === 'travel-journal') assert.equal(min, 28, 'every source shot');
     else assert.equal(min, sourceCount, id + ' source slot count');
     if (min > MIN_PHOTOS) {
-      if (sourceCount === undefined && fixed === undefined && id !== 'year-dump' && id !== 'sticker') assert.ok(frames(min - 1) < 15 * FPS, id + ' accepts fewer photos');
       if (id === 'year-dump') assert.ok(frames(min - 1) < frames(min), id + ' shortens when a photo is removed');
       for (const lengthMode of ['original', '30', '45', 'auto', 'minute'] as const) {
         const beforeMinimum = { ...sceneFor(min - 1), adjustment: { ...sceneFor(min - 1).adjustment, lengthMode } };

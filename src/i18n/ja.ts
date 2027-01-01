@@ -1,11 +1,11 @@
 import { AGENT_GUIDE_URL, BRAND, DOMAIN, YEAR } from '../config/brand';
-import { MIN_PHOTOS } from '../core/timeline';
+import { FEWEST_ITEMS } from '../core/timeline';
 import type { zhHant } from './zh-Hant';
 
 export const ja: Record<keyof typeof zhHant, string> = {
   tagline: `${YEAR}年の写真や動画で、1年を振り返るショート動画を作ろう`,
   homeTitle: `${YEAR}年の振り返り動画を写真で無料作成`,
-  homeDescription: `${MIN_PHOTOS}点以上の写真や動画で${YEAR}年の思い出を振り返る動画を作れます。友人向けテスト版は無料、登録不要です。素材はこの端末のブラウザー内で処理され、ReelsOnBeat サーバーにはアップロードされません。`,
+  homeDescription: `${FEWEST_ITEMS}点以上の写真や動画で${YEAR}年の思い出を振り返る動画を作れます。友人向けテスト版は無料、登録不要です。素材はこの端末のブラウザー内で処理され、ReelsOnBeat サーバーにはアップロードされません。`,
   language: '言語',
   browserLanguage: 'ブラウザの言語を使用',
 
@@ -90,7 +90,7 @@ export const ja: Record<keyof typeof zhHant, string> = {
   mediaRangeMixedPaced: 'ビート連動：素材{minimum}点以上',
   mediaRangeMixedTimed: '尺で調整：素材{minimum}点以上',
   mediaClipCapacityNote: '動画は枠に合わせて切るか、最後のコマを止めて補います。手動で延長した場合のみ後の拍点が変わります。',
-  stepPick: `素材を${MIN_PHOTOS}点以上選ぶ`,
+  stepPick: `素材を${FEWEST_ITEMS}点以上選ぶ`,
   stepPreview: 'すぐにプレビュー',
   stepSave: '写真アプリに保存',
   pickFromAlbum: '写真や動画を選ぶ',
@@ -167,7 +167,7 @@ export const ja: Record<keyof typeof zhHant, string> = {
   cameraRollTiming: '116 BPM · 冒頭3.73秒',
   callingTiming: '134 BPM · 冒頭5.36秒',
   followingMediaTiming: '素材に合わせる · 最大{n}秒',
-  durationWithSeconds: '長さ {n}秒',
+  durationWithSeconds: '長さ {n}',
   photoCapacityHint: 'このテンポでは{seconds}秒以内に写真が約{capacity}枚入ります。写真が少ないと動画も短くなります。',
   pacingUsage: '{used}/{total}点を使用。{n}点は配置されていません。',
   pacingClipped: '{n}秒の上限に達したため、最後の素材は途中で終わります。',
@@ -224,11 +224,11 @@ export const ja: Record<keyof typeof zhHant, string> = {
   photoCount: '写真{n}枚',
   mediaGrid: '素材グリッド',
   length: `約{n}秒`,
-  atLeast: `素材は${MIN_PHOTOS}点以上`,
+  atLeast: `素材は${FEWEST_ITEMS}点以上`,
   needMore: '素材があと{n}点必要です',
   needMoreToPreview: '素材をあと{n}点追加するとプレビューできます',
   overCapacity: '素材を{n}点削除すると書き出せます',
-  range: `${MIN_PHOTOS}点以上、最大60秒に収まる素材数`,
+  range: `${FEWEST_ITEMS}点以上、最大60秒（元の動画がそれより長い場合はその長さ）に収まる素材数`,
   pickMore: '素材を追加',
   addPhotos: '素材を追加',
   sheetDone: '完了',
@@ -259,7 +259,7 @@ export const ja: Record<keyof typeof zhHant, string> = {
   soft: 'ソフト',
   original: '標準',
   dynamic: 'ダイナミック',
-  durationLabel: '{n}秒',
+  durationLabel: '{n}',
   nestAmount: '内側の写真の大きさ',
   nestChoice: '位置',
   nestOptions: '自動|中央|四隅',
@@ -328,7 +328,7 @@ export const ja: Record<keyof typeof zhHant, string> = {
   previousTemplates: '前のテンプレートを見る',
   nextTemplates: '次のテンプレートを見る',
   scrollTemplatesHint: '左右にスワイプして他のテンプレートを見る',
-  noTemplateResults: '条件に合うテンプレートがありません。条件をクリアしてください。',
+  noTemplateResults: '条件に合うテンプレートがありません。',
   fillSlot: '{n}番の素材を追加',
   pause: '一時停止',
   scrubber: '再生位置',
@@ -351,7 +351,7 @@ export const ja: Record<keyof typeof zhHant, string> = {
   shareCompressionNotice: 'LINE で動画を直接送ると 720p に圧縮されます。画質を保つにはファイル送信、AirDrop、またはクラウドリンクをご利用ください。',
   actualFileInfo: '書き出し {resolution} · {duration} · {size} · 平均総ビットレート {bitrate}',
   resultDetails: 'ファイル {name} · テンプレート {template}',
-  photoDumpTiming: '冒頭のコラージュの後は、元の動画と同じく3段、中央拡大、2×2と3×3のグリッド、1枚ずつのカット、フィルムの順に、ビートに合わせて切り替わります。長い動画は枠に合わせて切られます。素材が92点未満の場合は繰り返して全枠を埋め、92点を超える場合は最初の92点だけを使います。',
+  photoDumpTiming: '冒頭のコラージュの後は、元の動画と同じく3段、中央拡大、2×2と3×3のグリッド、1枚ずつのカット、フィルムの順に、ビートに合わせて切り替わります。長い動画は枠に合わせて切られます。素材は92点固定で、全体は63秒です。冒頭0.1秒の表示を除き、1点ずつ1回だけ表示します。',
   preview: '動画のプレビュー',
 
   make: '動画を作る',
@@ -360,6 +360,7 @@ export const ja: Record<keyof typeof zhHant, string> = {
   exportSettings: '書き出し設定',
   exportFileName: 'ファイル名',
   exportQuality: '書き出し画質',
+  exportQualityOption: '{quality} · 約 {size}',
   exportResolution: '書き出し解像度',
   exportQualityHint: '共有には 1080p、画質を保つには 4K を選んでください。',
   startExport: '書き出す',
@@ -448,6 +449,7 @@ export const ja: Record<keyof typeof zhHant, string> = {
   privacyInstagram: 'Instagram でメッセージを送る',
   mediabunnySource: '動画ファイルの作成にMediabunnyを使用しています。ソースコードは以下から入手できます。',
 
+  footerSourceLink: 'GitHubで公開中のソースコード',
   sourceLink: 'ソースコード',
   sourcePublic: 'ReelsOnBeat のソースコードはGitHubで公開しています。',
   sourceTermsBefore: '非商用目的であれば、',

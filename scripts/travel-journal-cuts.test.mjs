@@ -27,7 +27,7 @@ function activePhoto(cut, scene, frame) {
   return cut.assetsAt(frame, scene)[0]?.id;
 }
 
-assert.equal(minimumMedia(id), 26);
+assert.equal(minimumMedia(id), 28);
 assert.equal(mediaCapacity(id, adjustment), 28);
 assert.equal(photoCapacity(template, makeScene(28)), 28);
 

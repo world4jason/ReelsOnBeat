@@ -1,10 +1,10 @@
 import { AGENT_GUIDE_URL, BRAND, DOMAIN, YEAR } from '../config/brand';
-import { MIN_PHOTOS } from '../core/timeline';
+import { FEWEST_ITEMS } from '../core/timeline';
 
 export const zhHant = {
   tagline: `用 ${YEAR} 的照片和影片做成回顧短片`,
   homeTitle: `${YEAR} 年度回顧影片製作・免費照片短片`,
-  homeDescription: `用至少 ${MIN_PHOTOS} 張照片或影片製作 ${YEAR} 年度回顧。親友測試版免費、免註冊；素材在這台裝置的瀏覽器處理，不會上傳到 ReelsOnBeat 伺服器。`,
+  homeDescription: `用至少 ${FEWEST_ITEMS} 張照片或影片製作 ${YEAR} 年度回顧。親友測試版免費、免註冊；素材在這台裝置的瀏覽器處理，不會上傳到 ReelsOnBeat 伺服器。`,
   language: '語言',
   browserLanguage: '使用瀏覽器語言',
 
@@ -90,7 +90,7 @@ export const zhHant = {
   mediaRangeMixedTimed: '依片長：至少 {minimum} 個素材',
   mediaClipCapacityNote: '影片依格位裁切或定格；只有手動延長才會改變後續拍點。',
   templateSticker: '貼紙',
-  stepPick: `選至少 ${MIN_PHOTOS} 個素材`,
+  stepPick: `選至少 ${FEWEST_ITEMS} 個素材`,
   stepPreview: '馬上看到成品',
   stepSave: '存進相簿',
   pickFromAlbum: '選取照片或影片',
@@ -168,7 +168,7 @@ export const zhHant = {
   cameraRollTiming: '116 BPM · 開場 3.73 秒',
   callingTiming: '134 BPM · 開場 5.36 秒',
   followingMediaTiming: '依素材跟拍 · 最長 {n} 秒',
-  durationWithSeconds: '片長 {n} 秒',
+  durationWithSeconds: '片長 {n}',
   photoCapacityHint: '依目前節奏，{seconds} 秒內純照片最多約可排 {capacity} 張；照片較少時影片會較短。',
   pacingUsage: '本次使用 {used}／{total} 個素材，尚有 {n} 個未排入。',
   pacingClipped: '片長已達 {n} 秒上限，最後一段素材會提早結束。',
@@ -227,11 +227,11 @@ export const zhHant = {
   photoCount: '{n} 張照片',
   mediaGrid: '素材網格',
   length: `約 {n} 秒`,
-  atLeast: `至少要 ${MIN_PHOTOS} 個素材`,
+  atLeast: `至少要 ${FEWEST_ITEMS} 個素材`,
   needMore: '還差 {n} 個素材',
   needMoreToPreview: '再選 {n} 個素材就能預覽',
   overCapacity: '移除 {n} 個素材後才能匯出',
-  range: `至少 ${MIN_PHOTOS} 個素材，最多 60 秒內可容納的數量`,
+  range: `至少 ${FEWEST_ITEMS} 個素材，最多 60 秒內可容納的數量；原片超過 60 秒時依原片長度`,
   pickMore: '再選素材',
   addPhotos: '加素材',
   sheetDone: '完成',
@@ -262,7 +262,7 @@ export const zhHant = {
   soft: '柔和',
   original: '原版',
   dynamic: '動感',
-  durationLabel: '{n} 秒',
+  durationLabel: '{n}',
   nestAmount: '小圖大小',
   nestChoice: '位置',
   nestOptions: '自動|置中|四角',
@@ -331,7 +331,7 @@ export const zhHant = {
   previousTemplates: '往左查看更多模板',
   nextTemplates: '往右查看更多模板',
   scrollTemplatesHint: '可左右滑動查看更多模板',
-  noTemplateResults: '沒有符合的模板，請清除篩選',
+  noTemplateResults: '沒有符合的模板',
   fillSlot: '補上第 {n} 格素材',
   pause: '暫停',
   scrubber: '預覽進度',
@@ -354,7 +354,7 @@ export const zhHant = {
   shareCompressionNotice: '用 LINE 直接傳影片會被壓縮成 720p，保留畫質請用「傳送檔案」、AirDrop 或雲端連結。',
   actualFileInfo: '成品 {resolution} · {duration} · {size} · 平均總碼率 {bitrate}',
   resultDetails: '檔名 {name} · 模板 {template}',
-  photoDumpTiming: '片頭拼貼後，畫面依原片在三橫幅、置中放大、四宮格、九宮格、單張快剪與膠捲之間切換，每段都在拍點上換圖，影片太長會被切掉。素材少於 92 個時會重複使用補滿所有格位，超過 92 個只用前 92 個。',
+  photoDumpTiming: '片頭拼貼後，畫面依原片在三橫幅、置中放大、四宮格、九宮格、單張快剪與膠捲之間切換，每段都在拍點上換圖，影片太長會被切掉。固定使用 92 個素材，片長 63 秒；除了開頭 0.1 秒的畫面，每個素材只出現一次。',
   preview: '影片預覽',
 
   make: '製作影片',
@@ -363,6 +363,7 @@ export const zhHant = {
   exportSettings: '匯出設定',
   exportFileName: '檔案名稱',
   exportQuality: '匯出畫質',
+  exportQualityOption: '{quality} · 約 {size}',
   exportResolution: '匯出解析度',
   exportQualityHint: '一般分享選 1080p；要保留高畫質選 4K。',
   startExport: '開始匯出',
@@ -454,6 +455,7 @@ export const zhHant = {
   mediabunnySource: '本站使用 Mediabunny 製作影片檔，原始碼在這裡取得：',
 
   // The site's own source code, on the home page and the licences page.
+  footerSourceLink: '查看 GitHub 公開原始碼',
   sourceLink: '原始碼',
   sourcePublic: 'ReelsOnBeat 專案的程式碼公開在 GitHub：',
   sourceTermsBefore: '非商業用途可以依照 ',

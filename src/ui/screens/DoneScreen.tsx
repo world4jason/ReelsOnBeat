@@ -10,6 +10,7 @@ import {
   videoFile,
 } from '../../platform/share';
 import type { Result } from '../editor-state';
+import { formatDurationClock } from '../../core/duration';
 import Icon from '../Icon';
 import InAppBanner from '../InAppBanner';
 import { bitrateLabel, sizeLabel } from './ExportQualityEstimate';
@@ -207,7 +208,7 @@ export default function DoneScreen({
         <p className="px-4 py-3 text-center text-[13px] text-kit-text-2 tabular-nums">
           {t.actualFileInfo
             .replace('{resolution}', `${result.quality === 2160 ? '4K' : `${result.quality}p`}${result.width && result.height ? ` (${result.width} × ${result.height})` : ''}`)
-            .replace('{duration}', t.durationLabel.replace('{n}', result.seconds.toFixed(1)))
+            .replace('{duration}', t.durationLabel.replace('{n}', formatDurationClock(result.seconds)))
             .replace('{size}', sizeLabel(result.outputBytes ?? result.blob.size))
             .replace('{bitrate}', bitrateLabel(result.averageBitrate ?? (result.blob.size * 8 / Math.max(0.001, result.seconds))))}
         </p>

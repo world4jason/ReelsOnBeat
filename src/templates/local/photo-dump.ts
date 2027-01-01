@@ -2,7 +2,7 @@ import type { AssetReq, Scene, Template } from '../contract';
 import { sampleAtVideoFrame } from '../shared/video-timing';
 import { clamp, photo, uniqueRequests } from './collage-utils';
 import { clipStarts, COLLAGE_SLOTS, drawOpening, MAIN_START, openingAssets } from './photo-dump-opening';
-import { CAPACITY, opacityAt, planPhotoDump, storyboard, topAt, TOTAL } from './photo-dump-schedule';
+import { opacityAt, storyboard, topAt, TOTAL } from './photo-dump-schedule';
 
 const W = 720, H = 1280;
 
@@ -36,13 +36,6 @@ function resolve(scene: Scene, frame: number, { index }: Panel) {
   const starts = clocks[count] ??= clipStarts(storyboard, count);
   const item = scene.photos[(COLLAGE_SLOTS + index) % count]!;
   return { item, sample: sampleAtVideoFrame(item, frame - starts[index]!) };
-}
-
-export const photoDumpPhotoCapacity = () => CAPACITY;
-
-export function photoDumpOnBeat(base: Template, scene: Scene): Template {
-  const { used, clipped } = planPhotoDump(scene.photos);
-  return { ...base, paced: { used, clipped } };
 }
 
 export const template: Template = {

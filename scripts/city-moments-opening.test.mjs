@@ -34,10 +34,10 @@ const storyboard = [
 ];
 const minimum = minimumMedia(id);
 const capacity = mediaCapacity(id, initialState.adjustments[id]);
-assert.equal(minimum, 12);
+assert.equal(minimum, 33);
 assert.equal(capacity, 34);
 
-for (const count of [minimum, 20, capacity - 1, capacity]) {
+for (const count of [12, 20, minimum, capacity]) {
   const { at, frames, scene, template } = cut(count);
   for (const [frame, expected] of storyboard) assert.deepEqual(at(frame), expected, `${count} items, frame ${frame}`);
   let highest = 7;
