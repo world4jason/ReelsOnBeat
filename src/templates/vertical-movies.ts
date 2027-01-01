@@ -178,7 +178,8 @@ function memoriesPage(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup,
 }
 // Mouse-down transient in the soundtrack. The first shot opens on the mouse-up.
 const RECAP_CLICK = 252;
-const heroFrames = [167, 206, 221, 238, VERTICAL_MOVIE_CUTS.recap2026.mediaStarts[0]] as const;
+// The fifth cover begins at F251 and remains through F269 before full screen at F270.
+const heroFrames = [167, 206, 221, 238, 251, VERTICAL_MOVIE_CUTS.recap2026.mediaStarts[0]] as const;
 function heroIndex(frame: number) {
   return heroFrames.findLastIndex((f) => frame >= f);
 }
