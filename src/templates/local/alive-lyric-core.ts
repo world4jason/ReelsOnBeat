@@ -77,6 +77,8 @@ type Block = {
   holdPrev?: boolean;
   /** Per-slot: slot i continues the previous slot's shot. */
   holdSlots?: boolean[];
+  /** Sung between the choruses; the free design letters it its own way. */
+  verse?: boolean;
   /** This slot cuts back to the shot before the current one. */
   again?: number;
 };
@@ -217,14 +219,14 @@ function verseBlocks(variant: Variant, chorusBeats: number): Block[] {
   return [
     { kind: 'word', text: 'ALIVE', beats: [starts[0]! - chorusBeats] },
     ...VERSE.map(({ text, kind = 'word', holdPrev }, i): Block => ({
-      kind, text, holdPrev, beats: [(starts[i + 1] ?? SECOND_CHORUS_BEAT) - starts[i]!],
+      kind, text, holdPrev, verse: true, beats: [(starts[i + 1] ?? SECOND_CHORUS_BEAT) - starts[i]!],
     })),
   ];
 }
 
 type Slot = {
   start: number; end: number; shot: number; photo: number; shotStart?: number; blockStart: number;
-  kind: Kind; text: string; inBlock: number; blockSlots: number;
+  kind: Kind; text: string; inBlock: number; blockSlots: number; verse?: boolean;
 };
 type Plan = { slots: Slot[]; total: number };
 
@@ -283,7 +285,7 @@ function buildSlots(variant: Variant, blocks: Block[]): Omit<Slot, 'photo'>[] {
       slots.push({
         start: beatFrame(beat, variant), end: beatFrame(beat + beats, variant),
         shot: again ? shot - 1 : shot, shotStart: again ? beatFrame(beat, variant) : shotStart, blockStart, kind: block.kind, text: block.text, inBlock: i,
-        blockSlots: block.beats.length,
+        blockSlots: block.beats.length, verse: block.verse,
       });
       beat += beats;
     });
@@ -600,6 +602,74 @@ function drawScript(
   });
 }
 
+type VersePart = {
+  text: string; x: number; y: number; cap: number;
+  color?: string; face?: Face; alpha?: number;
+  /** White handwriting over the word, changing face like TO in the chorus. */
+  script?: boolean;
+};
+/**
+ * Free design, verse lettering. It reuses the chorus devices (small side
+ * words, red under white handwriting, a pale giant behind a small word) at
+ * a smaller size, and moves each line around the frame.
+ */
+const VERSE_LETTERING: Record<string, VersePart[]> = {
+  CHASING: [{ text: 'CHASING', x: 0.30, y: 0.36, cap: 0.068 }],
+  HEARTS: [{ text: 'HEARTS', x: 0.66, y: 0.60, cap: 0.085, color: RED, script: true }],
+  UNDER: [{ text: 'UNDER', x: 0.22, y: 0.40, cap: 0.046 }],
+  INFLUENCE: [
+    { text: 'UNDER', x: 0.22, y: 0.40, cap: 0.046 },
+    { text: 'INFLUENCE', x: 0.47, y: 0.46, cap: 0.052, color: RED, face: 'didoneWide' },
+  ],
+  "I'M OUT": [{ text: "I'M OUT", x: 0.72, y: 0.34, cap: 0.058 }],
+  'MY DAMN MIND': [
+    { text: 'MY', x: 0.29, y: 0.64, cap: 0.042 },
+    { text: 'DAMN', x: 0.45, y: 0.64, cap: 0.085, color: RED },
+    { text: 'MIND', x: 0.635, y: 0.64, cap: 0.042 },
+  ],
+  'TONGUE-TIED': [
+    { text: 'TONGUE', x: 0.30, y: 0.37, cap: 0.050, face: 'didoneWide' },
+    { text: 'TIED', x: 0.70, y: 0.43, cap: 0.050, face: 'didoneWide', color: RED },
+  ],
+  'YOU TOOK': [{ text: 'YOU TOOK', x: 0.28, y: 0.60, cap: 0.056 }],
+  'MY BREATH': [
+    { text: 'MY', x: 0.475, y: 0.36, cap: 0.042 },
+    { text: 'BREATH', x: 0.66, y: 0.36, cap: 0.075, color: RED, script: true },
+  ],
+  AWAY: [
+    { text: 'AWAY', x: 0.50, y: 0.58, cap: 0.20, alpha: 0.35 },
+    { text: 'AWAY', x: 0.50, y: 0.58, cap: 0.050, color: RED },
+  ],
+  FELL: [{ text: 'FELL', x: 0.28, y: 0.38, cap: 0.070, color: RED }],
+  IN: [
+    { text: 'FELL', x: 0.28, y: 0.38, cap: 0.070, color: RED },
+    { text: 'IN', x: 0.40, y: 0.38, cap: 0.042 },
+  ],
+  LOVE: [{ text: 'LOVE', x: 0.64, y: 0.62, cap: 0.095, color: RED, script: true }],
+  'I LOST': [{ text: 'I LOST', x: 0.73, y: 0.38, cap: 0.058 }],
+  'MY SIGHT': [
+    { text: 'SIGHT', x: 0.50, y: 0.42, cap: 0.20, alpha: 0.35 },
+    { text: 'MY SIGHT', x: 0.50, y: 0.42, cap: 0.045, color: RED },
+  ],
+  'IN FLASHING': [
+    { text: 'IN', x: 0.135, y: 0.60, cap: 0.045 },
+    { text: 'FLASHING', x: 0.48, y: 0.60, cap: 0.052, face: 'didoneWide' },
+  ],
+  LIGHTS: [{ text: 'LIGHTS', x: 0.62, y: 0.40, cap: 0.085, color: RED, script: true }],
+};
+
+function drawVerse(ctx: Ctx2D, slot: Slot, layout: Layout, framesIn: number) {
+  for (const part of VERSE_LETTERING[slot.text] ?? []) {
+    drawWord(ctx, part.text, layout.width * part.x, layout.height * part.y, {
+      cap: capPx(layout, 'lyric', part.cap), face: part.face ?? 'condensed',
+      color: part.color ?? WHITE, alpha: part.alpha, maxWidth: layout.width * 0.92,
+    });
+    if (part.script) {
+      drawScript(ctx, part.text.toLowerCase(), layout, 'lyric', part.cap * 0.55, part.y + 0.012, part.x, framesIn);
+    }
+  }
+}
+
 function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, variant: Variant) {
   const { width: W, height: H } = layout;
   const cx = W / 2;
@@ -810,6 +880,10 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
   }
 
   // lyric (free merged design)
+  if (slot.verse) {
+    drawVerse(ctx, slot, layout, framesIn);
+    return;
+  }
   const cy = H * layout.lyricY;
   if (text === 'TO') {
     drawWord(ctx, 'TO', cx, cy, { cap: cap(0.16), face: 'condensed', color: COND_RED, maxWidth: maxW });

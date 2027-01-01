@@ -74,6 +74,13 @@ for (const [frame, word] of [[0, 'TAKE'], [20, 'ME'], [42, 'TO'], [105, 'THE'], 
     assert.ok(wordsAt(lyric, full, at[1]).includes(word), `lyric ${word} is on time`);
   }
 }
+// Every verse word keeps its own lettering: none falls back to a blank frame.
+for (const [beat, word] of [[60.5, 'CHASING'], [64, 'HEARTS'], [67, 'UNDER'], [68.5, 'INFLUENCE'], [76.75, "I'M OUT"], [77.75, 'DAMN'],
+  [86.5, 'TONGUE'], [91.75, 'YOU TOOK'], [93, 'BREATH'], [95.25, 'AWAY'], [99.5, 'FELL'], [100.25, 'IN'], [100.75, 'LOVE'],
+  [107.75, 'I LOST'], [109, 'MY SIGHT'], [111.75, 'FLASHING'], [114.25, 'LIGHTS']]) {
+  assert.ok(wordsAt(lyric, full, Math.round(beat * 72 / 7) + 1).includes(word), `lyric verse shows ${word}`);
+}
+
 // Over LOVE, red and white take turns: each beat changes exactly one of them.
 for (const start of [199, CHORUS + 199]) {
   const looks = Array.from({ length: 12 }, (_, beat) => {
