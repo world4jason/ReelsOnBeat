@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BRAND, INSTAGRAM_URL, ISSUES_URL, SOURCE_URL } from '../../config/brand';
-import { GALLERY_SAMPLES, SAMPLE_LICENCE } from '../../config/samples';
+import { PROMO_SAMPLES, SAMPLE_LICENCE, UNSPLASH_SAMPLES } from '../../config/samples';
 import { dictionaries, LOCALE_PATH, type Locale } from '../../i18n';
 import Icon from '../Icon';
 
@@ -136,10 +136,15 @@ export default function LicensesScreen({ locale }: { locale: Locale }) {
           <h2 className={heading}>Unsplash</h2>
           <p><a className="text-kit-blue hover:underline" href={SAMPLE_LICENCE}>Unsplash License</a></p>
           <ul className="pt-2 text-sm">
-            {GALLERY_SAMPLES.map(({ id, author, source }) => (
+            {UNSPLASH_SAMPLES.map(({ id, author, source }) => (
               <li key={id} className="pt-1 break-words">{author}: <a className="text-kit-blue hover:underline" href={source}>{source}</a></li>
             ))}
           </ul>
+        </section>
+
+        <section className={section}>
+          <h2 className={heading}>Recap Studio · {locale === 'en' ? 'Promo photos' : locale === 'ja' ? 'プロモーション写真' : locale === 'zh-Hans' ? '宣传片照片' : '宣傳片照片'} v31</h2>
+          <p className="pt-2 text-sm">{PROMO_SAMPLES.map(({ original }) => original).join(' · ')}</p>
         </section>
 
         <section className={section}>
