@@ -123,10 +123,9 @@ export function photoCapacity(base: Template, scene: Scene): number | undefined 
   if (base.id === 'to-the-moon') return MOON_CAPACITY;
   // Alive lyric designs own their minute schedule. Capacities match the
   // assetsAt probe behind the guides: condensed shows 39 distinct stills
-  // (collage tiles included); ghost's 207-shot schedule is capped by
-  // MAX_PHOTOS (187) like every other template.
+  // (collage tiles included); ghost fills its full 207-shot schedule.
   if (base.id === 'alive-condensed-wide') return 39;
-  if (base.id === 'alive-ghost') return 187;
+  if (base.id === 'alive-ghost') return 207;
   if (base.id === 'alive-serif-wide') return 92;
   if (base.id === 'alive-lyric') return 74;
   if (base.id === 'photo-dump') return photoDumpPhotoCapacity();

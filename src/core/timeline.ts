@@ -4,7 +4,9 @@ export const MAX_FRAMES = 600;
 export const MIN_PHOTOS = 6;
 // Editors and projects keep a fixed technical ceiling. Templates with a
 // paced soundtrack expose their lower, count-based 60-second capacity.
-export const MAX_PHOTOS = 187;
+// 207 = alive-ghost's full 60-second schedule (180 BPM fast cuts); every
+// other template's capacity stays below the old 187 ceiling.
+export const MAX_PHOTOS = 207;
 // Opening + 185 separate photo entrances + closing.
 export const TIMELINE_LIMIT = 187;
 export const TIMELINE_FRAMES = 1074;
