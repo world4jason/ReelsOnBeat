@@ -126,6 +126,7 @@ test.describe('inside another app', () => {
     viewport: { width: 320, height: 568 },
   });
   test('the alert suggests a real browser and still fits a small phone', async ({ page }, testInfo) => {
+    await page.addLocatorHandler(page.getByTestId('in-app-continue'), button => button.click());
     await failEncoderFrom(page, 1080);
     await openEditor(page);
     await startExport(page, 1080);
