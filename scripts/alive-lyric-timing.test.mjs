@@ -74,6 +74,22 @@ for (const [frame, word] of [[0, 'TAKE'], [20, 'ME'], [42, 'TO'], [105, 'THE'], 
     assert.ok(wordsAt(lyric, full, at[1]).includes(word), `lyric ${word} is on time`);
   }
 }
+// Over LOVE, red and white take turns: each beat changes exactly one of them.
+for (const start of [199, CHORUS + 199]) {
+  const looks = Array.from({ length: 12 }, (_, beat) => {
+    const fonts = [];
+    wordsAt(lyric, full, start + Math.round((beat + 0.5) * 72 / 7), fonts);
+    // Drawn first means behind: red always stays under white.
+    assert.deepEqual(fonts.map(([text]) => text), beat ? ['LOVE', 'love'] : ['LOVE']);
+    return ['LOVE', 'love'].map(word => fonts.find(([text]) => text === word)?.[1].replace(/^.*px /, ''));
+  });
+  assert.ok(looks[0][0] && !looks[0][1], 'red LOVE appears alone');
+  for (let beat = 1; beat < looks.length; beat++) {
+    const changed = looks[beat].map((face, i) => face !== looks[beat - 1][i]);
+    assert.deepEqual(changed, beat % 2 ? [false, true] : [true, false], `LOVE beat ${beat}`);
+  }
+}
+
 // The small handwriting over TO and LOVE changes face every 4 frames.
 for (const [id, layout, variant] of [['alive-lyric', PORTRAIT, 'lyric'], ['alive-condensed-wide', WIDE, 'condensed']]) {
   const template = makeTemplate(id, layout, variant);

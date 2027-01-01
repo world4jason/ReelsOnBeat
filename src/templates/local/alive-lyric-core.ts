@@ -817,12 +817,15 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
     return;
   }
   if (text === 'LOVE' && slot.kind === 'repeat') {
+    // Red and white take turns, one change per beat: red appears, white
+    // appears over it, red changes face, white changes face, and so on.
     const faces: Face[] = ['condensed', 'didoneWide', 'scriptYellowtail'];
-    const face = faces[slot.inBlock % faces.length]!;
-    drawWord(ctx, face === 'script' ? 'Love' : 'LOVE', cx, cy, {
-      cap: cap(0.17), face, color: RED, maxWidth: maxW,
+    const step = Math.round((slot.start - slot.blockStart) / BEAT_FRAMES) + Math.floor(framesIn / BEAT_FRAMES);
+    drawWord(ctx, 'LOVE', cx, cy, {
+      cap: cap(0.17), face: faces[Math.floor(step / 2) % faces.length]!, color: RED, maxWidth: maxW,
     });
-    if (face === 'condensed') drawScript(ctx, 'love', layout, variant, 0.090, 0.52, 0.496, frame - slot.blockStart);
+    // drawScript changes face every 4 frames of its clock.
+    if (step > 0) drawScript(ctx, 'love', layout, variant, 0.090, 0.52, 0.496, Math.floor((step - 1) / 2) * 4);
     return;
   }
   if (text === 'SO' && slot.kind === 'repeat') {
