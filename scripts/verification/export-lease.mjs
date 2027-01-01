@@ -24,21 +24,38 @@ export async function runExport(page, action, onWait = () => () => {}) {
       resume();
     }
     controller.signal.throwIfAborted();
-    await action();
-    // React commits the control in the confirmation click. An immediate
-    // rejection (e.g. unsupported resolution) has no active control left.
-    // Observe the document itself so cancellation releases immediately, even
-    // if the next action is a retry. A reload destroys this execution context.
-    void page.evaluate(() => new Promise(resolve => {
-      const exporting = () => document.querySelector('[data-return="cancel-export"]');
-      if (!exporting()) return resolve();
-      const observer = new MutationObserver(() => {
-        if (exporting()) return;
-        observer.disconnect();
-        resolve();
+    // Closing the settings sheet is animated. Arm the observer before
+    // clicking: absence of the progress bar alone never means "finished".
+    const watcher = await page.evaluateHandle(() => {
+      const previousAlert = document.querySelector('[role="alertdialog"]');
+      let started = false;
+      let observer;
+      const done = new Promise(resolve => {
+        observer = new MutationObserver(() => {
+          if (document.querySelector('[data-return="cancel-export"]')) {
+            started = true;
+            return;
+          }
+          // Unsupported quality can show an error without mounting progress.
+          const alert = document.querySelector('[role="alertdialog"]');
+          if (started || (alert && alert !== previousAlert) || document.querySelector('a[download][href^="blob:"]')) {
+            observer.disconnect();
+            resolve();
+          }
+        });
+        observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-return'] });
       });
-      observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-return"] });
-    })).then(finish, finish);
+      return { done, stop: () => observer.disconnect() };
+    });
+    try {
+      await action();
+    } catch (error) {
+      await watcher.evaluate(state => state.stop()).catch(() => {});
+      await watcher.dispose();
+      throw error;
+    }
+    // Navigation rejects the promise when the document is destroyed.
+    void watcher.evaluate(state => state.done).then(finish, finish).finally(() => watcher.dispose());
   } catch (error) {
     finish();
     throw error;
