@@ -187,7 +187,6 @@ function motherBlocks(variant: Variant): Block[] {
 const SECOND_CHORUS_BEAT = 116;
 // Verse between the two choruses, as absolute beats on the soundtrack:
 // every word starts where it is sung. Empty text is instrumental.
-// The phrase sung before TONGUE-TIED is unclear, so it stays wordless.
 type Line = { at: number; text: string; kind?: Kind; holdPrev?: boolean };
 const VERSE: Line[] = [
   { at: 57, text: '' },
@@ -198,7 +197,7 @@ const VERSE: Line[] = [
   { at: 71, text: 'INFLUENCE', kind: 'collage' }, // still sung until 25.3 s
   { at: 76.75, text: "I'M OUT" },
   { at: 77.75, text: 'MY DAMN MIND' },
-  { at: 83.25, text: '' },
+  { at: 83.25, text: 'AT A RAVE' },
   { at: 86.5, text: 'TONGUE-TIED' },
   { at: 91.75, text: 'YOU TOOK' },
   { at: 93, text: 'MY BREATH' },
@@ -206,7 +205,7 @@ const VERSE: Line[] = [
   { at: 99.5, text: 'FELL' },
   { at: 100.25, text: 'IN', holdPrev: true },
   { at: 100.75, text: 'LOVE' },
-  { at: 104, text: '' },
+  { at: 104, text: 'IN THE HIGH' },
   { at: 107.75, text: 'I LOST' },
   { at: 109, text: 'MY SIGHT' },
   { at: 111.75, text: 'IN FLASHING' },
@@ -223,7 +222,7 @@ const VERSE_AFTER_MOTHER: Line[] = [
   { at: 75, text: 'INFLUENCE', kind: 'collage' },
   { at: 80.75, text: "I'M OUT" },
   { at: 81.75, text: 'MY DAMN MIND' },
-  { at: 85, text: '' },
+  { at: 84.5, text: 'RAVE' }, // the edit after MIND drops the words before it
   ...VERSE.slice(VERSE.findIndex(({ text }) => text === 'TONGUE-TIED')),
 ];
 
@@ -686,10 +685,12 @@ const VERSE_LETTERING: Partial<Record<Variant, Record<string, VersePart[]>>> = {
     ],
     "I'M OUT": [big("I'M OUT", 0.181)],
     'MY DAMN MIND': [big('DAMN', 0.189, { color: COND_RED }), side('MY', -1), side('MIND', 1)],
+    RAVE: [big('RAVE', 0.189, { color: COND_RED, script: true })],
     'TONGUE-TIED': [big('TONGUE-TIED', 0.181, inverted)],
     'YOU TOOK': [big('YOU TOOK', 0.181, inverted)],
     'MY BREATH': [big('BREATH', 0.189, { color: COND_RED, script: true }), side('MY', -1)],
     AWAY: [big('AWAY', 0.181, inverted)],
+    'IN THE HIGH': [big('HIGH', 0.189, { color: COND_RED }), side('IN THE', -1)],
     'I LOST': [big('I LOST', 0.181)],
     'MY SIGHT': [big('SIGHT', 0.186), side('MY', -1)],
     'IN FLASHING': [big('FLASHING', 0.189, { color: COND_RED }), side('IN', -1)],
@@ -709,6 +710,7 @@ const VERSE_LETTERING: Partial<Record<Variant, Record<string, VersePart[]>>> = {
     'MY DAMN MIND': [
       big('Damn', 0.265, { ...didone, color: RED }), side('My', -1, 'serifWide'), side('Mind', 1, 'serifWide'),
     ],
+    RAVE: [big('RAVE', 0.190, didone)],
     'TONGUE-TIED': [big('TONGUE-TIED', 0.214, { ...didone, ...inverted })],
     'YOU TOOK': [big('YOU TOOK', 0.190, didone)],
     'MY BREATH': [big('Breath', 0.265, { ...didone, color: RED }), side('My', -1, 'serifWide')],
@@ -719,6 +721,7 @@ const VERSE_LETTERING: Partial<Record<Variant, Record<string, VersePart[]>>> = {
       { text: 'In', x: 0.38, y: 0.42, cap: 0.055, face: 'serifWide' },
     ],
     LOVE: [big('LOVE', 0.200, { color: RED, loveRuns: true })],
+    'IN THE HIGH': [big('High', 0.265, { ...didone, color: RED }), side('In the', -1, 'serifWide')],
     'I LOST': [big('I lost', 0.180, { face: 'serifWide', ...inverted })],
     'MY SIGHT': [big('MY SIGHT', 0.190, didone)],
     'IN FLASHING': [big('IN FLASHING', 0.214, { ...didone, ...inverted, blink: true })],
@@ -739,6 +742,10 @@ const VERSE_LETTERING: Partial<Record<Variant, Record<string, VersePart[]>>> = {
       { text: 'DAMN', x: 0.45, y: 0.64, cap: 0.085, color: RED },
       { text: 'MIND', x: 0.635, y: 0.64, cap: 0.042 },
     ],
+    'AT A RAVE': [
+      { text: 'AT A', x: 0.33, y: 0.42, cap: 0.042 },
+      { text: 'RAVE', x: 0.56, y: 0.42, cap: 0.085, color: RED, script: true },
+    ],
     'TONGUE-TIED': [
       { text: 'TONGUE', x: 0.30, y: 0.37, cap: 0.050, face: 'didoneWide' },
       { text: 'TIED', x: 0.70, y: 0.43, cap: 0.050, face: 'didoneWide', color: RED },
@@ -758,6 +765,10 @@ const VERSE_LETTERING: Partial<Record<Variant, Record<string, VersePart[]>>> = {
       { text: 'IN', x: 0.40, y: 0.38, cap: 0.042 },
     ],
     LOVE: [{ text: 'LOVE', x: 0.64, y: 0.62, cap: 0.095, color: RED, script: true }],
+    'IN THE HIGH': [
+      { text: 'IN THE', x: 0.27, y: 0.60, cap: 0.042 },
+      { text: 'HIGH', x: 0.52, y: 0.60, cap: 0.085, color: RED },
+    ],
     'I LOST': [{ text: 'I LOST', x: 0.73, y: 0.38, cap: 0.058 }],
     'MY SIGHT': [
       { text: 'SIGHT', x: 0.50, y: 0.42, cap: 0.20, alpha: 0.35 },
