@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { formatDurationClock } from '../../core/duration';
 import { YEAR } from '../../config/brand';
 import { SheetHeader } from './EditorSheet';
-import { type Dictionary, type Locale, fill } from '../../i18n';
+import { type Dictionary, type Locale } from '../../i18n';
 import { type Adjustment, controls, preset, reshuffle, SPEED, timelineSpeed } from '../../templates/adjustments';
 import type { TemplateId } from '../../templates/contract';
 import Icon from '../Icon';
@@ -85,7 +86,7 @@ export default function AdjustmentSheet({ ref, t, locale, id, panel, seconds, on
         <Choices label={t.style} selected={selected} values={styles.map(s => t[s])}
           onChange={i => onChange({ ...value, ...preset(id, styles[i]), lengthMode: undefined, shuffle: value.shuffle })} />
       )}
-      {timeline && <Slider label={t.speed} display={value.speed / 100 + '× · ' + fill(t.durationLabel, Math.round(seconds * 10) / 10)}
+      {timeline && <Slider label={t.speed} display={value.speed / 100 + '× · ' + t.durationLabel.replace('{n}', formatDurationClock(seconds))}
         value={value.speed} limits={timeline ? timelineSpeed : SPEED} onChange={speed} />}
       {mode === 'speed' ? (
         <Choices label={t.speed} values={rates.map(n => n / 100 + '×')} selected={rates.indexOf(value.speed)}

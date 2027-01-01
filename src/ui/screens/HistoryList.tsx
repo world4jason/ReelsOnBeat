@@ -6,6 +6,7 @@ import AlertDialog, { ALERT_ROW, returnTarget } from '../AlertDialog';
 import { HomeScreenDialog } from '../HomeScreenSheet';
 import Icon from '../Icon';
 import { sizeLabel } from './ExportQualityEstimate';
+import { formatDurationClock } from '../../core/duration';
 import { templateName } from '../template-names';
 
 const copy = {
@@ -98,7 +99,7 @@ export default function HistoryList({
           }).format(date);
           const details = [
             fill(t.photosCount, project.photos.length),
-            project.outputSeconds === undefined ? '' : c.duration(t.durationLabel.replace('{n}', project.outputSeconds.toFixed(1))),
+            project.outputSeconds === undefined ? '' : c.duration(t.durationLabel.replace('{n}', formatDurationClock(project.outputSeconds))),
             project.outputBytes === undefined ? '' : c.size(sizeLabel(project.outputBytes)),
             project.exportQuality === undefined ? '' : c.quality(project.exportQuality === 2160 ? '4K' : `${project.exportQuality}p`),
           ].filter(Boolean).join(' · ');

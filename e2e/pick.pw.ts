@@ -76,12 +76,18 @@ test('keeps 40 photos when changing from four beats to two', async ({ page }) =>
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('dialog').getByRole('button', { name: /選素材/ }).click();
   await (await chooser).setFiles(files);
-  await expect(page.getByText('片長 59.60 秒')).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText(/28／40/)).toBeVisible();
+  await expect(page.getByTestId('preview-canvas')).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: '模板與配樂', exact: true }).click();
+  const length = page.getByTestId('cut-length');
+  await expect(length).toContainText('片長 01:00');
+  await expect(length).toHaveAttribute('data-frames', '1800');
+  await expect(length).toContainText('28／40');
   await page.getByRole('button', { name: /2 拍 ·/ }).click();
-  await expect(page.getByText('片長 44.07 秒')).toBeVisible();
+  await expect(length).toContainText('片長 00:44');
+  await expect(length).toHaveAttribute('data-frames', '1322');
   await expect(page.getByText(/28／40/)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '替換素材 40', exact: true }).first()).toBeVisible();
+  await page.getByRole('button', { name: '素材網格', exact: true }).click();
+  await expect(page.getByRole('button', { name: '替換第 40 張照片', exact: true }).first()).toBeVisible();
 });
 
 test('needs 6 photos, adds after the existing ones, and deletes', async ({ page }) => {
@@ -193,16 +199,16 @@ test.describe('inside Threads', () => {
       'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Barcelona 390.0.0.28.85',
   });
 
-  test('on a short phone, scrolling shows both footer links below the pick button', async ({ page }) => {
+  test('on a short phone, scrolling shows both footer links below the main pick action', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 700 });
     await page.goto('/zh-tw');
     await expect(page.getByTestId('in-app-banner')).toBeVisible();
-    const button = page.getByRole('button', { name: '選取照片或影片' });
+    const button = page.getByTestId('home-primary-cta');
     await expect(button).toBeEnabled();
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
     const links = [
       page.getByRole('link', { name: '授權與隱私' }),
-      page.getByRole('link', { name: '原始碼' }),
+      page.getByRole('link', { name: '查看 GitHub 公開原始碼' }),
     ];
     for (const link of links) {
       await expect(link).toBeInViewport({ ratio: 1 });

@@ -1,9 +1,13 @@
 import { BRAND } from '../../config/brand';
+import { SAMPLES } from '../../config/samples';
+import { formatDurationClock } from '../../core/duration';
 import { type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { mediaRangeHint, referenceSeconds } from './media-hint';
+import { fixedMediaLabel, mediaRangeHint, minimumMediaLabel, referenceSeconds } from './media-hint';
 import type { Dictionary, Locale } from '../../i18n';
 import { stageFor, type TemplateId } from '../../templates/contract';
+import { sourceMediaCount } from '../../templates/media-requirements';
 import { offered } from '../../templates/registry';
+import { getTemplateLimit } from '../template-limits';
 import TemplateArt from '../TemplateArt';
 import Icon from '../Icon';
 import { templateName } from '../template-names';
@@ -30,11 +34,31 @@ type Drag = {
 
 const wrap = (index: number) => (index + offered.length) % offered.length;
 const clampTurn = (turn: number) => Math.max(-1, Math.min(1, turn));
-const clock = (seconds: number) => {
-  const whole = Math.max(0, Math.round(seconds));
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
-};
+const gcd = (a: number, b: number): number => b ? gcd(b, a % b) : a;
+function aspectLabel(locale: Locale, width: number, height: number) {
+  const divisor = gcd(width, height) || 1;
+  const ratio = `${width / divisor}:${height / divisor}`;
+  const landscape = width > height;
+  if (locale === 'en') return `${landscape ? 'Landscape' : 'Portrait'} ${ratio}`;
+  if (locale === 'ja') return `${landscape ? '横型' : '縦型'} ${ratio}`;
+  if (locale === 'zh-Hans') return `${landscape ? '横屏' : '竖屏'} ${ratio}`;
+  return `${landscape ? '橫式' : '直式'} ${ratio}`;
+}
 const referenceLength = (locale: Locale) => locale === 'en' ? 'Reference' : locale === 'ja' ? '参考尺' : locale === 'zh-Hans' ? '参考片长' : '參考片長';
+const previewFrameCount = (tpl: (typeof offered)[number]) => Math.max(1, tpl.frames(sourceMediaCount(tpl.id) ?? SAMPLES.length));
+const videoHintLabel = (locale: Locale) => locale === 'en' ? 'Video clip tips' : locale === 'ja' ? '動画素材のヒント' : locale === 'zh-Hans' ? '视频素材说明' : '影片素材說明';
+function compactMediaRange(id: TemplateId, locale: Locale, t: Dictionary) {
+  const { min, max } = getTemplateLimit(id);
+  const full = mediaRangeHint(id, t);
+  if (full === t.mediaRangeArchived) return full;
+  if (min === max) return fixedMediaLabel(locale, min);
+  const minimum = minimumMediaLabel(locale, min);
+  const maximum = locale === 'en' ? `Up to ${max} photos`
+    : locale === 'ja' ? `写真は最大 ${max} 枚`
+      : locale === 'zh-Hans' ? `纯照片最多 ${max} 张`
+        : `純照片最多 ${max} 張`;
+  return `${minimum} · ${maximum}`;
+}
 const poolStartLabel = (locale: Locale, count: number) =>
   locale === 'en'
     ? `Use ${count} from Media`
@@ -84,6 +108,22 @@ function MobileStoryViewer({
   const songLabel = templateSongLabel(tpl.id);
   const similar = similarTemplates(tpl.id, offered, 4);
   const starred = isFavorite?.(tpl.id) ?? false;
+  const stageFormat = stageFor(tpl);
+  const [previewTotals, setPreviewTotals] = useState<Partial<Record<TemplateId, number>>>({});
+  const previewFrames = previewTotals[tpl.id] ?? previewFrameCount(tpl);
+  const scrubber = useRef<HTMLInputElement>(null);
+  const [seekFrame, setSeekFrame] = useState<number>();
+  const resumeAfterSeek = useRef(false);
+
+  function beginSeek() {
+    if (!resumeAfterSeek.current) resumeAfterSeek.current = !paused;
+    if (!paused) setPaused(true);
+  }
+
+  function finishSeek() {
+    if (resumeAfterSeek.current) setPaused(false);
+    resumeAfterSeek.current = false;
+  }
 
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const face = (index: number) => stage.current?.querySelector<HTMLElement>(`[data-face="${index}"]`);
@@ -148,6 +188,7 @@ function MobileStoryViewer({
     busy.current = false;
     setIncoming(null);
     setAt(next);
+    setSeekFrame(undefined);
     setPaused(false);
   }
 
@@ -212,7 +253,7 @@ function MobileStoryViewer({
   }
 
   function pointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (busy.current || drag.current || leaving.current || (event.target as Element).closest('button') || event.button !== 0) return;
+    if (busy.current || drag.current || leaving.current || (event.target as Element).closest('button, input, select, textarea') || event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     const { clientX: x, clientY: y, timeStamp: started } = event;
     drag.current = {
@@ -297,6 +338,7 @@ function MobileStoryViewer({
   useLayoutEffect(() => {
     function storyKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || document.querySelector('dialog[role="alertdialog"][open]')) return;
+      if (event.target instanceof HTMLInputElement && event.target.type === 'range') return;
       if (event.key === 'Escape') {
         event.preventDefault();
         close();
@@ -354,7 +396,7 @@ function MobileStoryViewer({
           const pane = offered[index]!;
           const current = index === at;
           const label = templateName(locale, t, pane.id);
-          const length = clock(referenceSeconds(pane));
+          const length = formatDurationClock(referenceSeconds(pane));
           return (
             <div
               key={pane.id}
@@ -375,7 +417,10 @@ function MobileStoryViewer({
                 className="absolute inset-0 size-full object-cover"
                 onProgress={current ? (frame, total) => {
                   face(index)?.style.setProperty('--played', String(frame / Math.max(1, total - 1)));
+                  if (!resumeAfterSeek.current && scrubber.current) scrubber.current.value = String(frame);
+                  setPreviewTotals(previous => previous[pane.id] === total ? previous : { ...previous, [pane.id]: total });
                 } : undefined}
+                seekFrame={current ? seekFrame : undefined}
                 onEnd={current ? () => {
                   finished.current = true;
                   if (!busy.current && !leaving.current && !drag.current) show(at + 1);
@@ -389,13 +434,16 @@ function MobileStoryViewer({
                   </span>
                 ))}
               </div>
-              <div className="kit-story-chrome absolute top-5 right-0.5 left-3 z-3 flex items-center gap-2.5 transition-opacity duration-150 [text-shadow:0_1px_2px_#0005]">
-                <TemplateArt index={index} avatar />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm leading-[18px]"><b className="font-semibold">{pane.id === 'timeline' && '🔥 '}{label}</b><span className="ml-1.5 text-white/70 tabular-nums">{referenceLength(locale)} {length}</span></p>
-                  <p data-testid="story-template-range" className="text-xs leading-snug break-words" title={mediaRangeHint(pane.id, t)}>{mediaRangeHint(pane.id, t)}</p>
+              <div className="kit-story-chrome absolute top-5 right-2.5 left-3 z-3 flex flex-col gap-1 transition-opacity duration-150 [text-shadow:0_1px_2px_#0005]">
+                <div className="flex items-start gap-2 sm:gap-2.5">
+                  <TemplateArt index={index} avatar />
+                  <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm leading-[18px]"><b className="font-semibold">{pane.id === 'timeline' && '🔥 '}{label}</b></p>
+                  <p className="text-[11px] leading-4 text-white/70 tabular-nums">{referenceLength(locale)} {length}</p>
+                  <p data-testid="story-template-range" className="text-xs leading-snug break-words" title={mediaRangeHint(pane.id, t)}>{compactMediaRange(pane.id, locale, t)}</p>
                   {current && (
                     <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-white/80">
+                      <span data-testid="story-aspect-ratio" className="inline-flex rounded-full bg-black/35 px-2 py-0.5 text-[10px] text-white/75">{aspectLabel(locale, stageFormat.width, stageFormat.height)}</span>
                       <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 font-medium backdrop-blur-xs">
                         <Icon name="music" className="size-3" />
                         {vibeLabel}
@@ -403,32 +451,55 @@ function MobileStoryViewer({
                       {songLabel && <span className="truncate text-white/65">{songLabel}</span>}
                     </p>
                   )}
+                  </div>
+                  {current && onToggleFavorite && (
+                    <button
+                      type="button"
+                      aria-pressed={starred}
+                      aria-label={starred ? dCopy.starRemove(label) : dCopy.starAdd(label)}
+                      title={starred ? dCopy.starRemove(label) : dCopy.starAdd(label)}
+                      data-testid="story-star-button"
+                      onClick={() => onToggleFavorite(pane.id)}
+                      className={`focus-inset grid size-9 shrink-0 place-items-center rounded-lg active:opacity-60 desk:size-10 ${starred ? 'bg-[#2a1e07]/80 text-[#f6c453]' : 'bg-black/25 text-white'}`}
+                    >
+                      <Icon name="star" filled={starred} className="size-5 drop-shadow-[0_1px_2px_#0006]" />
+                    </button>
+                  )}
+                  {current && (
+                    <button type="button" aria-label={soundEnabled ? t.mute : t.listen} title={soundEnabled ? t.mute : t.listen}
+                      onClick={() => setSoundEnabled(value => !value)}
+                      className="focus-inset grid size-9 shrink-0 place-items-center rounded-lg bg-black/25 active:opacity-60 desk:size-10">
+                      <Icon name={soundEnabled ? 'sound' : 'muted'} className="size-5 drop-shadow-[0_1px_2px_#0006]" />
+                    </button>
+                  )}
+                  {current && (
+                    <button type="button" ref={closeButton} aria-label={t.close} onClick={close} className="focus-inset -ml-1 grid size-10 shrink-0 place-items-center rounded-lg active:opacity-50 desk:size-11">
+                      <Icon name="cross" className="size-6 drop-shadow-[0_1px_2px_#0006]" />
+                    </button>
+                  )}
                 </div>
-                {current && onToggleFavorite && (
-                  <button
-                    type="button"
-                    aria-pressed={starred}
-                    aria-label={starred ? dCopy.starRemove(label) : dCopy.starAdd(label)}
-                    title={starred ? dCopy.starRemove(label) : dCopy.starAdd(label)}
-                    data-testid="story-star-button"
-                    onClick={() => onToggleFavorite(pane.id)}
-                    className={`focus-inset grid size-10 shrink-0 place-items-center rounded-lg active:opacity-60 ${starred ? 'bg-[#2a1e07]/80 text-[#f6c453]' : 'bg-black/25 text-white'}`}
-                  >
-                    <Icon name="star" filled={starred} className="size-5 drop-shadow-[0_1px_2px_#0006]" />
-                  </button>
-                )}
-                {current && (
-                  <button type="button" aria-label={soundEnabled ? t.mute : t.listen} title={soundEnabled ? t.mute : t.listen}
-                    onClick={() => setSoundEnabled(value => !value)}
-                    className="focus-inset grid size-10 shrink-0 place-items-center rounded-lg bg-black/25 active:opacity-60">
-                    <Icon name={soundEnabled ? 'sound' : 'muted'} className="size-5 drop-shadow-[0_1px_2px_#0006]" />
-                  </button>
-                )}
-                {current && (
-                  <button type="button" ref={closeButton} aria-label={t.close} onClick={close} className="focus-inset -ml-2 grid size-11 shrink-0 place-items-center rounded-lg active:opacity-50">
-                    <Icon name="cross" className="size-[26px] drop-shadow-[0_1px_2px_#0006]" />
-                  </button>
-                )}
+                {current && <input
+                  ref={scrubber}
+                  data-testid="story-preview-seek"
+                  aria-label={locale === 'en' ? 'Preview position' : locale === 'ja' ? 'プレビュー位置' : locale === 'zh-Hans' ? '预览进度' : '預覽進度'}
+                  type="range"
+                  min={0}
+                  max={previewFrames - 1}
+                  defaultValue={0}
+                  onPointerDown={(event) => { event.stopPropagation(); beginSeek(); }}
+                  onPointerUp={(event) => { event.stopPropagation(); finishSeek(); }}
+                  onPointerCancel={(event) => { event.stopPropagation(); finishSeek(); }}
+                  onKeyDown={(event) => {
+                    if (event.key.startsWith('Arrow') || event.key === 'Home' || event.key === 'End') {
+                      event.stopPropagation();
+                      beginSeek();
+                    }
+                  }}
+                  onKeyUp={finishSeek}
+                  onBlur={finishSeek}
+                  onChange={(event) => setSeekFrame(Number(event.currentTarget.value))}
+                  className="h-5 w-full accent-white"
+                />}
               </div>
               <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-5 bg-black opacity-[var(--shade,0)]" />
             </div>
@@ -447,12 +518,15 @@ function MobileStoryViewer({
                 className="shrink-0 rounded-full border border-white/18 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90 transition-colors hover:bg-white/20 active:opacity-70"
               >
                 {templateName(locale, t, item.tpl.id)}
-                <span className="ml-1 text-white/60 tabular-nums">{item.min}+</span>
+                <span className="ml-1 text-white/60 tabular-nums">{(item.fixed ? fixedMediaLabel(locale, item.min, true) : minimumMediaLabel(locale, item.min, true))}</span>
               </button>
             ))}
           </div>
         )}
-        <p className="w-full text-center text-xs leading-snug text-white drop-shadow-md">{t.videoPickHint}</p>
+        <details className="pointer-events-auto w-full text-center text-xs text-white/85 drop-shadow-md">
+          <summary className="cursor-pointer">{videoHintLabel(locale)}</summary>
+          <p className="mt-1 leading-snug">{t.videoPickHint}</p>
+        </details>
         {libraryCount > 0 && onUseLibrary && (
           <button
             type="button"
@@ -518,7 +592,7 @@ function DesktopTemplateGallery({
   const strip = useRef<HTMLDivElement>(null);
   const tpl = offered[at]!;
   const name = templateName(locale, t, tpl.id);
-  const length = clock(referenceSeconds(tpl));
+  const length = formatDurationClock(referenceSeconds(tpl));
   const stage = stageFor(tpl);
   const ratio = stage.width / stage.height;
   const dCopy = discoveryCopy[locale];
@@ -526,8 +600,30 @@ function DesktopTemplateGallery({
   const songLabel = templateSongLabel(tpl.id);
   const similar = similarTemplates(tpl.id, offered, 4);
   const starred = isFavorite?.(tpl.id) ?? false;
+  const [previewTotals, setPreviewTotals] = useState<Partial<Record<TemplateId, number>>>({});
+  const previewFrames = previewTotals[tpl.id] ?? previewFrameCount(tpl);
+  const scrubber = useRef<HTMLInputElement>(null);
+  const [seekFrame, setSeekFrame] = useState<number>();
+  const resumeAfterSeek = useRef(false);
+
+  function selectTemplate(index: number) {
+    setAt(index);
+    setSeekFrame(undefined);
+    setPaused(false);
+    if (scrubber.current) scrubber.current.value = '0';
+  }
+
+  function beginSeek() {
+    if (!resumeAfterSeek.current) resumeAfterSeek.current = !paused;
+    if (!paused) setPaused(true);
+  }
+
+  function finishSeek() {
+    if (resumeAfterSeek.current) setPaused(false);
+    resumeAfterSeek.current = false;
+  }
   // Reserve space inside the flex panel for the actions, gap and breathing room.
-  const screenHeight = `min(50dvh, ${(ratio > 1 ? 76 : 56) / ratio}vw, 100% - 108px)`;
+  const screenHeight = `min(40dvh, ${(ratio > 1 ? 76 : 56) / ratio}vw, calc(100% - 180px))`;
 
   useLayoutEffect(() => {
     playButton.current?.focus({ preventScroll: true });
@@ -535,13 +631,32 @@ function DesktopTemplateGallery({
 
   useEffect(() => {
     strip.current?.querySelector<HTMLElement>('[data-template-index="' + at + '"]')?.scrollIntoView({
-      block: 'nearest', inline: 'center', behavior: 'smooth',
+      block: 'nearest', inline: 'nearest', behavior: 'smooth',
     });
   }, [at]);
+
+  useLayoutEffect(() => {
+    const node = strip.current;
+    if (!node) return;
+    const fitCards = () => {
+      const style = getComputedStyle(node);
+      const inner = node.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const gap = parseFloat(style.columnGap) || 0;
+      const minimum = 92;
+      const count = Math.max(1, Math.floor((inner + gap) / (minimum + gap)));
+      const width = (inner - gap * (count - 1)) / count;
+      node.style.setProperty('--kit-gallery-card-width', `${width}px`);
+    };
+    fitCards();
+    const observer = new ResizeObserver(fitCards);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || document.querySelector('dialog[role="alertdialog"][open]')) return;
+      if (event.target instanceof HTMLInputElement && event.target.type === 'range') return;
       if (event.key === ' ' && !event.altKey && !event.metaKey && !event.ctrlKey &&
           (!(event.target instanceof HTMLElement) || !event.target.closest('button, input, textarea, select, [contenteditable]') || event.target.closest('[data-template-index]'))) {
         event.preventDefault();
@@ -551,8 +666,7 @@ function DesktopTemplateGallery({
         onClose(at);
       } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
-        setAt(current => wrap(current + (event.key === 'ArrowRight' ? 1 : -1)));
-        setPaused(false);
+        selectTemplate(wrap(at + (event.key === 'ArrowRight' ? 1 : -1)));
       }
     }
     window.addEventListener('keydown', onKeyDown);
@@ -586,6 +700,7 @@ function DesktopTemplateGallery({
           </p>
           <h1 className="mt-1 truncate text-xl font-semibold">{name}</h1>
         </div>
+        <span data-testid="story-aspect-ratio" className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-xs text-white/75">{aspectLabel(locale, stage.width, stage.height)}</span>
         <p className="shrink-0 text-sm tabular-nums text-white/60">{referenceLength(locale)} {length}</p>
         {onToggleFavorite && (
           <button
@@ -628,10 +743,32 @@ function DesktopTemplateGallery({
             paused={paused}
             soundEnabled={soundEnabled}
             onAudioBlocked={() => setSoundEnabled(false)}
+            onProgress={(frame, total) => {
+              if (!resumeAfterSeek.current && scrubber.current) scrubber.current.value = String(frame);
+              setPreviewTotals(previous => previous[tpl.id] === total ? previous : { ...previous, [tpl.id]: total });
+            }}
+            seekFrame={seekFrame}
             onEnd={() => setPaused(true)}
             className="absolute inset-0 size-full object-cover"
           />
         </div>
+        <input
+          ref={scrubber}
+          data-testid="story-preview-seek"
+          aria-label={locale === 'en' ? 'Preview position' : locale === 'ja' ? 'プレビュー位置' : locale === 'zh-Hans' ? '预览进度' : '預覽進度'}
+          type="range"
+          min={0}
+          max={previewFrames - 1}
+          defaultValue={0}
+          onPointerDown={beginSeek}
+          onPointerUp={finishSeek}
+          onPointerCancel={finishSeek}
+          onKeyDown={(event) => { if (event.key.startsWith('Arrow') || event.key === 'Home' || event.key === 'End') beginSeek(); }}
+          onKeyUp={finishSeek}
+          onBlur={finishSeek}
+          onChange={(event) => setSeekFrame(Number(event.currentTarget.value))}
+          className="kit-gallery-scrubber h-5 w-full max-w-5xl accent-white"
+        />
         <div className="flex w-full max-w-5xl items-center justify-between gap-5">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -642,8 +779,11 @@ function DesktopTemplateGallery({
               </span>
               {songLabel && <span className="truncate text-xs text-white/55">{songLabel}</span>}
             </div>
-            <p data-testid="story-template-range" className="mt-0.5 text-xs text-white/55" title={mediaRangeHint(tpl.id, t)}>{mediaRangeHint(tpl.id, t)}</p>
-            <p className="mt-1 text-xs text-white/80">{t.videoPickHint}</p>
+            <p data-testid="story-template-range" className="mt-0.5 text-xs text-white/55" title={mediaRangeHint(tpl.id, t)}>{compactMediaRange(tpl.id, locale, t)}</p>
+            <details className="mt-1 text-xs text-white/80">
+              <summary className="cursor-pointer text-white/70">{videoHintLabel(locale)}</summary>
+              <p className="mt-1 max-w-prose leading-relaxed">{t.videoPickHint}</p>
+            </details>
             {similar.length > 0 && (
               <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="story-similar-strip">
                 <span className="text-[11px] font-medium text-white/50">{dCopy.similarLabel}：</span>
@@ -651,11 +791,11 @@ function DesktopTemplateGallery({
                   <button
                     key={item.tpl.id}
                     type="button"
-                    onClick={() => { setAt(item.index); setPaused(false); }}
+                    onClick={() => selectTemplate(item.index)}
                     className="rounded-full border border-white/14 bg-white/8 px-2.5 py-1 text-[11px] font-medium text-white/85 transition-colors hover:border-white/30 hover:bg-white/16"
                   >
                     {templateName(locale, t, item.tpl.id)}
-                    <span className="ml-1 text-white/50 tabular-nums">{item.min}+</span>
+                    <span className="ml-1 text-white/50 tabular-nums">{(item.fixed ? fixedMediaLabel(locale, item.min, true) : minimumMediaLabel(locale, item.min, true))}</span>
                   </button>
                 ))}
               </div>
@@ -682,15 +822,15 @@ function DesktopTemplateGallery({
         </div>
       </main>
       <nav ref={strip} aria-label={locale === 'zh-Hant' ? '選擇模板' : 'Choose a template'}
-        className="kit-gallery-strip flex shrink-0 items-stretch gap-3 overflow-x-auto px-7 pt-3 pb-5">
+        className="kit-gallery-strip flex shrink-0 items-stretch gap-3 overflow-x-auto pt-3 pb-5">
         {offered.map((item, index) => {
           const itemName = templateName(locale, t, item.id);
           const selected = index === at;
           return (
             <button key={item.id} type="button" data-template-index={index} aria-current={selected ? 'true' : undefined}
               aria-label={itemName + (selected ? (locale === 'zh-Hant' ? '，目前選取' : ', selected') : '')}
-              onClick={() => { setAt(index); setPaused(false); }}
-              className={'group flex w-[92px] shrink-0 flex-col gap-1.5 rounded-lg p-1.5 text-left transition-colors ' + (selected ? 'bg-white text-black' : 'text-white/70 hover:bg-white/10 hover:text-white')}>
+              onClick={() => selectTemplate(index)}
+              className={'group flex w-[var(--kit-gallery-card-width,92px)] shrink-0 snap-start flex-col gap-1.5 rounded-lg p-1.5 text-left transition-colors ' + (selected ? 'bg-white text-black' : 'text-white/70 hover:bg-white/10 hover:text-white')}>
               <span className="relative block aspect-[9/16] w-full overflow-hidden rounded-md bg-[#222]">
                 <TemplateArt index={index} />
                 <TemplatePreview tpl={item} locale={locale} mode="still" size="card" className="absolute inset-0 size-full object-cover" />

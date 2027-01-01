@@ -48,6 +48,11 @@ for (const desktop of [false, true]) {
     const search = page.getByRole('textbox', { name: '搜尋模板' });
     await search.fill('愛情底片');
     await expect(items).toHaveCount(0);
+    await page.getByRole('button', { name: '清除搜尋', exact: true }).click();
+    await expect(search).toHaveValue('');
+    await expect(search).toBeFocused();
+    await expect(items).toHaveCount(1);
+    await expect(items).toHaveAttribute('data-template-id', 'photo-dump');
     await search.fill('相簿');
     await expect(items).toHaveCount(1);
     if (!desktop) await button('關閉模板搜尋').tap();

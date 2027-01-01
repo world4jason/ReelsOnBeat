@@ -236,7 +236,7 @@ export default function StudioShell({
             <a href={`${LOCALE_PATH[locale]}/feedback`}>{copy.feedbackLink}</a>
             <a href={`${LOCALE_PATH[locale]}/licenses`}>{t.licensesLink}</a>
             <a href={SOURCE_URL} target="_blank" rel="noopener">
-              {t.sourceLink}
+              {t.footerSourceLink}
             </a>
           </nav>
         </footer>

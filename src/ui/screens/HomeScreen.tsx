@@ -5,7 +5,8 @@ import { MIN_PHOTOS } from '../../core/timeline';
 import { type Template, type TemplateId } from '../../templates/contract';
 import { offered } from '../../templates/registry';
 import type { Photo } from '../editor-state';
-import { mediaRangeHint, referenceSeconds } from './media-hint';
+import { fixedMediaLabel, mediaRangeHint, minimumMediaLabel, referenceSeconds } from './media-hint';
+import { formatDurationClock } from '../../core/duration';
 import TemplateArt from '../TemplateArt';
 import Icon from '../Icon';
 import { templateName } from '../template-names';
@@ -108,26 +109,12 @@ const studioCopy = {
   },
 } as const;
 
-function clock(seconds: number) {
-  const whole = Math.max(0, Math.round(seconds));
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
-}
-
 function durationLabel(tpl: Template) {
-  return clock(referenceSeconds(tpl));
+  return formatDurationClock(referenceSeconds(tpl));
 }
 
 function minBadgeLabel(locale: Locale, min: number, fixed: boolean) {
-  if (fixed) {
-    if (locale === 'en') return `Fixed ${min}`;
-    if (locale === 'ja') return `固定 ${min} 件`;
-    if (locale === 'zh-Hans') return `固定 ${min} 个`;
-    return `固定 ${min} 個`;
-  }
-  if (locale === 'en') return `Min ${min}`;
-  if (locale === 'ja') return `最低 ${min} 件`;
-  if (locale === 'zh-Hans') return `至少 ${min} 个`;
-  return `至少 ${min} 個`;
+  return fixed ? fixedMediaLabel(locale, min, true) : minimumMediaLabel(locale, min, true);
 }
 
 function TemplateCard({

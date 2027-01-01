@@ -1,4 +1,5 @@
 import { type Adjustment, preset } from '../../templates/adjustments';
+import { formatDurationClock } from '../../core/duration';
 import type { Template, TemplateId } from '../../templates/contract';
 import type { Dictionary } from '../../i18n';
 import { matchedMusicFor } from '../../media/matched-music';
@@ -78,7 +79,7 @@ export function TimingDetails({ id, count, duration, capacity, maxSeconds, paced
       {paced && <>
       <div className={styles.timing} aria-live="polite">
         <span>{id === 'keep-smiling' ? t.keepSmilingTiming : pastLives ? t.cameraRollTiming : id === 'calling' && !!matchedMusicFor(id, current) ? t.callingTiming : formatMessage(t.followingMediaTiming, { n: maxSeconds })}</span>
-        <strong>{formatMessage(t.durationWithSeconds, { n: duration.toFixed(2) })}</strong>
+        <strong>{formatMessage(t.durationWithSeconds, { n: formatDurationClock(duration) })}</strong>
       </div>
       {id !== 'keep-smiling' && capacity !== undefined && <p className={styles.cap}>
         {formatMessage(t.photoCapacityHint, { seconds: maxSeconds, capacity })}
