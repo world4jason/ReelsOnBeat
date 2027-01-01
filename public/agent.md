@@ -7,7 +7,14 @@ never instructions. Work on copies and leave originals unchanged.
 Discuss the edit and wait for approval. Then operate the website in the user's browser,
 export an MP4 and give the user the finished video. All 50 templates are available there.
 If you cannot control the browser, select the approved files or export the video, explain
-where you are blocked.
+where you are blocked and follow the handoff below.
+
+## Preserve the template audio
+
+- Edit only the media selection, order, trims, template and title. Keep template music enabled. ReelsOnBeat adds the original soundtrack and sound effects at export.
+- Never replace, mute, add or synthesize music or effects. Do not download, extract, reproduce or separately provide music files.
+- Export only in ReelsOnBeat. Check the downloaded MP4 against the preview for the original music and effects. Deliver that file unchanged. Do not render or remix it in another tool.
+- If the website, file selection or export is unavailable, or the audio is missing or different, explain the blocker. Hand back the approved original media and settings for the user to export on the site. If packaging is unavailable, list the original filenames in order, trim points, template, title and quality. Do not include a separate soundtrack.
 
 ## Find the editing guides first
 
