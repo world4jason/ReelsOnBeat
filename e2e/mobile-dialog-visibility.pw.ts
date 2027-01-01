@@ -50,3 +50,44 @@ test('mobile text and export sheets stay in the visible viewport', async ({ page
     await expect(exportSheet).toHaveCount(0);
   }
 });
+
+test('mobile editor sheets follow zoom and horizontal panning', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Page scale and touch pan use Chromium CDP');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/zh-tw');
+  await page.locator('[data-testid="template-card"][data-id="photo-dump"] button').first().tap();
+  await page.getByRole('button', { name: '用範例試編' }).tap();
+  const cdp = await page.context().newCDPSession(page);
+  const zoom = (pageScaleFactor: number) => cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor });
+
+  for (const [entry, close, action] of [['文字', '完成', '完成'], ['製作影片', '取消', '開始匯出']]) {
+    await page.getByRole('button', { name: entry, exact: true }).tap();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet).toBeVisible();
+    await zoom(5);
+    await expect.poll(() => page.evaluate(() => window.visualViewport?.width ?? innerWidth)).toBeLessThan(170);
+    await expectInVisualViewport(sheet);
+    await expectInVisualViewport(sheet.getByRole('button', { name: action, exact: true }));
+    const button = sheet.getByRole('button', { name: close, exact: true });
+    await expectInVisualViewport(button);
+    const field = sheet.getByRole('textbox').first();
+    await field.evaluate(element => element.scrollIntoView({ block: 'center' }));
+    await expect.poll(() => field.evaluate(element => {
+      const rect = element.getBoundingClientRect();
+      return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === element;
+    })).toBe(true);
+    await sheet.evaluate(element => element.scrollTo(0, 0));
+    await zoom(2);
+    if (entry === '文字') {
+      // Pan from the exposed backdrop above the sheet.
+      await cdp.send('Input.synthesizeScrollGesture', {
+        x: 100, y: 5, xDistance: -240, yDistance: 0, gestureSourceType: 'touch', speed: 900,
+      });
+      await expect.poll(() => page.evaluate(() => window.visualViewport?.offsetLeft ?? 0)).toBeGreaterThan(0);
+      await expectInVisualViewport(sheet);
+    }
+    await zoom(1);
+    await button.tap();
+    await expect(sheet).toHaveCount(0);
+  }
+});
