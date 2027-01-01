@@ -308,6 +308,7 @@ export default function EditorScreen({
   appended,
   samplePreview,
   importing,
+  draftSaveStatus,
   importProgress,
   onCancelImport,
   scene,
@@ -353,6 +354,7 @@ export default function EditorScreen({
   appended: boolean;
   samplePreview: boolean;
   importing: boolean;
+  draftSaveStatus: { state: 'saving' | 'saved' | 'failed' | 'pending'; label: string };
   importProgress: { done: number; total: number } | null;
   onCancelImport: () => void;
   scene: Scene;
@@ -700,6 +702,13 @@ export default function EditorScreen({
               <button className={css.meta} type="button" onClick={onOpenPhotos} aria-label={count}>
                 <strong>{templateName(locale, t, id)}</strong>
                 <span>{count}</span>
+                {!samplePreview && <output
+                  className={css.draftStatus}
+                  data-state={draftSaveStatus.state}
+                  data-testid="draft-save-status"
+                  aria-live="polite"
+                  title={draftSaveStatus.state === 'failed' ? t.draftSaveFailed : undefined}
+                >{draftSaveStatus.label}</output>}
               </button>
               <Tool label={t.photos} onClick={onOpenPhotos}><Icon name="squares" className="size-5" /></Tool>
               {photos.length < photoLimit && (
@@ -916,6 +925,13 @@ export default function EditorScreen({
           <div className={css.desktopProjectName}>
             <strong>{templateName(locale, t, id)}</strong>
             <span>{count}</span>
+            {!samplePreview && <output
+              className={css.draftStatus}
+              data-state={draftSaveStatus.state}
+              data-testid="draft-save-status"
+              aria-live="polite"
+              title={draftSaveStatus.state === 'failed' ? t.draftSaveFailed : undefined}
+            >{draftSaveStatus.label}</output>}
           </div>
           {!importing && <button type="button" className={css.desktopPhotoButton} disabled={locked} onClick={onOpenPhotos} aria-label={t.photos}>
             <Icon name="squares" />

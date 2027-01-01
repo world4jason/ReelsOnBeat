@@ -75,6 +75,9 @@ export default function InAppBanner({
           <span>{found.browser}</span>
         </div>
       )}
+      {canStay && !note && found.app === 'instagram' && (
+        <p className={css.note}>{t.instagramDraftHint.replaceAll('{browser}', found.browser)}</p>
+      )}
       {note && <p className={css.note}>{note}</p>}
       <div className={css.actions}>
         {found.app === 'line' && (

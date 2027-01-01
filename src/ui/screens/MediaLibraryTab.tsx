@@ -3,6 +3,7 @@ import { rectSortingStrategy, SortableContext, useSortable } from '@dnd-kit/sort
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_PHOTOS, FEWEST_ITEMS } from '../../core/timeline';
 import type { MediaLibraryNotice } from '../../features/media-library/use-media-library';
+import { confirmStorageCapacity } from '../../features/import/confirm-storage-capacity';
 import { type Dictionary, fill, type Locale } from '../../i18n';
 import type { StorageError } from '../../storage/history';
 import AlertDialog, { ALERT_ROW } from '../AlertDialog';
@@ -267,6 +268,7 @@ export default function MediaLibraryTab({
 }) {
   const c = copy[locale];
   const fileInput = useRef<HTMLInputElement>(null);
+  const checkingStorage = useRef(false);
   const clearTrigger = useRef<HTMLButtonElement>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropOver, setDropOver] = useState(false);
@@ -298,6 +300,17 @@ export default function MediaLibraryTab({
     fileInput.current?.click();
   }
 
+  async function addFiles(files: File[]) {
+    if (files.length === 0 || checkingStorage.current) return;
+    checkingStorage.current = true;
+    try {
+      const remaining = Math.max(0, MAX_PHOTOS - items.length);
+      if (await confirmStorageCapacity(files.slice(0, remaining), locale)) onAddFiles(files);
+    } finally {
+      checkingStorage.current = false;
+    }
+  }
+
   function handleDragEnd({ active, over }: DragEndEvent) {
     setDraggingId(null);
     if (over && active.id !== over.id) onReorder(String(active.id), String(over.id));
@@ -307,7 +320,7 @@ export default function MediaLibraryTab({
     event.preventDefault();
     setDropOver(false);
     const files = Array.from(event.dataTransfer.files ?? []);
-    if (files.length > 0) onAddFiles(files);
+    void addFiles(files);
   }
 
   const noticeText = notice
@@ -334,7 +347,7 @@ export default function MediaLibraryTab({
         onChange={(event) => {
           const files = Array.from(event.target.files ?? []);
           event.target.value = '';
-          if (files.length > 0) onAddFiles(files);
+          void addFiles(files);
         }}
       />
 

@@ -727,6 +727,7 @@ for (const [name, userAgent, shown] of IN_APPS) {
       await page.goto('/zh-tw?from=test');
       await expect(banner(page)).toContainText(`你在 ${shown} 裡打開了這頁`);
       await expect(banner(page)).toContainText('點右上角 ⋯ → 用瀏覽器開啟');
+      if (name === 'Instagram') await expect(banner(page)).toContainText('Instagram 裡的草稿不會同步到 Safari');
       await expect(banner(page).getByRole('button', { name: '複製網址' })).toBeVisible();
 
       const external = banner(page).getByRole('link', { name: '用瀏覽器開啟' });

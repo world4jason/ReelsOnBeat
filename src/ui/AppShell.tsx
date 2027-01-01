@@ -314,6 +314,13 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const lastSavedClock = lastSavedTime
     ? `${String(lastSavedTime.getHours()).padStart(2, '0')}:${String(lastSavedTime.getMinutes()).padStart(2, '0')}`
     : '';
+  const draftSaveStatus = draftFailed
+    ? { state: 'failed' as const, label: t.draftStatusFailed }
+    : draftSaving
+      ? { state: 'saving' as const, label: t.draftStatusSaving }
+      : localDraft
+        ? { state: 'saved' as const, label: t.draftStatusSaved.replace('{time}', lastSavedClock) }
+        : { state: 'pending' as const, label: t.draftStatusPending };
   const lastSavedStatus = localDraft
     ? `${t.lastAutoSaved.replace('{time}', lastSavedClock)}${draftSaving ? ` · ${t.draftSaving}` : ''}`
     : draftSaving ? t.draftSaving : t.notSavedYet;
@@ -463,6 +470,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               appended={appended}
               samplePreview={state.samplePreview}
               importing={state.importStage === 'usable'}
+              draftSaveStatus={draftSaveStatus}
               importProgress={state.importStage === 'usable' ? state.progress : null}
               onCancelImport={mediaImport.cancelReading}
               scene={scene}

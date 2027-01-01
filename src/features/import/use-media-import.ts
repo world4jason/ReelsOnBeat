@@ -2,6 +2,7 @@ import { useEffect, useRef, type Dispatch, type MutableRefObject } from 'react';
 import { fixedPhotoCount } from '../../templates/media-requirements';
 import { mediaLimit } from '../../core/timeline';
 import { ingestFiles, warmPhotoImport } from '../../media/photo-pipeline';
+import { confirmStorageCapacity } from './confirm-storage-capacity';
 import type { TemplateId } from '../../templates/contract';
 import type { Locale } from '../../i18n';
 import type { Action, EditorState, Photo } from '../../ui/editor-state';
@@ -22,6 +23,7 @@ export function useMediaImport({ state, locale, dispatch, openingRef, onAppended
   const wanted = useRef<TemplateId | undefined>(undefined);
   const replacement = useRef<number | 'all' | null>(null);
   const reading = useRef<AbortController | null>(null);
+  const preflighting = useRef(false);
   const cleanupReading = useRef<(() => void) | null>(null);
   const currentState = useRef(state);
   currentState.current = state;
@@ -53,27 +55,39 @@ export function useMediaImport({ state, locale, dispatch, openingRef, onAppended
   }
 
   async function addFiles(files: File[], samplePreview = false) {
-    if (files.length === 0 || reading.current) return;
-    const controller = new AbortController();
-    reading.current = controller;
-    openingRef.current += 1;
+    if (files.length === 0 || reading.current || preflighting.current) return;
     const target = replacement.current;
-    replacement.current = null;
     const replacing = target !== null;
-    const progressive = !replacing && state.photos.length === 0 && !samplePreview;
-    const updates = new Map<number, Photo>();
-    const existingCount = replacing ? 0 : state.photos.length;
-    onAppended(existingCount > 0);
-    onCloseSheet();
-    const [seed] = crypto.getRandomValues(new Uint32Array(1));
     const requestedTemplate = wanted.current;
-    wanted.current = undefined;
     const selected = requestedTemplate ?? state.templateId;
     const fixedCount = selected !== 'portal' && (requestedTemplate || state.photos.length > 0)
       ? fixedPhotoCount(selected, state.adjustments[selected]?.variant)
       : undefined;
     const limit = typeof target === 'number' ? 1 : Math.min(mediaLimit(selected), fixedCount ?? mediaLimit(selected));
+    const existingCount = replacing ? 0 : state.photos.length;
     const total = Math.max(0, Math.min(files.length, limit - existingCount));
+    preflighting.current = true;
+    let confirmed: boolean;
+    try {
+      confirmed = await confirmStorageCapacity(files.slice(0, total), locale);
+    } finally {
+      preflighting.current = false;
+    }
+    if (!confirmed) {
+      replacement.current = null;
+      wanted.current = undefined;
+      return;
+    }
+    const controller = new AbortController();
+    reading.current = controller;
+    openingRef.current += 1;
+    replacement.current = null;
+    const progressive = !replacing && state.photos.length === 0 && !samplePreview;
+    const updates = new Map<number, Photo>();
+    const [seed] = crypto.getRandomValues(new Uint32Array(1));
+    wanted.current = undefined;
+    onAppended(existingCount > 0);
+    onCloseSheet();
     if (state.phase === 'home' && state.photos.length === 0) onResetQuality();
     let hasReadableAsset = false;
     const pendingPhotos: Photo[] = [];

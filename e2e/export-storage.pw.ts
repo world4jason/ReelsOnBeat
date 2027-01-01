@@ -154,3 +154,39 @@ test('deleting the last media clears the old draft before reload', async ({ page
   await expect(page.locator('article[data-photo-index]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '選取照片或影片' })).toBeVisible();
 });
+
+test('low storage allows cancelling before import and continuing on retry', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(StorageManager.prototype, 'estimate', { value: async () => ({ usage: 999, quota: 1000 }) });
+  });
+  await page.goto('/zh-tw');
+  const photos = await makeMany(page, 6);
+  for (const proceed of [false, true]) {
+    const prompt = page.waitForEvent('dialog').then(async dialog => {
+      const message = dialog.message();
+      if (proceed) await dialog.accept();
+      else await dialog.dismiss();
+      return message;
+    });
+    await pickPhotos(page, photos);
+    expect(await prompt).toContain('空間');
+    if (!proceed) {
+      await expect(page.getByRole('button', { name: '選取照片或影片' })).toBeEnabled();
+      expect(await localDraftPhotoCount(page)).toBeNull();
+    }
+  }
+  await waitForDraft(page, 6);
+  await expect(page.locator('[data-testid="draft-save-status"]:visible')).toContainText('已儲存');
+});
+
+test('a failed draft write is visible in the editor', async ({ page }) => {
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args: Parameters<typeof put>) {
+      if (this.name === 'projects') throw new DOMException('Quota', 'QuotaExceededError');
+      return put.apply(this, args);
+    };
+  });
+  await openMobileEditor(page);
+  await expect(page.locator('[data-testid="draft-save-status"]:visible')).toContainText('儲存失敗', { timeout: 20_000 });
+});
