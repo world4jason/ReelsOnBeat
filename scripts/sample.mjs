@@ -3,6 +3,7 @@ import { mkdir, stat } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { moonSamples } from '../src/config/samples.ts';
 import { mediaLimit } from '../src/core/timeline.ts';
 import { assertStudioIdentity, studioUrl } from './workspace/config.mjs';
 import { enterQueue } from './verification/queue.mjs';
@@ -17,6 +18,7 @@ const numbered = input[0] === '--numbered'
   ? await loadNumberedMedia(base, id, input[1] === undefined ? undefined : Number(input[1]))
   : null;
 const photos = numbered ? numbered.entries.map(entry => entry.path) : input.length ? input.map(file => resolve(file)) :
+  id === 'to-the-moon' && length === 'original' ? moonSamples.map(({ file }) => join(base, 'public/samples', file)) :
   (id === 'cinema' ? [11,10,2,5,9,6,8,1,12] : [10,2,1,5,8,9,6,12,11]).map(n => join(base, 'public/samples', String(n).padStart(2, '0') + '.webp'));
 if (photos.length < 6 || photos.length > mediaLimit(id)) throw Error(`Provide 6 to ${mediaLimit(id)} photos or clips.`);
 for (const photo of photos) await stat(photo);

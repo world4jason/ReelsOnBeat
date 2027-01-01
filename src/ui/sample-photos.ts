@@ -1,5 +1,5 @@
 import { templateCopy } from './template-copy';
-import { SAMPLES } from '../config/samples';
+import { moonSamples, SAMPLES } from '../config/samples';
 import { type Locale, videoStrings } from '../i18n';
 import { representativeFrame } from '../templates/adjustments';
 import type { Scene, Template, TemplateId } from '../templates/contract';
@@ -23,7 +23,7 @@ export function sampleScene(templateId: TemplateId, locale: Locale): Scene {
     templateId,
     ...videoStrings(locale),
     ...templateCopy(templateId, locale),
-    photos: SAMPLES.map(({ id, width, height }) => ({ id, aspect: width / height, caption: '', cutout: false })),
+    photos: (templateId === 'to-the-moon' ? moonSamples : SAMPLES).map(({ id, width, height }) => ({ id, aspect: width / height, caption: '', cutout: false })),
     seed: 2026,
   };
 }

@@ -182,7 +182,7 @@ const PORTRAIT_SHELF_BY_TEMPLATE: Partial<Record<TemplateId, Exclude<ShelfId, 'w
 
 /** Preferred lead ordering inside each shelf so iconic templates open every row. */
 const SHELF_PRIORITY: Record<ShelfId, readonly TemplateId[]> = {
-  featured: ['cinema-memories', 'calling', 'love-film', 'plane-window', 'keep-smiling', 'travel-2025'],
+  featured: ['cinema-memories', 'to-the-moon', 'calling', 'love-film', 'plane-window', 'keep-smiling', 'travel-2025'],
   'take-me': ['to-the-moon', 'alive-lyric', 'alive-ghost', 'alive-condensed-wide', 'alive-serif-wide'],
   'fast-beat': ['recap-2025', 'photo-dump', 'year-dump', 'rollover', 'season-end', 'party-recap', 'pop-grid', 'recap-moments'],
   cinema: ['cinema-2026', 'end-roll', 'moments-cinema', 'camera-roll', 'thank-year'],

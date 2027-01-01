@@ -14,3 +14,9 @@ export const SAMPLES: readonly { id: string; file: string; width: number; height
   { id: 's11', file: '11.webp', width: 480, height: 640, author: 'Charlie Foster', source: 'https://unsplash.com/photos/A88emaZe7d8' },
   { id: 's12', file: '12.webp', width: 480, height: 640, author: 'Rula Sibai', source: 'https://unsplash.com/photos/-vq7mi4oF0s' },
 ];
+
+// One-based stock photo numbers in storyboard slot order, shared by the gallery and demo export.
+export const moonSamples = [
+  8, 2, 1, 5, 12, 10, 6, 9, 2, 11, 10, 5, 6, 1,
+  8, 5, 12, 9, 10, 11, 1, 8, 2, 9, 5, 6, 11, 10,
+].map(n => SAMPLES[n - 1]!);
