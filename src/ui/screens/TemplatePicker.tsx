@@ -42,10 +42,10 @@ function rangeStatus(locale: Locale, count: number, minimum: number, maximum: nu
 }
 
 function pickerCopy(locale: Locale) {
-  if (locale === 'en') return { all: 'All', favorites: 'Favorites', search: 'Search templates', closeSearch: 'Close template search', filters: 'Filters', noFavorites: 'No favorites yet' };
-  if (locale === 'ja') return { all: 'すべて', favorites: 'お気に入り', search: 'テンプレートを検索', closeSearch: '検索を閉じる', filters: '絞り込み', noFavorites: 'お気に入りはまだありません' };
-  if (locale === 'zh-Hans') return { all: '全部', favorites: '收藏', search: '搜索模板', closeSearch: '关闭模板搜索', filters: '筛选', noFavorites: '还没有收藏的模板' };
-  return { all: '全部', favorites: '收藏', search: '搜尋模板', closeSearch: '關閉模板搜尋', filters: '篩選', noFavorites: '還沒有收藏的模板' };
+  if (locale === 'en') return { compatible: 'Fits my media', all: 'All', favorites: 'Favorites', search: 'Search templates', closeSearch: 'Close template search', filters: 'Filters', noFavorites: 'No favorites yet' };
+  if (locale === 'ja') return { compatible: '対応のみ', all: 'すべて', favorites: 'お気に入り', search: 'テンプレートを検索', closeSearch: '検索を閉じる', filters: '絞り込み', noFavorites: 'お気に入りはまだありません' };
+  if (locale === 'zh-Hans') return { compatible: '只看适用模板', all: '全部', favorites: '收藏', search: '搜索模板', closeSearch: '关闭模板搜索', filters: '筛选', noFavorites: '还没有收藏的模板' };
+  return { compatible: '只看適用模板', all: '全部', favorites: '收藏', search: '搜尋模板', closeSearch: '關閉模板搜尋', filters: '篩選', noFavorites: '還沒有收藏的模板' };
 }
 
 // One still per template. Only the small local thumbnails needed for the
@@ -85,6 +85,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
     return hasClips ? photos.length >= minimum : photos.length >= minimum && photos.length <= maximum;
   }, [hasClips, photos.length, limits]);
   const [filters, setFilters] = useState(DEFAULT_TEMPLATE_FILTERS);
+  const [mobile, setMobile] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [search, setSearch] = useState('');
@@ -93,6 +94,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
   useEffect(() => {
     const query = window.matchMedia('(max-width: 950px)');
     const resetMobileFilters = () => {
+      setMobile(query.matches);
       if (!query.matches) return;
       setFilters(DEFAULT_TEMPLATE_FILTERS);
       setFiltersOpen(false);
@@ -303,12 +305,20 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
         </label>
       </div>
       <div className={css.quickFilters}>
-        <button type="button" aria-label={copy.all} aria-pressed={!favoritesOnly} onClick={() => setFavoritesOnly(false)}>{copy.all}</button>
+        <button type="button" aria-label={copy.all} aria-pressed={!favoritesOnly && !(mobile && filters.compatibleOnly)} onClick={() => {
+          setFavoritesOnly(false);
+          if (mobile) setFilters(DEFAULT_TEMPLATE_FILTERS);
+        }}>{copy.all}</button>
         <button type="button" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(current => !current)}>
           <Icon name="star" filled={favoritesOnly} className="size-3.5" />
           {copy.favorites}
           {favorites.length > 0 && <span>{favorites.length}</span>}
         </button>
+        {mobile && <button type="button" data-testid="filter-compatible-only"
+          aria-pressed={filters.compatibleOnly}
+          onClick={() => setFilters(current => ({ ...current, compatibleOnly: !current.compatibleOnly }))}>
+          {copy.compatible} <span>{compatibleCount}</span>
+        </button>}
       </div>
       <button type="button" className={css.mobileSearchToggle} aria-label={mobileSearchOpen ? copy.closeSearch : copy.search} aria-expanded={mobileSearchOpen} onClick={() => {
         if (mobileSearchOpen) setSearch('');

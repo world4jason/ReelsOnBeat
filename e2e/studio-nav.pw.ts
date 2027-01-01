@@ -303,6 +303,16 @@ test('mobile StoryViewer picker works right after swipe and across saved-draft c
   const compatibleCount = await page.locator('[role="group"][aria-label="模板"] button[data-template-id]').count();
   expect(compatibleCount).toBeGreaterThan(0);
   expect(compatibleCount).toBeLessThan(allTemplateCount);
+  const all = page.getByRole('button', { name: '全部', exact: true });
+  await expect(all).toHaveAttribute('aria-pressed', 'false');
+  await compatibleToggle.click();
+  await expect(compatibleToggle).toHaveAttribute('aria-pressed', 'false');
+  const cards = page.locator('[role="group"][aria-label="模板"] button[data-template-id]');
+  await expect(cards).toHaveCount(allTemplateCount);
+  await compatibleToggle.click();
+  await all.click();
+  await expect(compatibleToggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(cards).toHaveCount(allTemplateCount);
 });
 
 test('curated shelves, category pills, music vibe filters, hover audio toggle, swipe-listen, and similar switcher work cleanly', async ({ page }) => {
