@@ -399,6 +399,7 @@ export const ja: Record<keyof typeof zhHant, string> = {
   failedStalled: '自動で再試行しましたが、完了できませんでした。写真と設定はそのままです。もう一度試すか、SafariやChromeで開いてください。',
   failedRestart: 'ほかの画面に切り替えたため、動画の作成が中断されました。写真と設定はそのままです。この画面を開いたまま、もう一度お試しください。',
   failedUnsupported: 'このブラウザーでは{quality}の動画を作れません。写真と設定はそのままです。画質を下げてお試しください。',
+  failedUnsupportedLowest: 'このブラウザーでは{quality}の動画も作れません。',
   failedEncoder: '{quality}の作成が中断されました。端末のメモリ不足の可能性があります。写真と設定はそのままです。',
   failedMedia: '{n}番目の素材を読み込めません。差し替えるか削除してください。',
   failedMusic: '音楽を読み込めませんでした。通信環境を確認して、もう一度お試しください。',

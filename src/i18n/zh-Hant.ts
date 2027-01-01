@@ -403,6 +403,7 @@ export const zhHant = {
   failedStalled: '照片和設定都還在，我們也自動重試過一次。可以再試一次，或改用 Safari 或 Chrome 打開。',
   failedRestart: '剛才切到別的畫面，影片沒做完。照片和設定都還在，請停在這一頁，再做一次。',
   failedUnsupported: '這個瀏覽器做不了 {quality} 影片。照片和設定都還在，可以改用較低畫質。',
+  failedUnsupportedLowest: '這個瀏覽器連 {quality} 影片都做不了。',
   failedEncoder: '製作 {quality} 時中斷了，可能是裝置記憶體不足。照片和設定都還在。',
   failedMedia: '第 {n} 個素材讀不到，請換掉或移除它。',
   failedMusic: '配樂沒有載入，請檢查網路後再試一次。',

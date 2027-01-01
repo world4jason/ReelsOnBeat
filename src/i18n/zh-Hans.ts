@@ -404,6 +404,7 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   failedStalled: '照片和设置都还在，我们也自动重试过一次。可以再试一次，或改用 Safari 或 Chrome 打开。',
   failedRestart: '刚才切到别的画面，视频没做完。照片和设置都还在，请停在这一页，再做一次。',
   failedUnsupported: '这个浏览器做不了 {quality} 视频。照片和设置都还在，可以改用较低画质。',
+  failedUnsupportedLowest: '这个浏览器连 {quality} 视频都做不了。',
   failedEncoder: '制作 {quality} 时中断了，可能是设备内存不足。照片和设置都还在。',
   failedMedia: '第 {n} 个素材读不到，请换掉或移除它。',
   failedMusic: '配乐没有载入，请检查网络后再试一次。',
