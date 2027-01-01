@@ -22,3 +22,7 @@
 新增或修改模板時，先依[模板分鏡與驗收指南](docs/template-review.zh-TW.md)列出要改和保留的分鏡，再核對轉場、混合素材與下載成片。交付時區分已驗證與未測項目。
 
 新增或修改模板、預覽、匯出或素材排程時，沿用 [編號混合素材驗收](docs/numbered-review.zh-TW.md)。用 `node scripts/sample.mjs <slug> original --numbered <數量>` 從真實瀏覽器試剪。依模板容量及片型安排素材，確認預覽與匯出同幀的編號、裁切、移動及轉場。保留原本的參考片和個別模板驗收，勿把歷史影片中的錯誤當作預期。交付時註明實測片型、數量、幀號及差異。所有原片、編號素材、試剪影片和對照圖僅保存在本機。
+
+## 替使用者挑片與排片
+
+替使用者挑素材、排順序或試剪成片時，從[挑片指南目錄](public/guides/index.md)開始。通用原則寫在 `public/guides/editing.md`，只跟單一模板的時段、歌詞或特效有關的寫在 `public/guides/templates/<slug>.md`。新增專屬指南時同步更新目錄，再執行 `npm run check:guides`。這些檔案會公開，不要寫入使用者的個人喜好、檔名或行程。

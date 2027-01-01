@@ -1,4 +1,4 @@
-import { AGENT_GUIDE_URL, BRAND, BUGFIX_TEMPLATE_URL, DOMAIN, INSTAGRAM, INSTAGRAM_URL, ISSUES_URL, SOURCE_URL } from '../../src/config/brand';
+import { AGENT_GUIDE_URL, BRAND, BUGFIX_TEMPLATE_URL, DOMAIN, EDITING_GUIDES_URL, INSTAGRAM, INSTAGRAM_URL, ISSUES_URL, SOURCE_URL } from '../../src/config/brand';
 import { zhHant } from '../../src/i18n/zh-Hant';
 import { templateName } from '../../src/ui/template-names';
 import { guideStats, templateLimits } from '../../src/ui/template-limits';
@@ -34,6 +34,7 @@ export function GET() {
 ## 主動和使用者討論剪法
 
 製作前先讀 [完整指南](${AGENT_GUIDE_URL})（免登入）。看過素材後，主動和使用者討論剪法、素材順序與模板，使用者同意後才製作。
+挑片前先開 [挑片指南目錄](${EDITING_GUIDES_URL})，讀通用指南，再找所選模板的專屬指南。
 
 ## 三項限制
 
