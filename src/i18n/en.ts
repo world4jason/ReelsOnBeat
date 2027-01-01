@@ -354,7 +354,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   shareCompressionNotice: 'Sending a video directly in LINE compresses it to 720p. To preserve quality, send it as a file, use AirDrop, or share a cloud link.',
   actualFileInfo: 'Export {resolution} · {duration} · {size} · average total bitrate {bitrate}',
   resultDetails: 'File {name} · Template {template}',
-  photoDumpTiming: 'After the opening collage, the cut follows the original through strips, centred shots, 2×2 and 3×3 grids, quick cuts and a film roll, changing on the beat; longer clips are trimmed to their slot. It takes exactly 92 items over 63 seconds. Apart from a 0.1-second preview at the start, each is shown once.',
+  photoDumpTiming: 'After the opening collage, the cut follows the original through strips, centred shots, 2×2 and 3×3 grids, quick cuts and a film roll, changing on the beat; longer clips are trimmed to their slot. It takes exactly 92 items, each shown once in 63 seconds.',
   preview: 'Video preview',
 
   make: 'Make video',

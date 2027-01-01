@@ -58,6 +58,21 @@ is your guess, such as who a person is or when a photo was taken.
 
 Adapt these ideas to the user's own words.
 
+## Template status and review rules
+
+Hidden templates are excluded from the selection table below. Do not recommend or debug them.
+A missing full track means the existing cut has music, but there is no full source for extending it.
+Keep those cuts fixed. Do not search again, list them as pending, loop audio, change speed or pad with silence.
+Revisit them only if the user supplies new audio.
+
+| Template IDs | Status | Action |
+| --- | --- | --- |
+| `pairs`, `pile`, `sticker` | Hidden, no reference video | Skip debugging and review. |
+| `year-in-motion`, `platform-diary`, `year-laurels` | Reference video, no full track | Fixed at 22, 20.8 and 36.6 seconds respectively. |
+| `portal`, `mosaic` | No reference video, no full track | Fixed at 13.33 and 12.57 seconds respectively. |
+| `photo-dump`, `thank-year`, `travel-journal`, `minute-vlog` | Fixed by design | Keep 63, 61.1, 68.6 and 61.33 seconds respectively. |
+| `nest`, `rollover` | No reference video, music available | Keep the current cut. Discuss changes with the user first. |
+
 ## Check the item count and clip length
 
 Photos and clips each count as one item. The editor blocks export until the minimum is met. Never repeat media to reach it.
@@ -72,7 +87,7 @@ Photos and clips each count as one item. The editor blocks export until the mini
 | year-dump | 111 | 133 | Up to about 0.5 seconds |
 | end-roll | 36 | 121 | About 5.7 seconds for the first, then 0.5 seconds |
 | travel-record | 17 | 37 | Varies by slot |
-| photo-dump | 92 | 92 | Varies by slot. Fixed 63-second cut. Apart from the 0.1-second cover, each item appears once. |
+| photo-dump | 92 | 92 | Varies by slot. Fixed 63-second cut, each item appears once. |
 | love-film | 18 | 25 | Varies by slot |
 | season-end | 35 | 107 | About 0.5 seconds |
 | film-trip | 14 | 35 | Varies by slot |

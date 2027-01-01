@@ -354,7 +354,7 @@ export const zhHant = {
   shareCompressionNotice: '用 LINE 直接傳影片會被壓縮成 720p，保留畫質請用「傳送檔案」、AirDrop 或雲端連結。',
   actualFileInfo: '成品 {resolution} · {duration} · {size} · 平均總碼率 {bitrate}',
   resultDetails: '檔名 {name} · 模板 {template}',
-  photoDumpTiming: '片頭拼貼後，畫面依原片在三橫幅、置中放大、四宮格、九宮格、單張快剪與膠捲之間切換，每段都在拍點上換圖，影片太長會被切掉。固定使用 92 個素材，片長 63 秒；除了開頭 0.1 秒的畫面，每個素材只出現一次。',
+  photoDumpTiming: '片頭拼貼後，畫面依原片在三橫幅、置中放大、四宮格、九宮格、單張快剪與膠捲之間切換，每段都在拍點上換圖，影片太長會被切掉。固定使用 92 個素材，每個在 63 秒內只出現一次。',
   preview: '影片預覽',
 
   make: '製作影片',

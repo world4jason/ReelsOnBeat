@@ -28,7 +28,9 @@ function Field({
   // Typing carries on after what is already there.
   useEffect(() => {
     const element = field.current!;
-    if (autoFocus) element.setSelectionRange(element.value.length, element.value.length);
+    if (!autoFocus || window.matchMedia('(pointer: coarse)').matches) return;
+    element.focus({ preventScroll: true });
+    element.setSelectionRange(element.value.length, element.value.length);
   }, [autoFocus]);
   function keyDown(event: KeyboardEvent) {
     // Enter and Escape belong to the input method while it is composing.
@@ -50,7 +52,6 @@ function Field({
         value={value}
         placeholder={label}
         ref={field}
-        autoFocus={autoFocus}
         enterKeyHint="done"
         onKeyDown={keyDown}
         onChange={(event) => {

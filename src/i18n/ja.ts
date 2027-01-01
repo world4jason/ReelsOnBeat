@@ -351,7 +351,7 @@ export const ja: Record<keyof typeof zhHant, string> = {
   shareCompressionNotice: 'LINE で動画を直接送ると 720p に圧縮されます。画質を保つにはファイル送信、AirDrop、またはクラウドリンクをご利用ください。',
   actualFileInfo: '書き出し {resolution} · {duration} · {size} · 平均総ビットレート {bitrate}',
   resultDetails: 'ファイル {name} · テンプレート {template}',
-  photoDumpTiming: '冒頭のコラージュの後は、元の動画と同じく3段、中央拡大、2×2と3×3のグリッド、1枚ずつのカット、フィルムの順に、ビートに合わせて切り替わります。長い動画は枠に合わせて切られます。素材は92点固定で、全体は63秒です。冒頭0.1秒の表示を除き、1点ずつ1回だけ表示します。',
+  photoDumpTiming: '冒頭のコラージュの後は、元の動画と同じく3段、中央拡大、2×2と3×3のグリッド、1枚ずつのカット、フィルムの順に、ビートに合わせて切り替わります。長い動画は枠に合わせて切られます。素材は92点固定で、63秒の中で1点ずつ1回だけ表示します。',
   preview: '動画のプレビュー',
 
   make: '動画を作る',

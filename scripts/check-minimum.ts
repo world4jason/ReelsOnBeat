@@ -139,7 +139,7 @@ for (const tpl of offered) {
     if (id === 'photo-dump') {
       assert.equal(min, 92, 'photo-dump needs every slot of its reference');
       assert.equal(originalCut.frames, 1890, 'photo-dump keeps the full native 63-second soundtrack');
-      assert.equal(originalCut.usage.repeats, 0, 'photo-dump shows each item once after its 3-frame cover');
+      assert.equal(originalCut.usage.repeats, 0, 'photo-dump shows each item once');
     }
     assert.equal(originalCut.usage.used, min, id + ' must use every required item');
     const fixed = fixedMusicPhotoCount(id, variant);
