@@ -204,6 +204,9 @@ test('llms.txt leads agents to the assistant guide and support links', async ({ 
   expect(files).toContain('editing.md');
   expect(files).toContain('templates/to-the-moon.md');
   for (const file of files) expect((await page.request.get('/guides/' + file)).status(), file).toBe(200);
+  for (const path of ['/llms.txt', '/agent.md', '/guides/index.md', ...files.map(file => '/guides/' + file)]) {
+    expect((await page.request.get(path)).headers()['content-type'], path).toMatch(/charset=utf-8/i);
+  }
   expect(guideText).not.toContain('project.json');
   expect(guideText).not.toContain('project-v1.schema.json');
 });
