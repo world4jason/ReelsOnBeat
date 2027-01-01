@@ -57,6 +57,10 @@ node scripts/sample.mjs trip-video 60
 tail -20 "$(git rev-parse --git-common-dir)/reelsonbeat/verification.jsonl"
 ```
 
+同優先級的匯出會在工作區之間輪替。指定測試時可用 `e2e/檔名.pw.ts:行號` 選取單一測項。只檢查製作按鈕狀態可以和匯出並行，包含實際匯出的批次仍共用一個匯出名額。
+
+取得名額後才開始計時。主執行緒失去回應或 Playwright 連續 10 分鐘沒有輸出時，監控程式會在上述紀錄留下 `watchdog` 及原因，並終止自己的驗證行程。試剪上限為 20 分鐘，其餘為 3 小時。使用靜默報表或長時間驗收時，可用環境變數 `ROB_VERIFICATION_STALL_MS` 和 `ROB_VERIFICATION_TIMEOUT_MS` 分別調整無回應及總時限（正整數毫秒）。逾時視為失敗，仍須重跑未完成的驗收。
+
 開發中只跑相關的測試檔，例如 `npm run e2e -- love-film pages`。篩選字會比對完整路徑，若和工作區資料夾同名就會選中整套，此時請寫成 `e2e/檔名`。不加檔名會跑整套，排在其他工作之後，請留給整合時使用。本機累計五項失敗就會停止，需要完整清單時加上 `--max-failures=0`。
 
 直接執行 `playwright test`、瀏覽器手動按下製作影片、其他獨立 clone 和沒有佇列工具的舊工作區都不會加入此佇列。請安排在沒有其他完整驗收時使用。
