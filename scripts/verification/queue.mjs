@@ -42,13 +42,15 @@ async function waitForTurn(task, kind, background) {
     FROM tickets LEFT JOIN export_turns USING(root) ORDER BY id`);
   const start = db.prepare('UPDATE tickets SET started = 1 WHERE id = ?');
   const remove = db.prepare('DELETE FROM tickets WHERE id = ?');
-  const next = db.prepare('INSERT INTO tickets(pid, task, root, kind, background, rotation) VALUES (?, ?, ?, ?, ?, 1)');
+  const next = db.prepare('INSERT INTO tickets(pid, task, root, kind, background, rotation) VALUES (?, ?, ?, ?, ?, ?)');
   const inherited = Number(process.env.ROB_VERIFICATION_TICKET);
   if (inherited && all.all().some(ticket => ticket.id === inherited && ticket.started)) {
     db.close();
     return;
   }
-  const { lastInsertRowid: id } = next.run(process.pid, task, root, kind, Number(background));
+  // Version 2 marks tickets that understand concurrent 1080p samples.
+  // Version 1 clients still see a normal export and a truthy rotation flag.
+  const { lastInsertRowid: id } = next.run(process.pid, task, root, kind, Number(background), 2);
   const record = (event, code) => appendFileSync(join(dir, 'verification.jsonl'),
     JSON.stringify({ at: new Date().toISOString(), id, task, root, pid: process.pid, event, code }) + '\n');
   process.once('exit', code => {
@@ -63,9 +65,10 @@ async function waitForTurn(task, kind, background) {
       if (!alive(ticket.pid) && remove.run(ticket.id).changes) record('recovered', ticket.id);
     }
     // Choosing and claiming in one transaction keeps two waiting runs from taking the same slot.
+    const parallelSamples = task === 'sample' && normalMemoryPressure();
     db.exec('BEGIN IMMEDIATE');
     const tickets = all.all();
-    const mine = startable(tickets).includes(Number(id));
+    const mine = startable(tickets, { parallelSamples }).includes(Number(id));
     if (mine) {
       start.run(id);
       if (kind === 'export') served.run(root);
@@ -91,6 +94,17 @@ function alive(pid) {
     return true;
   } catch (error) {
     if (error.code !== 'ESRCH') throw error;
+    return false;
+  }
+}
+
+function normalMemoryPressure() {
+  if (process.platform !== 'darwin') return false;
+  try {
+    return execFileSync('/usr/sbin/sysctl', ['-n', 'kern.memorystatus_vm_pressure_level'], {
+      encoding: 'utf8', timeout: 1000, stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim() === '1';
+  } catch {
     return false;
   }
 }
