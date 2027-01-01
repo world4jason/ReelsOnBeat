@@ -41,7 +41,8 @@ test('a resolution the browser refuses names it and offers the next one down', a
   await expect(alert(page)).toContainText('這個瀏覽器做不了 4K 影片');
   await expect(alert(page).getByTestId('failure-code')).toContainText('4K-CHECK');
   await expect(alert(page).getByRole('button', { name: '改用 1080p', exact: true })).toBeVisible();
-  await alert(page).getByRole('button', { name: '複製錯誤資訊' }).click();
+  await alert(page).getByRole('button', { name: '回報問題', exact: true }).click();
+  await expect(alert(page).locator('a[href="https://ig.me/m/world4jason"]')).toBeInViewport();
   await expect(alert(page)).toContainText('Codec support: unsupported');
   // The same resolution would be refused again.
   await expect(alert(page).getByRole('button', { name: '再試一次' })).toHaveCount(0);
@@ -133,4 +134,30 @@ test.describe('inside another app', () => {
     for (const button of await alert(page).getByRole('button').all()) await expect(button).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: testInfo.outputPath('failure-small.png') });
   });
+});
+
+test('report copies the diagnostic and opens only the Instagram conversation', async ({ page, context }, testInfo) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (text: string) => void Object.assign(window, { __report: text }) },
+    });
+  });
+  await context.route('https://ig.me/**', route => route.fulfill({ status: 200, body: 'Instagram' }));
+  await failEncoderFrom(page, 720);
+  await openEditor(page);
+  await startExport(page, 720);
+  const report = alert(page).getByRole('button', { name: '回報問題', exact: true });
+  await expect(report).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath('report.png') });
+  const opened = context.waitForEvent('page', { timeout: 8000 });
+  await report.click();
+  const dm = await opened;
+  await expect(dm).toHaveURL('https://ig.me/m/world4jason');
+  const text = await page.evaluate(() => (window as unknown as { __report: string }).__report);
+  expect(text).toContain('720P-FRAME-1');
+  expect(text).toContain('EncodingError');
+  expect(text).not.toMatch(/private|secret|token|https?:/);
+  await dm.close();
+  await expect(alert(page)).toBeVisible();
 });

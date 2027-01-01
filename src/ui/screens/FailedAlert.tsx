@@ -3,7 +3,7 @@ import { FALLBACK_EXPORT_QUALITY, type ExportQuality } from '../../core/export-s
 import type { Dictionary } from '../../i18n';
 import { detectInApp } from '../../platform/env';
 import AlertDialog, { ALERT_ROW, returnTarget } from '../AlertDialog';
-import CopyLinkButton, { CopyButton } from '../CopyLinkButton';
+import CopyLinkButton, { DiagnosticActions } from '../CopyLinkButton';
 import type { Failure } from '../editor-state';
 
 const nameOf = (quality: ExportQuality) => (quality === 2160 ? '4K' : `${quality}p`);
@@ -58,14 +58,9 @@ export default function FailedAlert({
       {kind !== 'unsupported' && row(t.retry, !named && !offerLower, () => onRetry(quality))}
       {browserMatters && <CopyLinkButton t={t} className={ALERT_ROW} />}
       {row(t.close, false, onClose)}
-      <div className="border-t border-kit-line px-4 py-2 text-xs leading-4 text-kit-text-2">
+      <div className="min-h-0 overflow-y-auto border-t border-kit-line px-4 pt-2 text-xs leading-4 text-kit-text-2">
         <p data-testid="failure-code" className="select-text">{t.failedCode.replace('{code}', code)}</p>
-        <CopyButton
-          t={t}
-          label={t.failedCopyDetails}
-          text={() => [`Error code: ${code}`, failure.diagnostic].join('\n')}
-          className="min-h-8 underline"
-        />
+        <DiagnosticActions t={t} text={[`Error code: ${code}`, failure.diagnostic].join('\n')} />
       </div>
     </AlertDialog>
   );
