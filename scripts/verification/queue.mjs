@@ -84,11 +84,12 @@ async function waitForTurn(task, kind, background) {
     await sleep(500);
   }
   process.env.ROB_VERIFICATION_TICKET = String(id);
+  if (kind === 'light') process.env.ROB_VERIFICATION_DB = join(dir, 'verification.sqlite');
   record('running');
   watchRun(join(dir, 'verification.jsonl'), { id, task, root, pid: process.pid });
 }
 
-function alive(pid) {
+export function alive(pid) {
   try {
     process.kill(pid, 0);
     return true;
@@ -98,7 +99,7 @@ function alive(pid) {
   }
 }
 
-function normalMemoryPressure() {
+export function normalMemoryPressure() {
   if (process.platform !== 'darwin') return false;
   try {
     return execFileSync('/usr/sbin/sysctl', ['-n', 'kern.memorystatus_vm_pressure_level'], {

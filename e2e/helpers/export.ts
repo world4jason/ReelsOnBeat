@@ -9,7 +9,7 @@ export async function startExport(page: Page, quality: ExportQuality) {
   const settings = page.getByRole('dialog', { name: '匯出設定', exact: true });
   await expect(settings).toBeVisible();
   await settings.getByRole('combobox', { name: '匯出解析度', exact: true }).selectOption(String(quality));
-  await settings.getByRole('button', { name: '開始匯出', exact: true }).click();
+  await withExport(page, () => settings.getByRole('button', { name: '開始匯出', exact: true }).click());
 }
 
 export async function openMobileEditor(page: Page) {
@@ -17,3 +17,4 @@ export async function openMobileEditor(page: Page) {
   await page.locator('[data-testid="template-card"][data-id="shibuya-night"]').getByRole('button').first().click();
   await pickPhotos(page, await makeMany(page, 15), /用澀谷之夜模板選(?:素材|照片)/);
 }
+import { withExport } from './with-export';

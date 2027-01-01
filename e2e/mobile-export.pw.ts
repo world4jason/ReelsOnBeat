@@ -17,7 +17,7 @@ test('mobile export can be cancelled and renamed without losing the edit', async
   await name.fill('夏日回憶');
   await quality.selectOption('1080');
   await expect(sheet.locator('#export-estimate')).toContainText('12.');
-  await start.click();
+  await withExport(page, () => start.click());
   await expect(page.getByRole('progressbar')).toBeVisible();
   await page.getByRole('button', { name: '取消', exact: true }).click();
   await expect(page.getByRole('button', { name: '15 張照片', exact: true })).toBeVisible();
@@ -26,7 +26,7 @@ test('mobile export can be cancelled and renamed without losing the edit', async
   await expect(quality).toHaveValue('1080');
   await name.fill('海邊散步.mp4');
   await quality.selectOption('720');
-  await start.click();
+  await withExport(page, () => start.click());
   const link = page.getByRole('link', { name: '下載影片檔' });
   await expect(link).toBeVisible({ timeout: 90_000 });
   const waiting = page.waitForEvent('download');
@@ -65,7 +65,7 @@ test('a reload during encoding returns to the saved edit with its media', async 
   const sheet = page.getByRole('dialog', { name: '匯出設定' });
   await expect(sheet.getByRole('combobox')).toHaveValue('2160');
   await sheet.getByRole('combobox').selectOption('1080');
-  await sheet.getByRole('button', { name: '開始匯出' }).click();
+  await withExport(page, () => sheet.getByRole('button', { name: '開始匯出' }).click());
   await expect(page.getByRole('progressbar')).toBeVisible();
   await waitForDraftFields(page, { count: 15, exportQuality: 1080 });
   await page.reload();
@@ -128,3 +128,4 @@ test('per-draft export quality survives template switches, reload, draft resume,
   await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'love-film', { timeout: 20_000 });
   await expect(qualityPicker).toHaveValue('2160');
 });
+import { withExport } from './helpers/with-export';

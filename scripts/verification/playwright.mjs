@@ -6,8 +6,8 @@ import { enterQueue } from './queue.mjs';
 const args = process.argv.slice(2);
 const files = Object.fromEntries(readdirSync('e2e').filter(name => name.endsWith('.pw.ts'))
   .map(name => [resolve('e2e', name), readFileSync(join('e2e', name), 'utf8')]));
-const { kind, background } = classify(args, files);
-if (!args.includes('--list')) await enterQueue('playwright', { kind, background });
+const { background } = classify(args, files);
+if (!args.includes('--list')) await enterQueue('playwright', { kind: 'light', background });
 
 // A broken build fails every test, some only after their full timeout, while other checkouts wait.
 const has = name => args.some(arg => arg === name || arg.startsWith(name + '='));

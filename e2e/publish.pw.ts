@@ -241,10 +241,10 @@ test('starts one job for a double tap', async ({ page }) => {
   await expect(settings).toBeVisible();
   await settings.getByRole('combobox', { name: '匯出解析度', exact: true }).selectOption('1080');
   // Two taps on the final confirmation before anything can re-render.
-  await settings.getByRole('button', { name: '開始匯出', exact: true }).evaluate((button: HTMLButtonElement) => {
+  await withExport(page, () => settings.getByRole('button', { name: '開始匯出', exact: true }).evaluate((button: HTMLButtonElement) => {
     button.click();
     button.click();
-  });
+  }));
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
   // Time for a second job to finish, had there been one.
   await page.waitForTimeout(1000);
@@ -346,7 +346,7 @@ test('says it tried again when the file is never finished, keeps the photos, and
   await expect(done(page)).toHaveCount(0);
   await expect(page.getByText('6 張照片')).toBeVisible();
 
-  await page.getByRole('button', { name: '再試一次' }).click();
+  await withExport(page, () => page.getByRole('button', { name: '再試一次' }).click());
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
   // Nothing was kept from the failed tries.
   await startNew(page);
@@ -398,7 +398,7 @@ test('"try again" in the alert starts a new export', async ({ page }) => {
   await injectFaults(page, { throwAtFrame: 40 });
   await openEditor(page);
   await startExport(page, 1080);
-  await page.getByRole('button', { name: '再試一次' }).click();
+  await withExport(page, () => page.getByRole('button', { name: '再試一次' }).click());
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
 });
 
@@ -1339,3 +1339,4 @@ test.describe('history', () => {
     await expect(notice(page)).toHaveCount(0);
   });
 });
+import { withExport } from './helpers/with-export';
