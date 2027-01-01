@@ -25,6 +25,12 @@ const countedMinimum: Record<string, number> = {
 assert.equal(sourceMediaCount('cinema'), 36, 'cinema source has 36 full-screen photo slots');
 assert.equal(sourceMediaCount('calling'), 61, 'calling source has one opener plus 60 montage slots');
 
+// Only the reference audio is available. Adding media must not stretch the cut.
+const fixedAudioCuts: Record<string, [items: number, frames: number]> = {
+  'year-in-motion': [35, 660], 'platform-diary': [29, 624], 'year-laurels': [42, 1098],
+  portal: [27, 400], mosaic: [38, 377],
+};
+
 for (const tpl of offered) {
   const id = tpl.id;
   const base = sampleScene(id, 'zh-Hant');
@@ -47,6 +53,13 @@ for (const tpl of offered) {
     }
     const frames = (n: number) => cut(n).frames;
     const originalCut = cut(min);
+    if (fixedAudioCuts[id]) {
+      const [items, nativeFrames] = fixedAudioCuts[id];
+      assert.equal(min, items, id + ' native item count');
+      assert.equal(fixedMusicPhotoCount(id, variant), items, id + ' fixed soundtrack');
+      assert.equal(originalCut.frames, nativeFrames, id + ' native soundtrack duration');
+      assert.equal(frames(items + 1), nativeFrames, id + ' no padding or stretching');
+    }
     if (id === 'cinema-memories' || id === 'cinema-2026') {
       const ref = id === 'cinema-memories' ? VERTICAL_MOVIE_CUTS.memories : VERTICAL_MOVIE_CUTS.recap2026;
       assert.equal(min, ref.mediaStarts.length);
