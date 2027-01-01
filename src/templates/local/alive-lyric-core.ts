@@ -193,6 +193,7 @@ const VERSE: Line[] = [
   { at: 60.5, text: 'CHASING' },
   { at: 64, text: 'HIGHS' },
   { at: 67, text: 'UNDER' },
+  { at: 68, text: 'AN', holdPrev: true },
   { at: 68.5, text: 'INFLUENCE', holdPrev: true },
   { at: 71, text: 'INFLUENCE', kind: 'collage' }, // still sung until 25.3 s
   { at: 76.75, text: "I'M OUT" },
@@ -205,6 +206,7 @@ const VERSE: Line[] = [
   { at: 99.5, text: 'FELL' },
   { at: 100.25, text: 'IN', holdPrev: true },
   { at: 100.75, text: 'LOVE' },
+  { at: 102.5, text: 'WHILE', holdPrev: true },
   { at: 104, text: 'IN THE HIGH' },
   { at: 107.75, text: 'I LOST' },
   { at: 109, text: 'MY SIGHT' },
@@ -218,6 +220,7 @@ const VERSE_AFTER_MOTHER: Line[] = [
   { at: 64.5, text: 'CHASING' },
   { at: 68, text: 'HIGHS' },
   { at: 71, text: 'UNDER' },
+  { at: 72, text: 'AN', holdPrev: true },
   { at: 72.5, text: 'INFLUENCE', holdPrev: true },
   { at: 75, text: 'INFLUENCE', kind: 'collage' },
   { at: 80.75, text: "I'M OUT" },
@@ -295,7 +298,10 @@ function blocksFor(variant: Variant): Block[] {
   // still sounds there, so TAKE waits for it and every later cut stays put.
   const [take, ...rest] = chorus;
   const again = { ...take!, beats: [take!.beats[0]! - pickupBeats(variant), ...take!.beats.slice(1)] };
-  return [...chorus, ...verseBlocks(variant, chorusBeats), again, ...rest];
+  // The serif reference prints "Fall" and "Minds"; past it, the sung words.
+  const sung: Record<string, string> = { Fall: 'Fell', Minds: "Mind's" };
+  return [...chorus, ...verseBlocks(variant, chorusBeats), again,
+    ...rest.map(block => ({ ...block, text: sung[block.text] ?? block.text }))];
 }
 
 function buildSlots(variant: Variant, blocks: Block[]): Omit<Slot, 'photo'>[] {
@@ -686,6 +692,7 @@ const VERSE_LETTERING: Partial<Record<Variant, Record<string, VersePart[]>>> = {
     CHASING: [big('CHASING', 0.181)],
     HIGHS: [big('HIGHS', 0.189, { color: COND_RED, script: true })],
     UNDER: [big('UNDER', 0.170, { color: COND_RED })],
+    AN: [big('UNDER', 0.170, { color: COND_RED }), big('an', 0.085, { y: 0.513, rotate: true })],
     INFLUENCE: [
       big('UNDER', 0.170, { color: COND_RED }),
       big('influence', 0.085, { y: 0.513, rotate: true }),
@@ -697,6 +704,7 @@ const VERSE_LETTERING: Partial<Record<Variant, Record<string, VersePart[]>>> = {
     'YOU TOOK': [big('YOU TOOK', 0.181, inverted)],
     'MY BREATH': [big('BREATH', 0.189, { color: COND_RED, script: true }), side('MY', -1)],
     AWAY: [big('AWAY', 0.181, inverted)],
+    WHILE: [big('WHILE', 0.181)],
     'IN THE HIGH': [big('HIGH', 0.189, { color: COND_RED }), side('IN THE', -1)],
     'I LOST': [big('I LOST', 0.181)],
     'MY SIGHT': [big('SIGHT', 0.186), side('MY', -1)],
@@ -709,6 +717,7 @@ const VERSE_LETTERING: Partial<Record<Variant, Record<string, VersePart[]>>> = {
     CHASING: [big('CHASING', 0.190, didone)],
     HIGHS: [big('Highs', 0.265, { ...didone, color: RED })],
     UNDER: [big('Under', 0.190, didone)],
+    AN: [big('Under', 0.190, didone), side('an', 1, 'serifWide')],
     INFLUENCE: [
       big('Influence', 0.200, { ...didone, color: RED }),
       { text: 'Under', x: 0.325, y: 0.405, cap: 0.055, face: 'serifWide' },
@@ -728,6 +737,7 @@ const VERSE_LETTERING: Partial<Record<Variant, Record<string, VersePart[]>>> = {
       { text: 'In', x: 0.38, y: 0.42, cap: 0.055, face: 'serifWide' },
     ],
     LOVE: [big('LOVE', 0.200, { color: RED, loveRuns: true })],
+    WHILE: [big('WHILE', 0.190, didone)],
     'IN THE HIGH': [big('High', 0.265, { ...didone, color: RED }), side('In the', -1, 'serifWide')],
     'I LOST': [big('I lost', 0.180, { face: 'serifWide', ...inverted })],
     'MY SIGHT': [big('MY SIGHT', 0.190, didone)],
@@ -743,6 +753,10 @@ const VERSE_LETTERING: Partial<Record<Variant, Record<string, VersePart[]>>> = {
     CHASING: [{ text: 'CHASING', x: 0.30, y: 0.36, cap: 0.068 }],
     HIGHS: [{ text: 'HIGHS', x: 0.66, y: 0.60, cap: 0.085, color: RED, script: true }],
     UNDER: [{ text: 'UNDER', x: 0.50, y: 0.50, cap: 0.100, color: RED }],
+    AN: [
+      { text: 'UNDER', x: 0.50, y: 0.50, cap: 0.100, color: RED },
+      { text: 'an', x: 0.50, y: 0.51, cap: 0.050, rotate: true },
+    ],
     INFLUENCE: [
       { text: 'UNDER', x: 0.50, y: 0.50, cap: 0.100, color: RED },
       { text: 'influence', x: 0.50, y: 0.51, cap: 0.050, rotate: true },
@@ -776,6 +790,7 @@ const VERSE_LETTERING: Partial<Record<Variant, Record<string, VersePart[]>>> = {
       { text: 'IN', x: 0.40, y: 0.38, cap: 0.042 },
     ],
     LOVE: [{ text: 'LOVE', x: 0.64, y: 0.62, cap: 0.095, color: RED, script: true }],
+    WHILE: [{ text: 'WHILE', x: 0.34, y: 0.40, cap: 0.058 }],
     'IN THE HIGH': [
       { text: 'IN THE', x: 0.27, y: 0.60, cap: 0.042 },
       { text: 'HIGH', x: 0.52, y: 0.60, cap: 0.085, color: RED },
@@ -998,8 +1013,8 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
       return;
     }
     if (text === 'THE' && slot.end - frame <= 1) return; // mother: word leaves one frame early
-    if (text === 'Fall') {
-      drawWord(ctx, 'Fall', cx, cy, {
+    if (text === 'Fall' || text === 'Fell') {
+      drawWord(ctx, text, cx, cy, {
         cap: cap(0.28), face: 'didone', color: RED, maxWidth: maxW,
       });
       if (framesIn >= 14) {
@@ -1029,6 +1044,7 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
       THE: { color: WHITE, cap: 0.19, face: 'didone' },
       MY: { color: WHITE, cap: 0.214, face: 'didone', blend: 'difference' },
       Minds: { color: WHITE, cap: 0.202, face: 'serifWide', blend: 'difference' },
+      "Mind's": { color: WHITE, cap: 0.202, face: 'serifWide', blend: 'difference' },
       AWAKE: { color: WHITE, cap: 0.214, face: 'didone', blend: 'difference' },
       I: { color: WHITE, cap: 0.214, face: 'didone', blend: 'difference' },
       FEEL: { color: WHITE, cap: 0.214, face: 'didone', blend: 'difference' },

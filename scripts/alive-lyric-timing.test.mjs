@@ -77,19 +77,26 @@ for (const [frame, word] of [[0, 'TAKE'], [20, 'ME'], [42, 'TO'], [105, 'THE'], 
   }
 }
 // Every verse word keeps its own lettering: none falls back to a blank frame.
-for (const [beat, word] of [[57, 'ALIVE'], [60.5, 'CHASING'], [64, 'HIGHS'], [67, 'UNDER'], [68.5, 'influence'], [71, 'influence'], [76.5, 'influence'], [76.75, "I'M OUT"], [77.75, 'DAMN'],
+for (const [beat, word] of [[57, 'ALIVE'], [60.5, 'CHASING'], [64, 'HIGHS'], [67, 'UNDER'], [68, 'an'], [68.5, 'influence'], [71, 'influence'], [76.5, 'influence'], [76.75, "I'M OUT"], [77.75, 'DAMN'],
   [83.25, 'RAVE'], [86.5, 'TONGUE'], [91.75, 'YOU TOOK'], [93, 'BREATH'], [95.25, 'AWAY'], [99.5, 'FELL'], [100.25, 'IN'], [100.75, 'LOVE'],
-  [104, 'HIGH'], [107.75, 'I LOST'], [109, 'MY SIGHT'], [111.75, 'FLASHING'], [114.25, 'LIGHTS']]) {
+  [102.5, 'WHILE'], [104, 'HIGH'], [107.75, 'I LOST'], [109, 'MY SIGHT'], [111.75, 'FLASHING'], [114.25, 'LIGHTS']]) {
   assert.ok(wordsAt(lyric, full, Math.round(beat * 72 / 7) + 1).includes(word), `lyric verse shows ${word}`);
 }
 
 // The reproductions sing these lines later, after their reference has ended.
 for (const [id, variant, shift, highs] of [['alive-condensed-wide', 'condensed', 0, 'HIGHS'], ['alive-serif-wide', 'serif', 1, 'Highs']]) {
   const template = makeTemplate(id, WIDE, variant), media = sceneOf(CAPACITY_BY_VARIANT[variant]);
-  for (const [beat, word] of [[67, 'CHASING'], [68, highs], [71, 'UNDER'], [72.5, 'INFLUENCE'], [75, 'INFLUENCE'], [80.75, "I'M OUT"], [81.75, 'DAMN'], [84.5, 'RAVE'], [86.5, 'TONGUE-TIED'], [104, 'HIGH']]) {
+  for (const [beat, word] of [[67, 'CHASING'], [68, highs], [71, 'UNDER'], [72, 'AN'], [72.5, 'INFLUENCE'], [75, 'INFLUENCE'], [80.75, "I'M OUT"], [81.75, 'DAMN'], [84.5, 'RAVE'], [86.5, 'TONGUE-TIED'], [104, 'HIGH']]) {
     const words = wordsAt(template, media, Math.round((beat + shift) * 72 / 7) + 1).map(text => text.toUpperCase());
     assert.ok(words.includes(word.toUpperCase()), `${variant} verse shows ${word}, not ${words}`);
   }
+}
+
+// The second serif chorus spells the sung words; the reference keeps its own.
+{
+  const long = sceneOf(CAPACITY_BY_VARIANT.serif);
+  assert.ok(wordsAt(serif, long, 200).includes('Fall') && wordsAt(serif, long, 1385).includes('Fell'), 'serif Fall / Fell');
+  assert.ok(wordsAt(serif, long, 1550).includes("Mind's"), "serif Mind's");
 }
 
 // Over LOVE, red and white take turns: each half beat changes exactly one of them.
