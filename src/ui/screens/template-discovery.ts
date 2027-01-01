@@ -159,9 +159,10 @@ const PORTRAIT_SHELF_BY_TEMPLATE: Partial<Record<TemplateId, Exclude<ShelfId, 'w
   'to-the-moon': 'travel',
   'platform-diary': 'travel',
 
-  // High-energy fast cuts & year dumps
+  // Recap, year-in-review & fast beat cuts
   'recap-2025': 'fast-beat',
   'year-dump': 'fast-beat',
+  rollover: 'fast-beat',
   'season-end': 'fast-beat',
   'party-recap': 'fast-beat',
   'recap-moments': 'fast-beat',
@@ -171,7 +172,6 @@ const PORTRAIT_SHELF_BY_TEMPLATE: Partial<Record<TemplateId, Exclude<ShelfId, 'w
   'month-book': 'collage-vlog',
   'dtmf-grid': 'collage-vlog',
   nest: 'collage-vlog',
-  rollover: 'collage-vlog',
   portal: 'collage-vlog',
   mosaic: 'collage-vlog',
   'vlog-two': 'collage-vlog',
@@ -183,18 +183,18 @@ const PORTRAIT_SHELF_BY_TEMPLATE: Partial<Record<TemplateId, Exclude<ShelfId, 'w
 /** Preferred lead ordering inside each shelf so iconic templates open every row. */
 const SHELF_PRIORITY: Record<ShelfId, readonly TemplateId[]> = {
   featured: ['cinema-memories', 'calling', 'love-film', 'photo-dump', 'plane-window', 'here-with-me', 'film-trip', 'keep-smiling', 'travel-2025', 'vlog-one'],
+  'fast-beat': ['recap-2025', 'year-dump', 'rollover', 'season-end', 'party-recap', 'pop-grid', 'recap-moments'],
   cinema: ['cinema-2026', 'end-roll', 'moments-cinema', 'camera-roll', 'thank-year'],
   travel: ['travel-record', 'city-recap', 'flight-abc', 'to-the-moon', 'travel-journal', 'platform-diary', 'city-moments'],
-  'fast-beat': ['recap-2025', 'year-dump', 'season-end', 'party-recap', 'pop-grid', 'recap-moments'],
-  'collage-vlog': ['month-book', 'dtmf-grid', 'nest', 'vlog-three', 'vlog-two', 'portal', 'rollover', 'little-moments', 'minute-vlog', 'mosaic'],
+  'collage-vlog': ['month-book', 'dtmf-grid', 'nest', 'vlog-three', 'vlog-two', 'portal', 'little-moments', 'minute-vlog', 'mosaic'],
   widescreen: ['cinema', 'shibuya-night', 'credits', 'retro-play', 'osaka-neon', 'tokyo-flash', 'year-in-motion', 'year-laurels'],
 };
 
 export const SHELF_ORDER: readonly ShelfId[] = [
   'featured',
+  'fast-beat',
   'cinema',
   'travel',
-  'fast-beat',
   'collage-vlog',
   'widescreen',
 ];
@@ -287,7 +287,7 @@ export function matchesQuickCategory(
     case 'cinema':
       return item.shelf === 'cinema' || item.vibe === 'cinematic' || item.tpl.id === 'cinema' || item.tpl.id === 'credits' || item.tpl.id === 'year-laurels';
     case 'fast-beat':
-      return item.shelf === 'fast-beat' || item.vibe === 'high-energy';
+      return item.shelf === 'fast-beat' || item.tags.includes('recap') || item.tags.includes('year') || item.vibe === 'high-energy';
     case 'collage-vlog':
       return item.shelf === 'collage-vlog' || templateStyle(item.tpl.id) === 'collage' || item.tags.includes('today-vlog');
     case 'widescreen':
@@ -437,7 +437,7 @@ export const discoveryCopy = {
       starter: '少素材就能剪',
       travel: '旅行與城市',
       cinema: '電影與片尾',
-      fastBeat: '高能踩點快剪',
+      fastBeat: 'Recap',
       collageVlog: '多格與日常',
       widescreen: '橫式 16:9',
     },
@@ -496,9 +496,9 @@ export const discoveryCopy = {
         desc: '登機窗、街景與旅程章節，為每一趟出發留底。',
       },
       'fast-beat': {
-        eyebrow: 'HIGH ENERGY · BEAT SYNC',
-        title: '高能踩點 · 一秒多張快剪',
-        desc: '重拍切換與年度回顧傾倒，素材越多越過癮。',
+        eyebrow: 'RECAP',
+        title: 'Recap',
+        desc: '年度回顧、跨年與快節奏相簿剪輯，把滿滿回憶濃縮成一支片。',
       },
       'collage-vlog': {
         eyebrow: 'COLLAGE & DAILY VLOG',
@@ -541,7 +541,7 @@ export const discoveryCopy = {
       starter: '少素材就能剪',
       travel: '旅行与城市',
       cinema: '电影与片尾',
-      fastBeat: '高能踩点快剪',
+      fastBeat: 'Recap',
       collageVlog: '多格与日常',
       widescreen: '横版 16:9',
     },
@@ -600,9 +600,9 @@ export const discoveryCopy = {
         desc: '登机窗、街景与旅程章节，为每一趟出发留底。',
       },
       'fast-beat': {
-        eyebrow: 'HIGH ENERGY · BEAT SYNC',
-        title: '高能踩点 · 一秒多张快剪',
-        desc: '重拍切换与年度回顾倾倒，素材越多越过瘾。',
+        eyebrow: 'RECAP',
+        title: 'Recap',
+        desc: '年度回顾、跨年与快节奏相册剪辑，把满满回忆浓缩成一支片。',
       },
       'collage-vlog': {
         eyebrow: 'COLLAGE & DAILY VLOG',
@@ -645,7 +645,7 @@ export const discoveryCopy = {
       starter: 'Quick start (≤12)',
       travel: 'Travel & city',
       cinema: 'Cinema & credits',
-      fastBeat: 'Fast beat cuts',
+      fastBeat: 'Recap',
       collageVlog: 'Collage & vlog',
       widescreen: 'Widescreen 16:9',
     },
@@ -704,9 +704,9 @@ export const discoveryCopy = {
         desc: 'Plane windows, transit beats, and trip chapters.',
       },
       'fast-beat': {
-        eyebrow: 'HIGH ENERGY · BEAT SYNC',
-        title: 'High-energy beat dumps',
-        desc: 'Rapid beat cuts built for big photo dumps and recaps.',
+        eyebrow: 'RECAP',
+        title: 'Recap',
+        desc: 'Year-in-review edits, beat-synced photo dumps, and rapid highlights.',
       },
       'collage-vlog': {
         eyebrow: 'COLLAGE & DAILY VLOG',
@@ -749,7 +749,7 @@ export const discoveryCopy = {
       starter: '少なめで開始',
       travel: '旅行・街歩き',
       cinema: '映画・エンドロール',
-      fastBeat: '高速ビート',
+      fastBeat: 'Recap',
       collageVlog: 'コラージュ・日常',
       widescreen: '横型 16:9',
     },
@@ -808,9 +808,9 @@ export const discoveryCopy = {
         desc: '飛行機の窓や街の景色をリズムよくまとめるシリーズ。',
       },
       'fast-beat': {
-        eyebrow: 'HIGH ENERGY · BEAT SYNC',
-        title: '高速ビート・フォトダンプ',
-        desc: '大量の写真や思い出をテンポよく一気に見せる快感。',
+        eyebrow: 'RECAP',
+        title: 'Recap',
+        desc: '1 年の振り返りやフォトダンプをテンポよく一気にまとめるシリーズ。',
       },
       'collage-vlog': {
         eyebrow: 'COLLAGE & DAILY VLOG',

@@ -462,10 +462,10 @@ export default function HomeScreen({
     ...(poolCount > 0
       ? [{ id: 'fits-library' as const, label: dCopy.categories.fitsLibrary(poolCount), count: fitsLibraryCount, accent: true }]
       : []),
+    { id: 'fast-beat', label: dCopy.categories.fastBeat },
+    { id: 'cinema', label: dCopy.categories.cinema },
     { id: 'starter', label: dCopy.categories.starter },
     { id: 'travel', label: dCopy.categories.travel },
-    { id: 'cinema', label: dCopy.categories.cinema },
-    { id: 'fast-beat', label: dCopy.categories.fastBeat },
     { id: 'collage-vlog', label: dCopy.categories.collageVlog },
     { id: 'widescreen', label: dCopy.categories.widescreen },
   ];
