@@ -5,7 +5,7 @@ import { lstat, mkdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { MAX_PHOTOS } from '../src/core/timeline.ts';
+import { MAX_PHOTOS, TIMELINE_LIMIT, mediaLimit } from '../src/core/timeline.ts';
 import { discover } from './catalog-data.mjs';
 import { McpServer } from './mcp/node_modules/@modelcontextprotocol/sdk/dist/esm/server/mcp.js';
 import { StdioServerTransport } from './mcp/node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js';
@@ -145,10 +145,11 @@ tool(server, 'add_template', {
 
 tool(server, 'render_template', {
   title: 'Render ReelsOnBeat template',
-  description: `Export a template at original, 30, 45, 60, or photo-count-following length with built-in samples or 6–${MAX_PHOTOS} named studio/inbox media files.`,
+  description: `Export a template at original, 30, 45, 60, or photo-count-following length with built-in samples or 6–${TIMELINE_LIMIT} named studio/inbox media files (alive-ghost: up to ${MAX_PHOTOS}).`,
   inputSchema: { slug: slugSchema, length: lengthSchema, media: z.array(fileSchema).min(6).max(MAX_PHOTOS).optional() },
 }, async ({ slug, length, media }) => {
   if (!(await templateList()).some((item) => item.slug === slug)) throw Error('Template is not selectable.');
+  if (media && media.length > mediaLimit(slug)) throw Error(`${slug} takes 6 to ${mediaLimit(slug)} media files.`);
   const inputs = media ? await Promise.all(media.map((name) => inboxFile(name))) : [];
   await ensureStudioServer();
   return await runScript('sample.mjs', [slug, length, ...inputs], 360_000);

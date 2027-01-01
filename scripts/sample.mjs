@@ -3,7 +3,7 @@ import { mkdir, stat } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MAX_PHOTOS } from '../src/core/timeline.ts';
+import { mediaLimit } from '../src/core/timeline.ts';
 import { assertStudioIdentity, studioUrl } from './workspace/config.mjs';
 import { enterQueue } from './verification/queue.mjs';
 import { startExport } from './verification/start-export.mjs';
@@ -18,7 +18,7 @@ const numbered = input[0] === '--numbered'
   : null;
 const photos = numbered ? numbered.entries.map(entry => entry.path) : input.length ? input.map(file => resolve(file)) :
   (id === 'cinema' ? [11,10,2,5,9,6,8,1,12] : [10,2,1,5,8,9,6,12,11]).map(n => join(base, 'public/samples', String(n).padStart(2, '0') + '.webp'));
-if (photos.length < 6 || photos.length > MAX_PHOTOS) throw Error(`Provide 6 to ${MAX_PHOTOS} photos or clips.`);
+if (photos.length < 6 || photos.length > mediaLimit(id)) throw Error(`Provide 6 to ${mediaLimit(id)} photos or clips.`);
 for (const photo of photos) await stat(photo);
 await enterQueue('sample', { kind: 'light' });
 await assertStudioIdentity();

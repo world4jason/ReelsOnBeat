@@ -20,5 +20,5 @@
 
 1. 呼叫 list_templates 查看代號。把提供的影片複製到 studio/inbox/，保留原檔。媒體參數只用檔名。
 2. 要製作模板就用 add_template，傳入 file、全新的 slug、displayName。只想分析就用 analyze_reference 和獨立 slug。兩者都會建立分析資料，不能重用同一個 slug。
-3. 依 AGENTS.md 檢查分鏡、手調動畫。render_template 需要 slug 和字串 length，可用 original、30、45、60、follow。follow 依照片數與模板節奏決定片長，最長 60 秒。media 可指定 6–206 個檔名，省略時使用專案範例照片。
+3. 依 AGENTS.md 檢查分鏡、手調動畫。render_template 需要 slug 和字串 length，可用 original、30、45、60、follow。follow 依照片數與模板節奏決定片長，最長 60 秒。media 可指定 6–187 個檔名（alive-ghost 最多 206 個），省略時使用專案範例照片。
 4. 匯出成功後對 cinema 或 calling 呼叫 package_for_edits，傳入 slug。它讀取該模板最近的成片並另建 studio/handoffs/ 子資料夾。要拆 60 秒版就最後匯出 60 秒。也可直接執行 `node scripts/edits.mjs cinema`。

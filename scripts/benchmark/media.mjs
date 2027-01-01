@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MAX_PHOTOS } from '../../src/core/timeline.ts';
+import { mediaLimit } from '../../src/core/timeline.ts';
 import { enterQueue } from '../verification/queue.mjs';
 
 const project = fileURLToPath(new URL('../../', import.meta.url));
@@ -40,14 +40,15 @@ if (!media.length && !synthetic) {
   media.push(...[1, 2, 5, 6, 8, 9, 10, 11, 12].map((n) =>
     join(project, 'public/samples', `${String(n).padStart(2, '0')}.webp`)));
 }
+const limit = mediaLimit(template);
 if (count && !synthetic) {
-  if (count < 6 || count > MAX_PHOTOS) throw new Error(`--count must be 6 to ${MAX_PHOTOS}`);
+  if (count < 6 || count > limit) throw new Error(`--count must be 6 to ${limit}`);
   const source = [...media];
   media.length = 0;
   for (let i = 0; i < count; i++) media.push(source[i % source.length]);
 }
-if (synthetic ? (count < 6 || count > MAX_PHOTOS || media.length > 0) : (media.length < 6 || media.length > MAX_PHOTOS)) {
-  throw new Error(`Pass 6 to ${MAX_PHOTOS} files, or use --synthetic with --count 6..${MAX_PHOTOS}`);
+if (synthetic ? (count < 6 || count > limit || media.length > 0) : (media.length < 6 || media.length > limit)) {
+  throw new Error(`Pass 6 to ${limit} files, or use --synthetic with --count 6..${limit}`);
 }
 const fileStats = synthetic ? [] : await Promise.all(media.map((file) => stat(file)));
 
