@@ -175,12 +175,15 @@
 
 /* Photo and text panels share the adjustment sheet's title bar and motion. */
 .backdrop {
-  position: fixed; inset: 0; z-index: 20; display: flex; align-items: end; justify-content: center;
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: end; justify-content: center;
   background: rgb(0 0 0 / 50%); font: 400 14px/18px var(--font-sans); color: var(--color-kit-text);
 }
 .backdrop .sheet {
   position: relative; display: flex; flex-direction: column; width: min(100%, 448px);
   padding-bottom: max(16px, env(safe-area-inset-bottom)); margin: 0;
+}
+.backdrop .sheetHead {
+  position: sticky; top: 0; z-index: 2; background: var(--color-kit-surface);
 }
 .backdrop .sheet[data-keyboard] { max-height: 100%; }
 .backdrop .sheet > :not(ol) { flex-shrink: 0; }
@@ -369,10 +372,14 @@
   .mobileTabs button { padding: 0 10px; font-size: 13px; color: #aeafb4; }
   .mobileTabs button[aria-pressed=true] { color: white; font-weight: 650; box-shadow: inset 0 -2px white; }
   .mobileTabs span { margin-left: auto; font-size: 12px; color: #d6d7db; }
-  .dockContent { display: block; max-height: 40dvh; overflow-y: auto; overscroll-behavior: contain; }
+  .frame[data-settings=true] .stage { flex: 0 0 auto; height: clamp(208px, 32dvh, 260px); min-height: 204px; }
+  .dockContent {
+    display: flex; flex-direction: column; flex: 1 1 0; min-height: 0;
+    overflow-y: auto; overscroll-behavior: contain; padding-bottom: 16px;
+  }
   .dockContent[data-settings=false] .mobileSettings { display: none; }
-  .mobileSettings { display: block; padding-top: 8px; }
-  .bottom { margin-top: 5px; }
+  .mobileSettings { display: block; order: 1; padding-top: 6px; }
+  .bottom { margin-top: 0; padding-top: 6px; padding-bottom: max(6px, env(safe-area-inset-bottom)); border-top: 1px solid rgb(255 255 255 / 10%); background: black; }
 }
 
 .durationChoice {
@@ -388,10 +395,9 @@
 }
 .durationChoice[data-short=true] { background: #fff2db; color: #744100; }
 @media (max-width: 950px) {
-  .durationChoice { margin: 4px 12px; background: #162b28; color: #dbf9ee; padding: 4px 8px; }
+  .durationChoice { order: 2; margin: 10px 12px 4px; background: #162b28; color: #dbf9ee; padding: 6px 10px; }
   .durationChoice button { min-height: 44px; }
   .durationChoice[data-short=true] { background: #332918; color: #ffdfab; }
-  .dock:has(.durationChoice) .dockContent { max-height: min(40dvh, calc(100dvh - 324px)); }
 }
 
 @media (min-width: 951px) {
@@ -467,7 +473,7 @@
 .gridScroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; flex: 1; padding: 3px; }
 @media (max-width: 950px) {
   .frame .dock:not([hidden]) { display: contents; }
-  .bottom { order: 2; flex: none; margin-bottom: 6px; }
+  .bottom { order: 2; flex: none; margin-bottom: 0; }
   .mediaDock { flex: none; height: clamp(185px, 34dvh, 340px); padding: 0 10px 4px; border-radius: 0; border: none; }
   .frame:is([data-settings=true], [data-panel]) .mediaDock { display: none; }
   .frame[data-settings=false] :is(.durationChoice, .dockContent) { display: none; }

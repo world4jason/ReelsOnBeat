@@ -245,17 +245,19 @@ test('mobile StoryViewer picker works right after swipe and across saved-draft c
 
   const layering = await exportSheet.evaluate((dialog) => {
     const backdrop = dialog.parentElement!;
-    const editor = backdrop.previousElementSibling as HTMLElement | null;
+    const editor = document.querySelector<HTMLElement>('[inert]');
     const editorZ = editor ? getComputedStyle(editor).zIndex : null;
     const backdropZ = getComputedStyle(backdrop).zIndex;
     return {
+      portaledToBody: backdrop.parentElement === document.body,
       editorZ,
       backdropZ,
       editorCoversBackdrop: editorZ !== null && editorZ !== 'auto' && Number(editorZ) >= Number(backdropZ),
     };
   });
+  expect(layering.portaledToBody).toBe(true);
   expect(layering.editorCoversBackdrop).toBe(false);
-  expect(Number(layering.backdropZ)).toBeGreaterThanOrEqual(20);
+  expect(Number(layering.backdropZ)).toBeGreaterThanOrEqual(50);
 
   // Cancel export settings, confirm editor responds again, and verify Text sheet also renders above .editor.
   await exportSheet.getByRole('button', { name: '取消', exact: true }).click();
@@ -268,9 +270,39 @@ test('mobile StoryViewer picker works right after swipe and across saved-draft c
     const editor = document.querySelector<HTMLElement>('[inert]');
     const editorZ = editor ? getComputedStyle(editor).zIndex : null;
     const backdropZ = getComputedStyle(backdrop).zIndex;
-    return editorZ !== null && editorZ !== 'auto' && Number(editorZ) >= Number(backdropZ);
+    return {
+      portaledToBody: backdrop.parentElement === document.body,
+      covered: editorZ !== null && editorZ !== 'auto' && Number(editorZ) >= Number(backdropZ),
+    };
   });
-  expect(textLayering).toBe(false);
+  expect(textLayering.portaledToBody).toBe(true);
+  expect(textLayering.covered).toBe(false);
+  await textSheet.getByRole('button', { name: '完成', exact: true }).click();
+
+  // 4. On a small phone (375x667), Template & Music tab keeps vertical preview readable, scrolls above the bottom bar, and supports Compatible-only filter.
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.getByRole('button', { name: '模板與配樂', exact: true }).click();
+  const compatibleToggle = page.getByTestId('filter-compatible-only');
+  await expect(compatibleToggle).toBeVisible();
+  const layout = await page.evaluate(() => {
+    const canvas = document.querySelector<HTMLElement>('[data-testid="preview-canvas"]');
+    const dockContent = document.querySelector<HTMLElement>('[data-settings="true"] [data-settings="true"]');
+    const bottom = document.querySelector<HTMLElement>('[data-return="make"]')?.parentElement;
+    return {
+      previewHeight: canvas ? canvas.getBoundingClientRect().height : 0,
+      dockBottom: dockContent ? dockContent.getBoundingClientRect().bottom : 0,
+      bottomTop: bottom ? bottom.getBoundingClientRect().top : 0,
+    };
+  });
+  expect(layout.previewHeight).toBeGreaterThanOrEqual(135);
+  expect(layout.dockBottom).toBeLessThanOrEqual(layout.bottomTop + 1);
+
+  const allTemplateCount = await page.locator('[role="group"][aria-label="模板"] button[data-template-id]').count();
+  await compatibleToggle.click();
+  await expect(compatibleToggle).toHaveAttribute('aria-pressed', 'true');
+  const compatibleCount = await page.locator('[role="group"][aria-label="模板"] button[data-template-id]').count();
+  expect(compatibleCount).toBeGreaterThan(0);
+  expect(compatibleCount).toBeLessThan(allTemplateCount);
 });
 
 test('curated shelves, category pills, music vibe filters, hover audio toggle, swipe-listen, and similar switcher work cleanly', async ({ page }) => {

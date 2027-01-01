@@ -27,6 +27,7 @@ function draftSignature(project: Project): string {
 function sameDraftWriteVersion(a: Project, b: Project): boolean {
   return a.id === b.id && a.updatedAt === b.updatedAt && a.locale === b.locale && a.seed === b.seed
     && a.templateId === b.templateId && a.title === b.title && a.subtitle === b.subtitle
+    && a.exportQuality === b.exportQuality
     && a.photos.length === b.photos.length && a.photos.every((photo, index) => photo.id === b.photos[index]?.id);
 }
 

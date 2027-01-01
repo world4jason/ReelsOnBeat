@@ -87,13 +87,13 @@ Photos and clips each count as one item. The editor blocks export until the mini
 | recap-2025 | 48 | 142 | About 0.4 seconds |
 | party-recap | 35 | 123 | About 0.5 seconds |
 | moments-cinema | 35 | 69 | About 1.0 seconds |
-| osaka-neon | 32 | 57 | About 0.9 seconds |
+| osaka-neon | 38 | 63 | About 0.9 seconds |
 | flight-abc | 14 | 60 | About 0.9 seconds |
 | tokyo-flash | 23 | 137 | About 0.3 seconds |
-| to-the-moon | 28 | 80 | About 0.2 seconds |
 | year-in-motion | 35 | 35 | About 7.8 seconds |
 | platform-diary | 29 | 29 | About 0.5 seconds |
 | year-laurels | 42 | 42 | About 0.8 seconds |
+| to-the-moon | 28 | 80 | About 0.2 seconds |
 | nest | 30 | 118 | Varies by slot |
 | rollover | 24 | 96 | Varies by slot |
 | portal | 27 | 27 | First item spans 13.3 seconds, others 2.5–5.9 seconds (median 3.7 seconds). Short clips hold their last frame |

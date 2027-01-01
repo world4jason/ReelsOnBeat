@@ -1,9 +1,12 @@
 import { ease, FPS } from '../../core/timeline';
-import type { AssetReq, Ctx2D, Scene, ScenePhoto, Template } from '../contract';
+import type { Ctx2D, Scene, ScenePhoto, Template } from '../contract';
 import { coverPhoto, displayFont } from '../shared/draw';
+import {
+  drawOpening, drawTintRelease, OPENING_END, OPENING_SLOTS, OPENING_STARTS, openingSlots, openingSpan,
+} from '../shared/osaka-opening';
 
-/** The reference has 32 photo-bearing shots; the final 0.2s is only a fade. */
-export const slots = 32;
+/** Twelve items in the five-second opening, then 26 single shots; the final 0.2s is only a fade. */
+export const slots = 38;
 export const step = FPS;
 
 const W = 1280;
@@ -11,11 +14,11 @@ const H = 720;
 const SECONDS = 34.8;
 const FRAMES = Math.round(SECONDS * FPS);
 const CUTS = [
-  0.8, 1.68, 2.6, 4.08, 4.56, 5, 6.64, 7.52, 7.76, 8.32, 9.2, 9.84,
+  6.64, 7.52, 7.76, 8.32, 9.2, 9.84,
   10.8, 11.76, 12.72, 13.68, 14.44, 14.92, 16.8, 17.76, 19.2, 20.16,
   20.64, 22.08, 22.52, 23.48, 23.96, 24.44, 25.4, 26.12, 31.6, 34.6,
 ].map((seconds) => Math.round(seconds * FPS));
-const BOUNDARIES = [0, ...CUTS, FRAMES];
+const BOUNDARIES = [...OPENING_STARTS, OPENING_END, ...CUTS, FRAMES];
 const END_CARD_START = Math.round(31.6 * FPS);
 const BLACKOUT_START = Math.round(34.6 * FPS);
 
@@ -25,8 +28,9 @@ function slotAt(frame: number) {
 }
 
 function shotProgress(frame: number, slot: number) {
-  const start = BOUNDARIES[slot]!;
-  const end = BOUNDARIES[slot + 1]!;
+  const { start, end } = slot < OPENING_SLOTS
+    ? openingSpan(slot)
+    : { start: BOUNDARIES[slot]!, end: BOUNDARIES[slot + 1]! };
   return Math.max(0, Math.min(1, (frame - start) / Math.max(1, end - start - 1)));
 }
 
@@ -99,32 +103,27 @@ function paintPhoto(
   ctx.restore();
 }
 
-function drawPoster(
-  ctx: Ctx2D, scene: Scene, frame: number, ending: boolean, openingVariant: number,
+function drawEndCard(
+  ctx: Ctx2D, scene: Scene, frame: number,
   photo: ScenePhoto | undefined, get: Parameters<Template['draw']>[3],
 ) {
-  const localFrame = ending ? frame - END_CARD_START : frame;
+  const localFrame = frame - END_CARD_START;
   const fadeIn = ease.smooth(localFrame / Math.max(1, FPS * 0.18));
-  const duration = ending ? BLACKOUT_START - END_CARD_START : Math.round(2.6 * FPS);
-  const fadeOut = ending
-    ? 1 - ease.smooth((localFrame - (duration - FPS * 0.32)) / (FPS * 0.32))
-    : 1;
+  const duration = BLACKOUT_START - END_CARD_START;
+  const fadeOut = 1 - ease.smooth((localFrame - (duration - FPS * 0.32)) / (FPS * 0.32));
   const alpha = Math.max(0, Math.min(1, fadeIn * fadeOut));
   if (alpha <= 0) return;
 
   ctx.save();
   ctx.globalAlpha = alpha;
   // Printed vermilion disc and restrained ink texture echo the source poster.
-  const posterTint = ending
-    ? 'rgba(5,8,14,.32)'
-    : [ 'rgba(175,62,34,.38)', 'rgba(5,8,17,.52)', 'rgba(38,99,148,.54)' ][openingVariant] ?? 'rgba(5,8,14,.2)';
-  ctx.fillStyle = posterTint;
+  ctx.fillStyle = 'rgba(5,8,14,.32)';
   ctx.fillRect(0, 0, W, H);
   // The reference disc sits behind the tower subject; an opaque disc would
   // bury an arbitrary user photo, so the disc becomes a ringed circular
   // window that redraws the aligned photo at full strength without double-scale ghosting.
-  const discColor = ending ? '#d62b25' : openingVariant === 1 ? '#bf3933' : '#edcf83';
-  const discRadius = ending ? 206 : openingVariant === 1 ? 184 : 211;
+  const discColor = '#d62b25';
+  const discRadius = 206;
   if (photo) {
     ctx.save();
     ctx.beginPath();
@@ -147,9 +146,9 @@ function drawPoster(
 
   // Fine printed stripes give the blue poster beat its distinctive graphic texture.
   ctx.save();
-  ctx.globalAlpha = ending ? 0.11 : openingVariant === 2 ? 0.2 : 0.08;
-  ctx.fillStyle = ending ? '#ffe3b4' : openingVariant === 2 ? '#d7ebfa' : '#ffe3b4';
-  const stripeSpacing = openingVariant === 2 && !ending ? 25 : 42;
+  ctx.globalAlpha = 0.11;
+  ctx.fillStyle = '#ffe3b4';
+  const stripeSpacing = 42;
   for (let x = 0; x < W; x += stripeSpacing) {
     const stripeWidth = x % (stripeSpacing * 3) === 0 ? 3 : 1;
     ctx.fillRect(x, 0, stripeWidth, H);
@@ -163,8 +162,8 @@ function drawPoster(
   ctx.fillRect(0, 0, W, H);
 
   // Japanese-poster inspired vertical type remains editable through the two copy fields.
-  verticalCopy(ctx, scene.title, displayFont(scene), W * 0.18, H * 0.5, H * 0.78, ending ? 134 : 156, '#fff0d5');
-  verticalCopy(ctx, scene.subtitle, displayFont(scene), W * 0.82, H * 0.5, H * 0.78, ending ? 134 : 156, '#fff0d5');
+  verticalCopy(ctx, scene.title, displayFont(scene), W * 0.18, H * 0.5, H * 0.78, 134, '#fff0d5');
+  verticalCopy(ctx, scene.subtitle, displayFont(scene), W * 0.82, H * 0.5, H * 0.78, 134, '#fff0d5');
 
   ctx.restore();
 }
@@ -172,10 +171,6 @@ function drawPoster(
 function photoAt(scene: Scene, frame: number) {
   if (!scene.photos.length) return undefined;
   return scene.photos[Math.min(slotAt(frame), scene.photos.length - 1)];
-}
-
-function imageRequest(photo: ScenePhoto): AssetReq {
-  return { id: photo.id, tier: 'L' };
 }
 
 export const template: Template = {
@@ -190,24 +185,30 @@ export const template: Template = {
     return filled ? BOUNDARIES[filled]! : 0;
   },
   assetsAt(frame, scene) {
-    const photo = photoAt(scene, frame);
-    if (!photo) return [];
-    const slot = slotAt(frame);
-    const sample = sampleAt(photo, frame, slot);
-    return [{ ...imageRequest(photo), ...(sample === undefined ? {} : { sample }) }];
+    const visible = frame < OPENING_END ? openingSlots(frame) : [Math.min(slotAt(frame), scene.photos.length - 1)];
+    return visible.flatMap(slot => {
+      const photo = scene.photos[slot];
+      if (!photo) return [];
+      const sample = sampleAt(photo, frame, slot);
+      return [{ id: photo.id, tier: 'L' as const, ...(sample === undefined ? {} : { sample }) }];
+    });
   },
   draw(ctx, frame, scene, get) {
     ctx.fillStyle = '#07090e';
     ctx.fillRect(0, 0, W, H);
+    if (frame < OPENING_END) {
+      drawOpening(ctx, scene, frame, get, (photo, slot) => sampleAt(photo, frame, slot));
+      return;
+    }
     const photo = photoAt(scene, frame);
     if (photo) {
       paintPhoto(ctx, photo, frame, slotAt(frame), get);
       ctx.fillStyle = 'rgba(5,8,14,.12)';
       ctx.fillRect(0, 0, W, H);
+      drawTintRelease(ctx, frame);
     }
 
-    if (frame < Math.round(2.6 * FPS)) drawPoster(ctx, scene, frame, false, slotAt(frame), photo, get);
-    else if (frame >= END_CARD_START && frame < BLACKOUT_START) drawPoster(ctx, scene, frame, true, 0, photo, get);
+    if (frame >= END_CARD_START && frame < BLACKOUT_START) drawEndCard(ctx, scene, frame, photo, get);
     else if (frame >= BLACKOUT_START) {
       ctx.fillStyle = `rgba(0,0,0,${ease.smooth((frame - BLACKOUT_START) / Math.max(1, FRAMES - BLACKOUT_START - 1))})`;
       ctx.fillRect(0, 0, W, H);
