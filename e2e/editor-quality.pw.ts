@@ -37,8 +37,9 @@ test('an unsupported 4K export offers 1080p and keeps the picker in sync', async
   const picker = page.getByRole('combobox', { name: '匯出畫質' });
   await picker.selectOption('2160');
   await page.getByRole('button', { name: '製作影片', exact: true }).click();
-  await page.getByRole('dialog', { name: '匯出設定' }).getByRole('button', { name: '開始匯出' }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: /1080p/ }).click();
+  await withExport(page, () => page.getByRole('dialog', { name: '匯出設定' }).getByRole('button', { name: '開始匯出' }).click());
+  await withExport(page, () => page.getByRole('alertdialog').getByRole('button', { name: /1080p/ }).click());
   await expect(page.getByRole('link', { name: '下載影片檔' })).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText(/^成品 1080p .*平均總碼率/)).toBeVisible();
 });
+import { withExport } from './helpers/with-export';

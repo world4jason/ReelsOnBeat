@@ -1,5 +1,6 @@
 // Run with the dev server running. Uses only bundled test pictures, never records music.
 import { verificationUrl } from './verification/studio.mjs';
+import { runExport } from './verification/export-lease.mjs';
 import { discover } from './catalog-data.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -127,7 +128,7 @@ try {
   }
   await button('恢復配樂').waitFor();
   await button('製作影片').click();
-  await button('開始匯出').click();
+  await runExport(page, () => button('開始匯出').click());
   const link = page.getByRole('link', { name: '下載影片檔' });
   await link.waitFor({ timeout: 180000 });
   const download = page.waitForEvent('download');
