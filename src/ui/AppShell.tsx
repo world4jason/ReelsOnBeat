@@ -16,7 +16,8 @@ import type { PhotoFraming, TemplateId, VideoEdit } from '../templates/contract'
 import { drawsCaption, templates } from '../templates/registry';
 import AlertDialog, { ALERT_ROW, returnTarget } from './AlertDialog';
 import { fieldLabels } from './field-labels';
-import { loadSamples } from './sample-photos';
+import { loadTrialFiles } from './sample-photos';
+import { markTrialChoiceMade } from './trial-preference';
 import { buildScene, initialState, NEW_PROJECT_EXPORT_QUALITY, reducer } from './editor-state';
 import DoneScreen from './screens/DoneScreen';
 import DraftsTab from './screens/DraftsTab';
@@ -199,9 +200,13 @@ export default function AppShell({ locale }: { locale: Locale }) {
 
   async function trySamples(id: TemplateId) {
     const turn = ++opening.current;
-    const samples = await loadSamples();
+    const files = await loadTrialFiles(id);
     if (turn !== opening.current || mediaImport.isReading()) return;
-    await mediaImport.addSampleFiles(Array.from(samples, ([name, blob]) => new File([blob], name + '.webp', { type: blob.type })), id);
+    if (await mediaImport.addSampleFiles(files, id)) markTrialChoiceMade();
+  }
+
+  function replaceTrialMedia() {
+    newProjectGuard.requestNewProject(() => mediaImport.launchPicker(undefined, true));
   }
   const expireToast = useCallback((id: number) => dispatch({ type: 'toastExpired', id }), []);
   const dropRemoval = useCallback(() => dispatch({ type: 'removalDropped' }), []);
@@ -348,6 +353,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
             const files = Array.from(event.target.files ?? []);
             // Cleared, so picking the same files again still fires.
             event.target.value = '';
+            if (files.length > 0) markTrialChoiceMade();
             void mediaImport.addFiles(files);
           }}
         />
@@ -469,6 +475,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               onExportSettingsOpenChange={setExportSettingsOpen}
               appended={appended}
               samplePreview={state.samplePreview}
+              onReplaceTrialMedia={replaceTrialMedia}
               importing={state.importStage === 'usable'}
               draftSaveStatus={draftSaveStatus}
               importProgress={state.importStage === 'usable' ? state.progress : null}
@@ -685,7 +692,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
           )}
           {tab !== 'ai' && <HomeScreenSheet t={t} phase={state.phase} />}
           {!sheetOpen && !pairsOpen && !titleOpen && !leaving && !partialExport && !state.failure && <OnboardingCoach locale={locale} phase={state.phase} importing={state.importStage === 'usable'} tab={tab} storyOpen={storyOpen}
-            exportSettingsOpen={exportSettingsOpen} resetVersion={tutorialReset} />}
+            samplePreview={state.samplePreview} exportSettingsOpen={exportSettingsOpen} resetVersion={tutorialReset} />}
           <Toasts t={t} toasts={state.toasts} onExpire={expireToast} />
         </>
       )}

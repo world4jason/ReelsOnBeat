@@ -16,7 +16,7 @@ test('mobile text and export sheets stay in the visible viewport', async ({ page
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/zh-tw');
   await page.locator('[data-testid="template-card"][data-id="cinema-memories"] button').first().click();
-  const sample = page.getByRole('button', { name: '用範例試編' });
+  const sample = page.getByRole('button', { name: '用範例照片試玩' });
   await expect(sample).toBeEnabled({ timeout: 15_000 });
   await sample.click();
   await expect(page.getByTestId('preview-canvas')).toBeVisible({ timeout: 15_000 });
@@ -61,7 +61,7 @@ test('mobile editor sheets follow zoom and horizontal panning', async ({ page, b
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto('/zh-tw');
   await page.locator('[data-testid="template-card"][data-id="photo-dump"] button').first().tap();
-  await page.getByRole('button', { name: '用範例試編' }).tap();
+  await page.getByRole('button', { name: '用範例照片試玩' }).tap();
   const cdp = await page.context().newCDPSession(page);
   const zoom = (pageScaleFactor: number) => cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor });
 

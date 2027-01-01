@@ -75,6 +75,8 @@ export type EditorState = {
   /** The language of the video's words when it was reopened from history; `null` means the page's. */
   videoLocale: Locale | null;
   samplePreview: boolean;
+  /** A real-media import from the built-in trial is kept separate until it succeeds. */
+  trialReplacement: boolean;
   /** A first import can become editable while later files are still decoding. */
   importStage: 'none' | 'processing' | 'usable' | 'completed' | 'cancelled';
   /** The batch being read. It joins `photos` only when the whole batch is done. */
@@ -86,7 +88,7 @@ export type EditorState = {
 
 export type Action =
   /** `templateId` is set where the picker was opened for one template; otherwise the chosen one stays. */
-  | { type: 'ingestStarted'; total: number; seed: number; progressive?: boolean; templateId?: TemplateId; locale?: Locale }
+  | { type: 'ingestStarted'; total: number; seed: number; progressive?: boolean; templateId?: TemplateId; locale?: Locale; trialReplacement?: boolean }
   | { type: 'reordered'; from: string; to: string }
   | { type: 'captionSet'; id: string; caption: string }
   | { type: 'framingSet'; id: string; framing: PhotoFraming }
@@ -174,6 +176,7 @@ export const initialState: EditorState = {
   projectId: null,
   videoLocale: null,
   samplePreview: false,
+  trialReplacement: false,
   importStage: 'none',
   incoming: [],
   progress: { done: 0, total: 0 },
@@ -244,6 +247,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
         incoming: [],
         progress: { done: 0, total: action.total },
         importStage: action.progressive ? 'processing' : 'none',
+        trialReplacement: action.trialReplacement ?? false,
         toasts: [],
       };
     }
@@ -346,7 +350,8 @@ export function reducer(state: EditorState, action: Action): EditorState {
         ? Array.from(action.updates).filter(([index]) => index >= photos.length).map(([, photo]) => photo)
         : state.incoming;
       const hasImportedAssets = state.importStage === 'usable' || state.incoming.length > 0 || Boolean(action.updates?.size);
-      const finalPhotos = [...photos, ...added];
+      const replacingTrial = state.trialReplacement && added.length > 0;
+      const finalPhotos = replacingTrial ? added : [...photos, ...added];
       const isFirstImport = state.importStage === 'processing' || state.importStage === 'usable';
       const nextTemplate = isFirstImport ? state.templateId : action.templateId ?? state.templateId;
       const baseState = nextTemplate === state.templateId ? state : switchCopy(state, nextTemplate);
@@ -354,13 +359,14 @@ export function reducer(state: EditorState, action: Action): EditorState {
         ...baseState,
         phase: 'edit',
         importStage: isFirstImport ? 'completed' : 'none',
+        trialReplacement: false,
         templateId: nextTemplate,
         ...(hasImportedAssets ? {
           samplePreview: action.samplePreview ?? false,
           ...(action.samplePreview ? { adjustments: newMixes(true) } : {}),
         } : {}),
         photos: finalPhotos,
-        pairGroups: state.photos.length ? state.pairGroups?.map((group, i) => {
+        pairGroups: replacingTrial ? undefined : state.photos.length ? state.pairGroups?.map((group, i) => {
           const ids = group.map(id => remap.get(id) ?? id);
           return i === 5 ? [...ids, ...added.map(photo => photo.id)] : ids;
         }) : undefined,
@@ -379,6 +385,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
         photos: keptPhotos,
         incoming: [],
         importStage: progressive ? 'cancelled' : state.importStage,
+        trialReplacement: false,
         progress: { done: 0, total: 0 },
       };
       // Back home, where the main button gives the default template, whichever card was tapped.

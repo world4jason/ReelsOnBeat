@@ -4,33 +4,42 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Locale } from '../i18n';
 import type { StudioTab } from '../features/navigation/use-project-navigation';
+import { preferTrial, resetTrialChoice } from './trial-preference';
 import css from './onboarding-coach.module.css';
 
 type TipId = 'home' | 'media' | 'editor' | 'export';
 type TipCopy = { title: string; body: string; know: string; skip: string };
 
 const storageKey = (id: TipId) => 'reelsonbeat.onboarding.' + id + '.v1';
-const tipCopy: Record<Locale, Record<TipId, TipCopy>> = {
+const tipCopy: Record<Locale, Record<TipId, TipCopy> & Record<'trial' | 'switchMedia', Pick<TipCopy, 'title' | 'body'>>> = {
   'zh-Hant': {
-    home: { title: '開始製作', body: '挑一個喜歡的模板，再選照片和短片。也可以先選素材，之後再挑模板。', know: '知道了', skip: '略過教學' },
+    home: { title: '開始製作', body: '先挑一個模板，用內建照片試玩。不用先準備自己的照片或影片。', know: '知道了', skip: '略過教學' },
+    trial: { title: '用範例照片試玩', body: '點「用範例照片試玩」，就能直接進入編輯器。' },
+    switchMedia: { title: '試玩中', body: '試著調整順序、構圖或修改可編輯的標題。預覽後點「換成我的素材」，模板和標題都會保留。' },
     media: { title: '選擇素材', body: '照片和短片可以混搭。選取時依照你想要的播放順序排列就好。', know: '知道了', skip: '略過教學' },
     editor: { title: '調整播放順序', body: '拖曳下方素材即可調整順序，也可以點素材替換或裁切。', know: '知道了', skip: '略過教學' },
     export: { title: '準備匯出', body: '影片製作期間請保持這個畫面開啟，完成後再下載 MP4。', know: '知道了', skip: '略過教學' },
   },
   'zh-Hans': {
-    home: { title: '开始制作', body: '挑一个喜欢的模板，再选照片和短片。也可以先选素材，之后再挑模板。', know: '知道了', skip: '跳过教学' },
+    home: { title: '开始制作', body: '先挑一个模板，用内置照片试玩。不用先准备自己的照片或视频。', know: '知道了', skip: '跳过教学' },
+    trial: { title: '用示例照片试玩', body: '点「用示例照片试玩」，就能直接进入编辑器。' },
+    switchMedia: { title: '试玩中', body: '试着调整顺序、构图或修改可编辑的标题。预览后点「换成我的素材」，模板和标题都会保留。' },
     media: { title: '选择素材', body: '照片和短片可以混搭。选择时按你想要的播放顺序排列就好。', know: '知道了', skip: '跳过教学' },
     editor: { title: '调整播放顺序', body: '拖动下方素材即可调整顺序，也可以点素材替换或裁切。', know: '知道了', skip: '跳过教学' },
     export: { title: '准备导出', body: '视频制作期间请保持这个页面打开，完成后再下载 MP4。', know: '知道了', skip: '跳过教学' },
   },
   en: {
-    home: { title: 'Get started', body: 'Pick a template, then choose photos and clips. You can also choose your media first.', know: 'Got it', skip: 'Skip tutorial' },
+    home: { title: 'Get started', body: 'Pick a template to try with built-in photos. You can add your own later.', know: 'Got it', skip: 'Skip tutorial' },
+    trial: { title: 'Try sample photos', body: 'Choose “Try sample photos” to open the editor.' },
+    switchMedia: { title: 'Trying samples', body: 'Reorder, adjust framing or edit a title if available. After previewing, switch to your media to keep the template and title.' },
     media: { title: 'Choose your media', body: 'Mix photos and clips, and select them in the order you want them to play.', know: 'Got it', skip: 'Skip tutorial' },
     editor: { title: 'Arrange the order', body: 'Drag the items below to reorder them. Tap an item to replace or trim it.', know: 'Got it', skip: 'Skip tutorial' },
     export: { title: 'Ready to export', body: 'Keep this screen open while your video is being made, then download the MP4.', know: 'Got it', skip: 'Skip tutorial' },
   },
   ja: {
-    home: { title: '動画を作る', body: 'テンプレートを選んでから写真や動画を選びます。先に素材を選ぶこともできます。', know: 'わかりました', skip: 'ガイドをスキップ' },
+    home: { title: '動画を作る', body: 'テンプレートを選び、まずはサンプル写真で試しましょう。自分の素材は後から選べます。', know: 'わかりました', skip: 'ガイドをスキップ' },
+    trial: { title: 'サンプル写真で試す', body: '「サンプル写真で試す」を押すと編集画面が開きます。' },
+    switchMedia: { title: 'お試し中', body: '順序や構図、編集可能なタイトルを変えてプレビューしましょう。自分の素材に変更してもテンプレートとタイトルは残ります。' },
     media: { title: '素材を選ぶ', body: '写真と動画を混ぜて使えます。再生したい順番で選んでください。', know: 'わかりました', skip: 'ガイドをスキップ' },
     editor: { title: '順番を調整する', body: '下の素材をドラッグして順番を変えられます。素材をタップすると差し替えやトリミングができます。', know: 'わかりました', skip: 'ガイドをスキップ' },
     export: { title: '書き出しの準備', body: '動画の作成中はこの画面を開いたままにしてください。完了後に MP4 を保存できます。', know: 'わかりました', skip: 'ガイドをスキップ' },
@@ -48,18 +57,20 @@ function readSeen(): Seen {
 }
 
 export function resetOnboardingProgress() {
+  resetTrialChoice();
   try {
     for (const id of Object.keys(emptySeen()) as TipId[]) localStorage.removeItem(storageKey(id));
   } catch {}
 }
 
-export default function OnboardingCoach({ locale, phase, importing, tab, storyOpen, exportSettingsOpen, resetVersion }: {
+export default function OnboardingCoach({ locale, phase, importing, tab, storyOpen, samplePreview, exportSettingsOpen, resetVersion }: {
   locale: Locale;
   phase: string;
   /** The editor has no item grid to point at until every item is read. */
   importing: boolean;
   tab: StudioTab;
   storyOpen: boolean;
+  samplePreview: boolean;
   exportSettingsOpen: boolean;
   resetVersion: number;
 }) {
@@ -77,6 +88,8 @@ export default function OnboardingCoach({ locale, phase, importing, tab, storyOp
   useEffect(() => setSeen(readSeen()), [stage, resetVersion]);
   const id = stage && seen && !seen[stage] ? stage : null;
 
+  const trial = id === 'media' && storyOpen && !library && preferTrial();
+
   // Keep the current tip visible until the user moves on.
   useEffect(() => {
     if (!id) return;
@@ -89,7 +102,7 @@ export default function OnboardingCoach({ locale, phase, importing, tab, storyOp
       return;
     }
     const selector = id === 'home' ? '[data-testid="template-card"]'
-      : id === 'media' ? (library ? '[data-testid="library-add-empty"], [data-testid="library-add-tile"]' : '[data-testid="story-pick-btn"]')
+      : id === 'media' ? (library ? '[data-testid="library-add-empty"], [data-testid="library-add-tile"]' : trial ? '[data-testid="story-sample-btn"]' : '[data-testid="story-pick-btn"]')
         : id === 'editor' ? '[data-testid="editor-media-dock"]'
           : '[data-testid="editor-export-panel"]';
     const target = document.querySelector<HTMLElement>(selector);
@@ -130,10 +143,11 @@ export default function OnboardingCoach({ locale, phase, importing, tab, storyOp
       window.removeEventListener('scroll', updatePosition, true);
     };
     return restore;
-  }, [id, library, storyOpen, exportSettingsOpen]);
+  }, [id, library, storyOpen, exportSettingsOpen, trial]);
 
   if (!id || !seen || (id === 'export' && !exportPanel) || (id === 'editor' && !overPreview)) return null;
-  const copy = tipCopy[locale][id];
+  const tips = tipCopy[locale];
+  const copy = { ...tips[id], ...(trial ? tips.trial : id === 'editor' && samplePreview ? tips.switchMedia : {}) };
   const acknowledge = () => {
     try { localStorage.setItem(storageKey(id), '1'); } catch {}
     setSeen(current => current ? { ...current, [id]: true } : current);

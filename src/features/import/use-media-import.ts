@@ -22,6 +22,7 @@ export function useMediaImport({ state, locale, dispatch, openingRef, onAppended
   const input = useRef<HTMLInputElement>(null);
   const wanted = useRef<TemplateId | undefined>(undefined);
   const replacement = useRef<number | 'all' | null>(null);
+  const replacesTrial = useRef(false);
   const reading = useRef<AbortController | null>(null);
   const preflighting = useRef(false);
   const cleanupReading = useRef<(() => void) | null>(null);
@@ -35,10 +36,11 @@ export function useMediaImport({ state, locale, dispatch, openingRef, onAppended
     cleanupReading.current = null;
   }, []);
 
-  function launchPicker(templateId?: TemplateId) {
+  function launchPicker(templateId?: TemplateId, replaceTrialMedia = false) {
     if (state.importStage === 'usable') return;
     wanted.current = templateId;
     replacement.current = null;
+    replacesTrial.current = replaceTrialMedia;
     if (input.current) input.current.multiple = true;
     input.current?.click();
     warmPhotoImport();
@@ -48,15 +50,19 @@ export function useMediaImport({ state, locale, dispatch, openingRef, onAppended
     if (state.importStage === 'usable') return;
     wanted.current = undefined;
     replacement.current = index ?? 'all';
+    replacesTrial.current = false;
     if (input.current) {
       input.current.multiple = index === undefined;
       input.current.click();
     }
   }
 
-  async function addFiles(files: File[], samplePreview = false) {
-    if (files.length === 0 || reading.current || preflighting.current) return;
-    const target = replacement.current;
+  async function addFiles(files: File[], samplePreview = false): Promise<boolean> {
+    if (files.length === 0 || reading.current || preflighting.current) return false;
+    const trialReplacement = state.samplePreview && !samplePreview && replacesTrial.current;
+    // A real-media import always leaves trial mode as a complete replacement;
+    // it must never leave any built-in sample behind, including batch replace.
+    const target = trialReplacement ? null : replacement.current;
     const replacing = target !== null;
     const requestedTemplate = wanted.current;
     const selected = requestedTemplate ?? state.templateId;
@@ -64,7 +70,7 @@ export function useMediaImport({ state, locale, dispatch, openingRef, onAppended
       ? fixedPhotoCount(selected, state.adjustments[selected]?.variant)
       : undefined;
     const limit = typeof target === 'number' ? 1 : Math.min(mediaLimit(selected), fixedCount ?? mediaLimit(selected));
-    const existingCount = replacing ? 0 : state.photos.length;
+    const existingCount = replacing || trialReplacement ? 0 : state.photos.length;
     const total = Math.max(0, Math.min(files.length, limit - existingCount));
     preflighting.current = true;
     let confirmed: boolean;
@@ -76,13 +82,15 @@ export function useMediaImport({ state, locale, dispatch, openingRef, onAppended
     if (!confirmed) {
       replacement.current = null;
       wanted.current = undefined;
-      return;
+      replacesTrial.current = false;
+      return false;
     }
     const controller = new AbortController();
     reading.current = controller;
     openingRef.current += 1;
     replacement.current = null;
-    const progressive = !replacing && state.photos.length === 0 && !samplePreview;
+    replacesTrial.current = false;
+    const progressive = !replacing && !trialReplacement && state.photos.length === 0 && !samplePreview;
     const updates = new Map<number, Photo>();
     const [seed] = crypto.getRandomValues(new Uint32Array(1));
     wanted.current = undefined;
@@ -122,7 +130,7 @@ export function useMediaImport({ state, locale, dispatch, openingRef, onAppended
       discardProgress();
     };
     cleanupReading.current = cleanup;
-    dispatch({ type: 'ingestStarted', total, seed: seed!, progressive, templateId: progressive ? requestedTemplate : undefined, locale });
+    dispatch({ type: 'ingestStarted', total, seed: seed!, progressive, templateId: progressive ? requestedTemplate : undefined, locale, trialReplacement });
     try {
       const { failed, truncated, duplicates } = await ingestFiles(files, {
         limit, existingCount, distinct: selected === 'timeline',
@@ -149,14 +157,19 @@ export function useMediaImport({ state, locale, dispatch, openingRef, onAppended
       flushProgress();
       const templateId = !replacing && hasReadableAsset ? requestedTemplate : undefined;
       dispatch({ type: 'ingestFinished', failed: failed.length, truncated, duplicates, templateId, samplePreview, updates: replacing ? updates : undefined });
-      for (const index of updates.keys()) {
-        const before = state.photos[index];
-        if (before) URL.revokeObjectURL(before.thumb);
+      if (trialReplacement && hasReadableAsset) {
+        for (const photo of state.photos) URL.revokeObjectURL(photo.thumb);
+      } else {
+        for (const index of updates.keys()) {
+          const before = state.photos[index];
+          if (before) URL.revokeObjectURL(before.thumb);
+        }
       }
       progressClosed = true;
       clearProgressTimer();
       thumbUrls.clear();
       if (cleanupReading.current === cleanup) cleanupReading.current = null;
+      return hasReadableAsset;
     } catch (error) {
       discardProgress();
       if (cleanupReading.current === cleanup) cleanupReading.current = null;
@@ -164,6 +177,7 @@ export function useMediaImport({ state, locale, dispatch, openingRef, onAppended
         dispatch({ type: 'ingestCancelled' });
         throw error;
       }
+      return false;
     } finally {
       if (reading.current === controller) reading.current = null;
     }

@@ -38,6 +38,11 @@
   background: linear-gradient(rgb(0 0 0 / 78%), rgb(0 0 0 / 58%) 60%, transparent); pointer-events: none;
 }
 .header button { pointer-events: auto; }
+.switchMedia {
+  flex: none; max-width: 40%; min-height: 44px; padding: 6px 10px; border-radius: 12px;
+  background: #97eed6; color: #10211e; font-size: 13px; line-height: 16px; font-weight: 700;
+}
+.header:has(.switchMedia) .meta strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta { flex: 1; text-align: left; line-height: 18px; min-width: 0; }
 .meta strong, .meta span { display: block; }
 .meta strong { font-weight: 600; }

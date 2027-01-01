@@ -10,6 +10,7 @@ import { offered } from '../../templates/registry';
 import { getTemplateLimit } from '../template-limits';
 import TemplateArt from '../TemplateArt';
 import Icon from '../Icon';
+import { preferTrial } from '../trial-preference';
 import { templateName } from '../template-names';
 import { discoveryCopy, similarTemplates, templateMusicVibe, templateSongLabel } from './template-discovery';
 import TemplatePreview from './TemplatePreview';
@@ -108,6 +109,7 @@ function MobileStoryViewer({
   const songLabel = templateSongLabel(tpl.id);
   const similar = similarTemplates(tpl.id, offered, 4);
   const starred = isFavorite?.(tpl.id) ?? false;
+  const trialFirst = libraryCount === 0 && preferTrial();
   const stageFormat = stageFor(tpl);
   const [previewTotals, setPreviewTotals] = useState<Partial<Record<TemplateId, number>>>({});
   const previewFrames = previewTotals[tpl.id] ?? previewFrameCount(tpl);
@@ -543,13 +545,13 @@ function MobileStoryViewer({
           data-testid="story-pick-btn"
           disabled={!ready || closing}
           onClick={() => triggerDockAction(onPick)}
-          className={`pointer-events-auto h-11 flex-1 rounded-full px-4 text-[15px] font-semibold transition-opacity duration-150 enabled:active:opacity-70 disabled:opacity-30 ${libraryCount > 0 && onUseLibrary ? 'bg-white/15 text-white hover:bg-white/25 text-sm' : 'bg-white text-black enabled:hover:bg-[#e8e8e8]'}`}
+          className={`pointer-events-auto h-11 flex-1 rounded-full px-4 text-[15px] font-semibold transition-opacity duration-150 enabled:active:opacity-70 disabled:opacity-30 ${(libraryCount > 0 && onUseLibrary !== undefined) || trialFirst ? 'bg-white/15 text-white hover:bg-white/25 text-sm' : 'bg-white text-black enabled:hover:bg-[#e8e8e8]'}`}
         >
-          {t.pickFromAlbum}
+          {t.useOwnMedia}
         </button>
-        <button type="button" disabled={!ready || closing} onClick={() => triggerDockAction(onSamples)}
-          className="pointer-events-auto h-11 flex-1 rounded-full bg-white/15 px-2 text-sm font-semibold text-white hover:bg-white/25">
-          {locale === 'zh-Hant' ? '用範例試編' : locale === 'zh-Hans' ? '用示例试编' : 'Edit sample'}
+        <button type="button" data-testid="story-sample-btn" disabled={!ready || closing} onClick={() => triggerDockAction(onSamples)}
+          className={`pointer-events-auto h-11 flex-1 rounded-full px-2 font-semibold transition-opacity duration-150 enabled:active:opacity-70 disabled:opacity-30 ${trialFirst ? 'bg-white text-black text-[15px] enabled:hover:bg-[#e8e8e8]' : 'bg-white/15 text-sm text-white hover:bg-white/25'}`}>
+          {t.trySamplePhotos}
         </button>
       </div>
       {([-1, 1] as const).map((dir) => (
@@ -601,6 +603,7 @@ function DesktopTemplateGallery({
   const songLabel = templateSongLabel(tpl.id);
   const similar = similarTemplates(tpl.id, offered, 4);
   const starred = isFavorite?.(tpl.id) ?? false;
+  const trialFirst = libraryCount === 0 && preferTrial();
   const [previewTotals, setPreviewTotals] = useState<Partial<Record<TemplateId, number>>>({});
   const previewFrames = previewTotals[tpl.id] ?? previewFrameCount(tpl);
   const scrubber = useRef<HTMLInputElement>(null);
@@ -803,15 +806,15 @@ function DesktopTemplateGallery({
             )}
           </div>
           <div className="flex shrink-0 gap-2">
-            <button type="button" disabled={!ready} onClick={() => onSamples(tpl.id)}
-              className="h-11 rounded-full bg-white/10 px-5 text-sm font-semibold hover:bg-white/20 disabled:opacity-40">
-              {locale === 'zh-Hant' ? '用範例試編' : locale === 'zh-Hans' ? '用示例试编' : 'Edit sample'}
+            <button type="button" data-testid="story-sample-btn" disabled={!ready} onClick={() => onSamples(tpl.id)}
+              className={`h-11 rounded-full px-5 text-sm font-semibold disabled:opacity-40 ${trialFirst ? 'bg-white text-black hover:bg-white/85' : 'bg-white/10 hover:bg-white/20'}`}>
+              {t.trySamplePhotos}
             </button>
             <button type="button" data-testid="story-pick-btn" disabled={!ready} onClick={() => onPick(tpl.id)}
-              className={libraryCount > 0 && onUseLibrary
+              className={(libraryCount > 0 && onUseLibrary !== undefined) || trialFirst
                 ? 'h-11 rounded-full bg-white/15 px-5 text-sm font-semibold text-white hover:bg-white/25 disabled:opacity-40'
                 : 'h-11 rounded-full bg-white px-6 text-sm font-semibold text-black hover:bg-white/85 disabled:opacity-40'}>
-              {t.pickFromAlbum}
+              {t.useOwnMedia}
             </button>
             {libraryCount > 0 && onUseLibrary && (
               <button type="button" disabled={!ready} onClick={() => onUseLibrary(tpl.id)}

@@ -232,7 +232,7 @@ test('mobile StoryViewer picker works right after swipe and across saved-draft c
   // Close StoryViewer and enter Memories To Remember sample mode.
   await page.getByRole('button', { name: '關閉' }).click();
   await page.locator('[data-testid="template-card"][data-id="cinema-memories"] button').first().click();
-  await page.getByRole('button', { name: '用範例試編' }).click();
+  await page.getByRole('button', { name: '用範例照片試玩' }).click();
   await expect(page.getByTestId('preview-canvas')).toBeVisible({ timeout: 15_000 });
 
   // 3. Tapping 製作影片 on mobile must paint the Export Settings sheet ABOVE .editor (never buried behind z-index).

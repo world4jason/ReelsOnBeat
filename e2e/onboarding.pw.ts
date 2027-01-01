@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { makeMany, pickPhotos } from './fixtures/photos';
+import { waitForDraft } from './helpers/draft';
 import { openMobileEditor } from './helpers/export';
 
 test('skip persists and the guide can restart onboarding', async ({ page }) => {
@@ -89,3 +90,62 @@ for (const [name, width, height] of [['a small phone', 320, 568], ['a phone', 39
     await expect(tip).toBeHidden();
   });
 }
+
+for (const width of [375, 1280]) {
+  test('try a template then switch to personal media at width ' + width, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 810 });
+    await page.goto('/zh-tw');
+    const tip = page.getByTestId('onboarding-tip');
+    const next = tip.getByRole('button', { name: '知道了' });
+    await expect(tip).toContainText('內建照片');
+    await next.click();
+    const card = page.locator('[data-testid="template-card"][data-id="vlog-one"]').first();
+    await card.getByRole('button').first().click();
+    await expect(tip).toContainText('用範例照片試玩');
+    await next.click();
+    const trial = page.getByTestId('story-sample-btn');
+    await expect(trial).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await page.screenshot({ path: info.outputPath('trial-story.png') });
+    await trial.click();
+    const preview = page.getByTestId('preview-canvas');
+    await expect(preview).toHaveAttribute('data-template', 'vlog-one', { timeout: 15000 });
+    await expect(tip).toContainText('換成我的素材');
+    await page.screenshot({ path: info.outputPath('trial-edit.png') });
+    await next.click();
+    const own = page.getByRole('button', { name: '換成我的素材', exact: true });
+    await expect(own).toBeInViewport({ ratio: 0.99 });
+    const text = page.getByRole('button', { name: '文字', exact: true });
+    if (width < 800) await text.click();
+    const title = page.getByRole('textbox').first();
+    await title.fill('海邊散步');
+    await title.blur();
+    if (width < 800) await page.getByRole('button', { name: '完成', exact: true }).click();
+    await pickPhotos(page, [], '換成我的素材');
+    await expect(own).toBeVisible();
+    const count = width < 800 ? 8 : 6;
+    await pickPhotos(page, await makeMany(page, count), '換成我的素材');
+    await expect(own).toBeHidden();
+    await expect(preview).toHaveAttribute('data-template', 'vlog-one');
+    await expect(page.getByTestId('editor-media-dock').locator('[data-photo-index]')).toHaveCount(count);
+    if (width < 800) await text.click();
+    await expect(title).toHaveValue('海邊散步');
+    await page.screenshot({ path: info.outputPath('trial-own.png') });
+    await waitForDraft(page, count);
+    await page.reload();
+    await expect(preview).toHaveAttribute('data-template', 'vlog-one');
+    if (width < 800) await text.click();
+    await expect(title).toHaveValue('海邊散步');
+  });
+}
+
+test('the largest trial uses 111 separate photos without a file picker', async ({ page }) => {
+  await page.goto('/zh-tw');
+  await page.getByTestId('onboarding-tip').getByRole('button', { name: '略過教學' }).click();
+  await page.locator('[data-testid="template-card"][data-id="year-dump"]').first().getByRole('button').first().click();
+  await page.getByTestId('story-sample-btn').click();
+  await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'year-dump', { timeout: 15000 });
+  await expect(page.getByTestId('editor-media-dock').locator('article[data-photo-index]')).toHaveCount(111);
+  await page.reload();
+  await page.locator('[data-testid="template-card"][data-id="year-dump"]').first().getByRole('button').first().click();
+  await expect(page.getByTestId('story-pick-btn')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+});

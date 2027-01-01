@@ -307,6 +307,7 @@ export default function EditorScreen({
   onExportSettingsOpenChange,
   appended,
   samplePreview,
+  onReplaceTrialMedia,
   importing,
   draftSaveStatus,
   importProgress,
@@ -353,6 +354,7 @@ export default function EditorScreen({
   onExportSettingsOpenChange: (open: boolean) => void;
   appended: boolean;
   samplePreview: boolean;
+  onReplaceTrialMedia: () => void;
   importing: boolean;
   draftSaveStatus: { state: 'saving' | 'saved' | 'failed' | 'pending'; label: string };
   importProgress: { done: number; total: number } | null;
@@ -701,7 +703,7 @@ export default function EditorScreen({
               <Tool label={t.closeEditor} onClick={onClose}><Icon name="cross" /></Tool>
               <button className={css.meta} type="button" onClick={onOpenPhotos} aria-label={count}>
                 <strong>{templateName(locale, t, id)}</strong>
-                <span>{count}</span>
+                <span>{samplePreview ? t.sampleEdit : count}</span>
                 {!samplePreview && <output
                   className={css.draftStatus}
                   data-state={draftSaveStatus.state}
@@ -711,7 +713,9 @@ export default function EditorScreen({
                 >{draftSaveStatus.label}</output>}
               </button>
               <Tool label={t.photos} onClick={onOpenPhotos}><Icon name="squares" className="size-5" /></Tool>
-              {photos.length < photoLimit && (
+              {samplePreview ? (
+                <button type="button" className={css.switchMedia} onClick={onReplaceTrialMedia} disabled={locked}>{t.replaceTrialMedia}</button>
+              ) : photos.length < photoLimit && (
                 <Tool label={t.addPhotos} onClick={onAdd}><Icon name="plus" /></Tool>
               )}
             </div>
@@ -895,7 +899,7 @@ export default function EditorScreen({
         </aside>
         {!importing && (
           <MediaDock
-            t={t} template={tpl} scene={preview} appended={appended} onAdd={onAdd} onFrame={setFramingId} canAdd={photos.length < photoLimit}
+            t={t} template={tpl} scene={preview} appended={appended} onAdd={onAdd} onFrame={setFramingId} canAdd={!samplePreview && photos.length < photoLimit}
             used={used}
             included={included}
             photos={photos}
@@ -937,11 +941,13 @@ export default function EditorScreen({
             <Icon name="squares" />
             <span>{count}</span>
           </button>}
-          {!importing && photos.length < photoLimit && (
+          {!importing && (samplePreview ? (
+            <button type="button" className={css.switchMedia} onClick={onReplaceTrialMedia} disabled={locked}>{t.replaceTrialMedia}</button>
+          ) : photos.length < photoLimit && (
             <button type="button" className={css.desktopAddButton} disabled={locked} onClick={onAdd} aria-label={t.addPhotos}>
               <Icon name="plus" />
             </button>
-          )}
+          ))}
           <div className={css.desktopTopbarSpacer} />
           {!exporting && empty < 0 && qualityPicker}
           {exporting ? <ExportBar t={t} percent={percent} onCancel={() => setCancelExportOpen(true)} /> : empty >= 0 ? (

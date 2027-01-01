@@ -101,6 +101,42 @@ export const PROMO_SAMPLES = [
 
 export const GALLERY_SAMPLES = [...UNSPLASH_SAMPLES, ...PROMO_SAMPLES];
 
+// Extra stock is reserved for complete first-visit trial projects.
+export const TRIAL_EXTRA_SAMPLES: typeof UNSPLASH_SAMPLES = [
+  { id: 's82', file: '82.webp', width: 640, height: 640, author: 'Alejandro Escamilla', source: 'https://unsplash.com/photos/cZhUxIQjILg' },
+  { id: 's83', file: '83.webp', width: 640, height: 640, author: 'Jennifer Trovato', source: 'https://unsplash.com/photos/baRYCsjO6z4' },
+  { id: 's84', file: '84.webp', width: 640, height: 640, author: 'Vladimir Kudinov', source: 'https://unsplash.com/photos/OT5nbP2m24I' },
+  { id: 's85', file: '85.webp', width: 640, height: 640, author: 'Simon Pape', source: 'https://unsplash.com/photos/2kc8bigeqEI' },
+  { id: 's86', file: '86.webp', width: 640, height: 640, author: 'Aleksandar Vacić', source: 'https://unsplash.com/photos/nAZOGbSWK9o' },
+  { id: 's87', file: '87.webp', width: 640, height: 640, author: 'Elias Carlsson', source: 'https://unsplash.com/photos/wSb8d-ke5-4' },
+  { id: 's88', file: '88.webp', width: 640, height: 640, author: 'Marcelo Quinan', source: 'https://unsplash.com/photos/upywS5QFwr8' },
+  { id: 's89', file: '89.webp', width: 640, height: 640, author: 'Luke Chesser', source: 'https://unsplash.com/photos/pFqrYbhIAXs' },
+  { id: 's90', file: '90.webp', width: 640, height: 640, author: 'Paul Jarvis', source: 'https://unsplash.com/photos/9702xTENR-M' },
+  { id: 's91', file: '91.webp', width: 640, height: 640, author: 'Alec Cutter', source: 'https://unsplash.com/photos/Sfn8f32ZIj0' },
+  { id: 's92', file: '92.webp', width: 640, height: 640, author: 'Paulo Simões Mendes', source: 'https://unsplash.com/photos/V8YzvXKLwDw' },
+  { id: 's93', file: '93.webp', width: 640, height: 640, author: 'Nick Diamantidis', source: 'https://unsplash.com/photos/jkPKQWK1sKU' },
+  { id: 's94', file: '94.webp', width: 640, height: 640, author: 'Louis Pellissier', source: 'https://unsplash.com/photos/wJ2SaSiL5FA' },
+  { id: 's95', file: '95.webp', width: 640, height: 640, author: 'Levi Saunders', source: 'https://unsplash.com/photos/1nz-KjRdg-s' },
+  { id: 's96', file: '96.webp', width: 640, height: 640, author: 'Vladimir Kudinov', source: 'https://unsplash.com/photos/-wWRHIUklxM' },
+  { id: 's97', file: '97.webp', width: 640, height: 640, author: 'Jeff Sheldon', source: 'https://unsplash.com/photos/9dI3g8owHiI' },
+  { id: 's98', file: '98.webp', width: 640, height: 640, author: 'Josh Felise', source: 'https://unsplash.com/photos/mblYxasm0nk' },
+  { id: 's99', file: '99.webp', width: 640, height: 640, author: 'Taylor Jacobs', source: 'https://unsplash.com/photos/J1EM-LnV-Eg' },
+  { id: 's100', file: '100.webp', width: 640, height: 640, author: 'Matt Benson', source: 'https://unsplash.com/photos/rHbob_bEsSs' },
+  { id: 's101', file: '101.webp', width: 640, height: 640, author: 'David Mao', source: 'https://unsplash.com/photos/m0l5J8Lqnzo' },
+  { id: 's102', file: '102.webp', width: 640, height: 640, author: 'Griffin Keller', source: 'https://unsplash.com/photos/7oS_26cb1Wo' },
+  { id: 's103', file: '103.webp', width: 640, height: 640, author: 'Paul Earle', source: 'https://unsplash.com/photos/l98YXp1X8dA' },
+  { id: 's104', file: '104.webp', width: 640, height: 640, author: 'Eli DeFaria', source: 'https://unsplash.com/photos/IN6KPUe8j04' },
+  { id: 's105', file: '105.webp', width: 640, height: 640, author: 'Oisin Conolly', source: 'https://unsplash.com/photos/tqNyUz2r6KQ' },
+  { id: 's106', file: '106.webp', width: 640, height: 640, author: 'Jeff Sheldon', source: 'https://unsplash.com/photos/guH91yuPaMk' },
+  { id: 's107', file: '107.webp', width: 640, height: 640, author: 'Tim Stief', source: 'https://unsplash.com/photos/uzBiLWpjQEQ' },
+  { id: 's108', file: '108.webp', width: 640, height: 640, author: 'Leeroy', source: 'https://unsplash.com/photos/FQgHHJzbwo0' },
+  { id: 's109', file: '109.webp', width: 640, height: 640, author: 'koichi nakajima', source: 'https://unsplash.com/photos/HFbRnCjWHsk' },
+  { id: 's110', file: '110.webp', width: 640, height: 640, author: 'London Scout', source: 'https://unsplash.com/photos/4-gFGb12hFA' },
+  { id: 's111', file: '111.webp', width: 640, height: 640, author: 'Sylwia Bartyzel', source: 'https://unsplash.com/photos/7_cSSarxoAA' },
+];
+
+export const TRIAL_SAMPLES = [...GALLERY_SAMPLES, ...TRIAL_EXTRA_SAMPLES];
+
 // Template IDs keep covers stable when recommendations or shelf order change.
 export const galleryCovers: Readonly<Record<string, number>> = {
   'cinema': 13,

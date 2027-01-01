@@ -20,7 +20,7 @@ test('duration labels round to mm:ss and minimum counts use one compact style', 
   await expect(similar).toContainText('至少 61 個');
   await expect(similar).not.toContainText(/\d+\+/);
 
-  await story.getByRole('button', { name: '用範例試編' }).click();
+  await story.getByRole('button', { name: '用範例照片試玩' }).click();
   await expect(page.getByTestId('preview-canvas')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId('cut-length')).toContainText('01:03');
   await expect(page.getByTestId('cut-length')).not.toContainText(/63\.0/);
