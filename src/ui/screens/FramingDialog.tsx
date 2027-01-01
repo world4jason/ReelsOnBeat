@@ -5,6 +5,7 @@ import type { Photo } from '../editor-state';
 import type { PhotoFraming, Scene, Stage, VideoEdit } from '../../templates/contract';
 import { videoEditInfo } from '../../templates/editor-template';
 import { videoEditCopy } from './video-edit-copy';
+import Icon from '../Icon';
 import css from './framing-dialog.module.css';
 
 type Point = { x: number; y: number };
@@ -297,9 +298,13 @@ export default function FramingDialog({ locale, t, photos, initialPhotoId, scene
             <p>{photo.name}</p>
           </div>
           {photos.length > 1 && <nav className={css.navigation} aria-label={t.photos}>
-            <button type="button" disabled={photoIndex === 0} onClick={() => selectPhoto(photoIndex - 1)} aria-label={nav.previous}>‹</button>
+            <button type="button" disabled={photoIndex === 0} onClick={() => selectPhoto(photoIndex - 1)} aria-label={nav.previous}>
+              <Icon name="chevronLeft" className="size-8" />
+            </button>
             <span aria-live="polite">{photoIndex + 1} / {photos.length}</span>
-            <button type="button" disabled={photoIndex === photos.length - 1} onClick={() => selectPhoto(photoIndex + 1)} aria-label={nav.next}>›</button>
+            <button type="button" disabled={photoIndex === photos.length - 1} onClick={() => selectPhoto(photoIndex + 1)} aria-label={nav.next}>
+              <Icon name="chevronRight" className="size-8" />
+            </button>
           </nav>}
           <button type="button" className={css.close} onClick={onClose} aria-label={t.close}>×</button>
         </header>

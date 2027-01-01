@@ -29,7 +29,7 @@
 
 .header {
   display: flex;
-  align-items: start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
@@ -38,10 +38,28 @@
 .header h2 { margin: 0; font-size: 18px; font-weight: 650; }
 .header p { overflow: hidden; margin: 3px 0 0; color: #a8abb1; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .close { width: 44px; height: 44px; flex: none; border-radius: 50%; background: #292b30; color: white; font-size: 28px; line-height: 1; }
-.navigation { display: flex; flex: none; align-items: center; gap: 5px; }
-.navigation button { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 10px; background: #292b30; color: #f7f7f8; font-size: 28px; line-height: 1; }
+.navigation { display: flex; flex: none; align-items: center; gap: 10px; margin-right: 12px; }
+.navigation button {
+  display: grid;
+  width: 64px;
+  height: 52px;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 14px;
+  background: #34363c;
+  color: white;
+  touch-action: manipulation;
+}
+.navigation button:enabled:hover { background: #44474e; }
+.navigation button:enabled:active { background: #50535b; }
 .navigation button:disabled { opacity: .38; }
-.navigation span { min-width: 4.5ch; color: #bec1c7; font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
+.navigation span { min-width: 5ch; color: #e0e2e6; font-size: 15px; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+
+@media (max-width: 480px) {
+  .header { flex-wrap: wrap; row-gap: 8px; }
+  .navigation { order: 1; flex-basis: 100%; justify-content: center; margin-right: 0; }
+  .navigation button { width: 72px; height: 48px; }
+}
 .hint { margin: 0; color: #bec1c7; font-size: 13px; text-align: center; }
 .workArea { display: grid; min-height: 120px; flex: 1; place-items: center; overflow: auto; }
 .frame {

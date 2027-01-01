@@ -3,7 +3,11 @@ import { makePhotos, pickPhotos, SMALL } from './fixtures/photos';
 
 test('framing edits can be staged across media, applied together, or discarded together', async ({ page }) => {
   await page.goto('/zh-tw');
+  const skip = page.getByRole('button', { name: '略過教學' });
+  if (await skip.isVisible()) await skip.click();
   await pickPhotos(page, await makePhotos(page, SMALL));
+  await expect(page.locator('main')).toHaveAttribute('data-import-state', 'completed');
+  if (await skip.isVisible()) await skip.click();
   const open = page.getByRole('button', { name: /構圖/ });
   await open.first().click();
   const dialog = page.getByRole('dialog', { name: '調整構圖' });
@@ -13,6 +17,11 @@ test('framing edits can be staged across media, applied together, or discarded t
   const previous = dialog.getByRole('button', { name: '上一個素材' });
 
   await expect(dialog).toContainText('1 / 6');
+  for (const arrow of [previous, next]) {
+    const box = (await arrow.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(64);
+    expect(box.height).toBeGreaterThanOrEqual(48);
+  }
   await slider.press('End');
   await expect(zoom).toHaveText('500%');
   const frame = dialog.getByTestId('framing-frame');
