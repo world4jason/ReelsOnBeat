@@ -1,8 +1,9 @@
 import { verificationUrl } from './verification/studio.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { runExport } from './verification/export-lease.mjs';
 
-const origin = await verificationUrl();
+const origin = await verificationUrl('verify-media-usage');
 const browser = await chromium.launch({ channel: 'chrome' });
 
 async function makeImages(page, count) {
@@ -119,8 +120,10 @@ async function samplePreviewCuts(page, templateId, spans) {
 async function verifyExportConfirmation(page, actual, inputCount, id) {
   await page.getByRole('button', { name: '製作影片', exact: true }).click();
   const settings = page.getByRole('dialog', { name: '匯出設定' });
-  await settings.getByRole('button', { name: '開始匯出' }).click();
   const omitted = inputCount - actual.used;
+  const start = () => settings.getByRole('button', { name: '開始匯出' }).click();
+  if (omitted) await start();
+  else await runExport(page, start);
   if (omitted) {
     const confirm = page.getByRole('alertdialog');
     await confirm.waitFor();

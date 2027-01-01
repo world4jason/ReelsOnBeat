@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
+import { runExport } from './verification/export-lease.mjs';
 
 const verificationPage = await verificationUrl('verify-mixed-media');
 // Run from the project root with a dev server and FFmpeg. No personal media.
@@ -67,7 +68,7 @@ try {
   if (await button('關閉配樂').isVisible()) await button('關閉配樂').click();
   const frames = Number(await slider.getAttribute('max')) + 1;
   await button('製作影片').click();
-  await button('開始匯出').click();
+  await runExport(page, () => button('開始匯出').click());
   const link = page.getByRole('link', { name: '下載影片檔' });
   await link.waitFor({ timeout: 120000 });
   const download = page.waitForEvent('download');

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
+import { runExport } from './verification/export-lease.mjs';
 
 const baseURL = await verificationUrl('verify-quality-roundtrip');
 const output = 'work/quality-roundtrip';
@@ -17,7 +18,7 @@ try {
     await button('製作影片').click();
     const sheet = page.getByRole('dialog', { name: '匯出設定' });
     assert.equal(await sheet.getByRole('combobox').inputValue(), '2160');
-    await sheet.getByRole('button', { name: '開始匯出' }).click();
+    await runExport(page, () => sheet.getByRole('button', { name: '開始匯出' }).click());
   }
   await page.goto(baseURL);
   console.log('home ready');

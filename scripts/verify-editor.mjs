@@ -7,6 +7,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { runExport } from './verification/export-lease.mjs';
 
 const base = fileURLToPath(new URL('..', import.meta.url));
 const url = await verificationUrl('verify-editor');
@@ -127,7 +128,7 @@ try {
   }
   await button('恢復配樂').waitFor();
   await button('製作影片').click();
-  await button('開始匯出').click();
+  await runExport(page, () => button('開始匯出').click());
   const link = page.getByRole('link', { name: '下載影片檔' });
   await link.waitFor({ timeout: 180000 });
   const download = page.waitForEvent('download');
