@@ -1,39 +1,23 @@
-import { useEffect, useState } from 'react';
-import { loadSamples } from './sample-photos';
-import { SAMPLES } from '../config/samples';
+import { gallerySample } from './sample-photos';
+import type { TemplateId } from '../templates/contract';
 
-/** Share a sample photo between the story avatar and its cover while the live preview loads. */
-export default function TemplateArt({ index, avatar = false, lazy = false }: {
+/** Use a stable cover photo so cards and story previews stay recognizable. */
+export default function TemplateArt({ index, templateId, avatar = false, visible = true }: {
   index: number;
+  templateId: TemplateId;
   avatar?: boolean;
-  lazy?: boolean;
+  visible?: boolean;
 }) {
-  const sample = SAMPLES[index % SAMPLES.length]!;
-  const [src, setSrc] = useState<string>();
-  useEffect(() => {
-    let disposed = false;
-    let url: string | undefined;
-    void loadSamples().then(blobs => {
-      const blob = blobs.get(sample.id);
-      if (!disposed && blob) {
-        url = URL.createObjectURL(blob);
-        setSrc(url);
-      }
-    }).catch(() => { /* Keep the card background when offline. */ });
-    return () => {
-      disposed = true;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [sample.id]);
-  if (!src) return null;
+  const sample = gallerySample(templateId, index);
   return (
-    // oxlint-disable-next-line nextjs/no-img-element -- static export with local, pre-sized WebP images
+    // oxlint-disable-next-line nextjs/no-img-element -- static local sample imagery with native lazy loading
     <img
-      src={src}
+      src={visible ? `/samples/${sample.file}` : undefined}
+      data-gallery-sample={sample.id}
       alt=""
       width={sample.width}
       height={sample.height}
-      loading={lazy ? 'lazy' : undefined}
+      loading="lazy"
       decoding="async"
       className={avatar
         ? 'pointer-events-none size-8 shrink-0 rounded-full object-cover ring-1 ring-white/20'

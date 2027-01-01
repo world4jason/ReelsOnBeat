@@ -53,7 +53,7 @@ export class BitmapCache implements AssetProvider {
   private obsoleteReaders = new Set<string>();
 
   constructor(
-    private readonly blobOf: (id: PhotoId, tier: Tier, sample?: number) => Blob,
+    private readonly blobOf: (id: PhotoId, tier: Tier, sample?: number) => Blob | Promise<Blob>,
     private readonly sourceOf?: (id: PhotoId) => SourceVideo | undefined,
     private readonly quality?: number,
     private readonly targetSize?: { width: number; height: number },
@@ -138,7 +138,8 @@ export class BitmapCache implements AssetProvider {
             : undefined;
           return this.readerFor(req.id, req.tier, timed, protectedIds).getFrame(sample, signal, isUpcoming);
         }
-        const blob = this.blobOf(req.id, req.tier, req.sample);
+        const sourceBlob = this.blobOf(req.id, req.tier, req.sample);
+        const blob = sourceBlob instanceof Promise ? await sourceBlob : sourceBlob;
         if (signal?.aborted) throw signal.reason ?? new DOMException('Aborted', 'AbortError');
         if (this.quality && req.sample === undefined && req.tier !== 'S') {
           return exportStillBitmap(blob, this.quality, this.sourceOf?.(req.id)?.framing?.zoom ?? 1);

@@ -405,7 +405,7 @@ function MobileStoryViewer({
               aria-hidden={current ? undefined : true}
               className="kit-story-face absolute inset-0 isolate overflow-hidden rounded-lg bg-kit-surface-2 backface-hidden will-change-transform"
             >
-              <TemplateArt index={index} />
+              <TemplateArt index={index} templateId={pane.id} />
               <TemplatePreview
                 tpl={pane}
                 locale={locale}
@@ -436,7 +436,7 @@ function MobileStoryViewer({
               </div>
               <div className="kit-story-chrome absolute top-5 right-2.5 left-3 z-3 flex flex-col gap-1 transition-opacity duration-150 [text-shadow:0_1px_2px_#0005]">
                 <div className="flex items-start gap-2 sm:gap-2.5">
-                  <TemplateArt index={index} avatar />
+                  <TemplateArt index={index} templateId={pane.id} avatar />
                   <div className="min-w-0 flex-1">
                   <p className="truncate text-sm leading-[18px]"><b className="font-semibold">{pane.id === 'timeline' && '🔥 '}{label}</b></p>
                   <p className="text-[11px] leading-4 text-white/70 tabular-nums">{referenceLength(locale)} {length}</p>
@@ -734,7 +734,7 @@ function DesktopTemplateGallery({
       <main className="kit-gallery-main flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-6">
         <div className="kit-gallery-screen relative max-h-full min-h-0 shrink-0 overflow-hidden rounded-xl bg-black shadow-2xl ring-1 ring-white/10"
           style={{ aspectRatio: stage.width + ' / ' + stage.height, height: screenHeight }}>
-          <TemplateArt index={at} />
+          <TemplateArt index={at} templateId={tpl.id} />
           <TemplatePreview
             key={tpl.id}
             tpl={tpl}
@@ -833,7 +833,7 @@ function DesktopTemplateGallery({
               onClick={() => selectTemplate(index)}
               className={'group flex w-[var(--kit-gallery-card-width,92px)] shrink-0 snap-start flex-col gap-1.5 rounded-lg p-1.5 text-left transition-colors ' + (selected ? 'bg-white text-black' : 'text-white/70 hover:bg-white/10 hover:text-white')}>
               <span className="relative block aspect-[9/16] w-full overflow-hidden rounded-md bg-[#222]">
-                <TemplateArt index={index} />
+                <TemplateArt index={index} templateId={item.id} />
                 <TemplatePreview tpl={item} locale={locale} mode="still" size="card" className="absolute inset-0 size-full object-cover" />
                 {isFavorite?.(item.id) && (
                   <span aria-hidden="true" className="absolute top-1 right-1 grid size-4.5 place-items-center rounded-full bg-black/70 text-[#f6c453]">

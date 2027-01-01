@@ -7,7 +7,7 @@ import type { Locale } from '../../i18n';
 import { PreviewPlayer } from '../../render/preview-player';
 import { AudioFrameClock } from '../../render/audio-frame-clock';
 import { stageFor, type Template } from '../../templates/contract';
-import { loadSamples, posterFrame, sampleScene } from '../sample-photos';
+import { gallerySample, loadSample, posterFrame, sampleScene } from '../sample-photos';
 import { sourceMediaCount } from '../../templates/media-requirements';
 import { initialState } from '../editor-state';
 
@@ -17,6 +17,16 @@ function samplePreviewScene(tpl: Template, locale: Locale) {
   if (slots && slots > scene.photos.length && tpl.partialFrames?.(scene.photos.length) !== undefined) {
     const stock = scene.photos;
     scene.photos = Array.from({ length: slots }, (_, i) => stock[i % stock.length]!);
+  }
+  if (tpl.id !== 'to-the-moon') {
+    const coverId = gallerySample(tpl.id, 0).id;
+    const mainId = tpl.assetsAt(posterFrame(tpl), scene)[0]?.id;
+    const main = scene.photos.find(photo => photo.id === mainId);
+    const cover = scene.photos.find(photo => photo.id === coverId);
+    if (main && cover && main !== cover) {
+      // Swap every occurrence together when the template repeats the stock sequence.
+      scene.photos = scene.photos.map(photo => photo === main ? cover : photo === cover ? main : photo);
+    }
   }
   return scene;
 }
@@ -208,7 +218,6 @@ export default function TemplatePreview({
   useLayoutEffect(() => {
     if (mode === 'off') return;
     const node = canvas.current!;
-    let disposed = false;
     let player: PreviewPlayer | undefined;
     let started = false;
     let previous = -1;
@@ -217,59 +226,53 @@ export default function TemplatePreview({
     syncPlaying.current = update;
     document.addEventListener('visibilitychange', update);
 
-    void loadSamples().then((blobs) => {
-      if (disposed) return;
-      // The gallery plays the complete demo with its own stock photos.
-      // Only the editor shortens the cut when user media are missing.
-      const scene = samplePreviewScene(tpl, locale);
-      const total = tpl.frames(scene.photos.length);
-      const poster = posterFrame(tpl);
-      player = new PreviewPlayer(node, (id) => blobs.get(id)!, (frame) => {
-        frameRef.current = frame;
-      }, (frame) => {
-        if (frame !== frameRef.current) return;
-        if (mode === 'still' && frame !== poster) return;
-        node.dataset.live = '';
-        if (mode === 'still') {
-          // Let draw finish its prefetch before freeing the cache.
-          queueMicrotask(() => {
-            player?.destroy();
-            player = undefined;
-          });
-          return;
+    const scene = samplePreviewScene(tpl, locale);
+    // The gallery plays the complete demo with its own stock photos.
+    // Only the editor shortens the cut when user media are missing.
+    const total = tpl.frames(scene.photos.length);
+    const poster = posterFrame(tpl);
+    player = new PreviewPlayer(node, loadSample, (frame) => {
+      frameRef.current = frame;
+    }, (frame) => {
+      if (frame !== frameRef.current) return;
+      if (mode === 'still' && frame !== poster) return;
+      node.dataset.live = '';
+      if (mode === 'still') {
+        // Let draw finish its prefetch before freeing the cache.
+        queueMicrotask(() => {
+          player?.destroy();
+          player = undefined;
+        });
+        return;
+      }
+      if (!started) {
+        started = true;
+        update();
+      }
+      callbacks.current.onProgress?.(frame, total);
+      const reachedEnd = frame >= total - 1;
+      const wrappedCard = size === 'card' && previous - frame > total / 2;
+      if (!previewEnded.current && (reachedEnd || wrappedCard)) {
+        previewEnded.current = true;
+        if (size === 'story' && reachedEnd) {
+          audioEnded.current = true;
+          audio.current?.pause();
         }
-        if (!started) {
-          started = true;
+        if (callbacks.current.onEnd) {
           update();
+          callbacks.current.onEnd();
         }
-        callbacks.current.onProgress?.(frame, total);
-        const reachedEnd = frame >= total - 1;
-        const wrappedCard = size === 'card' && previous - frame > total / 2;
-        if (!previewEnded.current && (reachedEnd || wrappedCard)) {
-          previewEnded.current = true;
-          if (size === 'story' && reachedEnd) {
-            audioEnded.current = true;
-            audio.current?.pause();
-          }
-          if (callbacks.current.onEnd) {
-            update();
-            callbacks.current.onEnd();
-          }
-        }
-        previous = frame;
-      });
-      player.setLooping(size !== 'story');
-      playerRef.current = player;
-      player.setPlaying(false);
-      player.setScene(scene, tpl);
-      frameRef.current = mode === 'still' ? poster : seekFrameRef.current ?? 0;
-      player.seek(frameRef.current);
-    }, () => {
-      if (!disposed) delete node.dataset.live;
+      }
+      previous = frame;
     });
+    player.setLooping(size !== 'story');
+    playerRef.current = player;
+    player.setPlaying(false);
+    player.setScene(scene, tpl);
+    frameRef.current = mode === 'still' ? poster : seekFrameRef.current ?? 0;
+    player.seek(frameRef.current);
 
     return () => {
-      disposed = true;
       player?.destroy();
       if (playerRef.current === player) playerRef.current = null;
       document.removeEventListener('visibilitychange', update);

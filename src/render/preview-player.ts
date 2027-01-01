@@ -39,7 +39,7 @@ export class PreviewPlayer {
 
   constructor(
     private canvas: HTMLCanvasElement,
-    blobOf: (id: PhotoId, tier: Tier, sample?: number) => Blob,
+    blobOf: (id: PhotoId, tier: Tier, sample?: number) => Blob | Promise<Blob>,
     private onFrame: (frame: number, total: number) => void,
     private onDrawn?: (frame: number) => void,
     private onEnded?: () => void,

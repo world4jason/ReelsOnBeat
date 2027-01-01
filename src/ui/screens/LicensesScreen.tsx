@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BRAND, INSTAGRAM_URL, ISSUES_URL, SOURCE_URL } from '../../config/brand';
-import { SAMPLE_LICENCE, SAMPLES } from '../../config/samples';
+import { GALLERY_SAMPLES, SAMPLE_LICENCE } from '../../config/samples';
 import { dictionaries, LOCALE_PATH, type Locale } from '../../i18n';
 import Icon from '../Icon';
 
@@ -136,7 +136,7 @@ export default function LicensesScreen({ locale }: { locale: Locale }) {
           <h2 className={heading}>Unsplash</h2>
           <p><a className="text-kit-blue hover:underline" href={SAMPLE_LICENCE}>Unsplash License</a></p>
           <ul className="pt-2 text-sm">
-            {SAMPLES.map(({ id, author, source }) => (
+            {GALLERY_SAMPLES.map(({ id, author, source }) => (
               <li key={id} className="pt-1 break-words">{author}: <a className="text-kit-blue hover:underline" href={source}>{source}</a></li>
             ))}
           </ul>

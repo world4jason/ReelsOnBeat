@@ -156,7 +156,7 @@ function TemplateCard({
         >
           <span className={wide ? `${css.cardVisual} ${css.cardVisualWide}` : css.cardVisual} data-landscape={landscape || undefined}>
             <span className={css.cardSkeleton} data-testid="template-card-skeleton" aria-hidden="true" />
-            <TemplateArt index={index} lazy={index > 3} />
+            <TemplateArt index={index} templateId={tpl.id} visible={mode !== 'off'} />
             <TemplatePreview
               tpl={tpl}
               locale={locale}
