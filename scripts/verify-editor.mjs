@@ -1,5 +1,6 @@
 // Run with the dev server running. Uses only bundled test pictures, never records music.
 import { verificationUrl } from './verification/studio.mjs';
+import { runExport } from './verification/export-lease.mjs';
 import { discover } from './catalog-data.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
