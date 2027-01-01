@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Locale } from '../i18n';
 import type { StudioTab } from '../features/navigation/use-project-navigation';
 import css from './onboarding-coach.module.css';
@@ -62,6 +63,8 @@ export default function OnboardingCoach({ locale, phase, tab, storyOpen, exportS
 }) {
   const [seen, setSeen] = useState<Seen | null>(null);
   const [spotlight, setSpotlight] = useState<{ x: number; y: number; rx: number; ry: number } | null>(null);
+  /** The export tip sits inside the export settings, so that it cannot cover their buttons. */
+  const [exportPanel, setExportPanel] = useState<HTMLElement | null>(null);
   const library = phase === 'home' && tab === 'media';
   const stage = phase === 'edit' ? (exportSettingsOpen ? 'export' : 'editor')
     : phase !== 'home' ? null
@@ -86,7 +89,9 @@ export default function OnboardingCoach({ locale, phase, tab, storyOpen, exportS
         : id === 'editor' ? '[data-testid="editor-media-dock"]'
           : '[data-testid="editor-export-panel"]';
     const target = document.querySelector<HTMLElement>(selector);
-    if (!target) {
+    setExportPanel(id === 'export' ? target : null);
+    // The export settings already dim the page behind them, and a spotlight would dim the tip as well.
+    if (!target || id === 'export') {
       setSpotlight(null);
       return;
     }
@@ -112,7 +117,7 @@ export default function OnboardingCoach({ locale, phase, tab, storyOpen, exportS
     return restore;
   }, [id, library, storyOpen, exportSettingsOpen]);
 
-  if (!id || !seen) return null;
+  if (!id || !seen || (id === 'export' && !exportPanel)) return null;
   const copy = tipCopy[locale][id];
   const acknowledge = () => {
     try { localStorage.setItem(storageKey(id), '1'); } catch {}
@@ -124,10 +129,7 @@ export default function OnboardingCoach({ locale, phase, tab, storyOpen, exportS
     setSeen(next);
   };
 
-  return (
-    <>
-    {spotlight && <div className={css.spotlight} data-testid="onboarding-spotlight" aria-hidden="true"
-      style={{ background: `radial-gradient(ellipse ${spotlight.rx}px ${spotlight.ry}px at ${spotlight.x}px ${spotlight.y}px, transparent 0, transparent 82%, rgb(0 0 0 / 52%) 100%)` }} />}
+  const tip = (
     <aside className={css.coach} data-testid="onboarding-tip" data-tip={id} aria-label={copy.title}>
       <div className={css.coachTop}>
         <span className={css.spark} aria-hidden="true">✦</span>
@@ -142,6 +144,12 @@ export default function OnboardingCoach({ locale, phase, tab, storyOpen, exportS
         <button type="button" className={css.next} onClick={acknowledge}>{copy.know}</button>
       </div>
     </aside>
+  );
+  return (
+    <>
+    {spotlight && <div className={css.spotlight} data-testid="onboarding-spotlight" aria-hidden="true"
+      style={{ background: `radial-gradient(ellipse ${spotlight.rx}px ${spotlight.ry}px at ${spotlight.x}px ${spotlight.y}px, transparent 0, transparent 82%, rgb(0 0 0 / 52%) 100%)` }} />}
+    {id === 'export' && exportPanel ? createPortal(tip, exportPanel) : tip}
     </>
   );
 }

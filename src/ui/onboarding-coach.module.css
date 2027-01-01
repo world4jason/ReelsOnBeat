@@ -20,11 +20,6 @@
   font-family: var(--font-sans);
 }
 
-.coach[data-tip="export"] {
-  top: max(16px, env(safe-area-inset-top));
-  bottom: auto;
-}
-
 .coachTop {
   display: flex;
   align-items: center;
@@ -104,9 +99,12 @@
     bottom: calc(82px + env(safe-area-inset-bottom));
     width: calc(100vw - 24px);
   }
+}
 
-  .coach[data-tip="export"] {
-    top: calc(12px + env(safe-area-inset-top));
-    bottom: auto;
-  }
+/* Placed in the export settings, above their first row. */
+.coach[data-tip="export"] {
+  position: static;
+  order: -1;
+  width: auto;
+  box-shadow: none;
 }

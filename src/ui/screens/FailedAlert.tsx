@@ -30,7 +30,7 @@ export default function FailedAlert({
   // Another browser reads the same files and the same music.
   const browserMatters = kind !== 'media' && kind !== 'music' && kind !== 'restart';
   const body = {
-    unsupported: t.failedUnsupported,
+    unsupported: lower === null ? t.failedUnsupportedLowest : t.failedUnsupported,
     encoder: t.failedEncoder,
     media: named ? t.failedMedia.replace('{n}', String(photoIndex + 1)) : t.failedError,
     music: t.failedMusic,
@@ -38,7 +38,7 @@ export default function FailedAlert({
     restart: t.failedRestart,
     unknown: t.failedError,
   }[kind].replace('{quality}', nameOf(quality));
-  const inApp = browserMatters && detectInApp(navigator.userAgent) !== null;
+  const suggestBrowser = (kind === 'unsupported' && lower === null) || (browserMatters && detectInApp(navigator.userAgent) !== null);
 
   function home() {
     const tile = viewing.current && document.querySelector<HTMLElement>(`[data-photo-index="${photoIndex}"] button`);
@@ -52,7 +52,7 @@ export default function FailedAlert({
   );
   return (
     // The button that started the video was replaced while it was made. After a retry there is only cancel.
-    <AlertDialog title={t.failedTitle} body={inApp ? `${body} ${t.failedInApp}` : body} home={home} onCancel={onClose}>
+    <AlertDialog title={t.failedTitle} body={suggestBrowser ? `${body} ${t.failedInApp}` : body} home={home} onCancel={onClose}>
       {named && row(t.failedViewMedia, true, () => { viewing.current = true; onClose(); })}
       {offerLower && row(t.failedUseQuality.replace('{quality}', nameOf(lower)), !named, () => onRetry(lower))}
       {kind !== 'unsupported' && row(t.retry, !named && !offerLower, () => onRetry(quality))}

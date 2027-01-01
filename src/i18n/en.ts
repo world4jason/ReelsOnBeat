@@ -403,6 +403,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   failedStalled: 'Your photos and settings are still here, and we already retried once. You can try again, or open this page in Safari or Chrome.',
   failedRestart: 'You switched to another screen, so the video wasn’t finished. Your photos and settings are still here. Stay on this page and make it again.',
   failedUnsupported: 'This browser can’t make a {quality} video. Your photos and settings are still here, and a lower resolution may work.',
+  failedUnsupportedLowest: 'This browser can’t make even a {quality} video.',
   failedEncoder: 'Making the {quality} video was interrupted. Your device may have run out of memory. Your photos and settings are still here.',
   failedMedia: 'Item {n} can’t be read. Please replace or remove it.',
   failedMusic: 'The music didn’t load. Check your connection and try again.',

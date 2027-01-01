@@ -48,6 +48,22 @@ test('a resolution the browser refuses names it and offers the next one down', a
   await expect(alert(page).getByRole('button', { name: '再試一次' })).toHaveCount(0);
 });
 
+test('a browser that refuses even 720p is not told to lower the resolution', async ({ page }, testInfo) => {
+  await page.addInitScript(() => {
+    // The check on load asks about another size, and passes.
+    const supported = VideoEncoder.isConfigSupported.bind(VideoEncoder);
+    VideoEncoder.isConfigSupported = async (config) =>
+      Math.min(config.width, config.height) === 720 ? { supported: false, config } : supported(config);
+  });
+  await openEditor(page);
+  await startExport(page, 720);
+  await expect(alert(page).getByTestId('failure-code')).toContainText('720P-CHECK');
+  await expect(alert(page)).toContainText('改用 Safari 或 Chrome 可能可以');
+  await expect(alert(page)).not.toContainText('較低畫質');
+  await expect(alert(page).getByRole('button', { name: /^改用/ })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('refused-720.png') });
+});
+
 test('an encoder that breaks says so, and its details can be copied without file names', async ({ page }, testInfo) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', {
