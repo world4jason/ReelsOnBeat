@@ -53,9 +53,11 @@ export function resetOnboardingProgress() {
   } catch {}
 }
 
-export default function OnboardingCoach({ locale, phase, tab, storyOpen, exportSettingsOpen, resetVersion }: {
+export default function OnboardingCoach({ locale, phase, importing, tab, storyOpen, exportSettingsOpen, resetVersion }: {
   locale: Locale;
   phase: string;
+  /** The editor has no item grid to point at until every item is read. */
+  importing: boolean;
   tab: StudioTab;
   storyOpen: boolean;
   exportSettingsOpen: boolean;
@@ -65,8 +67,10 @@ export default function OnboardingCoach({ locale, phase, tab, storyOpen, exportS
   const [spotlight, setSpotlight] = useState<{ x: number; y: number; rx: number; ry: number } | null>(null);
   /** The export tip sits inside the export settings, so that it cannot cover their buttons. */
   const [exportPanel, setExportPanel] = useState<HTMLElement | null>(null);
+  /** The editor tip lies over the preview, which leaves the items it is about free. Null while they are hidden. */
+  const [overPreview, setOverPreview] = useState<{ left: number; bottom: number; width: number } | null>(null);
   const library = phase === 'home' && tab === 'media';
-  const stage = phase === 'edit' ? (exportSettingsOpen ? 'export' : 'editor')
+  const stage = phase === 'edit' ? (exportSettingsOpen ? 'export' : importing ? null : 'editor')
     : phase !== 'home' ? null
     : storyOpen || library ? 'media' : tab === 'home' ? 'home' : null;
 
@@ -90,6 +94,7 @@ export default function OnboardingCoach({ locale, phase, tab, storyOpen, exportS
           : '[data-testid="editor-export-panel"]';
     const target = document.querySelector<HTMLElement>(selector);
     setExportPanel(id === 'export' ? target : null);
+    setOverPreview(null);
     // The export settings already dim the page behind them, and a spotlight would dim the tip as well.
     if (!target || id === 'export') {
       setSpotlight(null);
@@ -100,6 +105,16 @@ export default function OnboardingCoach({ locale, phase, tab, storyOpen, exportS
     target.style.outlineOffset = '4px';
     const updatePosition = () => {
       const rect = target.getBoundingClientRect();
+      if (id === 'editor') {
+        const stage = document.querySelector('[data-testid="editor-stage"]')?.getBoundingClientRect();
+        if (!stage || !rect.width) {
+          setOverPreview(null);
+          setSpotlight(null);
+          return;
+        }
+        const width = Math.min(360, stage.width - 24);
+        setOverPreview({ left: stage.left + (stage.width - width) / 2, bottom: window.innerHeight - stage.bottom + 6, width });
+      }
       setSpotlight({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, rx: rect.width / 2 + 30, ry: rect.height / 2 + 30 });
     };
     updatePosition();
@@ -117,7 +132,7 @@ export default function OnboardingCoach({ locale, phase, tab, storyOpen, exportS
     return restore;
   }, [id, library, storyOpen, exportSettingsOpen]);
 
-  if (!id || !seen || (id === 'export' && !exportPanel)) return null;
+  if (!id || !seen || (id === 'export' && !exportPanel) || (id === 'editor' && !overPreview)) return null;
   const copy = tipCopy[locale][id];
   const acknowledge = () => {
     try { localStorage.setItem(storageKey(id), '1'); } catch {}
@@ -130,7 +145,8 @@ export default function OnboardingCoach({ locale, phase, tab, storyOpen, exportS
   };
 
   const tip = (
-    <aside className={css.coach} data-testid="onboarding-tip" data-tip={id} aria-label={copy.title}>
+    <aside className={css.coach} data-testid="onboarding-tip" data-tip={id} aria-label={copy.title}
+      style={id === 'editor' && overPreview ? { ...overPreview, right: 'auto' } : undefined}>
       <div className={css.coachTop}>
         <span className={css.spark} aria-hidden="true">✦</span>
         <div>

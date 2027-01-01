@@ -684,7 +684,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
             </AlertDialog>
           )}
           {tab !== 'ai' && <HomeScreenSheet t={t} phase={state.phase} />}
-          {!sheetOpen && !pairsOpen && !titleOpen && !leaving && !partialExport && !state.failure && <OnboardingCoach locale={locale} phase={state.phase} tab={tab} storyOpen={storyOpen}
+          {!sheetOpen && !pairsOpen && !titleOpen && !leaving && !partialExport && !state.failure && <OnboardingCoach locale={locale} phase={state.phase} importing={state.importStage === 'usable'} tab={tab} storyOpen={storyOpen}
             exportSettingsOpen={exportSettingsOpen} resetVersion={tutorialReset} />}
           <Toasts t={t} toasts={state.toasts} onExpire={expireToast} />
         </>
