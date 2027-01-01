@@ -10,7 +10,8 @@ export const MAX_PHOTOS = 206;
 // Opening + 185 separate photo entrances + closing.
 export const TIMELINE_LIMIT = 187;
 export const TIMELINE_FRAMES = 1074;
-export const mediaLimit = (_template: string) => MAX_PHOTOS;
+/** Only the template the ceiling was raised for takes more than the others. */
+export const mediaLimit = (template: string) => (template === 'alive-ghost' ? MAX_PHOTOS : TIMELINE_LIMIT);
 
 export const clampFrames = (frames: number): number => Math.min(MAX_FRAMES, Math.max(MIN_FRAMES, frames));
 

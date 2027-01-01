@@ -1,4 +1,4 @@
-import { FPS, MAX_PHOTOS, TIMELINE_LIMIT } from '../core/timeline';
+import { FPS, mediaLimit } from '../core/timeline';
 import { editorTemplate } from './editor-template';
 import { isRecap, preset } from './adjustments';
 import type { Adjustment, MusicChoice } from './adjustments';
@@ -18,8 +18,6 @@ const defaultMusic: Partial<Record<TemplateId, MusicChoice | null>> = {
   nest: 'inspired', pairs: 'dreams', pile: 'carefree',
   rollover: 'carefree', sticker: 'carefree', portal: 'original', mosaic: 'original',
 };
-// Only the template the site limit was raised for may pass the earlier limit.
-const limitFor = (id: TemplateId) => (id === 'alive-ghost' ? MAX_PHOTOS : TIMELINE_LIMIT);
 const defaultCapacity: Partial<Record<TemplateId, number>> = {
   nest: 118, pairs: 164, pile: 96, rollover: 96,
   sticker: 96, portal: 107, mosaic: 113,
@@ -60,7 +58,7 @@ export function mediaCapacity(id: TemplateId, adjustment?: Scene['adjustment']):
     templateId: id,
     title: '2026',
     subtitle: '',
-    photos: Array.from({ length: limitFor(id) }, (_, index) => photo(index)),
+    photos: Array.from({ length: mediaLimit(id) }, (_, index) => photo(index)),
     seed: 1,
     strings: { outro: '', months: [] },
     fontStack: 'Arial, sans-serif',
@@ -78,7 +76,7 @@ export function mediaCapacity(id: TemplateId, adjustment?: Scene['adjustment']):
     }
     capacity = visible.size;
   }
-  const result = Math.min(limitFor(id), capacity);
+  const result = Math.min(mediaLimit(id), capacity);
   capacities.set(key, result);
   return result;
 }

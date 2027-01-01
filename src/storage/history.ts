@@ -5,7 +5,7 @@ import { STORAGE_NS } from '../config/storage';
 import type { ExportQuality } from '../core/export-size';
 import { TEMPLATE_IDS as TEMPLATES } from '../core/template-ids';
 import { LIMITS, sanitizeLine, sanitizeMultiline } from '../core/text';
-import { mediaLimit, MIN_PHOTOS } from '../core/timeline';
+import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
 import { dictionaries, type Locale } from '../i18n';
 import { originalStillSource, restoreOriginalStillSource, type PhotoAsset } from '../media/photo-pipeline';
 import { CINEMA_COPY_LIMIT, CINEMA_DESCRIPTION_LIMIT, readVideoEdit, type CinemaCopy, type PhotoFraming, type TemplateId, type VideoEdit } from '../templates/contract';
@@ -157,7 +157,8 @@ function parseProject(value: unknown): Project | null {
   if (record.outputSeconds !== undefined && outputSeconds === undefined) return null;
   if (record.outputBytes !== undefined && outputBytes === undefined) return null;
   const photos = record.photos.map(parsePhoto).filter((photo) => photo !== null);
-  if (photos.length !== record.photos.length || photos.length < (draft ? 1 : MIN_PHOTOS) || photos.length > mediaLimit(templateId)) return null;
+  // A project keeps its items when it moves to a template that shows fewer.
+  if (photos.length !== record.photos.length || photos.length < (draft ? 1 : MIN_PHOTOS) || photos.length > MAX_PHOTOS) return null;
   if (new Set(photos.map((photo) => photo.id)).size !== photos.length) return null;
   const copyDrafts = parseCopyDrafts(record.copyDrafts);
   return {

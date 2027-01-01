@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { MAX_PHOTOS, TIMELINE_LIMIT } from '../src/core/timeline.ts';
+import { MAX_PHOTOS, TIMELINE_LIMIT, mediaLimit } from '../src/core/timeline.ts';
 import { editorTemplate, videoEditInfo } from '../src/templates/editor-template.ts';
 import { minimumMedia } from '../src/templates/media-requirements.ts';
 import { templates } from '../src/templates/registry.ts';
@@ -126,8 +126,28 @@ for (const [id, starts] of Object.entries(COLLAGES)) {
   }
 }
 
+// Short of eight more items, a collage still shows eight different ones, each
+// from its own in point.
+for (const [id, starts] of Object.entries(COLLAGES)) {
+  for (let count = LIMITS[DESIGNS[id]][0]; count <= LIMITS[DESIGNS[id]][1]; count++) {
+    const edited = cutOf(id, count, () => CLIPS[1][0]);
+    const total = edited.template.frames(count);
+    for (const at of starts) {
+      const first = new Map();
+      for (let f = at; f < Math.min(total, at + 55); f++) {
+        const media = drawn(edited, f);
+        if (f === at && media.length === 1 && !drawn(edited, Math.min(total - 1, at + 30))[1]) break;
+        assert.equal(new Set(media.map(([key]) => key)).size, media.length, `${id} ${count} F${f} repeats no item`);
+        for (const [key, sample] of media.slice(1)) if (!first.has(key)) first.set(key, [f, sample]);
+      }
+      for (const [key, [f, sample]] of first) assert.equal(sample, 30, `${id} ${count} #${key} starts at its in point, F${f}`);
+    }
+  }
+}
+
 assert.equal(MAX_PHOTOS, Math.max(...Object.values(CAPACITY_BY_VARIANT)), 'the site limit is the largest template');
 for (const id of Object.keys(templates)) {
   if (id !== 'alive-ghost') assert.ok(mediaCapacity(id) <= TIMELINE_LIMIT, `${id} keeps its own limit`);
+  assert.equal(mediaLimit(id), id === 'alive-ghost' ? MAX_PHOTOS : TIMELINE_LIMIT, `${id} import limit`);
 }
 console.log('alive lyric media passed');

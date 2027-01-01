@@ -397,14 +397,16 @@ function sampleFor(photo: ScenePhoto, slot: Slot, frame: number, since = slot.sh
   const t = Math.min(seconds, Math.max(0, (frame - since) / FPS));
   return Math.min(photo.samples - 1, Math.round((t / seconds) * photo.samples));
 }
-/** Collage tiles preview the next 8 shots (they play right after). */
+/**
+ * Collage tiles preview the next 8 shots (they play right after). Near the end
+ * of a short selection the earlier shots fill up, latest first, so no clip has
+ * to run on two clocks in the same collage.
+ */
 function tilePhotos(scene: Scene, slot: Slot): number[] {
-  const out: number[] = [];
-  for (let i = 1; i <= 8; i++) {
-    const idx = Math.min(slot.photo + i, scene.photos.length - 1);
-    if (!out.includes(idx)) out.push(idx);
-  }
-  return out;
+  const last = scene.photos.length - 1;
+  const next = Array.from({ length: Math.min(8, last - slot.photo) }, (_, i) => slot.photo + i + 1);
+  const earlier = Array.from({ length: slot.photo }, (_, i) => slot.photo - i - 1);
+  return [...next, ...earlier].slice(0, 8);
 }
 
 const RED = '#e8000d';
@@ -1109,7 +1111,7 @@ function visibleTiles(scene: Scene, slot: Slot, frame: number, variant: Variant)
   return CELLS.flatMap((_, cell) => {
     const from = tileFrame(slot, variant, enter[cell]!);
     const to = tileFrame(slot, variant, leave[cell]!);
-    return frame >= from && frame < to ? [{ cell, photo: photos[cell % photos.length]!, enter: from }] : [];
+    return frame >= from && frame < to ? [{ cell, photo: photos.length ? photos[cell % photos.length]! : slot.photo, enter: from }] : [];
   });
 }
 
