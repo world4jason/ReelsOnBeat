@@ -52,6 +52,7 @@ import { useProjectNavigation } from '../features/navigation/use-project-navigat
 import { useNewProjectGuard } from '../features/navigation/use-new-project-guard';
 import { useTemplateSelection } from '../features/templates/use-template-selection';
 import { templateName } from './template-names';
+import OnboardingCoach, { resetOnboardingProgress } from './OnboardingCoach';
 
 export default function AppShell({ locale }: { locale: Locale }) {
   const t = dictionaries[locale];
@@ -60,6 +61,8 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const [pairsOpen, setPairsOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [storyOpen, setStoryOpen] = useState(false);
+  const [exportSettingsOpen, setExportSettingsOpen] = useState(false);
+  const [tutorialReset, setTutorialReset] = useState(0);
   const [captionId, setCaptionId] = useState<string | null>(null);
   const [localAudio, setLocalAudio] = useState<TimelineAudio>();
   const [titleOpen, setTitleOpen] = useState(false);
@@ -165,6 +168,11 @@ export default function AppShell({ locale }: { locale: Locale }) {
     newProjectGuard.requestNewProject(() => launchPicker(templateId));
   }
   const pick = () => openPicker();
+  const replayTutorial = () => {
+    resetOnboardingProgress();
+    setTutorialReset(value => value + 1);
+    navigation.openTab('home');
+  };
   function launchReplacement(index?: number) {
     mediaImport.launchReplacement(index);
   }
@@ -372,6 +380,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               {tab === 'guide' && (
                 <GuideTab
                   locale={locale}
+                  onReplayTutorial={replayTutorial}
                   onBrowseTemplates={() => navigation.openTab('home')}
                   onOpenMedia={() => navigation.openTab('media')}
                   onOpenAI={() => navigation.openTab('ai')}
@@ -450,6 +459,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               onExportNameChange={setExportName}
               openExportOnReturn={openExportOnReturn}
               onExportSettingsOpened={() => setOpenExportOnReturn(false)}
+              onExportSettingsOpenChange={setExportSettingsOpen}
               appended={appended}
               samplePreview={state.samplePreview}
               importing={state.importStage === 'usable'}
@@ -666,6 +676,8 @@ export default function AppShell({ locale }: { locale: Locale }) {
             </AlertDialog>
           )}
           {tab !== 'ai' && <HomeScreenSheet t={t} phase={state.phase} />}
+          {!sheetOpen && !pairsOpen && !titleOpen && !leaving && !partialExport && !state.failure && <OnboardingCoach locale={locale} phase={state.phase} tab={tab} storyOpen={storyOpen}
+            exportSettingsOpen={exportSettingsOpen} resetVersion={tutorialReset} />}
           <Toasts t={t} toasts={state.toasts} onExpire={expireToast} />
         </>
       )}

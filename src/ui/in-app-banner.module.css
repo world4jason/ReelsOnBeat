@@ -1,0 +1,113 @@
+.dialog {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+  border: 0;
+  color: #f5f7f6;
+  background: #090a0c;
+}
+
+.dialog::backdrop {
+  background: #090a0c;
+}
+
+.panel {
+  display: flex;
+  min-height: 100%;
+  width: min(100%, 460px);
+  flex-direction: column;
+  justify-content: center;
+  margin-inline: auto;
+}
+
+.diagram {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 18px;
+  padding: 16px 12px;
+  border-radius: 14px;
+  background: #14191c;
+  color: #a7f3d0;
+  font-size: 13px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.diagram b {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid;
+  border-radius: 6px;
+}
+
+.dialog .actions button {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  height: auto;
+  min-height: 44px;
+}
+
+:global(body):has(.dialog[open]) :global([data-testid="onboarding-tip"]) {
+  display: none;
+}
+
+.eyebrow {
+  margin: 22px 0 6px;
+  color: #9bdaba;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+}
+
+.title {
+  margin: 0;
+  color: #f5f7f6;
+  font-size: clamp(25px, 7vw, 34px);
+  font-weight: 760;
+  letter-spacing: -.035em;
+  line-height: 1.13;
+}
+
+.body {
+  margin: 14px 0 0;
+  color: #c1c9c5;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.note {
+  margin: 12px 0 0;
+  color: #f5d6a8;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.stay {
+  min-height: 44px;
+  color: #d6ddd9;
+  background: rgb(255 255 255 / 6%);
+}
+
+.stay:hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+@media (min-width: 600px) {
+  .dialog {
+    padding-inline: 32px;
+  }
+}
