@@ -48,8 +48,10 @@ for (const [variant, layout] of Object.entries(layouts)) {
     }
     continue;
   }
-  assert.ok(!wordsAt(template, scene, CHORUS - 1).includes('TAKE'), `${variant} waits for the chorus`);
-  assert.ok(wordsAt(template, scene, CHORUS).includes('TAKE'), `${variant} starts the chorus on the vocal`);
+  // The serif song runs 11 frames (one beat) behind the other two.
+  const sung = variant === 'serif' ? 1203 : CHORUS;
+  assert.ok(!wordsAt(template, scene, sung - 1).includes('TAKE'), `${variant} waits for the chorus`);
+  assert.ok(wordsAt(template, scene, sung).includes('TAKE'), `${variant} starts the chorus on the vocal`);
   assert.ok(wordsAt(template, scene, 1799).includes('ALIVE'), `${variant} ends on ALIVE`);
 }
 
@@ -75,7 +77,7 @@ for (const [frame, word] of [[0, 'TAKE'], [20, 'ME'], [42, 'TO'], [105, 'THE'], 
   }
 }
 // Every verse word keeps its own lettering: none falls back to a blank frame.
-for (const [beat, word] of [[60.5, 'CHASING'], [64, 'HIGHS'], [67, 'UNDER'], [68.5, 'influence'], [71, 'influence'], [76.5, 'influence'], [76.75, "I'M OUT"], [77.75, 'DAMN'],
+for (const [beat, word] of [[57, 'ALIVE'], [60.5, 'CHASING'], [64, 'HIGHS'], [67, 'UNDER'], [68.5, 'influence'], [71, 'influence'], [76.5, 'influence'], [76.75, "I'M OUT"], [77.75, 'DAMN'],
   [83.25, 'RAVE'], [86.5, 'TONGUE'], [91.75, 'YOU TOOK'], [93, 'BREATH'], [95.25, 'AWAY'], [99.5, 'FELL'], [100.25, 'IN'], [100.75, 'LOVE'],
   [104, 'HIGH'], [107.75, 'I LOST'], [109, 'MY SIGHT'], [111.75, 'FLASHING'], [114.25, 'LIGHTS']]) {
   assert.ok(wordsAt(lyric, full, Math.round(beat * 72 / 7) + 1).includes(word), `lyric verse shows ${word}`);

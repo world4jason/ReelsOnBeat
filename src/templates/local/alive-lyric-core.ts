@@ -47,7 +47,7 @@ import { coverPhoto } from '../shared/draw';
 
 export const BPM = 175;
 export const BEAT_FRAMES = (FPS * 60) / BPM;
-/** The free design has no reference to keep: it ends where the song leaves ALIVE. */
+/** The free design has no reference to keep: it ends with the first ALIVE. */
 export const MOTHER_BEATS = 57;
 export const MOTHER_FRAMES = Math.round(MOTHER_BEATS * BEAT_FRAMES);
 export const MINUTE_FRAMES = 60 * FPS;
@@ -186,10 +186,10 @@ function motherBlocks(variant: Variant): Block[] {
 /** Beat where the second chorus starts on every 175 BPM soundtrack. */
 const SECOND_CHORUS_BEAT = 116;
 // Verse between the two choruses, as absolute beats on the soundtrack:
-// every word starts where it is sung. Empty text is instrumental.
+// every word starts where it is sung.
 type Line = { at: number; text: string; kind?: Kind; holdPrev?: boolean };
 const VERSE: Line[] = [
-  { at: 57, text: '' },
+  { at: 57, text: 'ALIVE' }, // chopped up and repeated
   { at: 60.5, text: 'CHASING' },
   { at: 64, text: 'HIGHS' },
   { at: 67, text: 'UNDER' },
@@ -226,10 +226,13 @@ const VERSE_AFTER_MOTHER: Line[] = [
   ...VERSE.slice(VERSE.findIndex(({ text }) => text === 'TONGUE-TIED')),
 ];
 
+/** The serif soundtrack keeps 0.38 s (one beat) more of the song's start, so
+ *  everything sung after the reference arrives a beat later. */
+const pickupBeats = (v: Variant) => (v === 'serif' ? 1 : 0);
+
 /** ALIVE closes the first chorus, then the verse cuts in. */
 function verseBlocks(variant: Variant, chorusBeats: number): Block[] {
-  // The serif soundtrack keeps 0.37 s (one beat) more of the song's start.
-  const shift = variant === 'serif' ? 1 : 0;
+  const shift = pickupBeats(variant);
   const own = variant === 'lyric';
   const lines = own ? VERSE : VERSE_AFTER_MOTHER;
   const motherEnd = MOTHER_FRAMES_BY_VARIANT[variant] / beatFramesFor(variant);
@@ -238,7 +241,7 @@ function verseBlocks(variant: Variant, chorusBeats: number): Block[] {
   return [
     { kind: own ? 'word' : 'outro', text: 'ALIVE', beats: [starts[0]! - chorusBeats] },
     ...lines.map(({ text, kind = 'word', holdPrev }, i): Block => ({
-      kind, text, holdPrev, verse: true, beats: [(starts[i + 1] ?? SECOND_CHORUS_BEAT) - starts[i]!],
+      kind, text, holdPrev, verse: true, beats: [(starts[i + 1] ?? SECOND_CHORUS_BEAT + shift) - starts[i]!],
     })),
   ];
 }
@@ -288,7 +291,11 @@ function blocksFor(variant: Variant): Block[] {
   const chorus = motherBlocks(variant);
   const chorusBeats = chorus.flatMap(b => b.beats).reduce((sum, beats) => sum + beats, 0);
   // The last photo holds ALIVE from the end of this chorus to 60 s.
-  return [...chorus, ...verseBlocks(variant, chorusBeats), ...chorus];
+  // The reference opens on TAKE before it is sung. The second time the verse
+  // still sounds there, so TAKE waits for it and every later cut stays put.
+  const [take, ...rest] = chorus;
+  const again = { ...take!, beats: [take!.beats[0]! - pickupBeats(variant), ...take!.beats.slice(1)] };
+  return [...chorus, ...verseBlocks(variant, chorusBeats), again, ...rest];
 }
 
 function buildSlots(variant: Variant, blocks: Block[]): Omit<Slot, 'photo'>[] {
@@ -729,6 +736,10 @@ const VERSE_LETTERING: Partial<Record<Variant, Record<string, VersePart[]>>> = {
   },
   // Free design: the same devices at a smaller size, moved around the frame.
   lyric: {
+    ALIVE: [
+      { text: 'ALIVE', x: 0.50, y: 0.42, cap: 0.20, alpha: 0.35 },
+      { text: 'ALIVE', x: 0.50, y: 0.42, cap: 0.050, color: RED },
+    ],
     CHASING: [{ text: 'CHASING', x: 0.30, y: 0.36, cap: 0.068 }],
     HIGHS: [{ text: 'HIGHS', x: 0.66, y: 0.60, cap: 0.085, color: RED, script: true }],
     UNDER: [{ text: 'UNDER', x: 0.50, y: 0.50, cap: 0.100, color: RED }],
