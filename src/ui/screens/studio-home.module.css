@@ -52,19 +52,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.heroPrimary {
-  min-height: 48px;
-  flex: 0 0 auto;
-  padding-inline: 20px;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.heroPrimary:disabled {
-  opacity: 0.72;
-  cursor: progress;
-}
-
 .homeSearch {
   display: flex;
   align-items: center;
@@ -1104,11 +1091,6 @@
     flex-direction: column;
     gap: 14px;
     padding: 18px;
-  }
-
-  .heroPrimary {
-    width: 100%;
-    min-height: 46px;
   }
 
   .backToTop {

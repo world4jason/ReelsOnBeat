@@ -33,8 +33,6 @@ import css from './studio-home.module.css';
 const studioCopy = {
   'zh-Hant': {
     workflow: ['選照片或影片', '選模板', '調整順序', '不上傳，本地輸出'] as const,
-    pickMedia: '選照片或影片開始',
-    loading: '正在載入草稿與素材…',
     searchLabel: '搜尋首頁模板',
     searchPlaceholder: '搜尋模板，例如「帶我去月球」',
     clearSearch: '清除搜尋',
@@ -49,8 +47,6 @@ const studioCopy = {
   },
   'zh-Hans': {
     workflow: ['选照片或视频', '选模板', '调整顺序', '不上传，本地输出'] as const,
-    pickMedia: '选照片或视频开始',
-    loading: '正在载入草稿和素材…',
     searchLabel: '搜索首页模板',
     searchPlaceholder: '搜索模板，例如“带我去月球”',
     clearSearch: '清除搜索',
@@ -65,8 +61,6 @@ const studioCopy = {
   },
   en: {
     workflow: ['Choose photos or clips', 'Pick a template', 'Arrange the order', 'Export locally without uploading'] as const,
-    pickMedia: 'Choose photos or clips',
-    loading: 'Loading drafts and media…',
     searchLabel: 'Search home templates',
     searchPlaceholder: 'Search templates, for example “To the Moon”',
     clearSearch: 'Clear search',
@@ -81,8 +75,6 @@ const studioCopy = {
   },
   ja: {
     workflow: ['写真・動画を選ぶ', 'テンプレートを選ぶ', '順番を整える', 'アップロードせず端末で書き出す'] as const,
-    pickMedia: '写真・動画を選んで開始',
-    loading: '下書きと素材を読み込み中…',
     searchLabel: 'ホームのテンプレートを検索',
     searchPlaceholder: 'テンプレートを検索（例：「To the Moon」）',
     clearSearch: '検索をクリア',
@@ -515,16 +507,6 @@ export default function HomeScreen({
               ))}
             </ol>
           </div>
-          <button
-            type="button"
-            disabled={!ready}
-            onClick={() => onPick()}
-            className={`kit-button kit-primary ${css.heroPrimary}`}
-            data-testid="home-primary-cta"
-          >
-            <Icon name="plus" className="size-4" />
-            {ready ? copy.pickMedia : copy.loading}
-          </button>
         </header>
 
         <div className={css.homeSearch}>
