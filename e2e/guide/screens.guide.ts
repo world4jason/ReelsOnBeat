@@ -144,7 +144,7 @@ test('the whole flow, screen by screen', async ({ page }) => {
   await startExport(page, 1080);
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
   await page.getByRole('button', { name: '做新的' }).click();
-  await page.getByRole('tab', { name: /草稿夾/ }).click();
+  await page.getByRole('tab', { name: /我的/ }).click();
   const rows = page.getByTestId('history-row');
   await expect(rows).toHaveCount(2);
   for (const cover of await rows.locator('img').all()) {

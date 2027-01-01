@@ -137,8 +137,37 @@
 .headerEnd {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   flex-shrink: 0;
+}
+
+.desktopCreate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: #f5f5f5;
+  color: #090a0c;
+  font-size: 13px;
+  font-weight: 660;
+  white-space: nowrap;
+  transition: background-color 140ms ease, transform 140ms ease, opacity 140ms ease;
+}
+
+.desktopCreate:hover:not(:disabled) {
+  background: #ffffff;
+}
+
+.desktopCreate:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.desktopCreate:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .localBadge {
@@ -216,7 +245,7 @@
   display: none;
 }
 
-@media (max-width: 1120px) {
+@media (max-width: 1220px) {
   .localBadge {
     display: none;
   }
@@ -233,7 +262,8 @@
     padding-inline: 24px;
   }
 
-  .desktopTabs {
+  .desktopTabs,
+  .desktopCreate {
     display: none;
   }
 
@@ -243,12 +273,23 @@
     z-index: 25;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
     gap: 2px;
     padding: 6px 8px max(8px, env(safe-area-inset-bottom));
     border-top: 1px solid rgb(255 255 255 / 11%);
     background: rgb(10 11 14 / 94%);
     backdrop-filter: blur(20px) saturate(140%);
   }
+
+  .mobileTabList {
+    display: contents;
+  }
+
+  .col1 { grid-column: 1; grid-row: 1; }
+  .col2 { grid-column: 2; grid-row: 1; }
+  .col3 { grid-column: 3; grid-row: 1; }
+  .col4 { grid-column: 4; grid-row: 1; }
+  .col5 { grid-column: 5; grid-row: 1; }
 
   .mobileTab {
     position: relative;
@@ -273,8 +314,36 @@
     background: rgb(255 255 255 / 10%);
   }
 
-  .mobileTabCenter[aria-selected='false'] {
-    color: #d6dae2;
+  .mobileCreate {
+    display: grid;
+    place-items: center;
+    min-height: 50px;
+    padding: 4px 2px;
+    border-radius: 14px;
+  }
+
+  .mobileCreatePill {
+    width: 46px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 11px;
+    background: #f5f5f5;
+    color: #090a0c;
+    box-shadow: 0 2px 10px rgb(0 0 0 / 36%);
+    transition: background-color 140ms ease, transform 140ms ease, opacity 140ms ease;
+  }
+
+  .mobileCreate:hover:not(:disabled) .mobileCreatePill {
+    background: #ffffff;
+  }
+
+  .mobileCreate:active:not(:disabled) .mobileCreatePill {
+    transform: scale(0.93);
+  }
+
+  .mobileCreate:disabled .mobileCreatePill {
+    opacity: 0.4;
   }
 
   .mobileIconWrap {

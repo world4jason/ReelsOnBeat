@@ -28,8 +28,10 @@ export async function openSavedAs(page: Page, templateId: TemplateId) {
     templateId,
   );
   await page.reload();
-  const draftsTab = page.getByRole('tab', { name: /草稿夾/ });
-  if (await draftsTab.isVisible()) await draftsTab.click();
+  const vaultTab = page.getByRole('tab', { name: /我的/ });
+  if (await vaultTab.isVisible()) await vaultTab.click();
+  const draftsSwitch = page.getByTestId('vault-tab-drafts');
+  if (await draftsSwitch.isVisible()) await draftsSwitch.click();
   await page.getByTestId('history-row').first().getByRole('button').first().click();
   await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', templateId);
 }

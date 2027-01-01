@@ -218,6 +218,7 @@ export default function MediaLibraryTab({
   onClearAll,
   onBrowseTemplates,
   onStartNow,
+  embedded = false,
 }: {
   locale: Locale;
   t: Dictionary;
@@ -237,6 +238,7 @@ export default function MediaLibraryTab({
   onClearAll: () => void;
   onBrowseTemplates: () => void;
   onStartNow: () => void;
+  embedded?: boolean;
 }) {
   const c = copy[locale];
   const fileInput = useRef<HTMLInputElement>(null);
@@ -288,11 +290,13 @@ export default function MediaLibraryTab({
     : null;
 
   return (
-    <section className={css.section} aria-labelledby="media-library-heading">
-      <button type="button" className={`focus-inset ${css.backLink}`} onClick={onBrowseTemplates}>
-        <Icon name="chevronLeft" className="size-4" />
-        {c.back}
-      </button>
+    <section className={embedded ? css.embeddedSection : css.section} aria-labelledby="media-library-heading">
+      {!embedded && (
+        <button type="button" className={`focus-inset ${css.backLink}`} onClick={onBrowseTemplates}>
+          <Icon name="chevronLeft" className="size-4" />
+          {c.back}
+        </button>
+      )}
 
       <input
         ref={fileInput}

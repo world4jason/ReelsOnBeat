@@ -70,7 +70,7 @@ test('speed and layout survive a template switch, MP4 export and reopening a pro
   expect(await file.audio?.getCodec()).toBe('aac');
   expect(Math.abs((await file.audio!.computeDuration()) - 302 / 30)).toBeLessThan(0.05);
   await button(page, '做新的').click();
-  await page.getByRole('tab', { name: /草稿夾/ }).click();
+  await page.getByRole('tab', { name: /我的/ }).click();
   const row = page.getByTestId('history-row').first();
   await expect(row).toContainText('拼格');
   await page.reload();
@@ -168,7 +168,7 @@ test('timeline: exports a local track and remembers visual settings without savi
   expect(video.frames).toBe(859);
   expect(Math.abs(await video.audio!.computeDuration() - 859 / 30)).toBeLessThan(0.05);
   await button(page, '做新的').click();
-  await page.getByRole('tab', { name: /草稿夾/ }).click();
+  await page.getByRole('tab', { name: /我的/ }).click();
   const row = page.getByTestId('history-row').first();
   await expect(row).toContainText('時間軸');
   await page.reload();

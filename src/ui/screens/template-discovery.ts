@@ -410,6 +410,7 @@ export function compactCardMediaRange(fullHint: string): string {
 export const discoveryCopy = {
   'zh-Hant': {
     swipeListen: '滑著聽挑模板',
+    swipeListenShort: '滑著聽',
     hoverAudioOn: '滑過試聽：開',
     hoverAudioOff: '滑過試聽節奏',
     hoverAudioBlocked: '請再點一次頁面以啟用音效試聽',
@@ -513,6 +514,7 @@ export const discoveryCopy = {
   },
   'zh-Hans': {
     swipeListen: '滑着听挑模板',
+    swipeListenShort: '滑着听',
     hoverAudioOn: '悬停试听：开',
     hoverAudioOff: '悬停试听节奏',
     hoverAudioBlocked: '请再点击一次页面以启用音效试听',
@@ -616,6 +618,7 @@ export const discoveryCopy = {
   },
   en: {
     swipeListen: 'Swipe & listen',
+    swipeListenShort: 'Listen',
     hoverAudioOn: 'Hover audio: On',
     hoverAudioOff: 'Hover to listen',
     hoverAudioBlocked: 'Click anywhere once to unlock audio previews',
@@ -719,6 +722,7 @@ export const discoveryCopy = {
   },
   ja: {
     swipeListen: '聴きながら探す',
+    swipeListenShort: '試聴',
     hoverAudioOn: 'ホバー試聴：オン',
     hoverAudioOff: 'ホバーで試聴',
     hoverAudioBlocked: '音声再生を有効にするにはもう一度タップしてください',

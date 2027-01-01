@@ -6,8 +6,8 @@ import { colourClip } from './helpers/mp4';
 test('help and local feedback are reachable on a small phone', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/zh-tw');
-  // Mobile bottom navigation bar keeps Home, Guide, Media, AI and Drafts within reach.
-  for (const label of ['首頁', '教學', '素材', 'AI', '草稿夾']) {
+  // Mobile bottom navigation bar keeps Home, Guide, centered + create action, AI and Library within reach.
+  for (const label of ['首頁', '教學', 'AI', '我的']) {
     await expect(page.getByRole('tab', { name: label })).toBeInViewport({ ratio: 1 });
   }
   await expect(page.getByRole('button', { name: '選取照片或影片' })).toBeInViewport({ ratio: 1 });

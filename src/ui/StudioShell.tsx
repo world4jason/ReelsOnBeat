@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode } from 'react';
+import { type KeyboardEvent, type ReactNode, useRef } from 'react';
 import { BRAND, SOURCE_URL } from '../config/brand';
 import { type Dictionary, LOCALE_PATH, type Locale } from '../i18n';
 import type { StudioTab } from '../features/navigation/use-project-navigation';
@@ -12,9 +12,9 @@ const navCopy = {
     navLabel: '工作區分頁',
     home: '首頁',
     guide: '教學',
-    media: '素材',
     ai: 'AI',
-    drafts: '草稿夾',
+    vault: '我的',
+    create: '選照片或影片',
     helpLink: '使用說明',
     feedbackLink: '回報問題',
     backHome: `回到 ${BRAND}`,
@@ -23,9 +23,9 @@ const navCopy = {
     navLabel: '工作区分页',
     home: '首页',
     guide: '教学',
-    media: '素材',
     ai: 'AI',
-    drafts: '草稿箱',
+    vault: '我的',
+    create: '选照片或视频',
     helpLink: '使用说明',
     feedbackLink: '反馈问题',
     backHome: `返回 ${BRAND}`,
@@ -34,9 +34,9 @@ const navCopy = {
     navLabel: 'Studio sections',
     home: 'Home',
     guide: 'Guide',
-    media: 'Media',
     ai: 'AI',
-    drafts: 'Drafts',
+    vault: 'Library',
+    create: 'Add media',
     helpLink: 'User guide',
     feedbackLink: 'Report a problem',
     backHome: `Back to ${BRAND}`,
@@ -45,30 +45,41 @@ const navCopy = {
     navLabel: 'スタジオメニュー',
     home: 'ホーム',
     guide: 'ガイド',
-    media: '素材',
     ai: 'AI',
-    drafts: '下書き',
+    vault: 'マイ',
+    create: '写真・動画を選ぶ',
     helpLink: '使い方ガイド',
     feedbackLink: '問題を報告',
     backHome: `${BRAND} に戻る`,
   },
 } as const;
 
-type TabSpec = {
-  id: StudioTab;
-  icon: 'home' | 'book' | 'squares' | 'sparkle' | 'folder';
+type NavSlot = 'home' | 'guide' | 'ai' | 'vault';
+
+type SlotSpec = {
+  id: NavSlot;
+  icon: 'home' | 'book' | 'sparkle' | 'folder';
   count?: number;
 };
 
-const DESKTOP_TABS: readonly StudioTab[] = ['guide', 'media', 'ai', 'drafts'];
-const MOBILE_TABS: readonly StudioTab[] = ['home', 'guide', 'media', 'ai', 'drafts'];
+const DESKTOP_SLOTS: readonly NavSlot[] = ['guide', 'ai', 'vault'];
+const MOBILE_SLOTS: readonly NavSlot[] = ['home', 'guide', 'ai', 'vault'];
+
+const MOBILE_COL_CLASS: Record<NavSlot, string> = {
+  home: css.col1,
+  guide: css.col2,
+  ai: css.col4,
+  vault: css.col5,
+};
 
 export default function StudioShell({
   locale,
   t,
   ready,
+  pickReady = ready,
   tab,
   onTab,
+  onPick,
   mediaCount,
   draftsCount,
   inert = false,
@@ -77,23 +88,39 @@ export default function StudioShell({
   locale: Locale;
   t: Dictionary;
   ready: boolean;
+  pickReady?: boolean;
   tab: StudioTab;
   onTab: (tab: StudioTab) => void;
+  onPick: () => void;
   mediaCount: number;
   draftsCount: number;
   inert?: boolean;
   children: ReactNode;
 }) {
   const copy = navCopy[locale];
-  const specs: Record<StudioTab, TabSpec> = {
+  const lastVaultTab = useRef<'media' | 'drafts' | null>(null);
+  if (tab === 'media' || tab === 'drafts') lastVaultTab.current = tab;
+
+  const vaultCount = mediaCount + draftsCount;
+  const activeSlot: NavSlot = tab === 'media' || tab === 'drafts' ? 'vault' : tab;
+
+  const specs: Record<NavSlot, SlotSpec> = {
     home: { id: 'home', icon: 'home' },
     guide: { id: 'guide', icon: 'book' },
-    media: { id: 'media', icon: 'squares', count: mediaCount },
     ai: { id: 'ai', icon: 'sparkle' },
-    drafts: { id: 'drafts', icon: 'folder', count: draftsCount },
+    vault: { id: 'vault', icon: 'folder', count: vaultCount },
   };
 
-  function handleTabKeyDown(event: KeyboardEvent<HTMLDivElement>, order: readonly StudioTab[]) {
+  function activateSlot(slot: NavSlot) {
+    if (slot === 'vault') {
+      const target = lastVaultTab.current ?? (draftsCount > 0 && mediaCount === 0 ? 'drafts' : 'media');
+      onTab(target);
+      return;
+    }
+    onTab(slot);
+  }
+
+  function handleTabKeyDown(event: KeyboardEvent<HTMLDivElement>, order: readonly NavSlot[]) {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
     const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
     const currentIndex = buttons.indexOf(document.activeElement as HTMLButtonElement);
@@ -105,8 +132,8 @@ export default function StudioShell({
         : event.key === 'End'
           ? order.length - 1
           : (currentIndex + (event.key === 'ArrowRight' ? 1 : -1) + order.length) % order.length;
-    const nextTab = order[nextIndex];
-    if (nextTab) onTab(nextTab);
+    const nextSlot = order[nextIndex];
+    if (nextSlot) activateSlot(nextSlot);
     buttons[nextIndex]?.focus();
   }
 
@@ -139,11 +166,11 @@ export default function StudioShell({
               aria-label={copy.navLabel}
               className={css.desktopTabs}
               data-testid="desktop-nav"
-              onKeyDown={(event) => handleTabKeyDown(event, DESKTOP_TABS)}
+              onKeyDown={(event) => handleTabKeyDown(event, DESKTOP_SLOTS)}
             >
-              {DESKTOP_TABS.map((id) => {
+              {DESKTOP_SLOTS.map((id) => {
                 const spec = specs[id];
-                const active = tab === id;
+                const active = activeSlot === id;
                 return (
                   <button
                     key={id}
@@ -152,7 +179,7 @@ export default function StudioShell({
                     aria-selected={active}
                     data-testid={`desktop-tab-${id}`}
                     className={`focus-inset ${css.desktopTab}`}
-                    onClick={() => onTab(id)}
+                    onClick={() => activateSlot(id)}
                   >
                     <Icon name={spec.icon} className="size-4" />
                     <span>{copy[id]}</span>
@@ -172,6 +199,19 @@ export default function StudioShell({
               <span />
               {t.localMedia}
             </span>
+            <button
+              type="button"
+              disabled={!pickReady}
+              aria-label={t.pickFromAlbum}
+              title={t.pickFromAlbum}
+              data-return="pick"
+              data-testid="desktop-create-btn"
+              onClick={onPick}
+              className={`focus-inset ${css.desktopCreate}`}
+            >
+              <Icon name="plus" className="size-4" />
+              <span>{copy.create}</span>
+            </button>
             <LanguageSwitch t={t} locale={locale} ready={ready} />
           </div>
         </header>
@@ -194,42 +234,62 @@ export default function StudioShell({
         </footer>
       </div>
 
-      {/* Mobile bottom tab bar: Home is shown ONLY on mobile (<= 800px). */}
-      <div
+      {/* Mobile bottom tab bar: Home on left, center + create action, merged Library on right (<= 800px). */}
+      <nav
         inert={inert}
-        role="tablist"
-        tabIndex={-1}
         aria-label={copy.navLabel}
         className={`mobile-tab-bar ${css.mobileBar}`}
         data-testid="mobile-nav"
-        onKeyDown={(event) => handleTabKeyDown(event, MOBILE_TABS)}
       >
-        {MOBILE_TABS.map((id) => {
-          const spec = specs[id];
-          const active = tab === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              data-testid={`mobile-tab-${id}`}
-              className={`focus-inset ${css.mobileTab}${id === 'media' ? ` ${css.mobileTabCenter}` : ''}`}
-              onClick={() => onTab(id)}
-            >
-              <span className={css.mobileIconWrap}>
-                <Icon name={spec.icon} className="size-5" />
-                {spec.count !== undefined && spec.count > 0 && (
-                  <span className={css.mobileBadge} data-testid={`mobile-tab-badge-${id}`}>
-                    {spec.count}
-                  </span>
-                )}
-              </span>
-              <span>{copy[id]}</span>
-            </button>
-          );
-        })}
-      </div>
+        <div
+          role="tablist"
+          tabIndex={-1}
+          aria-label={copy.navLabel}
+          className={css.mobileTabList}
+          onKeyDown={(event) => handleTabKeyDown(event, MOBILE_SLOTS)}
+        >
+          {MOBILE_SLOTS.map((id) => {
+            const spec = specs[id];
+            const active = activeSlot === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                data-testid={`mobile-tab-${id}`}
+                className={`focus-inset ${css.mobileTab} ${MOBILE_COL_CLASS[id]}`}
+                onClick={() => activateSlot(id)}
+              >
+                <span className={css.mobileIconWrap}>
+                  <Icon name={spec.icon} className="size-5" />
+                  {spec.count !== undefined && spec.count > 0 && (
+                    <span className={css.mobileBadge} data-testid={`mobile-tab-badge-${id}`}>
+                      {spec.count}
+                    </span>
+                  )}
+                </span>
+                <span>{copy[id]}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          disabled={!pickReady}
+          aria-label={t.pickFromAlbum}
+          title={t.pickFromAlbum}
+          data-return="pick"
+          data-testid="mobile-create-btn"
+          onClick={onPick}
+          className={`focus-inset ${css.mobileCreate} ${css.col3}`}
+        >
+          <span className={css.mobileCreatePill} aria-hidden="true">
+            <Icon name="plus" className="size-5" />
+          </span>
+        </button>
+      </nav>
     </div>
   );
 }

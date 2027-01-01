@@ -9,8 +9,15 @@ export const ALERT_ROW = 'focus-inset h-12 border-t border-kit-line text-sm lead
  * A control to send the focus to when the one that had it is gone: the first of `names` that is on the page, marked
  * `data-return`.
  */
-export const returnTarget = (...names: string[]) =>
-  names.map((name) => document.querySelector<HTMLElement>(`[data-return="${name}"]`)).find(Boolean);
+export const returnTarget = (...names: string[]) => {
+  for (const name of names) {
+    const matches = Array.from(document.querySelectorAll<HTMLElement>(`[data-return="${name}"]`));
+    const visible = matches.find((node) => node.getClientRects().length > 0);
+    if (visible) return visible;
+    if (matches[0]) return matches[0];
+  }
+  return undefined;
+};
 
 /**
  * The alert over a dimmed page. A modal `<dialog>`, so the keyboard stays inside it, Escape cancels and the

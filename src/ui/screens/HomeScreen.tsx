@@ -30,48 +30,36 @@ import css from './studio-home.module.css';
 
 const studioCopy = {
   'zh-Hant': {
-    eyebrow: '你的私人剪輯工作台',
     title: '選一個模板，剪出你的回憶。',
     timingNote: '可延長的模板最長 60 秒，原片更長時保留原片長度。固定格數的模板可逐格替換照片或短片。',
-    manageMedia: '整理素材庫',
     poolTitle: (n: number) => `素材庫已備妥 ${n} 個素材`,
     poolSub: '點下方任一模板即可直接套用這批順序，或先依你的素材數篩選。',
     usePoolNow: (n: number) => `用這 ${n} 個素材開始`,
     editOrder: '調整順序',
-    pickAnother: '從相簿另選',
   },
   'zh-Hans': {
-    eyebrow: '你的私人剪辑工作台',
     title: '选一个模板，剪出你的回忆。',
     timingNote: '可延长的模板最长 60 秒，原片更长时保留原片长度。固定格数的模板可逐格替换照片或短片。',
-    manageMedia: '整理素材库',
     poolTitle: (n: number) => `素材库已备妥 ${n} 个素材`,
     poolSub: '点下方任一模板即可直接套用这批顺序，或先按你的素材数筛选。',
     usePoolNow: (n: number) => `用这 ${n} 个素材开始`,
     editOrder: '调整顺序',
-    pickAnother: '从相册另选',
   },
   en: {
-    eyebrow: 'Your personal video studio',
     title: 'Choose a template and cut your memories.',
     timingNote: 'Extend up to 60 seconds or the original duration if longer. Fixed templates let you replace each photo or clip.',
-    manageMedia: 'Organize Media',
     poolTitle: (n: number) => `${n} items ready in Media`,
     poolSub: 'Tap any template below to apply your order, or filter by what fits your media.',
     usePoolNow: (n: number) => `Start with ${n} items`,
     editOrder: 'Reorder',
-    pickAnother: 'Pick other files',
   },
   ja: {
-    eyebrow: '自分だけの動画スタジオ',
     title: 'テンプレートを選んで、思い出を映像に。',
     timingNote: '最長60秒、元の動画が長い場合はその長さまで延長できます。枚数固定のテンプレートは各素材を差し替えられます。',
-    manageMedia: '素材を整理',
     poolTitle: (n: number) => `素材ライブラリに ${n} 件準備済み`,
     poolSub: '下のテンプレートを選ぶとこの順番でそのまま編集できます。',
     usePoolNow: (n: number) => `${n} 件の素材で開始`,
     editOrder: '順番を調整',
-    pickAnother: '別のファイルを選ぶ',
   },
 } as const;
 
@@ -489,10 +477,6 @@ export default function HomeScreen({
       <div inert={!!story}>
         <section className={css.intro}>
           <div className={css.introCopy}>
-            <p className={css.eyebrow}>
-              <span />
-              {copy.eyebrow}
-            </p>
             <h1>{copy.title}</h1>
             <p className={css.introMeta}>
               {t.noSignup}
@@ -501,38 +485,6 @@ export default function HomeScreen({
               {t.noUpload}
             </p>
           </div>
-
-          {poolCount === 0 && (
-            <div className={css.heroActions}>
-              <div className={css.heroButtons}>
-                <button
-                  type="button"
-                  aria-label={t.pickFromAlbum}
-                  data-return="pick"
-                  disabled={!ready}
-                  onClick={() => onPick()}
-                  className={`kit-button kit-primary ${css.heroPrimary}`}
-                >
-                  <Icon name="plus" className="size-4.5" />
-                  {t.startWithMedia}
-                </button>
-                <button
-                  type="button"
-                  onClick={openSwipeListen}
-                  className={css.heroListen}
-                  data-testid="swipe-listen-btn"
-                >
-                  <Icon name="music" className="size-4" />
-                  {dCopy.swipeListen}
-                </button>
-                <button type="button" onClick={onOpenMedia} className={css.heroSecondary}>
-                  <Icon name="squares" className="size-4" />
-                  {copy.manageMedia}
-                </button>
-              </div>
-              <p className={css.heroHint}>{t.videoPickHint}</p>
-            </div>
-          )}
         </section>
 
         {poolCount > 0 && (
@@ -554,22 +506,8 @@ export default function HomeScreen({
                 <Icon name="play" filled className="size-3.5" />
                 {copy.usePoolNow(poolCount)}
               </button>
-              <button type="button" onClick={openSwipeListen} className={css.heroListen} data-testid="swipe-listen-btn">
-                <Icon name="music" className="size-4" />
-                {dCopy.swipeListen}
-              </button>
               <button type="button" onClick={onOpenMedia} className={css.heroSecondary}>
                 {copy.editOrder}
-              </button>
-              <button
-                type="button"
-                aria-label={t.pickFromAlbum}
-                data-return="pick"
-                disabled={!ready}
-                onClick={() => onPick()}
-                className={css.heroSecondary}
-              >
-                {copy.pickAnother}
               </button>
             </div>
           </section>
@@ -605,6 +543,18 @@ export default function HomeScreen({
           </div>
 
           <div className={css.barTools}>
+            <button
+              type="button"
+              aria-label={dCopy.swipeListen}
+              title={dCopy.swipeListen}
+              data-testid="swipe-listen-btn"
+              onClick={openSwipeListen}
+              className={`focus-inset ${css.toolButton} ${css.listenToolButton}`}
+            >
+              <Icon name="music" className="size-4" />
+              <span>{dCopy.swipeListenShort}</span>
+            </button>
+
             <button
               type="button"
               aria-pressed={hoverAudio}
