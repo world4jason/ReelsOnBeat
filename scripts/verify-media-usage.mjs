@@ -2,7 +2,6 @@ import { verificationUrl } from './verification/studio.mjs';
 import { runExport } from './verification/export-lease.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { runExport } from './verification/export-lease.mjs';
 
 const origin = await verificationUrl('verify-media-usage');
 const browser = await chromium.launch({ channel: 'chrome' });

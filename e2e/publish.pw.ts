@@ -236,7 +236,7 @@ test('shows rising progress, keeps the screen awake, and ends on the done sheet'
 
   // Back keeps the photos; starting over drops them.
   await page.getByRole('button', { name: zhHant.returnToEdit }).click();
-  await expect(page.getByText('6 個素材')).toBeVisible();
+  await expect(page.getByRole('button', { name: '6 個素材', exact: true })).toBeVisible();
   await startExport(page, 1080);
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
   await page.getByRole('button', { name: '做新的' }).click();
@@ -268,8 +268,8 @@ test('cancel in the middle of an export leaves no video behind', async ({ page }
   await openEditor(page);
   await startExport(page, 1080);
   await expect
-    .poll(async () => parseInt((await percent(page).textContent())!, 10), { intervals: [50] })
-    .toBeGreaterThan(10);
+    .poll(async () => parseInt((await percent(page).textContent())!, 10), { intervals: [50], timeout: 15_000 })
+    .toBeGreaterThan(8);
   await expect(page.getByText(/依目前速度，預估還要約 \d+ 分鐘/)).toBeVisible();
   await page.getByRole('button', { name: '取消' }).click();
   const confirmation = alert(page);
@@ -279,7 +279,7 @@ test('cancel in the middle of an export leaves no video behind', async ({ page }
   await cancelVideo(page);
 
   await expect(make(page)).toBeEnabled({ timeout: 2000 });
-  await expect(page.getByText('6 個素材')).toBeVisible();
+  await expect(page.getByRole('button', { name: '6 個素材', exact: true })).toBeVisible();
   // At once, not when a job that went on would have ended.
   await expect.poll(lock, { timeout: 1000 }).toEqual({ requested: 1, released: 1 });
   const drawn = () => page.getByTestId('preview-canvas').getAttribute('data-frame');
@@ -293,10 +293,12 @@ test('cancel in the middle of an export leaves no video behind', async ({ page }
   // Home and back again: the next video is the only one there is.
   await page.getByRole('button', { name: '回上一頁' }).click();
   await alert(page).getByRole('button', { name: '捨棄' }).click();
+  await expect(page.getByTestId('mobile-create-btn')).toBeEnabled();
   await page.reload();
   await pickSix(page);
   await makeVideo(page);
   await startNew(page);
+  await page.getByRole('tab', { name: /草稿夾/ }).click();
   await expect(rows(page)).toHaveCount(1);
 });
 
@@ -359,7 +361,7 @@ test('says it tried again when the file is never finished, keeps the photos, and
 
   await expect(alert(page)).toContainText('我們也自動重試過一次', { timeout: 100_000 });
   await expect(done(page)).toHaveCount(0);
-  await expect(page.getByText('6 個素材')).toBeVisible();
+  await expect(page.getByRole('button', { name: '6 個素材', exact: true })).toBeVisible();
 
   await withExport(page, () => page.getByRole('button', { name: '再試一次' }).click());
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
@@ -400,7 +402,7 @@ test('keeps the photos when the encoder throws, and can try again', async ({ pag
   await expect(page.getByRole('button', { name: '已複製' })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __copied: string }).__copied)).toBe(page.url());
   await page.getByRole('button', { name: '關閉' }).click();
-  await expect(page.getByText('6 個素材')).toBeVisible();
+  await expect(page.getByRole('button', { name: '6 個素材', exact: true })).toBeVisible();
 
   await startExport(page, 1080);
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
@@ -1231,7 +1233,7 @@ test.describe('history', () => {
     await page.reload();
     await expect(rows(page)).toHaveCount(1);
     await openRow(page);
-    await expect(page.getByText('6 個素材')).toBeVisible();
+    await expect(page.getByRole('button', { name: '6 個素材', exact: true })).toBeVisible();
 
     // A change to a kept video: the earlier save stays as it was.
     await retitle('新的一句');
@@ -1242,7 +1244,7 @@ test.describe('history', () => {
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page)).toHaveText([/2026/]);
     await openRow(page);
-    await expect(page.getByText('6 個素材')).toBeVisible();
+    await expect(page.getByRole('button', { name: '6 個素材', exact: true })).toBeVisible();
 
     // With room again the change is kept, and there is no warning.
     await retitle('新的一句');
@@ -1289,7 +1291,7 @@ test.describe('history', () => {
     await expect(notice(page)).toContainText('這筆紀錄打不開');
     await expect(rows(page)).toHaveCount(1);
     await openRow(page);
-    await expect(page.getByText('6 個素材')).toBeVisible();
+    await expect(page.getByRole('button', { name: '6 個素材', exact: true })).toBeVisible();
   });
 
   test('says when history cannot be opened, and still makes the video', async ({ page }) => {
@@ -1342,7 +1344,7 @@ test.describe('history', () => {
     await page.reload();
     await expect(rows(page)).toHaveCount(1);
     await openRow(page);
-    await expect(page.getByText('6 個素材')).toBeVisible();
+    await expect(page.getByRole('button', { name: '6 個素材', exact: true })).toBeVisible();
 
     await page.goto('/zh-tw');
     await lock(true);

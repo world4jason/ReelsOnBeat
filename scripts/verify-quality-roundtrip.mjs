@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
-import { runExport } from './verification/export-lease.mjs';
 
 const baseURL = await verificationUrl('verify-quality-roundtrip');
 const output = 'work/quality-roundtrip';
