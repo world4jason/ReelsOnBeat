@@ -2,14 +2,6 @@
   padding-top: 14px;
 }
 
-.sectionEyebrow {
-  color: #8f949e;
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-}
-
 .heroSecondary {
   display: inline-flex;
   align-items: center;
@@ -405,26 +397,20 @@
 
 .shelfHead {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 13px;
+  gap: 14px;
+  margin-bottom: 11px;
 }
 
 .shelfTitle {
-  margin: 4px 0 0;
+  margin: 0;
+  min-width: 0;
   font-size: 21px;
-  line-height: 1.2;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  line-height: 1.15;
+  font-weight: 680;
+  letter-spacing: -0.025em;
   color: #f7f8fa;
-}
-
-.shelfDesc {
-  margin: 4px 0 0;
-  color: #959aa4;
-  font-size: 12px;
-  line-height: 1.45;
 }
 
 .shelfControls {
@@ -988,15 +974,11 @@
   }
 
   .shelvesWrap {
-    gap: 24px;
+    gap: 22px;
   }
 
   .shelfTitle {
-    font-size: 17px;
-  }
-
-  .shelfDesc {
-    font-size: 11px;
+    font-size: 18px;
   }
 
   .shelfRail {

@@ -257,13 +257,9 @@ function ShelfRow({
   return (
     <section className={css.shelf} aria-labelledby={`shelf-heading-${shelfId}`} data-testid="template-shelf" data-shelf={shelfId}>
       <div className={css.shelfHead}>
-        <div className="min-w-0">
-          <span className={css.sectionEyebrow}>{meta.eyebrow}</span>
-          <h2 id={`shelf-heading-${shelfId}`} className={css.shelfTitle}>
-            {meta.title}
-          </h2>
-          <p className={css.shelfDesc}>{meta.desc}</p>
-        </div>
+        <h2 id={`shelf-heading-${shelfId}`} className={css.shelfTitle}>
+          {meta.title}
+        </h2>
         <div className={css.shelfControls}>
           <div className={css.shelfArrows}>
             <button type="button" aria-label={`${meta.title} · ${dCopy.scrollLeft}`} onClick={() => nudge(-1)} className={`focus-inset ${css.shelfArrow}`}>

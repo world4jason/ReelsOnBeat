@@ -407,6 +407,15 @@ export function compactCardMediaRange(fullHint: string): string {
   return fullHint;
 }
 
+const SHELF_TITLES: Record<ShelfId, { title: string }> = {
+  featured: { title: 'Featured' },
+  'fast-beat': { title: 'Recap' },
+  cinema: { title: 'Cinema' },
+  travel: { title: 'Travel' },
+  'collage-vlog': { title: 'Collage & Vlog' },
+  widescreen: { title: 'Widescreen 16:9' },
+};
+
 export const discoveryCopy = {
   'zh-Hant': {
     swipeListen: '滑著聽挑模板',
@@ -479,38 +488,7 @@ export const discoveryCopy = {
       'min-asc': '門檻少 → 多',
       'duration-asc': '片長短 → 長',
     },
-    shelves: {
-      featured: {
-        eyebrow: 'FEATURED',
-        title: '精選',
-        desc: '最受歡迎的代表作，從這裡挑準沒錯。',
-      },
-      cinema: {
-        eyebrow: 'CINEMA & CREDITS',
-        title: '電影感與影集片頭',
-        desc: '串流海報、電影字幕與濃郁敘事氛圍。',
-      },
-      travel: {
-        eyebrow: 'TRAVEL & CITY',
-        title: '旅途手記與城市漫遊',
-        desc: '登機窗、街景與旅程章節，為每一趟出發留底。',
-      },
-      'fast-beat': {
-        eyebrow: 'RECAP',
-        title: 'Recap',
-        desc: '年度回顧、跨年與快節奏相簿剪輯，把滿滿回憶濃縮成一支片。',
-      },
-      'collage-vlog': {
-        eyebrow: 'COLLAGE & DAILY VLOG',
-        title: '多格拼貼與日常 Vlog',
-        desc: '月曆、九宮格、畫中畫與溫柔日常紀錄。',
-      },
-      widescreen: {
-        eyebrow: 'WIDESCREEN · 16:9',
-        title: '橫式 16:9 寬銀幕',
-        desc: '橫向構圖專屬系列，適合電腦大螢幕、YouTube 與電影感剪輯。',
-      },
-    },
+    shelves: SHELF_TITLES,
   },
   'zh-Hans': {
     swipeListen: '滑着听挑模板',
@@ -583,38 +561,7 @@ export const discoveryCopy = {
       'min-asc': '门槛少 → 多',
       'duration-asc': '片长短 → 长',
     },
-    shelves: {
-      featured: {
-        eyebrow: 'FEATURED',
-        title: '精选',
-        desc: '最受欢迎的代表作，从这里挑准没错。',
-      },
-      cinema: {
-        eyebrow: 'CINEMA & CREDITS',
-        title: '电影感与剧集片头',
-        desc: '流媒体海报、电影字幕与浓郁叙事氛围。',
-      },
-      travel: {
-        eyebrow: 'TRAVEL & CITY',
-        title: '旅途手记与城市漫游',
-        desc: '登机窗、街景与旅程章节，为每一趟出发留底。',
-      },
-      'fast-beat': {
-        eyebrow: 'RECAP',
-        title: 'Recap',
-        desc: '年度回顾、跨年与快节奏相册剪辑，把满满回忆浓缩成一支片。',
-      },
-      'collage-vlog': {
-        eyebrow: 'COLLAGE & DAILY VLOG',
-        title: '多格拼贴与日常 Vlog',
-        desc: '月历、九宫格、画中画与温柔日常记录。',
-      },
-      widescreen: {
-        eyebrow: 'WIDESCREEN · 16:9',
-        title: '横版 16:9 宽银幕',
-        desc: '横向构图专属系列，适合大屏幕与电影感剪辑。',
-      },
-    },
+    shelves: SHELF_TITLES,
   },
   en: {
     swipeListen: 'Swipe & listen',
@@ -687,38 +634,7 @@ export const discoveryCopy = {
       'min-asc': 'Fewest items first',
       'duration-asc': 'Shortest first',
     },
-    shelves: {
-      featured: {
-        eyebrow: 'FEATURED',
-        title: 'Featured',
-        desc: 'Standout signature styles to start with right away.',
-      },
-      cinema: {
-        eyebrow: 'CINEMA & CREDITS',
-        title: 'Cinema intros & credits',
-        desc: 'Streaming posters, movie titles, and rich storytelling.',
-      },
-      travel: {
-        eyebrow: 'TRAVEL & CITY',
-        title: 'Travel diaries & city walks',
-        desc: 'Plane windows, transit beats, and trip chapters.',
-      },
-      'fast-beat': {
-        eyebrow: 'RECAP',
-        title: 'Recap',
-        desc: 'Year-in-review edits, beat-synced photo dumps, and rapid highlights.',
-      },
-      'collage-vlog': {
-        eyebrow: 'COLLAGE & DAILY VLOG',
-        title: 'Collages, calendars & daily vlogs',
-        desc: 'Split grids, picture-in-picture, and tender everyday reels.',
-      },
-      widescreen: {
-        eyebrow: 'WIDESCREEN · 16:9',
-        title: 'Widescreen 16:9 cinema',
-        desc: 'Horizontal frames made for big screens and cinematic recaps.',
-      },
-    },
+    shelves: SHELF_TITLES,
   },
   ja: {
     swipeListen: '聴きながら探す',
@@ -791,37 +707,6 @@ export const discoveryCopy = {
       'min-asc': '必要素材が少ない順',
       'duration-asc': '尺が短い順',
     },
-    shelves: {
-      featured: {
-        eyebrow: 'FEATURED',
-        title: 'おすすめ',
-        desc: 'まず試してほしい人気の代表テンプレート。',
-      },
-      cinema: {
-        eyebrow: 'CINEMA & CREDITS',
-        title: '映画風・エンドロール',
-        desc: 'タイトル演出や余韻のあるストーリー表現に。',
-      },
-      travel: {
-        eyebrow: 'TRAVEL & CITY',
-        title: '旅の記録・街歩き',
-        desc: '飛行機の窓や街の景色をリズムよくまとめるシリーズ。',
-      },
-      'fast-beat': {
-        eyebrow: 'RECAP',
-        title: 'Recap',
-        desc: '1 年の振り返りやフォトダンプをテンポよく一気にまとめるシリーズ。',
-      },
-      'collage-vlog': {
-        eyebrow: 'COLLAGE & DAILY VLOG',
-        title: 'コラージュ・日常 Vlog',
-        desc: 'カレンダーやグリッド、穏やかな日常カットに。',
-      },
-      widescreen: {
-        eyebrow: 'WIDESCREEN · 16:9',
-        title: '横型 16:9 ワイドスクリーン',
-        desc: '大画面や映画風の仕上がりに合う横長テンプレート。',
-      },
-    },
+    shelves: SHELF_TITLES,
   },
 } as const;

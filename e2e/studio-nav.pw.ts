@@ -281,10 +281,11 @@ test('curated shelves, category pills, music vibe filters, hover audio toggle, s
   const shelves = page.getByTestId('template-shelf');
   await expect(shelves).toHaveCount(6);
   await expect(shelves.first()).toHaveAttribute('data-shelf', 'featured');
-  await expect(shelves.first().getByRole('heading', { level: 2 })).toHaveText('精選');
+  await expect(shelves.first().getByRole('heading', { level: 2 })).toHaveText('Featured');
   await expect(shelves.nth(1)).toHaveAttribute('data-shelf', 'fast-beat');
   await expect(shelves.nth(1).getByRole('heading', { level: 2 })).toHaveText('Recap');
   await expect(shelves.nth(2)).toHaveAttribute('data-shelf', 'cinema');
+  await expect(shelves.nth(2).getByRole('heading', { level: 2 })).toHaveText('Cinema');
   const widescreenShelf = page.locator('[data-testid="template-shelf"][data-shelf="widescreen"]');
   await expect(widescreenShelf.locator('[data-testid="template-card"][data-id="cinema"]')).toBeVisible();
   await expect(widescreenShelf.locator('[data-testid="template-card"][data-id="shibuya-night"]')).toBeVisible();
