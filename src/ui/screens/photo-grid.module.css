@@ -163,6 +163,12 @@
   pointer-events: none;
 }
 
+.videoHint[data-kind='trimmed'] {
+  box-sizing: content-box;
+  border-color: rgb(255 255 255 / 25%);
+  color: #f2f2f2;
+}
+
 .omitted {
   color: #ffdf9f;
 }

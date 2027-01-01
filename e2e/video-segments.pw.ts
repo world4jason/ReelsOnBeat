@@ -61,7 +61,7 @@ test('pinch framing and video segment edits apply, cancel, and survive a draft r
   await expect(page.getByRole('button', { name: /構圖/ })).toHaveCount(8);
   const initialVideoHint = page.getByTestId('video-timing-hint').first();
   await expect(initialVideoHint).toHaveAttribute('data-kind', 'trimmed');
-  await expect(initialVideoHint).toContainText(/2\.1 秒/);
+  await expect(initialVideoHint).toHaveText('自動裁切至 2.1 秒');
 
   let framing = await openFraming(page, 0);
   const photoZoom = framing.locator('output');
