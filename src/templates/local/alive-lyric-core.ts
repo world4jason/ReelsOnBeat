@@ -76,6 +76,8 @@ type Block = {
   holdPrev?: boolean;
   /** Per-slot: slot i continues the previous slot's shot. */
   holdSlots?: boolean[];
+  /** This slot cuts back to the shot before the current one. */
+  again?: number;
 };
 
 function motherBlocks(variant: Variant): Block[] {
@@ -95,7 +97,9 @@ function motherBlocks(variant: Variant): Block[] {
       { kind: 'word', text: 'FELL', beats: [1] },
       { kind: 'word', text: 'IN', beats: [1], holdPrev: true },
       { kind: 'word', text: 'LOVE', beats: [1], holdPrev: true },
-      { kind: 'repeat', text: 'LOVE', beats: Array(24).fill(0.5) },
+      // The 285 cut lands at 287, between two photos already on screen.
+      { kind: 'repeat', text: 'LOVE',
+        beats: [...Array(16).fill(0.5), 0.3, 0.2, ...Array(7).fill(0.5)], again: 17 },
       { kind: 'word', text: 'MY', beats: [1.1] },
       { kind: 'word', text: "MIND'S", beats: [0.9], holdPrev: true },
       { kind: 'word', text: 'AW-', beats: [1], holdPrev: true },
@@ -103,7 +107,8 @@ function motherBlocks(variant: Variant): Block[] {
       { kind: 'word', text: 'I', beats: [2], holdPrev: true },
       { kind: 'word', text: 'FEEL', beats: [4], holdPrev: true },
       { kind: 'word', text: 'SO', beats: [1] },
-      { kind: 'repeat', text: 'SO', beats: Array(12).fill(0.5) },
+      // The giant arrives two frames before its first cut.
+      { kind: 'repeat', text: 'SO', beats: [0.2, 0.3, 0.7, 0.3, ...Array(9).fill(0.5)], holdPrev: true },
     ]; // body 50.5 beats, 60 shots
   }
   if (variant === 'serif') {
@@ -129,8 +134,8 @@ function motherBlocks(variant: Variant): Block[] {
       { kind: 'word', text: 'AWAKE', beats: [f(29)] },
       { kind: 'word', text: 'I', beats: [f(24)] },
       { kind: 'word', text: 'FEEL', beats: [f(35)] },
-      { kind: 'word', text: 'SO', beats: [f(79)] },
-    ]; // body 530f, outro 152f, total 682f
+      { kind: 'word', text: 'SO', beats: [f(78)] },
+    ]; // body 529f, outro 153f, total 682f
   }
   if (variant === 'condensed') {
     return [
@@ -153,24 +158,25 @@ function motherBlocks(variant: Variant): Block[] {
       { kind: 'word', text: 'SO', beats: [7] },
     ]; // body 50.17 beats (ALIVE at 17.2s), 9 shots
   }
-  // lyric: free merged design, one shot per slot.
+  // lyric: free merged design, one shot per slot. Words start where the
+  // v1 mother starts them, because both play the same soundtrack.
   return [
-    { kind: 'word', text: 'TAKE', beats: [2] },
-    { kind: 'word', text: 'ME', beats: [2] },
-    { kind: 'collage', text: 'TO', beats: [6] },
-    { kind: 'word', text: 'THE', beats: [2] },
-    { kind: 'word', text: 'MOON', beats: [3] },
-    { kind: 'word', text: 'BOTH', beats: [3] },
-    { kind: 'word', text: 'FELL', beats: [2] },
-    { kind: 'word', text: 'IN', beats: [1] },
-    { kind: 'repeat', text: 'LOVE', beats: [2, 1, 1, 2, 1, 1, 2, 2] },
-    { kind: 'word', text: 'MY', beats: [2] },
-    { kind: 'word', text: "MIND'S", beats: [2] },
-    { kind: 'word', text: 'AWAKE', beats: [3] },
-    { kind: 'word', text: 'I', beats: [1] },
-    { kind: 'word', text: 'FEEL', beats: [2, 2] },
-    { kind: 'repeat', text: 'SO', beats: [1, 1, 1, 1, 2] },
-  ]; // body 51 beats, 29 shots
+    { kind: 'word', text: 'TAKE', beats: [1.94] },
+    { kind: 'word', text: 'ME', beats: [2.14] },
+    { kind: 'collage', text: 'TO', beats: [6.13] },
+    { kind: 'word', text: 'THE', beats: [0.97] },
+    { kind: 'word', text: 'MOON', beats: [4.09] },
+    { kind: 'word', text: 'BOTH', beats: [1.94] },
+    { kind: 'word', text: 'FELL', beats: [1.26] },
+    { kind: 'word', text: 'IN', beats: [0.88] },
+    { kind: 'repeat', text: 'LOVE', beats: [2, 1, 1, 2, 1, 1, 2, 2.83] },
+    { kind: 'word', text: 'MY', beats: [0.68] },
+    { kind: 'word', text: "MIND'S", beats: [1.56] },
+    { kind: 'word', text: 'AWAKE', beats: [3.01] },
+    { kind: 'word', text: 'I', beats: [1.75] },
+    { kind: 'word', text: 'FEEL', beats: [2, 1.99] },
+    { kind: 'repeat', text: 'SO', beats: [1, 1, 1, 2, 2] },
+  ]; // body 50.17 beats
 }
 
 /** Beat where the second chorus starts on every 175 BPM soundtrack. */
@@ -216,7 +222,7 @@ function verseBlocks(variant: Variant, chorusBeats: number): Block[] {
 }
 
 type Slot = {
-  start: number; end: number; shot: number; photo: number; shotStart?: number;
+  start: number; end: number; shot: number; photo: number; shotStart?: number; blockStart: number;
   kind: Kind; text: string; inBlock: number; blockSlots: number;
 };
 type Plan = { slots: Slot[]; total: number };
@@ -232,7 +238,7 @@ export const MOTHER_FRAMES_BY_VARIANT: Record<Variant, number> = {
   serif: 682, lyric: MOTHER_FRAMES,
 };
 const OUTRO_BEATS_BY_VARIANT: Record<Variant, number> = {
-  condensed: 15.17, ghost: 4.2, serif: 152 * 7 / 72, lyric: 16,
+  condensed: 15.17, ghost: 4.2, serif: 153 * 7 / 72, lyric: 16,
 };
 
 function blocksFor(variant: Variant): Block[] {
@@ -261,14 +267,16 @@ function buildSlots(variant: Variant, blocks: Block[]): Omit<Slot, 'photo'>[] {
   let shot = -1;
   let shotStart = 0;
   for (const block of blocks) {
+    const blockStart = beatFrame(beat, variant);
     block.beats.forEach((beats, i) => {
-      const newShot = i === 0
+      const again = i === block.again;
+      const newShot = again ? false : i === 0
         ? (!block.holdPrev || shot < 0)
         : (!block.hold && !block.holdSlots?.[i]);
       if (newShot) { shot++; shotStart = beatFrame(beat, variant); }
       slots.push({
         start: beatFrame(beat, variant), end: beatFrame(beat + beats, variant),
-        shot, shotStart, kind: block.kind, text: block.text, inBlock: i,
+        shot: again ? shot - 1 : shot, shotStart: again ? beatFrame(beat, variant) : shotStart, blockStart, kind: block.kind, text: block.text, inBlock: i,
         blockSlots: block.beats.length,
       });
       beat += beats;
@@ -333,7 +341,7 @@ function planFor(scene: Scene, variant: Variant): Plan {
   }
   const bodyEnd = body.at(-1)!.end;
   body.push({
-    start: bodyEnd, end: outroEnd, shot: count - 1, photo: count - 1,
+    start: bodyEnd, end: outroEnd, blockStart: bodyEnd, shot: count - 1, photo: count - 1,
     kind: 'outro', text: 'ALIVE', inBlock: 0, blockSlots: 1,
   });
   const plan = { slots: body, total: outroEnd };
@@ -476,6 +484,7 @@ const wordZoom = (variant: Variant, slot: Slot, p: number) => {
   if (slot.text === 'TAKE' || slot.text === 'ME') return 1 + 0.19 * p;
   if (slot.text === 'LOVE' && slot.kind === 'word') return 1 + 0.39 * p;
   if (slot.text === 'SO') return 1 + 0.29 * p;
+  if (slot.text === 'ALIVE') return 1 + 0.37 * p;
   return 1;
 };
 
@@ -657,7 +666,7 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
     if (text === 'LOVE' || text === 'SO') {
       const giant = slot.kind === 'repeat';
       if (giant) {
-        const offset = slot.inBlock * 5 + framesIn;
+        const offset = frame - slot.blockStart;
         const g = giantFaceAt(text, offset);
         const isLove = text === 'LOVE';
         if (g === 'O') {
@@ -704,6 +713,12 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
 
   if (variant === 'serif') {
     const cy = H * 0.50;
+    if (text === 'ALIVE') {
+      drawWord(ctx, 'ALIVE', cx, H * 0.489, {
+        cap: cap(0.315) * (1 + 0.29 * clamp(framesIn / 136)), face: 'didone', color: RED, maxWidth: maxW,
+      });
+      return;
+    }
     if (text === 'TAKE') {
       // Mother: cap 0.317H -> 0.342H over f0-12, cy 0.408 -> 0.372
       // over f12-30 (cap params divide by refH factor 0.92).
@@ -741,7 +756,7 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
       if (text !== 'MOON') {
         const flank = { cap: cap(0.053), face: 'serifWide' as Face, color: WHITE, maxWidth: W * 0.3 };
         drawWord(ctx, 'Where', W * 0.326, cy, flank);
-        if (isBoth || p > 0.35) drawWord(ctx, 'We', W * 0.644, cy, flank);
+        if (isBoth || framesIn >= 10) drawWord(ctx, 'We', W * 0.644, cy, flank);
       }
       return;
     }
@@ -765,7 +780,7 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
       const on = !inBlink || ON.some(o => framesIn >= o && framesIn < o + 2);
       if (on) {
         const alpha = framesIn >= 65
-          ? 1 - 0.55 * clamp((framesIn - 65) / 13) : 1;
+          ? 1 - 0.55 * clamp((framesIn - 65) / 12) : 1;
         drawWord(ctx, 'SO', cx, cy, {
           cap: cap(0.222), face: 'didone', color: WHITE,
           maxWidth: maxW, alpha, blend: 'difference',
@@ -780,7 +795,6 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
       AWAKE: { color: WHITE, cap: 0.214, face: 'didone', blend: 'difference' },
       I: { color: WHITE, cap: 0.214, face: 'didone', blend: 'difference' },
       FEEL: { color: WHITE, cap: 0.214, face: 'didone', blend: 'difference' },
-      ALIVE: { color: RED, cap: 0.20, face: 'didone' },
     };
     const s = style[text] ?? { color: WHITE, cap: 0.16, face: 'didone' as Face };
     drawWord(ctx, text, cx, cy, {
@@ -841,10 +855,12 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
     const we = drawWord(ctx, 'WE', 0, -9999, {
       cap: flankCap, face: 'condensed', color: WHITE, maxWidth: W * 0.25,
     });
-    drawWord(ctx, 'WHERE', cx - big.width / 2 - W * 0.03 - where.width / 2, cy, {
+    // WHERE and WE wait for the voice: 2.04 and 3.21 beats after MOON.
+    const sung = (beat: number) => text === 'BOTH' || framesIn >= beatFrame(beat, variant);
+    if (sung(2.04)) drawWord(ctx, 'WHERE', cx - big.width / 2 - W * 0.03 - where.width / 2, cy, {
       cap: flankCap, face: 'condensed', color: WHITE, maxWidth: W * 0.25,
     });
-    drawWord(ctx, 'WE', cx + big.width / 2 + W * 0.03 + we.width / 2, cy, {
+    if (sung(3.21)) drawWord(ctx, 'WE', cx + big.width / 2 + W * 0.03 + we.width / 2, cy, {
       cap: flankCap, face: 'condensed', color: WHITE, maxWidth: W * 0.25,
     });
     return;
@@ -856,9 +872,10 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
   });
 }
 
-// Serif tile entries, main-shot return and length in the 85f mother slot.
+// Serif tile entries, first exit and length in the 85f mother slot.
 const SERIF_COLLAGE_FRAMES = 85;
 const SERIF_TILE_ENTRY = [23, 28, 33, 38, 44, 49, 54, 59];
+const SERIF_TILE_EXIT = 64;
 /** Frame inside the mother collage; shorter slots play it faster. */
 const collageFrame = (slot: Slot, framesIn: number) =>
   Math.floor(framesIn * Math.max(1, SERIF_COLLAGE_FRAMES / (slot.end - slot.start)));
@@ -892,13 +909,12 @@ function drawCollage(
   coverPhoto(ctx, get(photo.id, 'L', sampleFor(photo, slot, frame)), photo, 0, 0, W, H, 1);
 
   if (variant === 'serif') {
-    // Main alone, tiles clockwise at measured entry frames (relative
-    // to slot start), 1f invert flash on entry, main expands back
-    // over tiles rel f64-73 anchored top/right, then holds.
+    // Main alone, then tiles enter clockwise, each with a 1f negative
+    // flash, and leave in the same order, one tile per frame.
     const at = collageFrame(slot, framesIn);
     const before = collageFrame(slot, framesIn - 1);
     CELLS.forEach(([c, r], i) => {
-      if (at < SERIF_TILE_ENTRY[i]!) return;
+      if (at < SERIF_TILE_ENTRY[i]! || at >= SERIF_TILE_EXIT + i) return;
       const tile = photoAt(scene, tiles[i % tiles.length]!);
       coverPhoto(ctx, get(tile.id, 'L', sampleFor(tile, slot, frame)), tile,
         gx + c * cellW, gy + r * cellH, cellW, cellH, 1);
@@ -910,18 +926,6 @@ function drawCollage(
         ctx.restore();
       }
     });
-    if (at >= 64) {
-      const t = clamp((at - 64) / 10);
-      // Right/top edges reach the frame first, left column last.
-      const x = cellW * (1 - t) * (1 - t);
-      const y = cellH * (1 - t);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(x, y, W - x, H - y);
-      ctx.clip();
-      coverPhoto(ctx, get(photo.id, 'L', sampleFor(photo, slot, frame)), photo, 0, 0, W, H, 1);
-      ctx.restore();
-    }
     return;
   }
 

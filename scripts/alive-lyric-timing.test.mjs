@@ -53,6 +53,18 @@ for (const [frame, expected] of [
   [30, ['TAKE']], [31, ['ME']], [53, ['ME']], [54, ['TO']], [126, ['THE']], [127, []], [128, ['MOON']],
   [164, ['MOON', 'Where', 'We']], [165, ['Where', 'We']], [200, ['Fall']], [201, ['Fall', 'In']],
   [230, ['Love']], [323, ['LOVE']], [324, ['Love']], [500, ['SO']], [502, []], [504, ['SO']], [514, []], [516, ['SO']],
-  [529, ['SO']], [530, ['ALIVE']],
+  [156, ['MOON', 'Where']], [157, ['MOON', 'Where', 'We']], [528, ['SO']], [529, ['ALIVE']],
 ]) assert.deepEqual(wordsAt(serif, scene, frame), expected, `serif F${frame}`);
+
+// The free design shares the v1 soundtrack, so each word follows that voice in both choruses.
+const lyric = makeTemplate('alive-lyric', PORTRAIT, 'lyric');
+const full = sceneOf(CAPACITY_BY_VARIANT.lyric);
+for (const [frame, word] of [[0, 'TAKE'], [20, 'ME'], [42, 'TO'], [105, 'THE'], [115, 'MOON'], [157, 'BOTH'], [177, 'FELL'],
+  [190, 'IN'], [199, 'LOVE'], [331, 'MY'], [338, "MIND'S"], [354, 'AWAKE'], [385, 'I'], [403, 'FEEL'], [444, 'SO'], [516, 'ALIVE']]) {
+  for (const start of [0, CHORUS]) {
+    const at = [-2, 2].map(offset => start + frame + offset);
+    if (at[0] >= 0) assert.ok(!wordsAt(lyric, full, at[0]).includes(word), `lyric ${word} is not early`);
+    assert.ok(wordsAt(lyric, full, at[1]).includes(word), `lyric ${word} is on time`);
+  }
+}
 console.log('alive lyric timing passed');
