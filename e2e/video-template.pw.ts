@@ -13,9 +13,9 @@ test('keeps the selected template and picked order for a video mixed with photos
   await page.getByRole('dialog').getByRole('button', { name: /選取照片或影片|從相簿選照片|選照片|模板選素材/ }).click();
   await (await chooser).setFiles(picked);
 
-  await expect(page.getByRole('button', { name: '3 個項目', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '3 個素材', exact: true })).toBeVisible();
   await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'nest');
-  await page.getByRole('button', { name: '3 個項目', exact: true }).click();
+  await page.getByRole('button', { name: '3 個素材', exact: true }).click();
   await expect(page.getByTestId('photo-tile')).toHaveCount(3);
   await expect(page.getByTestId('photo-tile').evaluateAll((tiles) =>
     tiles.map((tile) => tile.getAttribute('data-name')),

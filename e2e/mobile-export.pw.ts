@@ -3,6 +3,8 @@ import { expect, type Page, test } from '@playwright/test';
 import { openMobileEditor } from './helpers/export';
 import { probeMp4 } from './helpers/mp4';
 
+test.setTimeout(240_000);
+
 test('mobile export can be cancelled and renamed without losing the edit', async ({ page }, testInfo) => {
   await openMobileEditor(page);
   const make = page.getByRole('button', { name: '製作影片', exact: true });
@@ -12,15 +14,23 @@ test('mobile export can be cancelled and renamed without losing the edit', async
   const start = sheet.getByRole('button', { name: /開始匯出|開始製作/ });
   await make.click();
   await expect(quality).toHaveValue('2160');
-  await expect(sheet.locator('#export-estimate')).toHaveText(/預估碼率 35.\d Mbps.*約 .*–.* MB/);
+  await expect(sheet).toContainText('澀谷之夜');
+  await expect(sheet.locator('#export-estimate')).toContainText('預估檔案大小約');
   await expect(sheet.locator('#export-estimate')).toContainText('實際大小依影片內容而異');
   await name.fill('夏日回憶');
   await quality.selectOption('1080');
-  await expect(sheet.locator('#export-estimate')).toContainText('12.');
+  await expect(sheet.locator('#export-estimate')).toContainText('預估檔案大小約');
+  await expect(sheet).toContainText('要用 LINE 傳影片，建議選 720p');
+  await expect(sheet.getByRole('link', { name: '查看授權與隱私' })).toHaveAttribute('href', /licenses/);
   await withExport(page, () => start.click());
   await expect(page.getByRole('progressbar')).toBeVisible();
+  await expect.poll(async () => Number((await page.getByTestId('percent').textContent())?.replace('%', ''))).toBeGreaterThan(8);
+  await expect(page.getByText(/依目前速度，預估還要約 \d+ 分鐘/)).toBeVisible();
   await page.getByRole('button', { name: '取消', exact: true }).click();
-  await expect(page.getByRole('button', { name: '15 張照片', exact: true })).toBeVisible();
+  const cancel = page.getByRole('alertdialog');
+  await expect(cancel).toContainText('要取消影片製作嗎？');
+  await cancel.getByRole('button', { name: '取消製作', exact: true }).click();
+  await expect(page.locator('article[data-photo-index]')).toHaveCount(15);
   await make.click();
   await expect(name).toHaveValue('夏日回憶');
   await expect(quality).toHaveValue('1080');
@@ -29,6 +39,8 @@ test('mobile export can be cancelled and renamed without losing the edit', async
   await withExport(page, () => start.click());
   const link = page.getByRole('link', { name: '下載影片檔' });
   await expect(link).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText(/檔名 海邊散步\.mp4 · 模板 澀谷之夜/)).toBeVisible();
+  await expect(page.getByRole('button', { name: '分享這個網站' })).toBeVisible();
   const waiting = page.waitForEvent('download');
   await link.click();
   const download = await waiting;
@@ -37,6 +49,15 @@ test('mobile export can be cancelled and renamed without losing the edit', async
   await download.saveAs(file);
   const video = await probeMp4(await readFile(file));
   expect([video.width, video.height].sort((a, b) => a - b)).toEqual([720, 1280]);
+  await page.getByRole('button', { name: '更改畫質後再匯出', exact: true }).click();
+  const reexport = page.getByRole('dialog', { name: '匯出設定' });
+  await expect(reexport).toBeVisible();
+  const newQuality = reexport.getByRole('combobox', { name: '匯出解析度' });
+  await expect(newQuality).toHaveValue('720');
+  await newQuality.selectOption('1080');
+  await withExport(page, () => reexport.getByRole('button', { name: /開始匯出|開始製作/ }).click());
+  await expect(page.getByRole('heading', { name: '影片做好了' })).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByText(/成品 1080p/)).toBeVisible();
 });
 
 async function waitForDraftFields(page: Page, expected: { count: number; templateId?: string; exportQuality?: number }) {
@@ -70,7 +91,7 @@ test('a reload during encoding returns to the saved edit with its media', async 
   await waitForDraftFields(page, { count: 15, exportQuality: 1080 });
   await page.reload();
   await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'shibuya-night', { timeout: 20_000 });
-  await expect(page.getByRole('button', { name: '15 張照片', exact: true })).toBeVisible();
+  await expect(page.locator('article[data-photo-index]')).toHaveCount(15);
   await expect(make).toBeEnabled();
   await expect(page.getByRole('combobox', { name: '匯出畫質' })).toHaveValue('1080');
 });

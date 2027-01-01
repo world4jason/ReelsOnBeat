@@ -8,6 +8,7 @@
 }
 
 .content > strong { grid-column: 1; min-width: 0; overflow-wrap: anywhere; }
+.content > .usage { grid-column: 1 / -1; min-width: 0; padding: 4px 7px; border-radius: 6px; background: #e3efed; color: #284c45; font-size: 11px; line-height: 15px; }
 .content > .alert { grid-column: 1 / -1; font-weight: 650; }
 
 .details {

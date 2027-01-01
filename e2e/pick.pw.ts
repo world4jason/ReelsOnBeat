@@ -22,7 +22,7 @@ test.afterEach(() => {
 
 const tiles = (page: Page) => page.getByTestId('photo-tile');
 const names = (page: Page) => tiles(page).evaluateAll((items) => items.map((item) => item.getAttribute('data-name')));
-const openPhotos = (page: Page) => page.getByRole('button', { name: /張照片/ }).click();
+const openPhotos = (page: Page) => page.getByRole('button', { name: /^\d+ 個素材$/ }).click();
 const namesOf = (files: PhotoFile[]) => files.map((file) => file.name);
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const close = (a: number[], b: number[]) => a.every((value, i) => Math.abs(value - b[i]!) < 12);

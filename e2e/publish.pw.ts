@@ -126,7 +126,7 @@ const save = (page: Page) => page.getByRole('button', { name: '儲存到相簿' 
 const send = (page: Page) => page.getByRole('button', { name: '傳給朋友', exact: true });
 /** The ways to get the video out, in the order they are offered. */
 const ways = (page: Page) => save(page).or(send(page)).or(downloadLink(page));
-const sendLink = (page: Page) => page.getByRole('button', { name: zhHant.sendLink });
+const sendLink = (page: Page) => page.getByRole('button', { name: zhHant.shareSite });
 /** The public home page, which is what a friend is sent. */
 const HOME_URL = `https://${DOMAIN}/zh-tw`;
 const banner = (page: Page) => page.getByTestId('in-app-banner');
@@ -136,13 +136,20 @@ const rows = (page: Page) => page.getByTestId('history-row');
 const notice = (page: Page) => page.getByTestId('history-notice');
 const openRow = (page: Page, index = 0) => rows(page).nth(index).getByRole('button').first().click();
 const startNew = (page: Page) => page.getByRole('button', { name: '做新的' }).click();
-const backToEdit = (page: Page) => page.getByRole('button', { name: '回去修改' }).click();
+const backToEdit = (page: Page) => page.getByRole('button', { name: zhHant.returnToEdit }).click();
 const closePhotos = (page: Page) => page.getByRole('dialog', { name: '照片' }).getByRole('button', { name: '完成' }).click();
 const titleField = (page: Page) => page.getByRole('textbox', { name: '標題', exact: true });
 const subtitleField = (page: Page) => page.getByRole('textbox', { name: '副標' });
 /** The answer to the question a delete asks. */
 const answer = (page: Page, choice: '取消' | '刪除') =>
   page.getByRole('alertdialog').getByRole('button', { name: choice }).click();
+
+async function cancelVideo(page: Page) {
+  await page.getByRole('button', { name: '取消', exact: true }).click();
+  const confirmation = page.getByRole('alertdialog');
+  await expect(confirmation).toContainText('要取消影片製作嗎？');
+  await confirmation.getByRole('button', { name: zhHant.cancelExport }).click();
+}
 
 async function openEditor(page: Page) {
   await page.goto('/zh-tw');
@@ -157,7 +164,7 @@ const tiles = (page: Page) =>
     .evaluateAll((items) =>
       items.map((item) => [item.getAttribute('data-photo-id'), item.getAttribute('data-caption')]),
     );
-const openPhotos = (page: Page) => page.getByRole('button', { name: /張照片/ }).click();
+const openPhotos = (page: Page) => page.getByRole('button', { name: /^\d+ 個素材$/ }).click();
 const handle = (page: Page, number: number) => page.getByRole('button', { name: `第 ${number} 個素材`, exact: true });
 
 async function makeVideo(page: Page) {
@@ -220,14 +227,16 @@ test('shows rising progress, keeps the screen awake, and ends on the done sheet'
   await expect(page.getByRole('progressbar')).toBeVisible();
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText('1080p · 10 秒')).toBeVisible();
+  await expect(page.getByText(/檔名 .+ · 模板 澀谷之夜/)).toBeVisible();
+  await expect(sendLink(page)).toHaveText(zhHant.shareSite);
   const percents = await page.evaluate(() => (window as unknown as { __percents: number[] }).__percents);
   expect(percents).toEqual([...percents].sort((a, b) => a - b));
   expect(new Set(percents).size).toBeGreaterThan(10);
   expect(await lock()).toEqual({ requested: 1, released: 1 });
 
   // Back keeps the photos; starting over drops them.
-  await page.getByRole('button', { name: '回去修改' }).click();
-  await expect(page.getByText('6 張照片')).toBeVisible();
+  await page.getByRole('button', { name: zhHant.returnToEdit }).click();
+  await expect(page.getByText('6 個素材')).toBeVisible();
   await startExport(page, 1080);
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
   await page.getByRole('button', { name: '做新的' }).click();
@@ -261,10 +270,16 @@ test('cancel in the middle of an export leaves no video behind', async ({ page }
   await expect
     .poll(async () => parseInt((await percent(page).textContent())!, 10), { intervals: [50] })
     .toBeGreaterThan(10);
+  await expect(page.getByText(/依目前速度，預估還要約 \d+ 分鐘/)).toBeVisible();
   await page.getByRole('button', { name: '取消' }).click();
+  const confirmation = alert(page);
+  await expect(confirmation).toContainText('要取消影片製作嗎？');
+  await confirmation.getByRole('button', { name: zhHant.continueExport }).click();
+  await expect(percent(page)).toBeVisible();
+  await cancelVideo(page);
 
   await expect(make(page)).toBeEnabled({ timeout: 2000 });
-  await expect(page.getByText('6 張照片')).toBeVisible();
+  await expect(page.getByText('6 個素材')).toBeVisible();
   // At once, not when a job that went on would have ended.
   await expect.poll(lock, { timeout: 1000 }).toEqual({ requested: 1, released: 1 });
   const drawn = () => page.getByTestId('preview-canvas').getAttribute('data-frame');
@@ -298,7 +313,7 @@ test('cancel goes back to the editor with no video, even while the encoder hangs
   await page.waitForTimeout(500);
   await expect(percent(page)).toHaveText(stuckAt!);
 
-  await page.getByRole('button', { name: '取消' }).click();
+  await cancelVideo(page);
   await expect(make(page)).toBeEnabled({ timeout: 2000 });
   await expect(alert(page)).toHaveCount(0);
   await expect(downloadLink(page)).toHaveCount(0);
@@ -344,7 +359,7 @@ test('says it tried again when the file is never finished, keeps the photos, and
 
   await expect(alert(page)).toContainText('我們也自動重試過一次', { timeout: 100_000 });
   await expect(done(page)).toHaveCount(0);
-  await expect(page.getByText('6 張照片')).toBeVisible();
+  await expect(page.getByText('6 個素材')).toBeVisible();
 
   await withExport(page, () => page.getByRole('button', { name: '再試一次' }).click());
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
@@ -385,7 +400,7 @@ test('keeps the photos when the encoder throws, and can try again', async ({ pag
   await expect(page.getByRole('button', { name: '已複製' })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __copied: string }).__copied)).toBe(page.url());
   await page.getByRole('button', { name: '關閉' }).click();
-  await expect(page.getByText('6 張照片')).toBeVisible();
+  await expect(page.getByText('6 個素材')).toBeVisible();
 
   await startExport(page, 1080);
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
@@ -498,7 +513,7 @@ test('cancels at once while the colour check hangs, and the next video has the r
   await startExport(page, 1080);
   await expect(percent(page)).toHaveText('0%');
 
-  await page.getByRole('button', { name: '取消' }).click();
+  await cancelVideo(page);
   await expect(make(page)).toBeEnabled({ timeout: 2000 });
   await expect(alert(page)).toHaveCount(0);
 
@@ -1216,7 +1231,7 @@ test.describe('history', () => {
     await page.reload();
     await expect(rows(page)).toHaveCount(1);
     await openRow(page);
-    await expect(page.getByText('6 張照片')).toBeVisible();
+    await expect(page.getByText('6 個素材')).toBeVisible();
 
     // A change to a kept video: the earlier save stays as it was.
     await retitle('新的一句');
@@ -1227,7 +1242,7 @@ test.describe('history', () => {
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page)).toHaveText([/2026/]);
     await openRow(page);
-    await expect(page.getByText('6 張照片')).toBeVisible();
+    await expect(page.getByText('6 個素材')).toBeVisible();
 
     // With room again the change is kept, and there is no warning.
     await retitle('新的一句');
@@ -1274,7 +1289,7 @@ test.describe('history', () => {
     await expect(notice(page)).toContainText('這筆紀錄打不開');
     await expect(rows(page)).toHaveCount(1);
     await openRow(page);
-    await expect(page.getByText('6 張照片')).toBeVisible();
+    await expect(page.getByText('6 個素材')).toBeVisible();
   });
 
   test('says when history cannot be opened, and still makes the video', async ({ page }) => {
@@ -1327,7 +1342,7 @@ test.describe('history', () => {
     await page.reload();
     await expect(rows(page)).toHaveCount(1);
     await openRow(page);
-    await expect(page.getByText('6 張照片')).toBeVisible();
+    await expect(page.getByText('6 個素材')).toBeVisible();
 
     await page.goto('/zh-tw');
     await lock(true);

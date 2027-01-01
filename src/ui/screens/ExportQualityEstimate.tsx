@@ -43,6 +43,7 @@ export default function ExportQualityEstimate({
   durationSeconds,
   withAudio,
   has4KSource,
+  hasVideo,
 }: {
   locale: Locale;
   t: Dictionary;
@@ -51,6 +52,7 @@ export default function ExportQualityEstimate({
   durationSeconds: number;
   withAudio: boolean;
   has4KSource: boolean;
+  hasVideo: boolean;
 }) {
   const [support, setSupport] = useState<{ targetSupported: boolean; maxSupportedBitrate: number } | null>(null);
   const stageWidth = stage.width;
@@ -76,6 +78,7 @@ export default function ExportQualityEstimate({
     durationSeconds,
     support ? support.maxSupportedBitrate : target,
     withAudio,
+    hasVideo,
   );
   const qualityName = quality === 2160 ? '4K' : `${quality}p`;
   const hasWarning = support !== null && support.maxSupportedBitrate > 0 && (!support.targetSupported || !estimate.canMeetTarget);
@@ -87,7 +90,7 @@ export default function ExportQualityEstimate({
         ? <output className={css.warning}>{t.exportEstimateUnavailable}</output>
         : (
           <>
-            <p>{t.exportEstimate.replace('{bitrate}', bitrateLabel(estimate.estimatedBitrate)).replace('{size}', sizeRangeLabel(estimate.estimatedMinBytes, estimate.estimatedMaxBytes))}</p>
+            <p>{t.exportEstimate.replace('{size}', sizeRangeLabel(estimate.estimatedMinBytes, estimate.estimatedMaxBytes))}</p>
             <p className="opacity-80">{rangeNoteByLocale[locale]}</p>
           </>
         )}

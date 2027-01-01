@@ -4,7 +4,7 @@ import { renderedTimeline } from './screens/timeline-model';
 import { mediaUsage } from '../templates/media-usage';
 import { editorTemplate } from '../templates/editor-template';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { dictionaries, fill, type Locale } from '../i18n';
+import { dictionaries, fill, type Locale, videoStrings } from '../i18n';
 import type { TimelineAudio } from '../media/timeline-audio';
 import type { ExportQuality } from '../core/export-size';
 import { exportFileName } from '../core/export-filename';
@@ -51,6 +51,7 @@ import { useDraftStorage } from '../features/drafts/use-draft-storage';
 import { useProjectNavigation } from '../features/navigation/use-project-navigation';
 import { useNewProjectGuard } from '../features/navigation/use-new-project-guard';
 import { useTemplateSelection } from '../features/templates/use-template-selection';
+import { templateName } from './template-names';
 
 export default function AppShell({ locale }: { locale: Locale }) {
   const t = dictionaries[locale];
@@ -63,6 +64,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const [localAudio, setLocalAudio] = useState<TimelineAudio>();
   const [titleOpen, setTitleOpen] = useState(false);
   const [exportName, setExportName] = useState('');
+  const [openExportOnReturn, setOpenExportOnReturn] = useState(false);
   const exportQuality = state.exportQuality;
   const setExportQuality = useCallback((quality: ExportQuality) => dispatch({ type: 'exportQualitySet', quality }), []);
   /** The close button, while the question it asks is up. */
@@ -100,6 +102,9 @@ export default function AppShell({ locale }: { locale: Locale }) {
     samplePreview: state.samplePreview,
     draftReady,
     hasDraft: () => localDraftRef.current !== null,
+    draftVersion: localDraft
+      ? `${localDraft.updatedAt}:${localDraft.templateId}:${localDraft.title ?? ''}:${localDraft.photos.length}`
+      : null,
     draftCheckFailed,
   });
   const { replaceDraftAction, draftActionTrigger } = newProjectGuard;
@@ -126,9 +131,13 @@ export default function AppShell({ locale }: { locale: Locale }) {
     state,
     dispatch,
     onCloseSheet: () => setSheetOpen(false),
-    onSucceeded: async (snapshot, _result, projectId) => {
+    onSucceeded: async (snapshot, result, projectId) => {
       const cleanupEpoch = draftStorage.exportCleanupToken();
-      const saved = await history.save(snapshot, projectId, snapshot.videoLocale ?? locale);
+      const saved = await history.save(snapshot, projectId, snapshot.videoLocale ?? locale, {
+        seconds: result.seconds,
+        bytes: result.outputBytes ?? result.blob.size,
+        quality: result.quality,
+      });
       if (saved) await draftStorage.removeAfterExport(snapshot, cleanupEpoch);
     },
   });
@@ -230,6 +239,12 @@ export default function AppShell({ locale }: { locale: Locale }) {
     dispatch({ type: 'resultClosed' });
   }
 
+  function returnToExportSettings() {
+    draftStorage.invalidateExportCleanup();
+    setOpenExportOnReturn(true);
+    dispatch({ type: 'resultClosed' });
+  }
+
   async function resumeDraft() {
     const turn = ++opening.current;
     const saved = await history.load(LOCAL_DRAFT_ID);
@@ -276,7 +291,24 @@ export default function AppShell({ locale }: { locale: Locale }) {
         ? t.historyDeleteFailed
         : null;
 
-  const draftsCount = (localDraft ? 1 : 0) + history.projects.length;
+  const draftsCount = localDraft ? 1 : 0;
+  const replaceDraftBody = draftCheckFailed
+    ? t.draftCheckBody
+    : localDraft
+      ? t.replaceDraftBody
+        .replace(/\{title\}|\{template\}|\{count\}/g, (placeholder) => {
+          if (placeholder === '{title}') return localDraft.title || videoStrings(localDraft.locale).title;
+          if (placeholder === '{template}') return templateName(locale, t, localDraft.templateId);
+          return fill(t.photosCount, localDraft.photos.length);
+        })
+      : t.replaceDraftFallback;
+  const lastSavedTime = localDraft ? new Date(localDraft.updatedAt) : null;
+  const lastSavedClock = lastSavedTime
+    ? `${String(lastSavedTime.getHours()).padStart(2, '0')}:${String(lastSavedTime.getMinutes()).padStart(2, '0')}`
+    : '';
+  const lastSavedStatus = localDraft
+    ? `${t.lastAutoSaved.replace('{time}', lastSavedClock)}${draftSaving ? ` · ${t.draftSaving}` : ''}`
+    : draftSaving ? t.draftSaving : t.notSavedYet;
 
   // Photos being added count after the ones already there.
   const before = state.photos.length;
@@ -365,6 +397,8 @@ export default function AppShell({ locale }: { locale: Locale }) {
                   onClearAll={mediaLibrary.clearAll}
                   onBrowseTemplates={() => navigation.openTab('home')}
                   onStartNow={() => startFromLibrary()}
+                  draftMediaCount={localDraft?.photos.length ?? 0}
+                  onResumeDraft={() => { void resumeDraft(); }}
                 />
               )}
               {tab === 'drafts' && (
@@ -414,6 +448,8 @@ export default function AppShell({ locale }: { locale: Locale }) {
               onQualityChange={setExportQuality}
               exportName={exportName}
               onExportNameChange={setExportName}
+              openExportOnReturn={openExportOnReturn}
+              onExportSettingsOpened={() => setOpenExportOnReturn(false)}
               appended={appended}
               samplePreview={state.samplePreview}
               importing={state.importStage === 'usable'}
@@ -554,12 +590,14 @@ export default function AppShell({ locale }: { locale: Locale }) {
             <DoneScreen
               t={t}
               result={state.result}
+              templateLabel={templateName(locale, t, templateId)}
               hasVideo={photos.some(photo => !!(photo.videoOriginal || photo.motion))}
               soundtrack={state.musicDisabled || !state.result.audioIncluded ? 'none' : scene.localAudio ? 'local' : state.adjustments[scene.templateId]?.music && state.adjustments[scene.templateId]?.music !== 'original' ? 'music' : isRecap(scene.templateId) && templates[scene.templateId].soundtrack ? 'recap' : templates[scene.templateId].soundtrack ? 'music' : undefined}
               notice={
                 history.notSaved && (history.notSaved === 'quota' ? t.historyNotSavedFull : t.historyNotSaved)
               }
               onBack={() => { void returnToEditor(); }}
+              onReexport={returnToExportSettings}
               onStartOver={startOver}
             />
           )}
@@ -601,14 +639,15 @@ export default function AppShell({ locale }: { locale: Locale }) {
               <div className="grid">
                 {draftFailed && <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">{t.draftSaveFailed}</p>}
                 {draftDiscardFailed && <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">{t.draftDiscardFailed}</p>}
-                <button type="button" disabled={draftDiscarding} onClick={() => { void discardEditor(); }} className={`${ALERT_ROW} font-bold text-danger`}>
-                  {draftDiscarding ? t.draftDiscarding : t.leaveWithoutSaving}
+                <output className="px-3 py-2 text-sm text-kit-text-2">{lastSavedStatus}</output>
+                <button type="button" disabled={draftDiscarding} onClick={() => setLeaving(null)} className={ALERT_ROW}>
+                  {t.continueEditing}
                 </button>
                 <button type="button" disabled={draftSaving || draftDiscarding} onClick={() => { void leaveEditor(); }} className={`${ALERT_ROW} font-bold`}>
                   {draftSaving ? t.draftSaving : t.saveDraftAndLeave}
                 </button>
-                <button type="button" disabled={draftDiscarding} onClick={() => setLeaving(null)} className={ALERT_ROW}>
-                  {t.continueEditing}
+                <button type="button" disabled={draftDiscarding} onClick={() => { void discardEditor(); }} className={`${ALERT_ROW} font-bold text-danger`}>
+                  {draftDiscarding ? t.draftDiscarding : t.leaveWithoutSaving}
                 </button>
               </div>
             </AlertDialog>
@@ -616,13 +655,13 @@ export default function AppShell({ locale }: { locale: Locale }) {
           {replaceDraftAction && (
             <AlertDialog
               title={draftCheckFailed ? t.draftCheckTitle : t.replaceDraftTitle}
-              body={draftCheckFailed ? t.draftCheckBody : t.replaceDraftBody}
+              body={replaceDraftBody}
               home={() => (draftActionTrigger.current?.isConnected ? draftActionTrigger.current : returnTarget('pick'))}
               onCancel={newProjectGuard.cancelReplacement}
             >
               <div className="grid">
-                <button type="button" className={ALERT_ROW} onClick={newProjectGuard.cancelReplacement}>{t.keepDraft}</button>
-                <button type="button" className={`${ALERT_ROW} font-bold`} onClick={(event) => newProjectGuard.startNew(event.currentTarget.closest('dialog'))}>{t.startNew}</button>
+                <button type="button" className={ALERT_ROW} onClick={newProjectGuard.cancelReplacement}>{t.cancel}</button>
+                <button type="button" className={`${ALERT_ROW} font-bold`} onClick={(event) => newProjectGuard.startNew(event.currentTarget.closest('dialog'))}>{t.replaceDraft}</button>
               </div>
             </AlertDialog>
           )}

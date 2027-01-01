@@ -24,7 +24,7 @@ test('video: imports without making frame JPEGs, survives a draft reload, and ex
   const photos = await makeMany(page, 14);
   const items = [...photos.slice(0, 3), clip, ...photos.slice(3)];
   await pickPhotos(page, items, /用澀谷之夜模板選(?:素材|照片)/);
-  await expect(page.getByRole('button', { name: '15 個項目', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '15 個素材', exact: true })).toBeVisible();
 
   // Fourteen still photos need a few size variants. A two-second clip should add only its poster,
   // not dozens of JPEGs made by encoding every decoded video frame.
@@ -41,7 +41,7 @@ test('video: imports without making frame JPEGs, survives a draft reload, and ex
   await expect(resume).toBeVisible({ timeout: 20_000 });
   await resume.click();
 
-  await page.getByRole('button', { name: '15 個項目', exact: true }).click();
+  await page.getByRole('button', { name: '15 個素材', exact: true }).click();
   const tile = page.getByTestId('photo-tile').nth(3);
   await expect(tile).toHaveAttribute('data-name', 'moving.mp4');
   await expect(tile.locator('svg[data-icon="play"]')).toBeVisible();

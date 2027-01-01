@@ -1,6 +1,7 @@
 import { type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFavoriteTemplates } from '../../features/favorites/use-favorite-templates';
 import { type Dictionary, type Locale } from '../../i18n';
+import { MIN_PHOTOS } from '../../core/timeline';
 import { type Template, type TemplateId } from '../../templates/contract';
 import { offered } from '../../templates/registry';
 import type { Photo } from '../editor-state';
@@ -30,7 +31,18 @@ import css from './studio-home.module.css';
 
 const studioCopy = {
   'zh-Hant': {
-    title: '選一個模板，剪出你的回憶。',
+    title: '選一個模板，把照片變成影片',
+    workflow: ['選照片或影片', '選模板', '調整順序'] as const,
+    workflowDetail: '剪輯、卡拍和配樂都會自動完成。',
+    trust: '親友測試版免費、免註冊。照片和影片在本機瀏覽器處理，不會上傳到 ReelsOnBeat 伺服器。',
+    pickMedia: '選照片或影片開始',
+    loading: '正在載入草稿與素材…',
+    searchLabel: '搜尋首頁模板',
+    searchPlaceholder: '搜尋模板，例如「帶我去月球」',
+    clearSearch: '清除搜尋',
+    backToTop: '回到頂部',
+    budgetHint: '依你手上的照片和影片數量，篩出最低素材需求符合的模板。',
+    minimumHint: `卡片左上角標示最低素材需求。照片和影片可混用，至少 ${MIN_PHOTOS} 個即可開始。`,
     timingNote: '可延長的模板最長 60 秒，原片更長時保留原片長度。固定格數的模板可逐格替換照片或短片。',
     poolTitle: (n: number) => `素材庫已備妥 ${n} 個素材`,
     poolSub: '點下方任一模板即可直接套用這批順序，或先依你的素材數篩選。',
@@ -38,7 +50,18 @@ const studioCopy = {
     editOrder: '調整順序',
   },
   'zh-Hans': {
-    title: '选一个模板，剪出你的回忆。',
+    title: '选一个模板，把照片变成视频',
+    workflow: ['选照片或视频', '选模板', '调整顺序'] as const,
+    workflowDetail: '剪辑、卡点和配乐都会自动完成。',
+    trust: '亲友测试版免费、免注册。照片和视频仅在本机浏览器处理，不会上传到 ReelsOnBeat 服务器。',
+    pickMedia: '选照片或视频开始',
+    loading: '正在载入草稿和素材…',
+    searchLabel: '搜索首页模板',
+    searchPlaceholder: '搜索模板，例如“带我去月球”',
+    clearSearch: '清除搜索',
+    backToTop: '回到顶部',
+    budgetHint: '按你手上的照片和视频数量，筛出最低素材需求符合的模板。',
+    minimumHint: `卡片左上角标注最低素材需求。照片和视频可混用，至少 ${MIN_PHOTOS} 个即可开始。`,
     timingNote: '可延长的模板最长 60 秒，原片更长时保留原片长度。固定格数的模板可逐格替换照片或短片。',
     poolTitle: (n: number) => `素材库已备妥 ${n} 个素材`,
     poolSub: '点下方任一模板即可直接套用这批顺序，或先按你的素材数筛选。',
@@ -46,7 +69,18 @@ const studioCopy = {
     editOrder: '调整顺序',
   },
   en: {
-    title: 'Choose a template and cut your memories.',
+    title: 'Turn your photos into a video',
+    workflow: ['Choose photos or clips', 'Pick a template', 'Arrange the order'] as const,
+    workflowDetail: 'Cuts, beat sync, and music are handled automatically.',
+    trust: 'Free for family and friends to test, no signup. Photos and clips are processed in this browser and never uploaded to ReelsOnBeat servers.',
+    pickMedia: 'Choose photos or clips',
+    loading: 'Loading drafts and media…',
+    searchLabel: 'Search home templates',
+    searchPlaceholder: 'Search templates, for example “To the Moon”',
+    clearSearch: 'Clear search',
+    backToTop: 'Back to top',
+    budgetHint: 'Show templates whose minimum media requirement fits your photo and clip count.',
+    minimumHint: `The badge on each card shows its minimum media count. Mix photos and clips, with ${MIN_PHOTOS} items needed to start.`,
     timingNote: 'Extend up to 60 seconds or the original duration if longer. Fixed templates let you replace each photo or clip.',
     poolTitle: (n: number) => `${n} items ready in Media`,
     poolSub: 'Tap any template below to apply your order, or filter by what fits your media.',
@@ -54,7 +88,18 @@ const studioCopy = {
     editOrder: 'Reorder',
   },
   ja: {
-    title: 'テンプレートを選んで、思い出を映像に。',
+    title: '写真を動画にしよう',
+    workflow: ['写真・動画を選ぶ', 'テンプレートを選ぶ', '順番を整える'] as const,
+    workflowDetail: 'カット、ビート合わせ、音楽は自動で完成します。',
+    trust: '友人・家族向けのテスト版は無料、登録不要です。写真や動画はこのブラウザー内で処理され、ReelsOnBeat のサーバーにはアップロードされません。',
+    pickMedia: '写真・動画を選んで開始',
+    loading: '下書きと素材を読み込み中…',
+    searchLabel: 'ホームのテンプレートを検索',
+    searchPlaceholder: 'テンプレートを検索（例：「To the Moon」）',
+    clearSearch: '検索をクリア',
+    backToTop: 'ページの先頭へ',
+    budgetHint: '写真・動画の数に合う最低素材数のテンプレートを表示します。',
+    minimumHint: `カードのバッジは最低素材数です。写真と動画は混ぜて使え、${MIN_PHOTOS} 件から作れます。`,
     timingNote: '最長60秒、元の動画が長い場合はその長さまで延長できます。枚数固定のテンプレートは各素材を差し替えられます。',
     poolTitle: (n: number) => `素材ライブラリに ${n} 件準備済み`,
     poolSub: '下のテンプレートを選ぶとこの順番でそのまま編集できます。',
@@ -143,12 +188,13 @@ function TemplateCard({
           data-listening={listening || undefined}
         >
           <span className={wide ? `${css.cardVisual} ${css.cardVisualWide}` : css.cardVisual} data-landscape={landscape || undefined}>
+            <span className={css.cardSkeleton} data-testid="template-card-skeleton" aria-hidden="true" />
             <TemplateArt index={index} lazy={index > 3} />
             <TemplatePreview
               tpl={tpl}
               locale={locale}
               size="card"
-              mode={mode}
+              mode={tpl.id === 'cinema-memories' && !listening ? 'off' : mode}
               allowCardAudio={listening}
               soundEnabled={listening}
               onAudioBlocked={onAudioBlocked}
@@ -334,7 +380,9 @@ export default function HomeScreen({
   const [reduced, setReduced] = useState(true);
   const [story, setStory] = useState<{ start: number; origin: string } | null>(null);
   const [discovery, setDiscovery] = useState(DEFAULT_DISCOVERY);
+  const [search, setSearch] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [backToTopVisible, setBackToTopVisible] = useState(false);
   const [hoverAudio, setHoverAudio] = useState(false);
   const [hoverAudioHint, setHoverAudioHint] = useState(false);
   const [hoveredId, setHoveredId] = useState<TemplateId | null>(null);
@@ -349,14 +397,24 @@ export default function HomeScreen({
     return () => onStoryOpenChange?.(false);
   }, [story, onStoryOpenChange]);
 
+  useEffect(() => {
+    const update = () => setBackToTopVisible(window.scrollY > 480);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
+
   const indexed = useMemo(() => indexTemplates(offered), []);
   const shelves = useMemo(() => buildCuratedShelves(indexed), [indexed]);
-  const filtering = hasActiveDiscovery(discovery);
+  const hasDiscoveryFilters = hasActiveDiscovery(discovery);
+  const searchQuery = search.trim().toLocaleLowerCase(locale);
+  const filtering = hasDiscoveryFilters || Boolean(searchQuery);
   const advancedCount = activeAdvancedFilterCount(discovery);
-  const filtered = useMemo(
-    () => (filtering ? filterAndSortTemplates(indexed, discovery, poolCount, favorites) : indexed),
-    [filtering, indexed, discovery, poolCount, favorites],
-  );
+  const filtered = useMemo(() => {
+    const source = hasDiscoveryFilters ? filterAndSortTemplates(indexed, discovery, poolCount, favorites) : indexed;
+    if (!searchQuery) return source;
+    return source.filter((item) => templateName(locale, t, item.tpl.id).toLocaleLowerCase(locale).includes(searchQuery));
+  }, [hasDiscoveryFilters, indexed, discovery, poolCount, favorites, searchQuery, locale, t]);
   const fitsLibraryCount = useMemo(
     () => (poolCount > 0 ? indexed.filter((item) => item.min <= poolCount).length : 0),
     [indexed, poolCount],
@@ -471,7 +529,48 @@ export default function HomeScreen({
   return (
     <div ref={root} className={css.homeRoot}>
       <div inert={!!story}>
-        <h1 className="sr-only">{copy.title}</h1>
+        <header className={css.hero}>
+          <div className={css.heroCopy}>
+            <h1 className={css.heroTitle}>{copy.title}</h1>
+            <p className={css.heroDetail}>{copy.workflowDetail}</p>
+            <p className={css.heroTrust}>{copy.trust}</p>
+            <ol className={css.workflow} data-testid="home-workflow" aria-label={locale === 'en' ? 'Three steps' : locale === 'ja' ? '3つの手順' : locale === 'zh-Hans' ? '三个步骤' : '三個步驟'}>
+              {copy.workflow.map((step, index) => (
+                <li key={step}>
+                  <span aria-hidden="true">{index + 1}</span>
+                  {step}
+                </li>
+              ))}
+            </ol>
+          </div>
+          <button
+            type="button"
+            disabled={!ready}
+            onClick={() => onPick()}
+            className={`kit-button kit-primary ${css.heroPrimary}`}
+            data-testid="home-primary-cta"
+          >
+            <Icon name="plus" className="size-4" />
+            {ready ? copy.pickMedia : copy.loading}
+          </button>
+        </header>
+
+        <div className={css.homeSearch}>
+          <Icon name="search" className="size-4" />
+          <input
+            type="search"
+            aria-label={copy.searchLabel}
+            placeholder={copy.searchPlaceholder}
+            value={search}
+            onChange={(event) => setSearch(event.currentTarget.value)}
+          />
+          {search && (
+            <button type="button" data-testid="home-search-clear" aria-label={copy.clearSearch} onClick={() => setSearch('')}>
+              <Icon name="cross" className="size-3.5" />
+            </button>
+          )}
+        </div>
+        <p className={css.minimumHint}>{copy.minimumHint}</p>
 
         {poolCount > 0 && (
           <section className={css.poolBanner} aria-label={copy.poolTitle(poolCount)} data-testid="home-library-banner">
@@ -638,6 +737,7 @@ export default function HomeScreen({
                   </button>
                 ))}
               </div>
+              <p className={css.budgetHint}>{copy.budgetHint}</p>
             </div>
 
             <div className={css.filterSelectGrid}>
@@ -766,17 +866,29 @@ export default function HomeScreen({
                 ))}
               </ul>
             ) : (
-              <div className={css.emptyState}>
-                <strong>{discovery.category === 'starred' && favoriteCount === 0 ? dCopy.emptyStarredTitle : dCopy.noMatchTitle}</strong>
-                <p>{discovery.category === 'starred' && favoriteCount === 0 ? dCopy.emptyStarredBody : dCopy.noMatchBody}</p>
-                <button type="button" onClick={() => setDiscovery(DEFAULT_DISCOVERY)} className="kit-button kit-secondary">
-                  {discovery.category === 'starred' && favoriteCount === 0 ? dCopy.backToShelves : dCopy.clearFilters}
+              <div className={css.emptyState} data-testid="template-empty-state">
+                <strong>{!searchQuery && favoriteCount === 0 && (discovery.category === 'starred' || discovery.onlyStarred) ? dCopy.emptyStarredTitle : searchQuery ? dCopy.noSearchMatchTitle : dCopy.noMatchTitle}</strong>
+                <p>{!searchQuery && favoriteCount === 0 && (discovery.category === 'starred' || discovery.onlyStarred) ? dCopy.emptyStarredBody : searchQuery ? dCopy.noSearchMatchBody : dCopy.noMatchBody}</p>
+                <button type="button" onClick={() => { setSearch(''); setDiscovery(DEFAULT_DISCOVERY); }} className="kit-button kit-secondary">
+                  {!searchQuery && favoriteCount === 0 && (discovery.category === 'starred' || discovery.onlyStarred) ? dCopy.backToShelves : dCopy.clearFilters}
                 </button>
               </div>
             )}
           </section>
         )}
       </div>
+
+      <button
+        type="button"
+        className={css.backToTop}
+        data-testid="home-back-to-top"
+        data-visible={backToTopVisible && !story || undefined}
+        aria-label={copy.backToTop}
+        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+      >
+        <Icon name="chevronLeft" className={css.backToTopIcon} />
+        {copy.backToTop}
+      </button>
 
       {story && (
         <StoryViewer

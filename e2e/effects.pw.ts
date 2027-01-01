@@ -179,7 +179,7 @@ for (const template of TEMPLATES) {
 test('a photo deleted in the editor is nowhere in the video', async ({ page }) => {
   await page.goto('/zh-tw');
   await pickPhotos(page, await makePhotos(page, EIGHT));
-  await page.getByRole('button', { name: /張照片/ }).click();
+  await page.getByRole('button', { name: /^\d+ 個素材$/ }).click();
   await page.getByRole('button', { name: '刪除第 3 個素材' }).click();
   await page.getByRole('dialog', { name: '照片' }).getByRole('button', { name: '完成' }).click();
   await expect(page.getByText('7 張照片')).toBeVisible();

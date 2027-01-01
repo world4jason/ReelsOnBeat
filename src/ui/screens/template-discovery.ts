@@ -1,4 +1,5 @@
 import matchedTracks from '../../media/matched.json';
+import type { Locale } from '../../i18n';
 import { stageFor, type Template, type TemplateId } from '../../templates/contract';
 import { getTemplateLimit } from '../template-limits';
 import { referenceSeconds } from './media-hint';
@@ -407,13 +408,39 @@ export function compactCardMediaRange(fullHint: string): string {
   return fullHint;
 }
 
-const SHELF_TITLES: Record<ShelfId, { title: string }> = {
-  featured: { title: 'Featured' },
-  'fast-beat': { title: 'Recap' },
-  cinema: { title: 'Cinema' },
-  travel: { title: 'Travel' },
-  'collage-vlog': { title: 'Collage & Vlog' },
-  widescreen: { title: 'Widescreen 16:9' },
+const SHELF_TITLES: Record<Locale, Record<ShelfId, { title: string }>> = {
+  'zh-Hant': {
+    featured: { title: '精選模板' },
+    'fast-beat': { title: '節奏快剪' },
+    cinema: { title: '電影感' },
+    travel: { title: '旅行與城市' },
+    'collage-vlog': { title: '拼貼與日常' },
+    widescreen: { title: '橫式 16:9' },
+  },
+  'zh-Hans': {
+    featured: { title: '精选模板' },
+    'fast-beat': { title: '节奏快剪' },
+    cinema: { title: '电影感' },
+    travel: { title: '旅行与城市' },
+    'collage-vlog': { title: '拼贴与日常' },
+    widescreen: { title: '横版 16:9' },
+  },
+  en: {
+    featured: { title: 'Featured' },
+    'fast-beat': { title: 'Recap' },
+    cinema: { title: 'Cinema' },
+    travel: { title: 'Travel' },
+    'collage-vlog': { title: 'Collage & Vlog' },
+    widescreen: { title: 'Widescreen 16:9' },
+  },
+  ja: {
+    featured: { title: 'おすすめ' },
+    'fast-beat': { title: 'ビートに合わせた編集' },
+    cinema: { title: '映画風' },
+    travel: { title: '旅行・街歩き' },
+    'collage-vlog': { title: 'コラージュと日常' },
+    widescreen: { title: '横型 16:9' },
+  },
 };
 
 export const discoveryCopy = {
@@ -437,6 +464,8 @@ export const discoveryCopy = {
     resultSummary: (shown: number, total: number) => `找到 ${shown}／${total} 款模板`,
     noMatchTitle: '沒有符合條件的模板',
     noMatchBody: '放寬素材數量、方向或音樂氛圍條件試試看。',
+    noSearchMatchTitle: '找不到符合名稱的模板',
+    noSearchMatchBody: '試試模板名稱的另一種寫法，或清除搜尋回到完整列表。',
     emptyStarredTitle: '還沒有收藏任何模板',
     emptyStarredBody: '點任一張模板右上角或預覽畫面的星號，就能把常用款式集中收藏在這裡。',
     categories: {
@@ -446,7 +475,7 @@ export const discoveryCopy = {
       starter: '少素材就能剪',
       travel: '旅行與城市',
       cinema: '電影與片尾',
-      fastBeat: 'Recap',
+      fastBeat: '節奏快剪',
       collageVlog: '多格與日常',
       widescreen: '橫式 16:9',
     },
@@ -460,17 +489,17 @@ export const discoveryCopy = {
     filterLabels: {
       starred: '收藏',
       vibe: '音樂節奏與氛圍',
-      budget: '手上素材數',
+      budget: '我有多少照片／影片',
       orientation: '畫面比例',
       duration: '參考片長',
       sort: '排列順序',
     },
     budgets: {
       all: '不限數量',
-      fitLibrary: (n: number) => `符合目前 ${n} 個素材`,
-      lte12: '12 個以內就能剪',
-      lte30: '30 個以內',
-      gt30: '31 個以上大製作',
+      fitLibrary: (n: number) => `適合我現有的 ${n} 個素材`,
+      lte12: '最低需求 12 個以內',
+      lte30: '最低需求 30 個以內',
+      gt30: '最低需求 31 個以上',
     },
     orientations: {
       all: '全部',
@@ -488,7 +517,7 @@ export const discoveryCopy = {
       'min-asc': '門檻少 → 多',
       'duration-asc': '片長短 → 長',
     },
-    shelves: SHELF_TITLES,
+    shelves: SHELF_TITLES['zh-Hant'],
   },
   'zh-Hans': {
     swipeListen: '滑着听挑模板',
@@ -510,6 +539,8 @@ export const discoveryCopy = {
     resultSummary: (shown: number, total: number) => `找到 ${shown}／${total} 款模板`,
     noMatchTitle: '没有符合条件的模板',
     noMatchBody: '放宽素材数量、方向或音乐氛围条件试试看。',
+    noSearchMatchTitle: '找不到符合名称的模板',
+    noSearchMatchBody: '试试模板名称的另一种写法，或清除搜索回到完整列表。',
     emptyStarredTitle: '还没有收藏任何模板',
     emptyStarredBody: '点击任一张模板右上角或预览画面的星号，就能把常用款式集中收藏在这里。',
     categories: {
@@ -519,7 +550,7 @@ export const discoveryCopy = {
       starter: '少素材就能剪',
       travel: '旅行与城市',
       cinema: '电影与片尾',
-      fastBeat: 'Recap',
+      fastBeat: '节奏快剪',
       collageVlog: '多格与日常',
       widescreen: '横版 16:9',
     },
@@ -533,17 +564,17 @@ export const discoveryCopy = {
     filterLabels: {
       starred: '收藏',
       vibe: '音乐节奏与氛围',
-      budget: '手上素材数',
+      budget: '我有多少照片／视频',
       orientation: '画面比例',
       duration: '参考片长',
       sort: '排列顺序',
     },
     budgets: {
       all: '不限数量',
-      fitLibrary: (n: number) => `符合当前 ${n} 个素材`,
-      lte12: '12 个以内就能剪',
-      lte30: '30 个以内',
-      gt30: '31 个以上大制作',
+      fitLibrary: (n: number) => `适合我现有的 ${n} 个素材`,
+      lte12: '最低需求 12 个以内',
+      lte30: '最低需求 30 个以内',
+      gt30: '最低需求 31 个以上',
     },
     orientations: {
       all: '全部',
@@ -561,7 +592,7 @@ export const discoveryCopy = {
       'min-asc': '门槛少 → 多',
       'duration-asc': '片长短 → 长',
     },
-    shelves: SHELF_TITLES,
+    shelves: SHELF_TITLES['zh-Hans'],
   },
   en: {
     swipeListen: 'Swipe & listen',
@@ -583,6 +614,8 @@ export const discoveryCopy = {
     resultSummary: (shown: number, total: number) => `${shown} of ${total} templates`,
     noMatchTitle: 'No matching templates',
     noMatchBody: 'Try widening your item count, format, or music vibe filters.',
+    noSearchMatchTitle: 'No template names match',
+    noSearchMatchBody: 'Try another spelling or clear the search to return to the full list.',
     emptyStarredTitle: 'No starred templates yet',
     emptyStarredBody: 'Tap the star on any template card or preview to bookmark your favorites here.',
     categories: {
@@ -592,7 +625,7 @@ export const discoveryCopy = {
       starter: 'Quick start (≤12)',
       travel: 'Travel & city',
       cinema: 'Cinema & credits',
-      fastBeat: 'Recap',
+      fastBeat: 'テンポよく編集',
       collageVlog: 'Collage & vlog',
       widescreen: 'Widescreen 16:9',
     },
@@ -634,7 +667,7 @@ export const discoveryCopy = {
       'min-asc': 'Fewest items first',
       'duration-asc': 'Shortest first',
     },
-    shelves: SHELF_TITLES,
+    shelves: SHELF_TITLES.en,
   },
   ja: {
     swipeListen: '聴きながら探す',
@@ -656,6 +689,8 @@ export const discoveryCopy = {
     resultSummary: (shown: number, total: number) => `${total} 件中 ${shown} 件を表示`,
     noMatchTitle: '条件に合うテンプレートがありません',
     noMatchBody: '素材数・比率・音楽の雰囲気の条件を緩めてお試しください。',
+    noSearchMatchTitle: '名前に一致するテンプレートがありません',
+    noSearchMatchBody: '別の表記を試すか、検索を消して一覧に戻ってください。',
     emptyStarredTitle: 'お気に入りのテンプレートはまだありません',
     emptyStarredBody: 'カード右上やプレビュー画面の星マークを押すと、よく使うテンプレートをここにまとめられます。',
     categories: {
@@ -707,6 +742,6 @@ export const discoveryCopy = {
       'min-asc': '必要素材が少ない順',
       'duration-asc': '尺が短い順',
     },
-    shelves: SHELF_TITLES,
+    shelves: SHELF_TITLES.ja,
   },
 } as const;

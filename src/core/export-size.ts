@@ -43,20 +43,24 @@ export function exportQualityEstimate(
   durationSec: number,
   maxSupportedBitrate = exportVideoBitrate(quality),
   withAudio = true,
+  hasVideo = false,
 ): ExportQualityEstimate {
   // Validate the dimensions here so callers cannot accidentally estimate for an unusable frame size.
   exportDimensions(stage, quality);
   const targetBitrate = exportVideoBitrate(quality);
   const range = EXPORT_VIDEO_BITRATE_RANGE[quality];
+  // A measured 63-second 1080p photo edit was about 31 MB. Keep that common case
+  // in the range while retaining the encoder's wider range for edits with video.
+  const estimateRange = quality === 1080 && !hasVideo ? { min: 3_500_000, max: 8_000_000 } : range;
   const supportedBitrate = Math.max(0, Number.isFinite(maxSupportedBitrate) ? maxSupportedBitrate : 0);
   const audioBitrate = withAudio ? EXPORT_AUDIO_ESTIMATED_BITRATE : 0;
-  const estimatedVideoBitrate = Math.min(targetBitrate, supportedBitrate);
+  const estimatedVideoBitrate = Math.min(targetBitrate, supportedBitrate, (estimateRange.min + estimateRange.max) / 2);
   const estimatedBitrate = supportedBitrate > 0 ? estimatedVideoBitrate + audioBitrate : 0;
   const minVideoBitrate = supportedBitrate > 0
-    ? (supportedBitrate >= targetBitrate ? range.min : Math.min(range.min, Math.round(supportedBitrate * 0.75)))
+    ? (supportedBitrate >= targetBitrate ? estimateRange.min : Math.min(estimateRange.min, Math.round(supportedBitrate * 0.75)))
     : 0;
   const maxVideoBitrate = supportedBitrate > 0
-    ? (supportedBitrate >= targetBitrate ? range.max : supportedBitrate)
+    ? (supportedBitrate >= targetBitrate ? estimateRange.max : Math.min(estimateRange.max, supportedBitrate))
     : 0;
   const minTotalBitrate = supportedBitrate > 0 ? minVideoBitrate + audioBitrate : 0;
   const maxTotalBitrate = supportedBitrate > 0 ? Math.max(minVideoBitrate, maxVideoBitrate) + audioBitrate : 0;

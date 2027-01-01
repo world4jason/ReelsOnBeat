@@ -19,7 +19,7 @@ export function GET() {
   }).join('\n\n');
   return new Response(`# ${BRAND}
 
-> ${BRAND} 在使用者裝置上將照片和影片剪成 MP4，不上傳素材。親友測試版免費，無須註冊。
+> ${BRAND} 親友測試版免費、免註冊。照片和影片在使用者裝置的瀏覽器內處理，不會上傳至 ReelsOnBeat 伺服器。使用者自行附素材給 AI 時，改由該 AI 服務依其政策處理。
 
 ## 操作流程
 

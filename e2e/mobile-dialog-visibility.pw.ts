@@ -1,0 +1,52 @@
+import { expect, type Locator, test } from '@playwright/test';
+
+async function expectInVisualViewport(locator: Locator) {
+  await expect.poll(() => locator.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const left = viewport?.offsetLeft ?? 0;
+    const top = viewport?.offsetTop ?? 0;
+    const right = left + (viewport?.width ?? window.innerWidth);
+    const bottom = top + (viewport?.height ?? window.innerHeight);
+    return rect.left >= left - 1 && rect.top >= top - 1 && rect.right <= right + 1 && rect.bottom <= bottom + 1;
+  })).toBe(true);
+}
+
+test('mobile text and export sheets stay in the visible viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/zh-tw');
+  await page.locator('[data-testid="template-card"][data-id="cinema-memories"] button').first().click();
+  const sample = page.getByRole('button', { name: '用範例試編' });
+  await expect(sample).toBeEnabled({ timeout: 15_000 });
+  await sample.click();
+  await expect(page.getByTestId('preview-canvas')).toBeVisible({ timeout: 15_000 });
+
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 375, height: 667 },
+    { width: 390, height: 844 },
+    { width: 667, height: 375 },
+  ]) {
+    await page.setViewportSize(viewport);
+
+    await page.getByRole('button', { name: '文字', exact: true }).click();
+    const textSheet = page.getByRole('dialog');
+    await expect(textSheet).toBeVisible();
+    await page.waitForTimeout(350);
+    await expectInVisualViewport(textSheet);
+    await expectInVisualViewport(textSheet.getByRole('button', { name: '完成', exact: true }));
+    await expectInVisualViewport(textSheet.getByRole('textbox').last());
+    await textSheet.getByRole('button', { name: '完成', exact: true }).click();
+    await expect(textSheet).toHaveCount(0);
+
+    await page.getByRole('button', { name: '製作影片', exact: true }).click();
+    const exportSheet = page.getByRole('dialog', { name: '匯出設定', exact: true });
+    await expect(exportSheet).toBeVisible();
+    await page.waitForTimeout(350);
+    await expectInVisualViewport(exportSheet);
+    await expectInVisualViewport(exportSheet.getByRole('button', { name: '開始匯出', exact: true }));
+    await expectInVisualViewport(exportSheet.getByRole('textbox', { name: '檔案名稱' }));
+    await exportSheet.getByRole('button', { name: '取消', exact: true }).click();
+    await expect(exportSheet).toHaveCount(0);
+  }
+});

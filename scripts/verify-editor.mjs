@@ -47,8 +47,8 @@ try {
   await button('自動 16 秒').click();
   await settings.getByText(/16\.00/).filter({ visible: true }).first().waitFor();
   assert.match(await settings.innerText(), track);
-  await button('關閉配樂').click();
-  await button('恢復配樂').waitFor();
+  await button('配樂：開').click();
+  await button('配樂：關').waitFor();
   await settings.getByText('無配樂', { exact: true }).waitFor();
   const ruler = page.getByLabel('時間軸定位', { exact: true });
   const seek = async (frame = 300) => {
@@ -110,7 +110,7 @@ try {
   await button('繼續編輯').waitFor();
   await page.reload();
   await button('繼續編輯').click();
-  await button('恢復配樂').waitFor();
+  await button('配樂：關').waitFor();
   assert.deepEqual(await thumbnails(), order);
   await button('標題').click();
   assert.equal(await page.getByPlaceholder('標題', { exact: true }).inputValue(), 'TEST99');
@@ -126,7 +126,7 @@ try {
     await seek(f);
     await writeFile(join(dir, f + '.png'), Buffer.from(await canvas.evaluate(el => el.toDataURL().split(',')[1]), 'base64'));
   }
-  await button('恢復配樂').waitFor();
+  await button('配樂：關').waitFor();
   await button('製作影片').click();
   await runExport(page, () => button('開始匯出').click());
   const link = page.getByRole('link', { name: '下載影片檔' });

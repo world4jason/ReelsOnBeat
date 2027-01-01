@@ -65,7 +65,7 @@ try {
   await page.locator('[data-testid=preview-canvas][data-template=cinema]').waitFor();
   assert.equal(await title.inputValue(), 'MOVIE');
   await page.getByLabel('時間軸', { exact: true }).getByText('已排入 43／43 個素材', { exact: true }).waitFor();
-  if (await button('關閉配樂').isVisible()) await button('關閉配樂').click();
+  if (await button('配樂：開').isVisible()) await button('配樂：開').click();
   const frames = Number(await slider.getAttribute('max')) + 1;
   await button('製作影片').click();
   await runExport(page, () => button('開始匯出').click());

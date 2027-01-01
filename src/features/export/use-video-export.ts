@@ -76,9 +76,9 @@ export function useVideoExport({ state, dispatch, onCloseSheet, onSucceeded }: V
         quality,
         onProgress: (done, total) => {
           // A bitrate retry follows a complete first pass. Reserve the final
-          // four progress steps for this pass and leave 100% for the MP4.
-          if (done === 1 && shown === 95) finalPass = true;
-          const percent = finalPass ? 95 + Math.floor(done / total * 4) : Math.floor(done / total * 95);
+          // four progress steps for this pass and label frame completion as finalizing.
+          if (done === 1 && shown === 90) finalPass = true;
+          const percent = finalPass ? 90 + Math.floor(done / total * 4) : Math.floor(done / total * 90);
           if (controller.signal.aborted || percent <= shown) return;
           shown = percent;
           send({ type: 'exportProgressed', percent });

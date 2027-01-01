@@ -6,16 +6,20 @@ type Options = {
   samplePreview: boolean;
   draftReady: boolean;
   hasDraft: () => boolean;
+  draftVersion: string | null;
   draftCheckFailed: boolean;
 };
 
 /** Keeps an existing local draft until the user chooses to replace it. */
-export function useNewProjectGuard({ phase, samplePreview, draftReady, hasDraft, draftCheckFailed }: Options) {
+export function useNewProjectGuard({ phase, samplePreview, draftReady, hasDraft, draftVersion, draftCheckFailed }: Options) {
   const [replaceDraftAction, setReplaceDraftAction] = useState<(() => void) | null>(null);
   const [pendingDraftCheckAction, setPendingDraftCheckAction] = useState<(() => void) | null>(null);
   const draftActionTrigger = useRef<HTMLElement | null>(null);
   const hasDraftRef = useRef(hasDraft);
   hasDraftRef.current = hasDraft;
+  const draftVersionRef = useRef(draftVersion);
+  draftVersionRef.current = draftVersion;
+  const acceptedDraftVersion = useRef<string | null>(null);
 
   function requestNewProject(run: () => void, trigger?: HTMLElement | null) {
     if (phase !== 'home' && !samplePreview) {
@@ -28,6 +32,10 @@ export function useNewProjectGuard({ phase, samplePreview, draftReady, hasDraft,
       return;
     }
     if (!hasDraft() && !draftCheckFailed) {
+      run();
+      return;
+    }
+    if (draftVersion && acceptedDraftVersion.current === draftVersion) {
       run();
       return;
     }
@@ -46,6 +54,7 @@ export function useNewProjectGuard({ phase, samplePreview, draftReady, hasDraft,
   function cancelReplacement() { setReplaceDraftAction(null); }
   function startNew(dialog?: HTMLDialogElement | null) {
     const action = replaceDraftAction;
+    acceptedDraftVersion.current = draftVersionRef.current;
     setReplaceDraftAction(null);
     if (dialog?.open) dialog.close();
     action?.();

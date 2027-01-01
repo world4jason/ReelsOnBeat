@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BRAND, SOURCE_URL } from '../../config/brand';
+import { BRAND, INSTAGRAM_URL, ISSUES_URL, SOURCE_URL } from '../../config/brand';
 import { SAMPLE_LICENCE, SAMPLES } from '../../config/samples';
 import { dictionaries, LOCALE_PATH, type Locale } from '../../i18n';
 import Icon from '../Icon';
@@ -65,6 +65,36 @@ export default function LicensesScreen({ locale }: { locale: Locale }) {
         <section className={section}>
           <h2 className={`${heading} pb-2`}>{t.privacyHeading}</h2>
           <p>{t.privacyBody}</p>
+          <p className="pt-2">{t.privacyTrackingBody}</p>
+        </section>
+
+        <section className={section}>
+          <h2 className={`${heading} pb-2`}>{t.privacyStorageHeading}</h2>
+          <p>{t.privacyStorageBody}</p>
+        </section>
+
+        <section className={section}>
+          <h2 className={`${heading} pb-2`}>{t.privacyAIHeading}</h2>
+          <p>{t.privacyAI}</p>
+        </section>
+
+        <section className={section}>
+          <h2 className={`${heading} pb-2`}>{t.privacyMusicHeading}</h2>
+          <p>{t.privacyMusicBody}</p>
+          <p className="pt-2">{t.privacyMusicDetails}</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-2 pt-2">
+            <a className="text-kit-blue hover:underline" href="https://creativecommons.org/licenses/by/4.0/">{t.privacyMusicLicense}</a>
+            <a className="text-kit-blue hover:underline" href="https://incompetech.com/music/royalty-free/index.html">{t.privacyMusicSource}</a>
+          </div>
+        </section>
+
+        <section className={section}>
+          <h2 className={`${heading} pb-2`}>{t.privacyContactHeading}</h2>
+          <p>{t.privacyContactBody}</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-2 pt-2">
+            <a className="text-kit-blue hover:underline" href={ISSUES_URL}>{t.privacyGitHub}</a>
+            <a className="text-kit-blue hover:underline" href={INSTAGRAM_URL}>{t.privacyInstagram}</a>
+          </div>
         </section>
 
         <section className={section}>

@@ -20,19 +20,23 @@ const SECONDARY = 'kit-button kit-secondary w-full';
 export default function DoneScreen({
   t,
   result,
+  templateLabel,
   soundtrack,
   hasVideo,
   notice,
   onBack,
+  onReexport,
   onStartOver,
 }: {
   t: Dictionary;
   result: Result;
+  templateLabel: string;
   soundtrack?: 'music' | 'local' | 'recap' | 'none';
   hasVideo: boolean;
   /** Why the video was not kept in history. */
   notice: string | null;
   onBack: () => void;
+  onReexport: () => void;
   onStartOver: () => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -125,11 +129,12 @@ export default function DoneScreen({
           <button
             type="button"
             onClick={onBack}
-            aria-label={t.backToEdit}
-            title={t.backToEdit}
-            className="focus-inset grid size-11 place-items-center rounded-full active:opacity-50"
+            aria-label={t.returnToEdit}
+            title={t.returnToEdit}
+            className="focus-inset flex min-h-11 items-center gap-1 rounded-full px-1 text-xs font-semibold active:opacity-50"
           >
-            <Icon name="chevronLeft" className="size-6" />
+            <Icon name="chevronLeft" className="size-6 shrink-0" />
+            <span>{t.returnToEdit}</span>
           </button>
           <h1 className="text-center text-base font-semibold">{t.videoReady}</h1>
           <button
@@ -206,6 +211,9 @@ export default function DoneScreen({
             .replace('{size}', sizeLabel(result.outputBytes ?? result.blob.size))
             .replace('{bitrate}', bitrateLabel(result.averageBitrate ?? (result.blob.size * 8 / Math.max(0.001, result.seconds))))}
         </p>
+        <p className="mx-4 -mt-2 mb-3 text-center text-xs text-kit-text-2 break-words">
+          {t.resultDetails.replace('{name}', result.fileName).replace('{template}', templateLabel)}
+        </p>
         {result.bitrateRangeMet === false && <output className="mx-4 mb-2 rounded-lg bg-amber-100 px-3 py-2 text-xs font-semibold text-amber-900">
           {t.bitrateRangeNotice}
         </output>}
@@ -231,7 +239,10 @@ export default function DoneScreen({
             onClick={sendLink}
             className="kit-button mt-1 w-full text-kit-blue select-all hover:text-kit-blue-hi"
           >
-            {linkLabel ?? t.sendLink}
+            {linkLabel ?? t.shareSite}
+          </button>
+          <button type="button" onClick={onReexport} className={SECONDARY}>
+            {t.changeQualityAndExport}
           </button>
           <p className="flex items-start justify-center gap-2 pt-1 text-[13px] leading-4.5 text-pretty text-kit-text-2">
             <Icon name="music" className="mt-px size-4" />

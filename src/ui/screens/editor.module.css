@@ -126,6 +126,7 @@
 .sheetHead::before { content: ''; position: absolute; top: 7px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 2px; background: #5c5c5c; }
 .sheetHead button { font-size: 16px; justify-self: start; font-weight: 400; padding: 0 8px; }
 .sheetHead button:last-child { justify-self: end; color: var(--color-kit-blue); font-weight: 600; font-size: 16px; }
+.exportStart { padding: 0 12px; min-width: 112px !important; background: var(--color-kit-blue); color: #fff !important; }
 .sheetHead h2 { font-size: 16px; text-align: center; line-height: 20px; font-weight: 600; }
 .slider, .sheet > strong { display: block; margin-top: 6px; font-weight: 600; }
 .slider span, .sheetFoot, .choices { display: flex; align-items: center; justify-content: space-between; }
@@ -223,6 +224,16 @@
 .batchReplace { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 10px; min-height: 32px !important; border-radius: 7px; background: #202124; color: white; font-size: 12px; font-weight: 650; white-space: nowrap; }
 .batchReplace svg { width: 15px; height: 15px; }
 .textInspector { display: none; }
+.textLocationHint { margin: -4px 0 8px; color: var(--color-kit-text-2); font-size: 11px; line-height: 15px; }
+.desktopSectionNav { display: none; }
+.desktopControls { display: contents; }
+.editorTemplateSection, .editorMusicSection, .textInspector { scroll-margin-top: 58px; }
+.editorTemplateSection > h2 { display: none; }
+.templateNotice, .mobileTemplateNotice {
+  display: block; margin: 5px 12px; padding: 7px 10px; border-radius: 8px; background: #17352f; color: #dcfff4;
+  font-size: 12px; line-height: 16px;
+}
+.mobileTemplateNotice { display: none; }
 .desktopTopbar { display: none; }
 .importProgress {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px 10px;
@@ -285,10 +296,25 @@
   .desktopInspector {
     grid-area: inspector; min-width: 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 9px;
   }
+  .desktopSectionNav {
+    position: sticky; top: 0; z-index: 5; display: flex; flex: none; gap: 5px; padding: 4px 0 5px;
+    border-bottom: 1px solid #363636; background: #171717;
+  }
+  .desktopSectionNav button {
+    min-height: 38px !important; padding: 0 12px; border-radius: 8px; background: #292929; color: #dadada;
+    font-size: 12px; font-weight: 650;
+  }
+  .desktopSectionNav button:hover { background: #383838; }
+  .desktopInspector > .templateNotice { flex: none; margin: 0; }
   .frame[data-importing=true] .desktopInspector .dock { display: none; }
   .textInspector {
     order: 1; display: block; flex: none; padding: 14px 15px 15px; border: 1px solid #e3e6e9; border-radius: 10px; background: white;
   }
+  .textInspector .textLocationHint { margin: -5px 0 10px; color: #92999e; font-size: 11px; line-height: 15px; }
+  .editorTemplateSection { min-width: 0; padding: 10px 0 5px; border: 1px solid #363636; border-radius: 10px; background: #222; }
+  .editorTemplateSection > h2 { display: block; margin: 0 12px 5px; font-size: 14px; line-height: 18px; font-weight: 650; }
+  .editorMusicSection { margin: 4px 12px 0; padding-top: 5px; border-top: 1px solid #383838; }
+  .desktopInspector > .mobileTemplateNotice { display: none; }
   .textInspector h2 { margin: 0 0 10px; font-size: 16px; line-height: 20px; font-weight: 650; }
   .textField { display: flex; align-items: center; gap: 7px; margin-top: 8px; }
   .textField label { width: 82px; flex: none; color: #72777c; font-size: 12px; }
@@ -379,6 +405,7 @@
     }
   }
   .mobileTabs { display: flex; gap: 4px; padding: 0 12px; align-items: center; }
+  .mobileTemplateNotice { display: block; }
   .mobileTabs button { padding: 0 10px; font-size: 13px; color: #aeafb4; }
   .mobileTabs button[aria-pressed=true] { color: white; font-weight: 650; box-shadow: inset 0 -2px white; }
   .mobileTabs span { margin-left: auto; font-size: 12px; color: #d6d7db; }

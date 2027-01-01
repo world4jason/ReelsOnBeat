@@ -1,4 +1,4 @@
-import { localCopy } from '../templates/local-copy';
+import { templateCopy } from './template-copy';
 import { SAMPLES } from '../config/samples';
 import { type Locale, videoStrings } from '../i18n';
 import { representativeFrame } from '../templates/adjustments';
@@ -22,7 +22,7 @@ export function sampleScene(templateId: TemplateId, locale: Locale): Scene {
   return {
     templateId,
     ...videoStrings(locale),
-    ...localCopy[templateId],
+    ...templateCopy(templateId, locale),
     photos: SAMPLES.map(({ id, width, height }) => ({ id, aspect: width / height, caption: '', cutout: false })),
     seed: 2026,
   };

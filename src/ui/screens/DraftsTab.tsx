@@ -119,6 +119,12 @@ export default function DraftsTab({
 
   const isEmpty = !draft && projects.length === 0;
   const draftDate = draft ? new Date(draft.updatedAt) : null;
+  const formattedDraftDate = draftDate
+    ? new Intl.DateTimeFormat(locale, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(draftDate)
+    : '';
+  const draftQuality = draft?.exportQuality === undefined
+    ? ''
+    : ` · ${t.exportQuality} ${draft.exportQuality === 2160 ? '4K' : `${draft.exportQuality}p`}`;
 
   return (
     <section className={css.section} aria-labelledby="drafts-tab-heading">
@@ -165,8 +171,9 @@ export default function DraftsTab({
             </div>
             <h2 className={css.draftTitle}>{draft.title || videoStrings(draft.locale).title}</h2>
             <p className={css.draftMeta}>
-              {draftDate ? `${draftDate.getMonth() + 1}/${draftDate.getDate()} · ` : ''}
+              {formattedDraftDate ? `${formattedDraftDate} · ` : ''}
               {templateName(locale, t, draft.templateId)} · {fill(t.photosCount, draft.photos.length)} · {c.draftSaved}
+              {draftQuality}
               {draftSaving ? ' · …' : ''}
             </p>
           </div>

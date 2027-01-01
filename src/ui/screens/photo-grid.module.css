@@ -10,6 +10,12 @@
   color: #f5f7f8;
 }
 
+.guidance, .durationHint {
+  margin: 0 2px 5px; color: #d5d7dc; font-size: 11px; line-height: 15px;
+}
+.guidance { font-weight: 600; }
+.durationHint { color: #aeb4bc; }
+
 .sortableItem {
   min-width: 0;
 }

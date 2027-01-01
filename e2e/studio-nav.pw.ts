@@ -222,11 +222,11 @@ test('mobile StoryViewer picker works right after swipe and across saved-draft c
   await expect(draftAlert).toHaveCount(0);
   await expect(stage).toBeVisible();
 
-  // Confirming 開始新作品 closes the modal dialog cleanly and launches the file picker.
+  // Confirming 取代草稿 closes the modal dialog cleanly and launches the file picker.
   await page.getByRole('dialog').getByRole('button', { name: /模板選素材|選取照片或影片/ }).click();
   await expect(draftAlert).toBeVisible();
   const afterDraftPick = page.waitForEvent('filechooser');
-  await draftAlert.getByRole('button', { name: '開始新作品' }).click();
+  await draftAlert.getByRole('button', { name: '取代草稿' }).click();
   await afterDraftPick;
 
   // Close StoryViewer and enter Memories To Remember sample mode.
@@ -313,11 +313,11 @@ test('curated shelves, category pills, music vibe filters, hover audio toggle, s
   const shelves = page.getByTestId('template-shelf');
   await expect(shelves).toHaveCount(6);
   await expect(shelves.first()).toHaveAttribute('data-shelf', 'featured');
-  await expect(shelves.first().getByRole('heading', { level: 2 })).toHaveText('Featured');
+  await expect(shelves.first().getByRole('heading', { level: 2 })).toHaveText('精選模板');
   await expect(shelves.nth(1)).toHaveAttribute('data-shelf', 'fast-beat');
-  await expect(shelves.nth(1).getByRole('heading', { level: 2 })).toHaveText('Recap');
+  await expect(shelves.nth(1).getByRole('heading', { level: 2 })).toHaveText('節奏快剪');
   await expect(shelves.nth(2)).toHaveAttribute('data-shelf', 'cinema');
-  await expect(shelves.nth(2).getByRole('heading', { level: 2 })).toHaveText('Cinema');
+  await expect(shelves.nth(2).getByRole('heading', { level: 2 })).toHaveText('電影感');
   const widescreenShelf = page.locator('[data-testid="template-shelf"][data-shelf="widescreen"]');
   await expect(widescreenShelf.locator('[data-testid="template-card"][data-id="cinema"]')).toBeVisible();
   await expect(widescreenShelf.locator('[data-testid="template-card"][data-id="shibuya-night"]')).toBeVisible();

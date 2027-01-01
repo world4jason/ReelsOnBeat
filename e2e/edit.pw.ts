@@ -37,7 +37,7 @@ const pixels = (page: Page) => canvas(page).evaluate((element: HTMLCanvasElement
 const duration = (page: Page) => page.getByTestId('duration');
 const choose = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 const chosen = (page: Page) => page.getByRole('group', { name: '模板' }).locator('[aria-pressed="true"]');
-const openPhotos = (page: Page) => page.getByRole('button', { name: /張照片/ }).click();
+const openPhotos = (page: Page) => page.getByRole('button', { name: /^\d+ 個素材$/ }).click();
 const tiles = (page: Page) => page.getByTestId('photo-tile');
 const names = (page: Page) => tiles(page).evaluateAll((items) => items.map((item) => item.getAttribute('data-name')));
 const handle = (page: Page, number: number) => page.getByRole('button', { name: `第 ${number} 個素材`, exact: true });
@@ -288,13 +288,13 @@ test('adding photos ends the offer, so that 30 stay the most', async ({ page }) 
   const many = await makeMany(page, 30);
   await pickPhotos(page, many);
   await expect(make(page)).toBeEnabled({ timeout: 60_000 });
-  await page.getByRole('button', { name: /張照片/ }).click();
+  await page.getByRole('button', { name: /^\d+ 個素材$/ }).click();
   await hold(page, 'undo');
   await remove(page, 1);
   await expect(bar(page)).toBeVisible();
   await pickPhotos(page, many.slice(0, 1), '加素材');
   await expect(make(page)).toBeEnabled();
-  await page.getByRole('button', { name: /張照片/ }).click();
+  await page.getByRole('button', { name: /^\d+ 個素材$/ }).click();
   await expect(page.getByTestId('photo-tile')).toHaveCount(30);
   await expect(bar(page)).toHaveCount(0);
 });
@@ -474,7 +474,7 @@ test('browser back opens the same exit choices and continue keeps the editor ope
 
 test('saves an edit locally and resumes it after reload', async ({ page }) => {
   await openExitEditor(page, 28);
-  await page.getByRole('button', { name: '28 張照片', exact: true }).click();
+  await page.getByRole('button', { name: '28 個素材', exact: true }).click();
   const before = await names(page);
   await page.getByRole('button', { name: '完成' }).click();
   await page.getByRole('button', { name: '文字', exact: true }).click();
@@ -488,7 +488,7 @@ test('saves an edit locally and resumes it after reload', async ({ page }) => {
   await page.reload();
   await expect(resume).toBeVisible();
   await resume.click();
-  await page.getByRole('button', { name: '28 張照片', exact: true }).click();
+  await page.getByRole('button', { name: '28 個素材', exact: true }).click();
   expect(await names(page)).toEqual(before);
   await page.getByRole('button', { name: '完成' }).click();
   await page.getByRole('button', { name: '文字', exact: true }).click();

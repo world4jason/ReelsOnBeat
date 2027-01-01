@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BRAND, INSTAGRAM, INSTAGRAM_URL, ISSUES_URL } from '../config/brand';
 import { LOCALE_PATH, type Locale } from '../i18n';
 import css from './HelpFeedbackPage.module.css';
@@ -19,9 +19,9 @@ const copy = {
     quality: '畫質與保存', qualityCopy: '一般分享建議 1080p；有 4K 素材、想保留細節時選 4K。傳 LINE 請用「傳送檔案」，直接傳影片可能被壓成 720p。',
     private: '免費使用，不用註冊。草稿只存在這台裝置的這個瀏覽器。',
     agent: '也可以請 AI 幫你做。到「用 AI 做短片」複製提示詞。',
-    send: '填好後傳到', or: '或',
+    send: '這裡不會自動送出回報。請先修改或刪除下方內容，檢查自動帶入的瀏覽器資訊，並移除密碼或私人資料，再複製貼到 GitHub（需要 GitHub 帳號）或 Instagram 私訊。',
     copy: '複製回報範本', copied: '已複製', copyFailed: '無法直接複製，請選取下方文字手動複製。',
-    reportLead: '裝置型號：\n瀏覽器：\n操作者（本人／agent）：\n想做什麼：\n照片幾張、影片幾支、最長影片幾秒：\n使用模板：\n卡在哪一步：\n畫面訊息或截圖：\n預期結果：\n匯出畫質與實際等待秒數（用碼表計時）：\n成品檔案大小與片長：\n重現步驟：\n重新整理後草稿還在嗎：',
+    reportLead: "裝置型號（可略）：\n瀏覽器與作業系統（自動填入，可刪改）：{browser}\n發生的問題：\n預期結果：\n使用模板／照片與影片數量（可略）：\n卡住的步驟或重現方式：",
   },
   'zh-Hans': {
     help: '怎么玩', feedback: '反馈问题', back: '返回 ReelsOnBeat', steps: '三步完成', preparation: '准备多少素材？',
@@ -34,9 +34,9 @@ const copy = {
     quality: '画质与保存', qualityCopy: '一般分享建议 1080p；有 4K 素材、想保留细节时选 4K。传 LINE 请用“传送文件”，直接发送视频会被压成 720p。',
     private: '免费使用，不用注册。草稿只保存在这台设备的这个浏览器。',
     agent: '也可以请 AI 帮你制作。到“用 AI 做短片”复制提示词。',
-    send: '填好后发到', or: '或',
+    send: '这里不会自动发送反馈。请先修改或删除下方内容，检查自动填入的浏览器信息，并删除密码或私人资料，再复制粘贴到 GitHub（需要 GitHub 账号）或 Instagram 私信。',
     copy: '复制反馈模板', copied: '已复制', copyFailed: '无法直接复制，请选中下方文字手动复制。',
-    reportLead: '设备型号：\n浏览器：\n操作者（本人／agent）：\n想做什么：\n照片几张、视频几支、最长视频几秒：\n使用模板：\n卡在哪一步：\n画面提示或截图：\n预期结果：\n导出画质与实际等待秒数（用计时器）：\n成品大小与时长：\n重现步骤：\n刷新后草稿还在吗：',
+    reportLead: "设备型号（可选）：\n浏览器和操作系统（自动填入，可修改）：{browser}\n发生的问题：\n预期结果：\n使用的模板／照片与视频数量（可选）：\n卡住的步骤或复现方法：",
   },
   en: {
     help: 'How it works', feedback: 'Report a problem', back: 'Back to ReelsOnBeat', steps: 'Three steps', preparation: 'How much media?',
@@ -49,9 +49,9 @@ const copy = {
     quality: 'Quality and saving', qualityCopy: 'Use 1080p for everyday sharing. Choose 4K to retain detail from 4K media. On LINE, use “Send as a file” to avoid compression to 720p.',
     private: 'Free, no account needed. Drafts stay in this browser on this device.',
     agent: 'You can also ask an AI assistant to help. Copy a prompt from “Create with AI”.',
-    send: 'Send it through', or: 'or',
+    send: 'This page does not send reports. Review the auto-filled browser info, remove passwords or private details, then copy and paste the edited report into GitHub (account required) or an Instagram message.',
     copy: 'Copy feedback template', copied: 'Copied', copyFailed: 'Copy is unavailable. Select the text below to copy it manually.',
-    reportLead: 'Device model:\nBrowser:\nOperator (me / agent):\nWhat I wanted to make:\nPhoto count, clip count, longest clip in seconds:\nTemplate:\nWhere I got stuck:\nOn-screen message or screenshot:\nExpected result:\nExport quality and actual wait in seconds (wall-clock):\nOutput file size and duration:\nSteps to reproduce:\nDid the draft remain after refresh?:',
+    reportLead: "Device model (optional):\nBrowser and operating system (added automatically, editable): {browser}\nWhat happened:\nWhat I expected:\nTemplate and photo/clip count (optional):\nWhere you got stuck or steps to reproduce:",
   },
   ja: {
     help: '使い方', feedback: '問題を報告', back: 'ReelsOnBeat に戻る', steps: '3 ステップ', preparation: '素材はいくつ必要？',
@@ -64,9 +64,9 @@ const copy = {
     quality: '画質と保存', qualityCopy: '通常の共有は 1080p がおすすめです。4K 素材の細部を残す場合は 4K を選びます。LINE では「ファイルとして送信」を使うと 720p への圧縮を避けられます。',
     private: '無料で登録不要です。下書きはこの端末のこのブラウザーに保存されます。',
     agent: 'AIアシスタントにも頼めます。「AIで作る」からプロンプトをコピーしてください。',
-    send: '記入後の送信先：', or: 'または',
+    send: 'このページから報告は送信されません。自動入力されたブラウザー情報を確認し、パスワードや個人情報を削除してからコピーし、GitHub（アカウントが必要）または Instagram の DM に貼り付けてください。',
     copy: 'フィードバック用テンプレートをコピー', copied: 'コピーしました', copyFailed: 'コピーできません。下の文章を選択して手動でコピーしてください。',
-    reportLead: '端末モデル：\nブラウザー：\n操作した人（本人／agent）：\n作りたかったもの：\n写真の枚数、動画の本数、最長動画の秒数：\nテンプレート：\n問題が起きた手順：\n画面のメッセージまたはスクリーンショット：\n期待した結果：\n書き出し画質と実際の待ち時間（秒）：\n完成ファイルのサイズと長さ：\n再現手順：\n再読み込み後も下書きは残っていますか：',
+    reportLead: "端末モデル（任意）：\nブラウザーと OS（自動入力、編集可能）：{browser}\n起きたこと：\n期待した結果：\nテンプレート／写真と動画の数（任意）：\n困った手順または再現方法：",
   },
 } as const;
 
@@ -74,9 +74,15 @@ export default function HelpFeedbackPage({ locale, page }: Props) {
   const t = copy[locale];
   const text = useRef<HTMLTextAreaElement>(null);
   const [status, setStatus] = useState('');
+  const [report, setReport] = useState<string>(t.reportLead);
+  const reportEdited = useRef(false);
+
+  useEffect(() => {
+    if (!reportEdited.current) setReport(t.reportLead.replace('{browser}', navigator.userAgent));
+  }, [t.reportLead]);
 
   async function copyTemplate() {
-    const value = text.current?.value ?? '';
+    const value = report;
     try {
       await navigator.clipboard.writeText(value);
       setStatus(t.copied);
@@ -106,11 +112,21 @@ export default function HelpFeedbackPage({ locale, page }: Props) {
       ) : (
         <article className={css.article}>
           <h1>{t.feedback}</h1>
-          <p className={css.note}>{locale === 'zh-Hant' ? '請複製範本填寫。提交前請刪除私人照片、影片、帳號和密碼。' : locale === 'zh-Hans' ? '请复制模板填写。提交前请删除私人照片、视频、账号和密码。' : locale === 'ja' ? 'テンプレートをコピーしてください。送信前に個人の写真、動画、アカウントやパスワードを削除してください。' : 'Copy and fill this in. Remove private photos, account details and passwords before sharing.'}</p>
+          <p className={css.note}>{t.send}</p>
           <button type="button" className={css.copy} onClick={() => void copyTemplate()}>{t.copy}</button>
           <output className={css.status} aria-live="polite">{status}</output>
-          <textarea ref={text} className={css.template} rows={14} readOnly value={t.reportLead} aria-label={t.feedback} onFocus={event => event.currentTarget.select()} />
-          <p className={css.agent}>{t.send} <a href={ISSUES_URL}>GitHub</a> {t.or} <a href={INSTAGRAM_URL}>Instagram @{INSTAGRAM}</a></p>
+          <textarea
+            ref={text}
+            className={css.template}
+            rows={9}
+            value={report}
+            aria-label={t.feedback}
+            onChange={event => {
+              reportEdited.current = true;
+              setReport(event.currentTarget.value);
+            }}
+          />
+          <p className={css.agent}><a href={ISSUES_URL}>GitHub</a> · <a href={INSTAGRAM_URL}>Instagram @{INSTAGRAM}</a></p>
         </article>
       )}
     </main>

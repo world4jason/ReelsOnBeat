@@ -31,7 +31,13 @@ function Prompts({ t }: { t: Dictionary }) {
 
   return (
     <>
-      <p className="mb-5 text-sm leading-relaxed text-kit-text-2">{fill(t.aiIntro, offered.length)}</p>
+      <p className="mb-2 text-sm leading-relaxed text-kit-text-2">{fill(t.aiIntro, offered.length)}</p>
+      <ol className={tabCss.aiSteps}>
+        <li>{t.aiStepMedia}</li>
+        <li>{t.aiStepPlan}</li>
+        <li>{fill(t.aiStepExport, offered.length)}</li>
+      </ol>
+      <p className={tabCss.aiPrivacy}>{t.aiPrivacy}</p>
       <button type="button" className={primary} onClick={copy}>
         <Icon name={status === 'copied' ? 'check' : 'copy'} className="size-5" />
         <span aria-live="polite">{status === 'copied' ? t.copied : t.copyPrompt}</span>
@@ -50,6 +56,7 @@ function Prompts({ t }: { t: Dictionary }) {
         </label>
       )}
       <p className="mt-4 text-sm text-kit-text-2">{t.aiAccess}</p>
+      <p className="mt-2 text-sm text-kit-text-2">{t.aiFallback}</p>
       <a href={AGENT_GUIDE_PATH} className="mt-2 inline-flex min-h-10 items-center text-sm font-semibold text-[#8fd1ff] underline underline-offset-4">
         {t.agentGuide}
       </a>

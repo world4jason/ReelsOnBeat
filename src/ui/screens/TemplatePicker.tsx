@@ -1,6 +1,6 @@
 import { mediaRangeHint, referenceSeconds } from './media-hint';
 import { TemplateFilters, DEFAULT_TEMPLATE_FILTERS, matchesTemplateFilters, templateStyle, templateThemeTags } from './TemplateFilters';
-import { localCopy } from '../../templates/local-copy';
+import { templateCopy } from '../template-copy';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MIN_PHOTOS } from '../../core/timeline';
 import type { Dictionary, Locale } from '../../i18n';
@@ -217,7 +217,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
         const current = latestScene();
         const frame = montageFrames[tpl.id] ?? representativeFrame(tpl.id);
         const stillScene = tpl.id === current.templateId ? current :
-          { ...current, templateId: tpl.id, credits: undefined, ...localCopy[tpl.id] };
+          { ...current, templateId: tpl.id, credits: undefined, ...templateCopy(tpl.id, locale) };
         const assetIds = [...new Set(tpl.assetsAt(frame, stillScene).map(asset => asset.id))];
         const images = new Map<string, HTMLImageElement>();
         try {
