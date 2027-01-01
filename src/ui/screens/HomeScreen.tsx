@@ -32,10 +32,7 @@ import css from './studio-home.module.css';
 
 const studioCopy = {
   'zh-Hant': {
-    title: '選一個模板，把照片變成影片',
-    workflow: ['選照片或影片', '選模板', '調整順序'] as const,
-    workflowDetail: '剪輯、卡拍和配樂都會自動完成。',
-    trust: '親友測試版免費、免註冊。照片和影片在本機瀏覽器處理，不會上傳到 ReelsOnBeat 伺服器。',
+    workflow: ['選照片或影片', '選模板', '調整順序', '不上傳，本地輸出'] as const,
     pickMedia: '選照片或影片開始',
     loading: '正在載入草稿與素材…',
     searchLabel: '搜尋首頁模板',
@@ -51,10 +48,7 @@ const studioCopy = {
     editOrder: '調整順序',
   },
   'zh-Hans': {
-    title: '选一个模板，把照片变成视频',
-    workflow: ['选照片或视频', '选模板', '调整顺序'] as const,
-    workflowDetail: '剪辑、卡点和配乐都会自动完成。',
-    trust: '亲友测试版免费、免注册。照片和视频仅在本机浏览器处理，不会上传到 ReelsOnBeat 服务器。',
+    workflow: ['选照片或视频', '选模板', '调整顺序', '不上传，本地输出'] as const,
     pickMedia: '选照片或视频开始',
     loading: '正在载入草稿和素材…',
     searchLabel: '搜索首页模板',
@@ -70,10 +64,7 @@ const studioCopy = {
     editOrder: '调整顺序',
   },
   en: {
-    title: 'Turn your photos into a video',
-    workflow: ['Choose photos or clips', 'Pick a template', 'Arrange the order'] as const,
-    workflowDetail: 'Cuts, beat sync, and music are handled automatically.',
-    trust: 'Free for family and friends to test, no signup. Photos and clips are processed in this browser and never uploaded to ReelsOnBeat servers.',
+    workflow: ['Choose photos or clips', 'Pick a template', 'Arrange the order', 'Export locally without uploading'] as const,
     pickMedia: 'Choose photos or clips',
     loading: 'Loading drafts and media…',
     searchLabel: 'Search home templates',
@@ -89,10 +80,7 @@ const studioCopy = {
     editOrder: 'Reorder',
   },
   ja: {
-    title: '写真を動画にしよう',
-    workflow: ['写真・動画を選ぶ', 'テンプレートを選ぶ', '順番を整える'] as const,
-    workflowDetail: 'カット、ビート合わせ、音楽は自動で完成します。',
-    trust: '友人・家族向けのテスト版は無料、登録不要です。写真や動画はこのブラウザー内で処理され、ReelsOnBeat のサーバーにはアップロードされません。',
+    workflow: ['写真・動画を選ぶ', 'テンプレートを選ぶ', '順番を整える', 'アップロードせず端末で書き出す'] as const,
     pickMedia: '写真・動画を選んで開始',
     loading: '下書きと素材を読み込み中…',
     searchLabel: 'ホームのテンプレートを検索',
@@ -518,10 +506,7 @@ export default function HomeScreen({
       <div inert={!!story}>
         <header className={css.hero}>
           <div className={css.heroCopy}>
-            <h1 className={css.heroTitle}>{copy.title}</h1>
-            <p className={css.heroDetail}>{copy.workflowDetail}</p>
-            <p className={css.heroTrust}>{copy.trust}</p>
-            <ol className={css.workflow} data-testid="home-workflow" aria-label={locale === 'en' ? 'Three steps' : locale === 'ja' ? '3つの手順' : locale === 'zh-Hans' ? '三个步骤' : '三個步驟'}>
+            <ol className={css.workflow} data-testid="home-workflow" aria-label={locale === 'en' ? 'Four steps' : locale === 'ja' ? '4つの手順' : locale === 'zh-Hans' ? '四个步骤' : '四個步驟'}>
               {copy.workflow.map((step, index) => (
                 <li key={step}>
                   <span aria-hidden="true">{index + 1}</span>
