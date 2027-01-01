@@ -345,13 +345,30 @@ export function aliveLyricPhotoCapacity(variant: Variant = 'lyric'): number {
   return CAPACITY_BY_VARIANT[variant];
 }
 
+/**
+ * A cut longer than the mother is the opening of the full minute: it runs to
+ * the end of its last item's shot, so cuts and words stay on the song. Once
+ * every scheduled shot is in, the closing ALIVE holds the last item. The free
+ * design's own ending outlasts its next few shots; there the last item stays
+ * through the first cut after that ending, so more items never shorten it.
+ */
+function extended(variant: Variant, count: number): { body: Omit<Slot, 'photo'>[]; end: number; outro: boolean } {
+  const authored = AUTHORED[variant];
+  const next = authored.findIndex(s => s.shot >= count && s.start === s.shotStart && s.start > MOTHER_FRAMES_BY_VARIANT[variant]);
+  const held = authored.find(s => s.shot === count - 1)?.shotStart;
+  const body = (next < 0 ? authored : authored.slice(0, next))
+    .map(s => (s.shot < count ? s : { ...s, shot: count - 1, shotStart: held }));
+  const end = body.at(-1)!.end;
+  const outro = !body.some(s => s.shot === count - 1);
+  return { body, end: outro ? Math.min(MINUTE_FRAMES, end + beatFrame(OUTRO_BEATS_BY_VARIANT[variant], variant)) : end, outro };
+}
+
 const plans = new WeakMap<Scene, Map<string, Plan>>();
 function planFor(scene: Scene, variant: Variant): Plan {
   const byKey = plans.get(scene) ?? new Map<string, Plan>();
   plans.set(scene, byKey);
   const found = byKey.get(variant);
   if (found) return found;
-  const authored = AUTHORED[variant];
   const mother = MOTHER_SLOTS_BY_VARIANT[variant];
   const count = Math.max(1, scene.photos.length);
   let body: Slot[];
@@ -365,11 +382,14 @@ function planFor(scene: Scene, variant: Variant): Plan {
     }));
     outroEnd = MOTHER_FRAMES_BY_VARIANT[variant];
   } else {
-    body = authored
-      .filter(s => s.shot < count - 1)
-      .map(s => ({ ...s, photo: s.shot }));
-    outroEnd = Math.min(MINUTE_FRAMES,
-      body.at(-1)!.end + beatFrame(OUTRO_BEATS_BY_VARIANT[variant], variant));
+    const cut = extended(variant, count);
+    body = cut.body.map(s => ({ ...s, photo: s.shot }));
+    outroEnd = cut.end;
+    if (!cut.outro) {
+      const plan = { slots: body, total: outroEnd };
+      byKey.set(variant, plan);
+      return plan;
+    }
   }
   const bodyEnd = body.at(-1)!.end;
   const outro = { blockStart: bodyEnd, shot: count - 1, photo: count - 1, inBlock: 0, blockSlots: 1 };
@@ -400,13 +420,14 @@ function sampleFor(photo: ScenePhoto, slot: Slot, frame: number, since = slot.sh
 /**
  * Collage tiles preview the next 8 shots (they play right after). Near the end
  * of a short selection the earlier shots fill up, latest first, so no clip has
- * to run on two clocks in the same collage.
+ * to run on two clocks in the same collage. The shot just before comes last: it
+ * was on screen until this cut, and its clip would play on instead of restarting.
  */
 function tilePhotos(scene: Scene, slot: Slot): number[] {
   const last = scene.photos.length - 1;
   const next = Array.from({ length: Math.min(8, last - slot.photo) }, (_, i) => slot.photo + i + 1);
-  const earlier = Array.from({ length: slot.photo }, (_, i) => slot.photo - i - 1);
-  return [...next, ...earlier].slice(0, 8);
+  const earlier = Array.from({ length: Math.max(0, slot.photo - 1) }, (_, i) => slot.photo - i - 2);
+  return [...next, ...earlier, ...(slot.photo > 0 ? [slot.photo - 1] : [])].slice(0, 8);
 }
 
 const RED = '#e8000d';
@@ -1328,9 +1349,7 @@ export function makeTemplate(id: TemplateId, layout: Layout, variant: Variant = 
     frames: (n: number) => {
       const mother = MOTHER_SLOTS_BY_VARIANT[variant];
       if (n <= mother) return MOTHER_FRAMES_BY_VARIANT[variant];
-      const body = AUTHORED[variant].filter(s => s.shot < n - 1);
-      return Math.min(MINUTE_FRAMES,
-        body.at(-1)!.end + beatFrame(OUTRO_BEATS_BY_VARIANT[variant], variant));
+      return extended(variant, n).end;
     },
     durationFor(n: number) {
       return this.frames(n) / FPS;
