@@ -269,14 +269,41 @@ test('curated shelves, category pills, music vibe filters, hover audio toggle, s
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/zh-tw');
 
-  // 1. Default curated shelves partition every offered template with zero duplicates and a dedicated 16:9 shelf.
+  // 1. Default curated shelves partition every offered template with zero duplicates, lead with Featured, and separate 16:9.
   const shelves = page.getByTestId('template-shelf');
   await expect(shelves).toHaveCount(6);
+  await expect(shelves.first()).toHaveAttribute('data-shelf', 'featured');
+  await expect(shelves.first().getByRole('heading', { level: 2 })).toHaveText('精選');
   const widescreenShelf = page.locator('[data-testid="template-shelf"][data-shelf="widescreen"]');
   await expect(widescreenShelf.locator('[data-testid="template-card"][data-id="cinema"]')).toBeVisible();
   await expect(widescreenShelf.locator('[data-testid="template-card"][data-id="shibuya-night"]')).toBeVisible();
   const cardIds = await page.getByTestId('template-card').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-id')));
   expect(new Set(cardIds).size).toBe(cardIds.length);
+
+  // 1b. Starring templates works from cards and StoryViewer, persists across reload, and filters via "我的收藏".
+  const loveStar = page.locator('[data-testid="template-star"][data-star-id="love-film"]');
+  await loveStar.click();
+  await expect(loveStar).toHaveAttribute('aria-pressed', 'true');
+  const starredPill = page.getByTestId('category-pill-starred');
+  await expect(starredPill).toContainText('1');
+
+  await page.getByTestId('swipe-listen-btn').click();
+  const starPreviewDialog = page.getByRole('dialog');
+  await expect(starPreviewDialog).toBeVisible();
+  const storyStar = starPreviewDialog.getByTestId('story-star-button');
+  await storyStar.click();
+  await expect(storyStar).toHaveAttribute('aria-pressed', 'true');
+  await starPreviewDialog.getByRole('button', { name: '關閉' }).click();
+  await expect(starredPill).toContainText('2');
+
+  await page.reload();
+  await expect(page.getByTestId('category-pill-starred')).toContainText('2');
+  await page.getByTestId('category-pill-starred').click();
+  await expect(page.getByTestId('template-card')).toHaveCount(2);
+  await page.locator('[data-testid="template-star"][data-star-id="love-film"]').click();
+  await expect(page.getByTestId('template-card')).toHaveCount(1);
+  await page.getByRole('button', { name: '回到策展瀏覽' }).click();
+  await expect(page.getByTestId('template-shelf')).toHaveCount(6);
 
   // 2. Category pill switches to full filtered grid, and Back returns to curated shelves.
   await page.getByTestId('category-pill-widescreen').click();

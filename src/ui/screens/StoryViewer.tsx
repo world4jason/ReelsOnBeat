@@ -45,7 +45,7 @@ const poolStartLabel = (locale: Locale, count: number) =>
         : `用素材庫的 ${count} 個素材開始`;
 
 function MobileStoryViewer({
-  t, locale, start, origin, ready, libraryCount = 0, onUseLibrary, onPick, onSamples, onClose,
+  t, locale, start, origin, ready, libraryCount = 0, isFavorite, onToggleFavorite, onUseLibrary, onPick, onSamples, onClose,
 }: {
   t: Dictionary;
   locale: Locale;
@@ -53,6 +53,8 @@ function MobileStoryViewer({
   origin: string;
   ready: boolean;
   libraryCount?: number;
+  isFavorite?: (id: TemplateId) => boolean;
+  onToggleFavorite?: (id: TemplateId) => void;
   onUseLibrary?: (id: TemplateId) => void;
   onPick: (id: TemplateId) => void;
   onSamples: (id: TemplateId) => void;
@@ -81,6 +83,7 @@ function MobileStoryViewer({
   const vibeLabel = dCopy.vibes[templateMusicVibe(tpl.id)];
   const songLabel = templateSongLabel(tpl.id);
   const similar = similarTemplates(tpl.id, offered, 4);
+  const starred = isFavorite?.(tpl.id) ?? false;
 
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const face = (index: number) => stage.current?.querySelector<HTMLElement>(`[data-face="${index}"]`);
@@ -401,6 +404,19 @@ function MobileStoryViewer({
                     </p>
                   )}
                 </div>
+                {current && onToggleFavorite && (
+                  <button
+                    type="button"
+                    aria-pressed={starred}
+                    aria-label={starred ? dCopy.starRemove(label) : dCopy.starAdd(label)}
+                    title={starred ? dCopy.starRemove(label) : dCopy.starAdd(label)}
+                    data-testid="story-star-button"
+                    onClick={() => onToggleFavorite(pane.id)}
+                    className={`focus-inset grid size-10 shrink-0 place-items-center rounded-lg active:opacity-60 ${starred ? 'bg-[#2a1e07]/80 text-[#f6c453]' : 'bg-black/25 text-white'}`}
+                  >
+                    <Icon name="star" filled={starred} className="size-5 drop-shadow-[0_1px_2px_#0006]" />
+                  </button>
+                )}
                 {current && (
                   <button type="button" aria-label={soundEnabled ? t.mute : t.listen} title={soundEnabled ? t.mute : t.listen}
                     onClick={() => setSoundEnabled(value => !value)}
@@ -481,13 +497,15 @@ function MobileStoryViewer({
 
 
 function DesktopTemplateGallery({
-  t, locale, start, ready, libraryCount = 0, onUseLibrary, onPick, onSamples, onClose,
+  t, locale, start, ready, libraryCount = 0, isFavorite, onToggleFavorite, onUseLibrary, onPick, onSamples, onClose,
 }: {
   t: Dictionary;
   locale: Locale;
   start: number;
   ready: boolean;
   libraryCount?: number;
+  isFavorite?: (id: TemplateId) => boolean;
+  onToggleFavorite?: (id: TemplateId) => void;
   onUseLibrary?: (id: TemplateId) => void;
   onPick: (id: TemplateId) => void;
   onSamples: (id: TemplateId) => void;
@@ -507,6 +525,7 @@ function DesktopTemplateGallery({
   const vibeLabel = dCopy.vibes[templateMusicVibe(tpl.id)];
   const songLabel = templateSongLabel(tpl.id);
   const similar = similarTemplates(tpl.id, offered, 4);
+  const starred = isFavorite?.(tpl.id) ?? false;
   // Reserve space inside the flex panel for the actions, gap and breathing room.
   const screenHeight = `min(50dvh, ${(ratio > 1 ? 76 : 56) / ratio}vw, 100% - 108px)`;
 
@@ -568,6 +587,19 @@ function DesktopTemplateGallery({
           <h1 className="mt-1 truncate text-xl font-semibold">{name}</h1>
         </div>
         <p className="shrink-0 text-sm tabular-nums text-white/60">{referenceLength(locale)} {length}</p>
+        {onToggleFavorite && (
+          <button
+            type="button"
+            aria-pressed={starred}
+            aria-label={starred ? dCopy.starRemove(name) : dCopy.starAdd(name)}
+            title={starred ? dCopy.starRemove(name) : dCopy.starAdd(name)}
+            data-testid="story-star-button"
+            onClick={() => onToggleFavorite(tpl.id)}
+            className={`grid size-11 shrink-0 place-items-center rounded-full transition-colors ${starred ? 'bg-[#362709] text-[#f6c453] ring-1 ring-[#f6c453]/45 hover:bg-[#46330d]' : 'bg-white/10 text-white hover:bg-white/20'}`}
+          >
+            <Icon name="star" filled={starred} className="size-5" />
+          </button>
+        )}
         <button type="button" aria-label={soundEnabled ? t.mute : t.listen} title={soundEnabled ? t.mute : t.listen}
           onClick={() => setSoundEnabled(value => !value)}
           className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/20">
@@ -662,6 +694,11 @@ function DesktopTemplateGallery({
               <span className="relative block aspect-[9/16] w-full overflow-hidden rounded-md bg-[#222]">
                 <TemplateArt index={index} />
                 <TemplatePreview tpl={item} locale={locale} mode="still" size="card" className="absolute inset-0 size-full object-cover" />
+                {isFavorite?.(item.id) && (
+                  <span aria-hidden="true" className="absolute top-1 right-1 grid size-4.5 place-items-center rounded-full bg-black/70 text-[#f6c453]">
+                    <Icon name="star" filled className="size-3" />
+                  </span>
+                )}
               </span>
               <span className="w-full truncate px-0.5 text-xs font-medium">{itemName}</span>
             </button>
@@ -679,6 +716,8 @@ export default function StoryViewer(props: {
   origin: string;
   ready: boolean;
   libraryCount?: number;
+  isFavorite?: (id: TemplateId) => boolean;
+  onToggleFavorite?: (id: TemplateId) => void;
   onUseLibrary?: (id: TemplateId) => void;
   onPick: (id: TemplateId) => void;
   onSamples: (id: TemplateId) => void;

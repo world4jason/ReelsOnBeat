@@ -1,4 +1,5 @@
 import { type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useFavoriteTemplates } from '../../features/favorites/use-favorite-templates';
 import { type Dictionary, type Locale } from '../../i18n';
 import { type Template, type TemplateId } from '../../templates/contract';
 import { offered } from '../../templates/registry';
@@ -104,6 +105,8 @@ function TemplateCard({
   poolCount,
   wide,
   listening,
+  starred,
+  onToggleStar,
   onHover,
   onAudioBlocked,
   onOpen,
@@ -115,6 +118,8 @@ function TemplateCard({
   poolCount: number;
   wide: boolean;
   listening: boolean;
+  starred: boolean;
+  onToggleStar: (id: TemplateId) => void;
   onHover: (id: TemplateId | null) => void;
   onAudioBlocked: () => void;
   onOpen: (event: MouseEvent<HTMLButtonElement>, index: number) => void;
@@ -127,78 +132,93 @@ function TemplateCard({
   const compactRange = compactCardMediaRange(fullRange);
 
   return (
-    <li
-      className={wide ? `${css.cardItem} ${css.cardItemWide}` : css.cardItem}
-      data-testid="template-card"
-      data-id={tpl.id}
-      data-vibe={vibe}
-    >
+    <li className={wide ? `${css.cardItem} ${css.cardItemWide}` : css.cardItem}>
+      <div
+        className={css.cardMain}
+        data-testid="template-card"
+        data-id={tpl.id}
+        data-vibe={vibe}
+        data-starred={starred || undefined}
+      >
+        <button
+          type="button"
+          aria-label={`${name} ${durationLabel(tpl)}`}
+          onClick={(event) => onOpen(event, index)}
+          onPointerEnter={(event) => {
+            if (event.pointerType === 'mouse') onHover(tpl.id);
+          }}
+          onPointerLeave={(event) => {
+            if (event.pointerType === 'mouse') onHover(null);
+          }}
+          className={`focus-inset ${css.cardButton}`}
+          data-preview-index={index}
+          data-listening={listening || undefined}
+        >
+          <span className={wide ? `${css.cardVisual} ${css.cardVisualWide}` : css.cardVisual} data-landscape={landscape || undefined}>
+            <TemplateArt index={index} lazy={index > 3} />
+            <TemplatePreview
+              tpl={tpl}
+              locale={locale}
+              size="card"
+              mode={mode}
+              allowCardAudio={listening}
+              soundEnabled={listening}
+              onAudioBlocked={onAudioBlocked}
+              className={landscape && !wide ? css.cardCanvasContain : css.cardCanvas}
+            />
+            <span
+              className={css.minBadge}
+              data-testid="template-min-badge"
+              data-min={min}
+              data-ready={poolReady || undefined}
+            >
+              {poolReady && <i className={css.minDot} aria-hidden="true" />}
+              {minBadgeLabel(locale, min, fixed)}
+            </span>
+            {listening && (
+              <span className={css.listeningBadge} aria-hidden="true">
+                <span className={css.eqBars}>
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                {dCopy.listeningNow}
+              </span>
+            )}
+            <span className={css.vibeBadge} data-vibe={vibe}>
+              <Icon name="music" className="size-3" />
+              {dCopy.vibes[vibe]}
+            </span>
+            <span className={css.timeBadge}>
+              <Icon name="play" filled className="size-2.5" />
+              {durationLabel(tpl)}
+            </span>
+          </span>
+          <span className={css.cardBody}>
+            <span className={css.cardTitleRow}>
+              <span className={css.cardName}>
+                {tpl.id === 'timeline' && '✦ '}
+                {name}
+              </span>
+              {landscape && !wide && <span className={css.ratioTag}>16:9</span>}
+            </span>
+            <span data-testid="template-media-range" className={css.cardMeta} title={fullRange}>
+              {compactRange}
+            </span>
+          </span>
+        </button>
+      </div>
       <button
         type="button"
-        aria-label={`${name} ${durationLabel(tpl)}`}
-        onClick={(event) => onOpen(event, index)}
-        onPointerEnter={(event) => {
-          if (event.pointerType === 'mouse') onHover(tpl.id);
-        }}
-        onPointerLeave={(event) => {
-          if (event.pointerType === 'mouse') onHover(null);
-        }}
-        className={`focus-inset ${css.cardButton}`}
-        data-preview-index={index}
-        data-listening={listening || undefined}
+        aria-pressed={starred}
+        aria-label={starred ? dCopy.starRemove(name) : dCopy.starAdd(name)}
+        title={starred ? dCopy.starRemove(name) : dCopy.starAdd(name)}
+        data-testid="template-star"
+        data-star-id={tpl.id}
+        onClick={() => onToggleStar(tpl.id)}
+        className={`focus-inset ${css.starButton}`}
       >
-        <span className={wide ? `${css.cardVisual} ${css.cardVisualWide}` : css.cardVisual} data-landscape={landscape || undefined}>
-          <TemplateArt index={index} lazy={index > 3} />
-          <TemplatePreview
-            tpl={tpl}
-            locale={locale}
-            size="card"
-            mode={mode}
-            allowCardAudio={listening}
-            soundEnabled={listening}
-            onAudioBlocked={onAudioBlocked}
-            className={landscape && !wide ? css.cardCanvasContain : css.cardCanvas}
-          />
-          <span
-            className={css.minBadge}
-            data-testid="template-min-badge"
-            data-min={min}
-            data-ready={poolReady || undefined}
-          >
-            {poolReady && <i className={css.minDot} aria-hidden="true" />}
-            {minBadgeLabel(locale, min, fixed)}
-          </span>
-          {listening && (
-            <span className={css.listeningBadge} aria-hidden="true">
-              <span className={css.eqBars}>
-                <i />
-                <i />
-                <i />
-              </span>
-              {dCopy.listeningNow}
-            </span>
-          )}
-          <span className={css.vibeBadge} data-vibe={vibe}>
-            <Icon name="music" className="size-3" />
-            {dCopy.vibes[vibe]}
-          </span>
-          <span className={css.timeBadge}>
-            <Icon name="play" filled className="size-2.5" />
-            {durationLabel(tpl)}
-          </span>
-        </span>
-        <span className={css.cardBody}>
-          <span className={css.cardTitleRow}>
-            <span className={css.cardName}>
-              {tpl.id === 'timeline' && '✦ '}
-              {name}
-            </span>
-            {landscape && !wide && <span className={css.ratioTag}>16:9</span>}
-          </span>
-          <span data-testid="template-media-range" className={css.cardMeta} title={fullRange}>
-            {compactRange}
-          </span>
-        </span>
+        <Icon name="star" filled={starred} className="size-4" />
       </button>
     </li>
   );
@@ -213,6 +233,8 @@ function ShelfRow({
   modeFor,
   hoveredId,
   hoverAudio,
+  isFavorite,
+  onToggleStar,
   onHover,
   onAudioBlocked,
   onOpen,
@@ -226,6 +248,8 @@ function ShelfRow({
   modeFor: (index: number, id: TemplateId) => 'off' | 'still' | 'play';
   hoveredId: TemplateId | null;
   hoverAudio: boolean;
+  isFavorite: (id: TemplateId) => boolean;
+  onToggleStar: (id: TemplateId) => void;
   onHover: (id: TemplateId | null) => void;
   onAudioBlocked: () => void;
   onOpen: (event: MouseEvent<HTMLButtonElement>, index: number) => void;
@@ -284,6 +308,8 @@ function ShelfRow({
             poolCount={poolCount}
             wide={wide}
             listening={hoverAudio && hoveredId === item.tpl.id}
+            starred={isFavorite(item.tpl.id)}
+            onToggleStar={onToggleStar}
             onHover={onHover}
             onAudioBlocked={onAudioBlocked}
             onOpen={onOpen}
@@ -328,6 +354,7 @@ export default function HomeScreen({
   const [hoverAudio, setHoverAudio] = useState(false);
   const [hoverAudioHint, setHoverAudioHint] = useState(false);
   const [hoveredId, setHoveredId] = useState<TemplateId | null>(null);
+  const { favorites, count: favoriteCount, isFavorite, toggleFavorite } = useFavoriteTemplates();
   const copy = studioCopy[locale];
   const dCopy = discoveryCopy[locale];
   const poolCount = libraryPhotos.length;
@@ -343,8 +370,8 @@ export default function HomeScreen({
   const filtering = hasActiveDiscovery(discovery);
   const advancedCount = activeAdvancedFilterCount(discovery);
   const filtered = useMemo(
-    () => (filtering ? filterAndSortTemplates(indexed, discovery, poolCount) : indexed),
-    [filtering, indexed, discovery, poolCount],
+    () => (filtering ? filterAndSortTemplates(indexed, discovery, poolCount, favorites) : indexed),
+    [filtering, indexed, discovery, poolCount, favorites],
   );
   const fitsLibraryCount = useMemo(
     () => (poolCount > 0 ? indexed.filter((item) => item.min <= poolCount).length : 0),
@@ -406,7 +433,7 @@ export default function HomeScreen({
       viewport.disconnect();
       motion.removeEventListener('change', updateMotion);
     };
-  }, [filtering, discovery.category, discovery.vibe, discovery.budget, discovery.orientation, discovery.duration, discovery.sort]);
+  }, [filtering, discovery.category, discovery.onlyStarred, discovery.vibe, discovery.budget, discovery.orientation, discovery.duration, discovery.sort, favorites.length]);
 
   useLayoutEffect(() => {
     if (story || restore.current === null) return;
@@ -441,8 +468,9 @@ export default function HomeScreen({
     return !reduced && inView.has(index) ? 'play' : 'still';
   };
 
-  const quickPills: { id: QuickCategory; label: string; count?: number; accent?: boolean }[] = [
+  const quickPills: { id: QuickCategory; label: string; count?: number; accent?: boolean; star?: boolean }[] = [
     { id: 'all', label: dCopy.categories.all },
+    { id: 'starred', label: dCopy.categories.starred, count: favoriteCount > 0 ? favoriteCount : undefined, star: true },
     ...(poolCount > 0
       ? [{ id: 'fits-library' as const, label: dCopy.categories.fitsLibrary(poolCount), count: fitsLibraryCount, accent: true }]
       : []),
@@ -563,10 +591,12 @@ export default function HomeScreen({
                   type="button"
                   aria-pressed={pressed}
                   data-accent={pill.accent || undefined}
+                  data-star={pill.star ? (favoriteCount > 0 ? 'has' : 'empty') : undefined}
                   data-testid={`category-pill-${pill.id}`}
                   onClick={() => selectCategory(pill.id)}
                   className={`focus-inset ${css.categoryPill}`}
                 >
+                  {pill.star && <Icon name="star" filled={pressed || favoriteCount > 0} className="size-3.5" />}
                   <span>{pill.label}</span>
                   {pill.count !== undefined && <span className={css.pillCount}>{pill.count}</span>}
                 </button>
@@ -612,6 +642,25 @@ export default function HomeScreen({
 
         {filtersOpen && (
           <section className={css.filterDrawer} aria-label={dCopy.filterButton} data-testid="discovery-filter-panel">
+            <div className={css.filterRow}>
+              <span className={css.filterLabel}>{dCopy.filterLabels.starred}</span>
+              <div className={css.chipGroup}>
+                <button
+                  type="button"
+                  aria-pressed={discovery.onlyStarred}
+                  data-testid="filter-starred-only"
+                  onClick={() => setDiscovery((current) => ({ ...current, onlyStarred: !current.onlyStarred }))}
+                  className={`focus-inset ${css.filterChip}`}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Icon name="star" filled={discovery.onlyStarred} className="size-3.5" />
+                    {dCopy.onlyStarred}
+                    {favoriteCount > 0 && ` (${favoriteCount})`}
+                  </span>
+                </button>
+              </div>
+            </div>
+
             <div className={css.filterRow}>
               <span className={css.filterLabel}>{dCopy.filterLabels.vibe}</span>
               <div className={css.chipGroup}>
@@ -733,6 +782,8 @@ export default function HomeScreen({
                 modeFor={modeFor}
                 hoveredId={hoveredId}
                 hoverAudio={hoverAudio}
+                isFavorite={isFavorite}
+                onToggleStar={toggleFavorite}
                 onHover={setHoveredId}
                 onAudioBlocked={() => setHoverAudioHint(true)}
                 onOpen={openStory}
@@ -770,6 +821,8 @@ export default function HomeScreen({
                     poolCount={poolCount}
                     wide={isWideGrid}
                     listening={hoverAudio && hoveredId === item.tpl.id}
+                    starred={isFavorite(item.tpl.id)}
+                    onToggleStar={toggleFavorite}
                     onHover={setHoveredId}
                     onAudioBlocked={() => setHoverAudioHint(true)}
                     onOpen={openStory}
@@ -778,10 +831,10 @@ export default function HomeScreen({
               </ul>
             ) : (
               <div className={css.emptyState}>
-                <strong>{dCopy.noMatchTitle}</strong>
-                <p>{dCopy.noMatchBody}</p>
+                <strong>{discovery.category === 'starred' && favoriteCount === 0 ? dCopy.emptyStarredTitle : dCopy.noMatchTitle}</strong>
+                <p>{discovery.category === 'starred' && favoriteCount === 0 ? dCopy.emptyStarredBody : dCopy.noMatchBody}</p>
                 <button type="button" onClick={() => setDiscovery(DEFAULT_DISCOVERY)} className="kit-button kit-secondary">
-                  {dCopy.clearFilters}
+                  {discovery.category === 'starred' && favoriteCount === 0 ? dCopy.backToShelves : dCopy.clearFilters}
                 </button>
               </div>
             )}
@@ -797,6 +850,8 @@ export default function HomeScreen({
           origin={story.origin}
           ready={ready}
           libraryCount={poolCount}
+          isFavorite={isFavorite}
+          onToggleFavorite={toggleFavorite}
           onUseLibrary={onUseLibrary}
           onPick={onPick}
           onSamples={onSamples}

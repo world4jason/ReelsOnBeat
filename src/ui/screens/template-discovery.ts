@@ -6,11 +6,13 @@ import { templateStyle, templateThemeTags, type ThemeTag } from './TemplateFilte
 
 export type MusicVibe = 'chill' | 'upbeat' | 'high-energy' | 'cinematic';
 
-export type ShelfId = 'starter' | 'cinema' | 'travel' | 'fast-beat' | 'collage-vlog' | 'widescreen';
+export type ShelfId = 'featured' | 'cinema' | 'travel' | 'fast-beat' | 'collage-vlog' | 'widescreen';
 
 export type QuickCategory =
   | 'all'
+  | 'starred'
   | 'fits-library'
+  | 'featured'
   | 'starter'
   | 'travel'
   | 'cinema'
@@ -23,6 +25,7 @@ export type SortMode = 'curated' | 'min-asc' | 'duration-asc';
 
 export type DiscoveryState = {
   category: QuickCategory;
+  onlyStarred: boolean;
   vibe: 'all' | MusicVibe;
   budget: MediaBudgetFilter;
   orientation: 'all' | 'portrait' | 'landscape';
@@ -32,6 +35,7 @@ export type DiscoveryState = {
 
 export const DEFAULT_DISCOVERY: DiscoveryState = {
   category: 'all',
+  onlyStarred: false,
   vibe: 'all',
   budget: 'all',
   orientation: 'all',
@@ -127,20 +131,19 @@ export function templateMusicVibe(id: TemplateId): MusicVibe {
 
 /** Explicit family assignment for portrait templates so curated shelves feel intentional and cohesive. */
 const PORTRAIT_SHELF_BY_TEMPLATE: Partial<Record<TemplateId, Exclude<ShelfId, 'widescreen'>>> = {
-  // Starter (<= 10 min items)
-  'love-film': 'starter',
-  'photo-dump': 'starter',
-  'film-trip': 'starter',
-  'vlog-one': 'starter',
-  'here-with-me': 'starter',
-  'keep-smiling': 'starter',
-  'plane-window': 'starter',
-  'pop-grid': 'starter',
-  'travel-2025': 'starter',
-  'vlog-two': 'starter',
+  // Featured picks (flagship portraits across moods & counts)
+  'cinema-memories': 'featured',
+  calling: 'featured',
+  'love-film': 'featured',
+  'photo-dump': 'featured',
+  'plane-window': 'featured',
+  'here-with-me': 'featured',
+  'film-trip': 'featured',
+  'keep-smiling': 'featured',
+  'travel-2025': 'featured',
+  'vlog-one': 'featured',
 
   // Cinema, series intro & credits
-  'cinema-memories': 'cinema',
   'cinema-2026': 'cinema',
   'end-roll': 'cinema',
   'moments-cinema': 'cinema',
@@ -157,12 +160,12 @@ const PORTRAIT_SHELF_BY_TEMPLATE: Partial<Record<TemplateId, Exclude<ShelfId, 'w
   'platform-diary': 'travel',
 
   // High-energy fast cuts & year dumps
-  calling: 'fast-beat',
+  'recap-2025': 'fast-beat',
   'year-dump': 'fast-beat',
   'season-end': 'fast-beat',
   'party-recap': 'fast-beat',
-  'recap-2025': 'fast-beat',
   'recap-moments': 'fast-beat',
+  'pop-grid': 'fast-beat',
 
   // Collage, grids & daily vlogs
   'month-book': 'collage-vlog',
@@ -171,6 +174,7 @@ const PORTRAIT_SHELF_BY_TEMPLATE: Partial<Record<TemplateId, Exclude<ShelfId, 'w
   rollover: 'collage-vlog',
   portal: 'collage-vlog',
   mosaic: 'collage-vlog',
+  'vlog-two': 'collage-vlog',
   'vlog-three': 'collage-vlog',
   'little-moments': 'collage-vlog',
   'minute-vlog': 'collage-vlog',
@@ -178,16 +182,16 @@ const PORTRAIT_SHELF_BY_TEMPLATE: Partial<Record<TemplateId, Exclude<ShelfId, 'w
 
 /** Preferred lead ordering inside each shelf so iconic templates open every row. */
 const SHELF_PRIORITY: Record<ShelfId, readonly TemplateId[]> = {
-  starter: ['love-film', 'photo-dump', 'plane-window', 'here-with-me', 'film-trip', 'keep-smiling', 'pop-grid', 'travel-2025', 'vlog-one', 'vlog-two'],
-  cinema: ['cinema-memories', 'cinema-2026', 'end-roll', 'moments-cinema', 'camera-roll', 'thank-year'],
+  featured: ['cinema-memories', 'calling', 'love-film', 'photo-dump', 'plane-window', 'here-with-me', 'film-trip', 'keep-smiling', 'travel-2025', 'vlog-one'],
+  cinema: ['cinema-2026', 'end-roll', 'moments-cinema', 'camera-roll', 'thank-year'],
   travel: ['travel-record', 'city-recap', 'flight-abc', 'to-the-moon', 'travel-journal', 'platform-diary', 'city-moments'],
-  'fast-beat': ['calling', 'recap-2025', 'year-dump', 'season-end', 'party-recap', 'recap-moments'],
-  'collage-vlog': ['month-book', 'dtmf-grid', 'nest', 'vlog-three', 'portal', 'rollover', 'little-moments', 'minute-vlog', 'mosaic'],
+  'fast-beat': ['recap-2025', 'year-dump', 'season-end', 'party-recap', 'pop-grid', 'recap-moments'],
+  'collage-vlog': ['month-book', 'dtmf-grid', 'nest', 'vlog-three', 'vlog-two', 'portal', 'rollover', 'little-moments', 'minute-vlog', 'mosaic'],
   widescreen: ['cinema', 'shibuya-night', 'credits', 'retro-play', 'osaka-neon', 'tokyo-flash', 'year-in-motion', 'year-laurels'],
 };
 
 export const SHELF_ORDER: readonly ShelfId[] = [
-  'starter',
+  'featured',
   'cinema',
   'travel',
   'fast-beat',
@@ -201,8 +205,6 @@ export function primaryShelfFor(tpl: Template): ShelfId {
   if (stage.width > stage.height) return 'widescreen';
   const explicit = PORTRAIT_SHELF_BY_TEMPLATE[tpl.id];
   if (explicit) return explicit;
-  const { min } = getTemplateLimit(tpl.id);
-  if (min <= 10) return 'starter';
   const tags = templateThemeTags(tpl.id);
   const style = templateStyle(tpl.id);
   if (tags.includes('travel')) return 'travel';
@@ -263,10 +265,19 @@ export function buildCuratedShelves(items: readonly IndexedTemplate[]): { id: Sh
 }
 
 /** Category pills are cross-cutting (e.g., Travel includes both portrait & 16:9 travel templates). */
-export function matchesQuickCategory(item: IndexedTemplate, category: QuickCategory, poolCount: number): boolean {
+export function matchesQuickCategory(
+  item: IndexedTemplate,
+  category: QuickCategory,
+  poolCount: number,
+  favorites: ReadonlySet<TemplateId>,
+): boolean {
   switch (category) {
     case 'all':
       return true;
+    case 'starred':
+      return favorites.has(item.tpl.id);
+    case 'featured':
+      return item.shelf === 'featured';
     case 'fits-library':
       return poolCount > 0 ? item.min <= poolCount : item.min <= 12;
     case 'starter':
@@ -287,6 +298,7 @@ export function matchesQuickCategory(item: IndexedTemplate, category: QuickCateg
 export function hasActiveDiscovery(state: DiscoveryState): boolean {
   return (
     state.category !== 'all' ||
+    state.onlyStarred ||
     state.vibe !== 'all' ||
     state.budget !== 'all' ||
     state.orientation !== 'all' ||
@@ -297,6 +309,7 @@ export function hasActiveDiscovery(state: DiscoveryState): boolean {
 
 export function activeAdvancedFilterCount(state: DiscoveryState): number {
   let count = 0;
+  if (state.onlyStarred) count++;
   if (state.vibe !== 'all') count++;
   if (state.budget !== 'all') count++;
   if (state.orientation !== 'all') count++;
@@ -309,9 +322,12 @@ export function filterAndSortTemplates(
   items: readonly IndexedTemplate[],
   state: DiscoveryState,
   poolCount: number,
+  favoriteOrder: readonly TemplateId[],
 ): IndexedTemplate[] {
+  const favoriteSet = new Set<TemplateId>(favoriteOrder);
   const filtered = items.filter((item) => {
-    if (!matchesQuickCategory(item, state.category, poolCount)) return false;
+    if (!matchesQuickCategory(item, state.category, poolCount, favoriteSet)) return false;
+    if (state.onlyStarred && !favoriteSet.has(item.tpl.id)) return false;
     if (state.vibe !== 'all' && item.vibe !== state.vibe) return false;
     if (state.orientation === 'portrait' && item.landscape) return false;
     if (state.orientation === 'landscape' && !item.landscape) return false;
@@ -331,8 +347,11 @@ export function filterAndSortTemplates(
   if (state.sort === 'duration-asc') {
     return [...filtered].sort((a, b) => a.seconds - b.seconds || a.min - b.min || a.index - b.index);
   }
-  // Curated order: prioritize templates matching shelf priority and pool readiness when pool > 0
+  // Curated order: keep user's most-recently-starred order when browsing Starred
   return [...filtered].sort((a, b) => {
+    if (state.category === 'starred') {
+      return favoriteOrder.indexOf(a.tpl.id) - favoriteOrder.indexOf(b.tpl.id);
+    }
     if (poolCount > 0 && state.category === 'fits-library') {
       const aDiff = Math.abs(poolCount - a.min);
       const bDiff = Math.abs(poolCount - b.min);
@@ -402,11 +421,17 @@ export const discoveryCopy = {
     scrollLeft: '向左捲動',
     scrollRight: '向右捲動',
     similarLabel: '相似風格',
+    starAdd: (name: string) => `收藏「${name}」`,
+    starRemove: (name: string) => `取消收藏「${name}」`,
+    onlyStarred: '只看已收藏',
     resultSummary: (shown: number, total: number) => `找到 ${shown}／${total} 款模板`,
     noMatchTitle: '沒有符合條件的模板',
     noMatchBody: '放寬素材數量、方向或音樂氛圍條件試試看。',
+    emptyStarredTitle: '還沒有收藏任何模板',
+    emptyStarredBody: '點任一張模板右上角或預覽畫面的星號，就能把常用款式集中收藏在這裡。',
     categories: {
       all: '精選策展',
+      starred: '我的收藏',
       fitsLibrary: (n: number) => `適合你的 ${n} 個素材`,
       starter: '少素材就能剪',
       travel: '旅行與城市',
@@ -423,6 +448,7 @@ export const discoveryCopy = {
       cinematic: '電影配樂',
     },
     filterLabels: {
+      starred: '收藏',
       vibe: '音樂節奏與氛圍',
       budget: '手上素材數',
       orientation: '畫面比例',
@@ -453,10 +479,10 @@ export const discoveryCopy = {
       'duration-asc': '片長短 → 長',
     },
     shelves: {
-      starter: {
-        eyebrow: 'EASY START · ≤10 ITEMS',
-        title: '新手最快上手 · 10 個內就能剪',
-        desc: '照片影片還不多？挑這幾款馬上就能出片。',
+      featured: {
+        eyebrow: 'FEATURED',
+        title: '精選',
+        desc: '最受歡迎的代表作，從這裡挑準沒錯。',
       },
       cinema: {
         eyebrow: 'CINEMA & CREDITS',
@@ -498,11 +524,17 @@ export const discoveryCopy = {
     scrollLeft: '向左滚动',
     scrollRight: '向右滚动',
     similarLabel: '相似风格',
+    starAdd: (name: string) => `收藏「${name}」`,
+    starRemove: (name: string) => `取消收藏「${name}」`,
+    onlyStarred: '只看已收藏',
     resultSummary: (shown: number, total: number) => `找到 ${shown}／${total} 款模板`,
     noMatchTitle: '没有符合条件的模板',
     noMatchBody: '放宽素材数量、方向或音乐氛围条件试试看。',
+    emptyStarredTitle: '还没有收藏任何模板',
+    emptyStarredBody: '点击任一张模板右上角或预览画面的星号，就能把常用款式集中收藏在这里。',
     categories: {
       all: '精选策展',
+      starred: '我的收藏',
       fitsLibrary: (n: number) => `适合你的 ${n} 个素材`,
       starter: '少素材就能剪',
       travel: '旅行与城市',
@@ -519,6 +551,7 @@ export const discoveryCopy = {
       cinematic: '电影配乐',
     },
     filterLabels: {
+      starred: '收藏',
       vibe: '音乐节奏与氛围',
       budget: '手上素材数',
       orientation: '画面比例',
@@ -549,10 +582,10 @@ export const discoveryCopy = {
       'duration-asc': '片长短 → 长',
     },
     shelves: {
-      starter: {
-        eyebrow: 'EASY START · ≤10 ITEMS',
-        title: '新手最快上手 · 10 个内就能剪',
-        desc: '照片视频还不多？选这几款马上就能出片。',
+      featured: {
+        eyebrow: 'FEATURED',
+        title: '精选',
+        desc: '最受欢迎的代表作，从这里挑准没错。',
       },
       cinema: {
         eyebrow: 'CINEMA & CREDITS',
@@ -594,11 +627,17 @@ export const discoveryCopy = {
     scrollLeft: 'Scroll left',
     scrollRight: 'Scroll right',
     similarLabel: 'Similar vibes',
+    starAdd: (name: string) => `Star ${name}`,
+    starRemove: (name: string) => `Remove star from ${name}`,
+    onlyStarred: 'Starred only',
     resultSummary: (shown: number, total: number) => `${shown} of ${total} templates`,
     noMatchTitle: 'No matching templates',
     noMatchBody: 'Try widening your item count, format, or music vibe filters.',
+    emptyStarredTitle: 'No starred templates yet',
+    emptyStarredBody: 'Tap the star on any template card or preview to bookmark your favorites here.',
     categories: {
       all: 'Curated',
+      starred: 'Starred',
       fitsLibrary: (n: number) => `Fits your ${n} items`,
       starter: 'Quick start (≤12)',
       travel: 'Travel & city',
@@ -615,6 +654,7 @@ export const discoveryCopy = {
       cinematic: 'Cinematic',
     },
     filterLabels: {
+      starred: 'Bookmarks',
       vibe: 'Music vibe & pace',
       budget: 'Items you have',
       orientation: 'Aspect ratio',
@@ -645,10 +685,10 @@ export const discoveryCopy = {
       'duration-asc': 'Shortest first',
     },
     shelves: {
-      starter: {
-        eyebrow: 'EASY START · ≤10 ITEMS',
-        title: 'Quick start · 10 items or fewer',
-        desc: 'Short on photos or clips? These look great right away.',
+      featured: {
+        eyebrow: 'FEATURED',
+        title: 'Featured',
+        desc: 'Standout signature styles to start with right away.',
       },
       cinema: {
         eyebrow: 'CINEMA & CREDITS',
@@ -690,11 +730,17 @@ export const discoveryCopy = {
     scrollLeft: '左へスクロール',
     scrollRight: '右へスクロール',
     similarLabel: '似た雰囲気',
+    starAdd: (name: string) => `「${name}」をお気に入りに追加`,
+    starRemove: (name: string) => `「${name}」をお気に入りから外す`,
+    onlyStarred: 'お気に入りのみ',
     resultSummary: (shown: number, total: number) => `${total} 件中 ${shown} 件を表示`,
     noMatchTitle: '条件に合うテンプレートがありません',
     noMatchBody: '素材数・比率・音楽の雰囲気の条件を緩めてお試しください。',
+    emptyStarredTitle: 'お気に入りのテンプレートはまだありません',
+    emptyStarredBody: 'カード右上やプレビュー画面の星マークを押すと、よく使うテンプレートをここにまとめられます。',
     categories: {
       all: 'おすすめ',
+      starred: 'お気に入り',
       fitsLibrary: (n: number) => `素材 ${n} 件に合う`,
       starter: '少なめで開始',
       travel: '旅行・街歩き',
@@ -711,6 +757,7 @@ export const discoveryCopy = {
       cinematic: 'シネマ',
     },
     filterLabels: {
+      starred: 'お気に入り',
       vibe: '音楽の雰囲気・テンポ',
       budget: '手元の素材数',
       orientation: '画面比率',
@@ -741,10 +788,10 @@ export const discoveryCopy = {
       'duration-asc': '尺が短い順',
     },
     shelves: {
-      starter: {
-        eyebrow: 'EASY START · ≤10 ITEMS',
-        title: '10件以内で始められるテンプレート',
-        desc: '写真や動画が少なくてもすぐに仕上がる人気スタイル。',
+      featured: {
+        eyebrow: 'FEATURED',
+        title: 'おすすめ',
+        desc: 'まず試してほしい人気の代表テンプレート。',
       },
       cinema: {
         eyebrow: 'CINEMA & CREDITS',
