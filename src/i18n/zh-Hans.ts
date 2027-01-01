@@ -226,6 +226,8 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   placedCount: '已排入 {used}／{total}',
   preparingHint: '好了会自动打开编辑画面',
   preparingStalled: '视频准备时间较长。可以继续等候，或按上方「取消」后重选。',
+  hevcFailed: '无法读取 HEVC 视频',
+  hevcHelp: '已跳过以下视频，其他素材会保留。请尝试 Safari，或在浏览器中开启硬件加速后重试。也可以先转成 H.264 MP4 再添加。',
   unreadable: '有 {n} 个素材无法读取，已略过',
   truncated: `已保留前 {n} 个素材`,
 

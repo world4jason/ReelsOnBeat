@@ -225,6 +225,8 @@ If you cannot operate the site, select files or export, or if the soundtrack is 
   placedCount: 'Placed {used}/{total}',
   preparingHint: 'The editor opens by itself when they’re ready',
   preparingStalled: 'This video is taking a while. Keep waiting, or use Cancel above and choose it again.',
+  hevcFailed: 'Could not read HEVC video',
+  hevcHelp: 'The files below were skipped. Your other media is kept. Try Safari, enable hardware acceleration in your browser, or convert these clips to H.264 MP4 and add them again.',
   unreadable: 'Skipped {n} item{s} that couldn’t be read',
   truncated: `Kept the first {n} items`,
 

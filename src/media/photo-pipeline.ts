@@ -1,7 +1,7 @@
 import { untilAborted } from '../core/abort';
 import { DETAIL_HEIGHT, DETAIL_WIDTH, photoDetail } from '../core/photo-detail';
 import { MAX_PHOTOS } from '../core/timeline';
-import { readClip } from './clip';
+import { readClip, VideoCodecDecodeError } from './clip';
 import type { Tier } from '../templates/contract';
 import type { PhotoFraming, VideoEdit } from '../templates/contract';
 
@@ -75,6 +75,13 @@ export class PhotoDecodeError extends Error {
 
 /** The photos themselves arrive one by one through `onProgress`. */
 export type IngestResult = { failed: PhotoDecodeError[]; truncated: number; duplicates: number };
+
+/** Filenames of HEVC clips that the browser's real first-frame decoder rejected. */
+export function hevcFailureNames(failed: readonly PhotoDecodeError[]): string[] {
+  return failed
+    .filter((error) => error.cause instanceof VideoCodecDecodeError && error.cause.codec === 'hevc')
+    .map((error) => error.fileName);
+}
 
 type Decoded = { source: CanvasImageSource; width: number; height: number; release: () => void };
 

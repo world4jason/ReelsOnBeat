@@ -225,6 +225,8 @@ export const zhHant = {
   placedCount: '已排入 {used}／{total}',
   preparingHint: '好了會自動打開編輯畫面',
   preparingStalled: '影片準備比較久。可稍候，或按上方「取消」再選一次。',
+  hevcFailed: '無法讀取 HEVC 影片',
+  hevcHelp: '已略過以下影片，其他素材會保留。請試用 Safari，或在瀏覽器開啟硬體加速後重試。也可以先轉成 H.264 MP4 再加入。',
   unreadable: '有 {n} 個素材無法讀取，已略過',
   truncated: `已保留前 {n} 個素材`,
 

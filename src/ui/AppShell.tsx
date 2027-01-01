@@ -80,12 +80,14 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const [appended, setAppended] = useState(false);
   /** Counts the wishes to open something, so that a record read too late is dropped. */
   const opening = useRef(0);
-  const mediaLibrary = useMediaLibrary();
+  const [hevcFailures, setHevcFailures] = useState<string[]>([]);
+  const mediaLibrary = useMediaLibrary(setHevcFailures);
   const mediaImport = useMediaImport({
     state,
     locale,
     dispatch,
     openingRef: opening,
+    onHevcFailure: setHevcFailures,
     onAppended: setAppended,
     onCloseSheet: () => setSheetOpen(false),
     onResetQuality: () => dispatch({ type: 'exportQualitySet', quality: NEW_PROJECT_EXPORT_QUALITY }),
@@ -702,6 +704,14 @@ export default function AppShell({ locale }: { locale: Locale }) {
           {tab !== 'ai' && <HomeScreenSheet t={t} phase={state.phase} />}
           {!sheetOpen && !pairsOpen && !titleOpen && !leaving && !partialExport && !state.failure && <OnboardingCoach locale={locale} phase={state.phase} importing={state.importStage === 'usable'} tab={tab} storyOpen={storyOpen}
             samplePreview={state.samplePreview} exportSettingsOpen={exportSettingsOpen} resetVersion={tutorialReset} />}
+          {hevcFailures.length > 0 && (
+            <AlertDialog title={t.hevcFailed} body={t.hevcHelp} home={() => returnTarget('pick')} onCancel={() => setHevcFailures([])}>
+              <ul className="max-h-[22dvh] overflow-y-auto px-4 pb-3 text-sm wrap-anywhere">
+                {hevcFailures.map((name, index) => <li key={index}><bdi>{name}</bdi></li>)}
+              </ul>
+              <button type="button" className={ALERT_ROW} onClick={() => setHevcFailures([])}>{t.close}</button>
+            </AlertDialog>
+          )}
           <Toasts t={t} toasts={state.toasts} onExpire={expireToast} />
         </>
       )}

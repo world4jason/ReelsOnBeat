@@ -1,7 +1,7 @@
 import { useEffect, useRef, type Dispatch, type MutableRefObject } from 'react';
 import { fixedPhotoCount } from '../../templates/media-requirements';
 import { mediaLimit } from '../../core/timeline';
-import { ingestFiles, warmPhotoImport } from '../../media/photo-pipeline';
+import { hevcFailureNames, ingestFiles, warmPhotoImport } from '../../media/photo-pipeline';
 import { confirmStorageCapacity } from './confirm-storage-capacity';
 import type { TemplateId } from '../../templates/contract';
 import type { Locale } from '../../i18n';
@@ -12,13 +12,14 @@ type MediaImportOptions = {
   locale: Locale;
   dispatch: Dispatch<Action>;
   openingRef: MutableRefObject<number>;
+  onHevcFailure: (names: string[]) => void;
   onAppended: (appended: boolean) => void;
   onCloseSheet: () => void;
   onResetQuality: () => void;
 };
 
 /** Owns file picking, progressive import updates, cancellation, and thumbnail cleanup. */
-export function useMediaImport({ state, locale, dispatch, openingRef, onAppended, onCloseSheet, onResetQuality }: MediaImportOptions) {
+export function useMediaImport({ state, locale, dispatch, openingRef, onHevcFailure, onAppended, onCloseSheet, onResetQuality }: MediaImportOptions) {
   const input = useRef<HTMLInputElement>(null);
   const wanted = useRef<TemplateId | undefined>(undefined);
   const replacement = useRef<number | 'all' | null>(null);
@@ -156,7 +157,14 @@ export function useMediaImport({ state, locale, dispatch, openingRef, onAppended
       // Commit the final progress batch in the same turn as import completion.
       flushProgress();
       const templateId = !replacing && hasReadableAsset ? requestedTemplate : undefined;
-      dispatch({ type: 'ingestFinished', failed: failed.length, truncated, duplicates, templateId, samplePreview, updates: replacing ? updates : undefined });
+      const hevc = hevcFailureNames(failed);
+      if (hevc.length) onHevcFailure(hevc);
+      if (hevc.length && progressive && !hasReadableAsset) {
+        // Do not open an empty editor when no video could be decoded.
+        dispatch({ type: 'ingestCancelled' });
+      } else {
+        dispatch({ type: 'ingestFinished', failed: failed.length - hevc.length, truncated, duplicates, templateId, samplePreview, updates: replacing ? updates : undefined });
+      }
       if (trialReplacement && hasReadableAsset) {
         for (const photo of state.photos) URL.revokeObjectURL(photo.thumb);
       } else {

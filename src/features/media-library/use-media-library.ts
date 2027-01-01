@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MAX_PHOTOS } from '../../core/timeline';
-import { ingestFiles, warmPhotoImport } from '../../media/photo-pipeline';
+import { hevcFailureNames, ingestFiles, warmPhotoImport } from '../../media/photo-pipeline';
 import { StorageError } from '../../storage/history';
 import { clearMediaLibrary, loadMediaLibrary, saveMediaLibrary } from '../../storage/media-library';
 import type { Photo } from '../../ui/editor-state';
@@ -12,7 +12,7 @@ export type MediaLibraryNotice = {
 };
 
 /** Owns the device-local media library independent of any single project draft. */
-export function useMediaLibrary() {
+export function useMediaLibrary(onHevcFailure: (names: string[]) => void) {
   const [items, setItems] = useState<readonly Photo[]>([]);
   const [ready, setReady] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -140,8 +140,10 @@ export function useMediaLibrary() {
         flush();
         closed = true;
         persist(itemsRef.current);
-        if (failed.length > 0) {
-          setNotice({ id: nextNoticeId.current++, kind: 'unreadable', count: failed.length });
+        const hevc = hevcFailureNames(failed);
+        if (hevc.length) onHevcFailure(hevc);
+        if (failed.length > hevc.length) {
+          setNotice({ id: nextNoticeId.current++, kind: 'unreadable', count: failed.length - hevc.length });
         } else if (truncated > 0) {
           setNotice({ id: nextNoticeId.current++, kind: 'truncated', count: MAX_PHOTOS });
         }
@@ -159,7 +161,7 @@ export function useMediaLibrary() {
         }
       }
     },
-    [persist],
+    [persist, onHevcFailure],
   );
 
   const cancelImport = useCallback(() => {

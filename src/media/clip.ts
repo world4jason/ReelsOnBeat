@@ -4,6 +4,14 @@ import { cacheFirstPreviewFrame, previewCanvasSize } from './preview-frame';
 
 const CLIP_IMPORT_TIMEOUT_MS = 30_000;
 
+/** A source codec was identified, but this browser could not decode its first frame. */
+export class VideoCodecDecodeError extends Error {
+  constructor(readonly codec: string, cause: unknown) {
+    super(`Could not decode ${codec} video`, { cause });
+    this.name = 'VideoCodecDecodeError';
+  }
+}
+
 export type ClipPreview = {
   poster: Blob;
   width: number;
@@ -146,11 +154,12 @@ export async function readClip(file: File, signal: AbortSignal, reuseFirstFrame 
     if (!track) throw new Error('Unsupported video track');
     // VideoSampleSink checks decoder support when it creates its decoder, so a separate
     // canDecode() here would run VideoDecoder.isConfigSupported twice.
-    const [width, height, start, metadataEnd] = await withinClipDeadline(Promise.all([
+    const [width, height, start, metadataEnd, videoCodec] = await withinClipDeadline(Promise.all([
       track.getDisplayWidth(),
       track.getDisplayHeight(),
       track.getFirstTimestamp(),
       track.getDurationFromMetadata({ skipLiveWait: true }),
+      track.getCodec(),
     ]), deadline, signal, dispose);
     const end = metadataEnd !== null && Number.isFinite(metadataEnd) && metadataEnd > start
       ? metadataEnd
@@ -165,10 +174,19 @@ export async function readClip(file: File, signal: AbortSignal, reuseFirstFrame 
     };
     const size = reuseFirstFrame ? previewCanvasSize(width, height) : posterSize;
     // Draw directly at poster size, without a chain of larger intermediate canvases.
-    const frame = await withinClipDeadline(
-      new VideoSampleSink(track).getSample(start), deadline, signal, dispose, (late) => late?.close(),
-    );
-    if (!frame) throw new Error('No video frames');
+    let frame: import('mediabunny').VideoSample | null;
+    try {
+      frame = await withinClipDeadline(
+        new VideoSampleSink(track).getSample(start), deadline, signal, dispose, (late) => late?.close(),
+      );
+      if (!frame) throw new Error('No video frames');
+    } catch (error) {
+      signal.throwIfAborted();
+      if (videoCodec === 'hevc') {
+        throw new VideoCodecDecodeError(videoCodec, error);
+      }
+      throw error;
+    }
     const canvas = document.createElement('canvas');
     try {
       signal.throwIfAborted();

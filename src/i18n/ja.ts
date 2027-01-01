@@ -223,6 +223,8 @@ export const ja: Record<keyof typeof zhHant, string> = {
   placedCount: '配置済み {used}/{total}',
   preparingHint: '準備ができると自動で編集画面が開きます',
   preparingStalled: '動画の準備に時間がかかっています。このまま待つか、上の「キャンセル」から選び直せます。',
+  hevcFailed: 'HEVC 動画を読み込めません',
+  hevcHelp: '以下の動画をスキップし、他の素材は残しました。Safari を使うか、ブラウザのハードウェアアクセラレーションを有効にして再試行してください。H.264 の MP4 に変換して追加することもできます。',
   unreadable: '読み込めなかった素材{n}点をスキップしました',
   truncated: `最初の素材{n}点を読み込みました`,
 
