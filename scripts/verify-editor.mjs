@@ -8,7 +8,6 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { runExport } from './verification/export-lease.mjs';
 
 const base = fileURLToPath(new URL('..', import.meta.url));
 const url = await verificationUrl('verify-editor');

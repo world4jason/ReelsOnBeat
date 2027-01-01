@@ -27,7 +27,7 @@ const sourceMediaCounts: Partial<Record<SourceMediaKey, number>> = {
   'dtmf-grid': 25,
   // Alive lyric designs: measured mother-film shot counts (condensed/ghost/serif/lyric).
   'alive-condensed-wide': 10,
-  'alive-ghost': 61,
+  'alive-ghost': 60,
   'alive-serif-wide': 37,
   'alive-lyric': 28,
   // The source advances through 35 distinct colour-card images.

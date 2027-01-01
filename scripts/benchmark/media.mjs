@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MAX_PHOTOS } from '../../src/core/timeline.ts';
 import { enterQueue } from '../verification/queue.mjs';
 
 const project = fileURLToPath(new URL('../../', import.meta.url));
@@ -40,13 +41,13 @@ if (!media.length && !synthetic) {
     join(project, 'public/samples', `${String(n).padStart(2, '0')}.webp`)));
 }
 if (count && !synthetic) {
-  if (count < 6 || count > 187) throw new Error('--count must be 6 to 187');
+  if (count < 6 || count > MAX_PHOTOS) throw new Error(`--count must be 6 to ${MAX_PHOTOS}`);
   const source = [...media];
   media.length = 0;
   for (let i = 0; i < count; i++) media.push(source[i % source.length]);
 }
-if (synthetic ? (count < 6 || count > 187 || media.length > 0) : (media.length < 6 || media.length > 187)) {
-  throw new Error('Pass 6 to 187 files, or use --synthetic with --count 6..187');
+if (synthetic ? (count < 6 || count > MAX_PHOTOS || media.length > 0) : (media.length < 6 || media.length > MAX_PHOTOS)) {
+  throw new Error(`Pass 6 to ${MAX_PHOTOS} files, or use --synthetic with --count 6..${MAX_PHOTOS}`);
 }
 const fileStats = synthetic ? [] : await Promise.all(media.map((file) => stat(file)));
 

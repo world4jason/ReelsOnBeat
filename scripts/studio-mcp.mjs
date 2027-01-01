@@ -5,6 +5,7 @@ import { lstat, mkdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { MAX_PHOTOS } from '../src/core/timeline.ts';
 import { discover } from './catalog-data.mjs';
 import { McpServer } from './mcp/node_modules/@modelcontextprotocol/sdk/dist/esm/server/mcp.js';
 import { StdioServerTransport } from './mcp/node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js';
@@ -116,8 +117,8 @@ function tool(server, name, config, action) {
 }
 
 await mkdir(inbox, { recursive: true });
-// The 187 named files plus slug and length need 190 input elements.
-const server = new McpServer({ name: 'reelsonbeat', version: '1.0.0' }, { maxToolInputElements: 190 });
+// Slug, length, the media array and its files, with room for the schema to report one file too many.
+const server = new McpServer({ name: 'reelsonbeat', version: '1.0.0' }, { maxToolInputElements: MAX_PHOTOS + 10 });
 
 tool(server, 'list_templates', { title: 'List ReelsOnBeat templates', description: 'Show selectable templates and labels.' },
   async () => await templateList());
@@ -144,8 +145,8 @@ tool(server, 'add_template', {
 
 tool(server, 'render_template', {
   title: 'Render ReelsOnBeat template',
-  description: 'Export a template at original, 30, 45, 60, or photo-count-following length with built-in samples or 6–187 named studio/inbox media files.',
-  inputSchema: { slug: slugSchema, length: lengthSchema, media: z.array(fileSchema).min(6).max(187).optional() },
+  description: `Export a template at original, 30, 45, 60, or photo-count-following length with built-in samples or 6–${MAX_PHOTOS} named studio/inbox media files.`,
+  inputSchema: { slug: slugSchema, length: lengthSchema, media: z.array(fileSchema).min(6).max(MAX_PHOTOS).optional() },
 }, async ({ slug, length, media }) => {
   if (!(await templateList()).some((item) => item.slug === slug)) throw Error('Template is not selectable.');
   const inputs = media ? await Promise.all(media.map((name) => inboxFile(name))) : [];

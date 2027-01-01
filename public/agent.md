@@ -105,9 +105,9 @@ Photos and clips each count as one item. The editor blocks export until the mini
 | year-in-motion | 35 | 35 | About 7.8 seconds |
 | platform-diary | 29 | 29 | About 0.5 seconds |
 | year-laurels | 42 | 42 | About 0.8 seconds |
-| alive-condensed-wide | 10 | 40 | Check timing in the editor |
-| alive-ghost | 61 | 207 | Check timing in the editor |
-| alive-serif-wide | 37 | 93 | Check timing in the editor |
+| alive-condensed-wide | 10 | 39 | Check timing in the editor |
+| alive-ghost | 60 | 206 | Check timing in the editor |
+| alive-serif-wide | 37 | 92 | Check timing in the editor |
 | alive-lyric | 28 | 75 | Check timing in the editor |
 | to-the-moon | 28 | 80 | About 0.2 seconds |
 | nest | 30 | 118 | Varies by slot |

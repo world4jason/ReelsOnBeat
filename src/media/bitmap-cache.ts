@@ -6,7 +6,7 @@ import { VideoFrameReader } from './video-frames';
 
 /** Decoded large photos and cut-outs kept at once: up to 4 in one frame and 4 prefetched. */
 const LARGE_LIMIT = 8;
-// A 207-item edit can otherwise retain more than 120 MiB of decoded thumbnails.
+// A 206-item edit can otherwise retain more than 120 MiB of decoded thumbnails.
 const PREVIEW_THUMB_LIMIT = 12;
 /** Decoded video frames share one global budget across every uploaded clip. */
 const VIDEO_BITMAP_LIMIT = 2;

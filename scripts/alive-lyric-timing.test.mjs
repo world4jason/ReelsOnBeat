@@ -81,6 +81,15 @@ for (const [beat, word] of [[60.5, 'CHASING'], [64, 'HEARTS'], [67, 'UNDER'], [6
   assert.ok(wordsAt(lyric, full, Math.round(beat * 72 / 7) + 1).includes(word), `lyric verse shows ${word}`);
 }
 
+// The reproductions sing these lines later, after their reference has ended.
+for (const [id, variant, shift, hearts] of [['alive-condensed-wide', 'condensed', 0, 'HEARTS'], ['alive-serif-wide', 'serif', 1, 'Hearts']]) {
+  const template = makeTemplate(id, WIDE, variant), media = sceneOf(CAPACITY_BY_VARIANT[variant]);
+  for (const [beat, word] of [[67, 'CHASING'], [68, hearts], [71, 'UNDER'], [72.5, 'INFLUENCE'], [75, 'INFLUENCE'], [80.75, "I'M OUT"], [81.75, 'DAMN'], [86.5, 'TONGUE-TIED']]) {
+    const words = wordsAt(template, media, Math.round((beat + shift) * 72 / 7) + 1).map(text => text.toUpperCase());
+    assert.ok(words.includes(word.toUpperCase()), `${variant} verse shows ${word}, not ${words}`);
+  }
+}
+
 // Over LOVE, red and white take turns: each half beat changes exactly one of them.
 for (const start of [199, CHORUS + 199]) {
   const looks = Array.from({ length: 24 }, (_, beat) => {

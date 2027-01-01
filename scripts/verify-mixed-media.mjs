@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { runExport } from './verification/export-lease.mjs';
 
 const verificationPage = await verificationUrl('verify-mixed-media');
 // Run from the project root with a dev server and FFmpeg. No personal media.

@@ -67,7 +67,7 @@ export const WIDE: Layout = {
   width: 1920, height: 1080, cols: 3, rows: 3, band: 1 / 3, lyricY: 0.5, aliveY: 0.5,
 };
 
-type Kind = 'word' | 'collage' | 'repeat' | 'outro';
+type Kind = 'word' | 'collage' | 'repeat' | 'outro' | 'black';
 export type Variant = 'condensed' | 'ghost' | 'serif' | 'lyric';
 type Block = {
   kind: Kind; text: string; beats: number[];
@@ -187,7 +187,8 @@ const SECOND_CHORUS_BEAT = 116;
 // Verse between the two choruses, as absolute beats on the soundtrack:
 // every word starts where it is sung. Empty text is instrumental.
 // The phrase sung before TONGUE-TIED is unclear, so it stays wordless.
-const VERSE: { at: number; text: string; kind?: Kind; holdPrev?: boolean }[] = [
+type Line = { at: number; text: string; kind?: Kind; holdPrev?: boolean };
+const VERSE: Line[] = [
   { at: 57, text: '' },
   { at: 60.5, text: 'CHASING' },
   { at: 64, text: 'HEARTS' },
@@ -211,14 +212,32 @@ const VERSE: { at: number; text: string; kind?: Kind; holdPrev?: boolean }[] = [
   { at: 114.25, text: 'LIGHTS' },
 ];
 
-/** ALIVE holds from the end of the first chorus until the verse cuts in. */
+// The two reproductions keep their reference whole, picture and sound, so their
+// soundtracks reach these lines four beats later and lose those beats after MIND.
+const VERSE_AFTER_MOTHER: Line[] = [
+  { at: 64.5, text: 'CHASING' },
+  { at: 68, text: 'HEARTS' },
+  { at: 71, text: 'UNDER' },
+  { at: 72.5, text: 'INFLUENCE', holdPrev: true },
+  { at: 75, text: 'INFLUENCE', kind: 'collage' },
+  { at: 80.75, text: "I'M OUT" },
+  { at: 81.75, text: 'MY DAMN MIND' },
+  { at: 85, text: '' },
+  ...VERSE.slice(VERSE.findIndex(({ text }) => text === 'TONGUE-TIED')),
+];
+
+/** ALIVE closes the first chorus, then the verse cuts in. */
 function verseBlocks(variant: Variant, chorusBeats: number): Block[] {
   // The serif soundtrack keeps 0.37 s (one beat) more of the song's start.
   const shift = variant === 'serif' ? 1 : 0;
-  const starts = VERSE.map(({ at }) => Math.min(at + shift, SECOND_CHORUS_BEAT - 1));
+  const own = variant === 'lyric';
+  const lines = own ? VERSE : VERSE_AFTER_MOTHER;
+  const motherEnd = MOTHER_FRAMES_BY_VARIANT[variant] / beatFramesFor(variant);
+  const starts = lines.map(({ at }, i) =>
+    (!own && i === 0 ? motherEnd : Math.min(at + shift, SECOND_CHORUS_BEAT - 1)));
   return [
-    { kind: 'word', text: 'ALIVE', beats: [starts[0]! - chorusBeats] },
-    ...VERSE.map(({ text, kind = 'word', holdPrev }, i): Block => ({
+    { kind: own ? 'word' : 'outro', text: 'ALIVE', beats: [starts[0]! - chorusBeats] },
+    ...lines.map(({ text, kind = 'word', holdPrev }, i): Block => ({
       kind, text, holdPrev, verse: true, beats: [(starts[i + 1] ?? SECOND_CHORUS_BEAT) - starts[i]!],
     })),
   ];
@@ -252,7 +271,10 @@ function blocksFor(variant: Variant): Block[] {
     const halves = (n: number) => Array<number>(n).fill(0.5);
     return [
       ...motherBlocks(variant),
-      { kind: 'word', text: 'ALIVE', beats: [6] },
+      // The reference tail: ALIVE for 40 frames, then plain black. Neither
+      // shows a photo, so neither takes one.
+      { kind: 'black', text: 'ALIVE', beats: [4] },
+      { kind: 'black', text: '', beats: [2] },
       { kind: 'repeat', text: '', beats: [
         0.5, ...ones(20), ...halves(8), ...ones(20), ...halves(8), ...ones(20), ...halves(8),
       ] },
@@ -278,7 +300,7 @@ function buildSlots(variant: Variant, blocks: Block[]): Omit<Slot, 'photo'>[] {
     const blockStart = beatFrame(beat, variant);
     block.beats.forEach((beats, i) => {
       const again = i === block.again;
-      const newShot = again ? false : i === 0
+      const newShot = again || block.kind === 'black' ? false : i === 0
         ? (!block.holdPrev || shot < 0)
         : (!block.hold && !block.holdSlots?.[i]);
       if (newShot) { shot++; shotStart = beatFrame(beat, variant); }
@@ -299,20 +321,22 @@ const AUTHORED: Record<Variant, Omit<Slot, 'photo'>[]> = {
   serif: buildSlots('serif', blocksFor('serif')),
   lyric: buildSlots('lyric', blocksFor('lyric')),
 };
+/** The ghost reference ends on black, so its outro shows no photo. */
+const outroPhotos = (v: Variant) => (v === 'ghost' ? 0 : 1);
 const motherShots = (v: Variant) =>
-  Math.max(...buildSlots(v, motherBlocks(v)).map(s => s.shot)) + 2; // + outro
-/** Minimum media = mother shots incl. outro. */
+  Math.max(...buildSlots(v, motherBlocks(v)).map(s => s.shot)) + 1 + outroPhotos(v);
+/** Minimum media = photos the mother shows, outro included. */
 export const MOTHER_SLOTS_BY_VARIANT: Record<Variant, number> = {
   condensed: motherShots('condensed'), ghost: motherShots('ghost'),
   serif: motherShots('serif'), lyric: motherShots('lyric'),
 };
 export const MOTHER_SLOTS = MOTHER_SLOTS_BY_VARIANT.lyric;
-/** Media at the 60-second ceiling, outro included. */
+/** Items seen in 60 seconds: every shot, the eight tiles of each collage, and the outro. */
+const shownBy = (v: Variant) =>
+  Math.max(...AUTHORED[v].map(s => s.shot + (s.kind === 'collage' ? 8 : 0))) + 2;
 export const CAPACITY_BY_VARIANT: Record<Variant, number> = {
-  condensed: Math.max(...AUTHORED.condensed.map(s => s.shot)) + 2,
-  ghost: Math.max(...AUTHORED.ghost.map(s => s.shot)) + 2,
-  serif: Math.max(...AUTHORED.serif.map(s => s.shot)) + 2,
-  lyric: Math.max(...AUTHORED.lyric.map(s => s.shot)) + 2,
+  condensed: shownBy('condensed'), ghost: shownBy('ghost'),
+  serif: shownBy('serif'), lyric: shownBy('lyric'),
 };
 export const CAPACITY = CAPACITY_BY_VARIANT.lyric;
 export const slots = MOTHER_SLOTS;
@@ -337,7 +361,7 @@ function planFor(scene: Scene, variant: Variant): Plan {
     // outro keeps the last photo.
     const motherBody = buildSlots(variant, motherBlocks(variant));
     body = motherBody.map(s => ({
-      ...s, photo: count === 1 ? 0 : s.shot % (count - 1),
+      ...s, photo: s.shot % Math.max(1, count - outroPhotos(variant)),
     }));
     outroEnd = MOTHER_FRAMES_BY_VARIANT[variant];
   } else {
@@ -348,10 +372,14 @@ function planFor(scene: Scene, variant: Variant): Plan {
       body.at(-1)!.end + beatFrame(OUTRO_BEATS_BY_VARIANT[variant], variant));
   }
   const bodyEnd = body.at(-1)!.end;
-  body.push({
-    start: bodyEnd, end: outroEnd, blockStart: bodyEnd, shot: count - 1, photo: count - 1,
-    kind: 'outro', text: variant === 'ghost' && count > mother ? '' : 'ALIVE', inBlock: 0, blockSlots: 1,
-  });
+  const outro = { blockStart: bodyEnd, shot: count - 1, photo: count - 1, inBlock: 0, blockSlots: 1 };
+  if (variant === 'ghost' && count <= mother) {
+    const blackout = outroEnd - 8;
+    body.push({ ...outro, start: bodyEnd, end: blackout, kind: 'black', text: 'ALIVE' },
+      { ...outro, start: blackout, end: outroEnd, kind: 'black', text: '' });
+  } else {
+    body.push({ ...outro, start: bodyEnd, end: outroEnd, kind: 'outro', text: variant === 'ghost' ? '' : 'ALIVE' });
+  }
   const plan = { slots: body, total: outroEnd };
   byKey.set(variant, plan);
   return plan;
@@ -362,11 +390,11 @@ function slotAt(plan: Plan, frame: number): Slot {
 function photoAt(scene: Scene, index: number): ScenePhoto {
   return scene.photos[Math.max(0, Math.min(index, scene.photos.length - 1))]!;
 }
-function sampleFor(photo: ScenePhoto, slot: Slot, frame: number) {
+function sampleFor(photo: ScenePhoto, slot: Slot, frame: number, since = slot.shotStart ?? slot.start) {
   if (!photo.samples) return undefined;
   const seconds = photo.videoSeconds && photo.videoSeconds > 0
     ? photo.videoSeconds : (slot.end - slot.start) / FPS;
-  const t = Math.min(seconds, Math.max(0, (frame - (slot.shotStart ?? slot.start)) / FPS));
+  const t = Math.min(seconds, Math.max(0, (frame - since) / FPS));
   return Math.min(photo.samples - 1, Math.round((t / seconds) * photo.samples));
 }
 /** Collage tiles preview the next 8 shots (they play right after). */
@@ -897,7 +925,7 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
     }
     if (text === 'TO') {
       // Mother: ME until the first tile arrives, then TO.
-      drawWord(ctx, collageFrame(slot, framesIn) < SERIF_TILE_ENTRY[0]! ? 'ME' : 'TO', cx, H * 0.4875, {
+      drawWord(ctx, frame < tileFrame(slot, variant, COLLAGE.serif.enter[0]!) ? 'ME' : 'TO', cx, H * 0.4875, {
         cap: cap(0.185), face: 'didone', color: WHITE, maxWidth: maxW,
       });
       return;
@@ -1044,18 +1072,46 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
   });
 }
 
-// Serif tile entries, first exit and length in the 85f mother slot.
-const SERIF_COLLAGE_FRAMES = 85;
-const SERIF_TILE_ENTRY = [23, 28, 33, 38, 44, 49, 54, 59];
-const SERIF_TILE_EXIT = 64;
-/** Frame inside the mother collage; shorter slots play it faster. */
-const collageFrame = (slot: Slot, framesIn: number) =>
-  Math.floor(framesIn * Math.max(1, SERIF_COLLAGE_FRAMES / (slot.end - slot.start)));
-
 // 3x3 outer-cell order, clockwise from top-left.
 const CELLS: [number, number][] = [
   [0, 0], [1, 0], [2, 0], [2, 1], [2, 2], [1, 2], [0, 2], [0, 1],
 ];
+
+const COLLAGE = {
+  // Main alone, then tiles enter clockwise and leave in the same order,
+  // one per frame.
+  serif: {
+    frames: 85,
+    enter: [23, 28, 33, 38, 44, 49, 54, 59],
+    leave: [64, 65, 66, 67, 68, 69, 70, 71],
+  },
+  // Half-beat clockwise entries, hold, then out in reverse every 2 frames.
+  rest: {
+    frames: 63,
+    enter: [0, 7, 12, 17, 22, 27, 32, 37],
+    leave: [61, 59, 57, 55, 53, 51, 49, 47],
+  },
+};
+/** Where a frame of the reference collage lands in a shorter or longer slot. */
+function tileFrame(slot: Slot, variant: Variant, at: number): number {
+  const ratio = (slot.end - slot.start) / (variant === 'serif' ? COLLAGE.serif : COLLAGE.rest).frames;
+  // The serif never plays slower than its reference; the others fit the slot.
+  return slot.start + Math.ceil(at * (variant === 'serif' ? Math.min(1, ratio) : ratio));
+}
+type Tile = { cell: number; photo: number; enter: number };
+/**
+ * Tiles on screen at a frame, each with the frame it entered on. Requests and
+ * drawing both read this, so a clip starts when its own tile appears.
+ */
+function visibleTiles(scene: Scene, slot: Slot, frame: number, variant: Variant): Tile[] {
+  const { enter, leave } = variant === 'serif' ? COLLAGE.serif : COLLAGE.rest;
+  const photos = tilePhotos(scene, slot);
+  return CELLS.flatMap((_, cell) => {
+    const from = tileFrame(slot, variant, enter[cell]!);
+    const to = tileFrame(slot, variant, leave[cell]!);
+    return frame >= from && frame < to ? [{ cell, photo: photos[cell % photos.length]!, enter: from }] : [];
+  });
+}
 
 function drawCollage(
   ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup,
@@ -1063,7 +1119,6 @@ function drawCollage(
 ) {
   const { width: W, height: H } = layout;
   const photo = photoAt(scene, slot.photo);
-  const tiles = tilePhotos(scene, slot);
   // Grid keeps the mother cell aspect and is centred on the word, with
   // tiles around a central main-shot cell instead of squeezing the main
   // shot into a band.
@@ -1074,58 +1129,29 @@ function drawCollage(
   const gridH = H;
   const gx = 0;
   const gy = 0;
-  const cellW = gridW / 3, cellH = gridH / 3;
-  const framesIn = frame - slot.start;
-  const slotFrames = Math.max(1, slot.end - slot.start);
+  const cellH = gridH / 3;
   // Main shot full-bleed underneath, never shrunk (v1/v3).
   coverPhoto(ctx, get(photo.id, 'L', sampleFor(photo, slot, frame)), photo, 0, 0, W, H, 1);
 
-  if (variant === 'serif') {
-    // Main alone, then tiles enter clockwise, each with a 1f negative
-    // flash, and leave in the same order, one tile per frame.
-    const at = collageFrame(slot, framesIn);
-    const before = collageFrame(slot, framesIn - 1);
-    CELLS.forEach(([c, r], i) => {
-      if (at < SERIF_TILE_ENTRY[i]! || at >= SERIF_TILE_EXIT + i) return;
-      const tile = photoAt(scene, tiles[i % tiles.length]!);
-      coverPhoto(ctx, get(tile.id, 'L', sampleFor(tile, slot, frame)), tile,
-        gx + c * cellW, gy + r * cellH, cellW, cellH, 1);
-      if (before < SERIF_TILE_ENTRY[i]!) {
-        ctx.save();
-        ctx.globalCompositeOperation = 'difference';
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(gx + c * cellW, gy + r * cellH, cellW, cellH);
-        ctx.restore();
-      }
-    });
-    return;
-  }
-
-  // condensed / lyric: tiles pop in half-beat clockwise (measured
-  // frame offsets in the 63-frame mother slot), hold, pop out in
-  // reverse every 2 frames. Extension drop scales proportionally.
-  const IN = [0, 7, 12, 17, 22, 27, 32, 37];
-  const OUT = [61, 59, 57, 55, 53, 51, 49, 47];
-  const scale = slotFrames / 63;
   // Mother column lines at 0.349/0.681 (not exact thirds).
   const colEdges = variant === 'condensed'
     ? [0, 0.349, 0.681, 1] : [0, 1 / 3, 2 / 3, 1];
-  CELLS.forEach(([c, r], i) => {
-    if (framesIn < IN[i]! * scale || framesIn >= OUT[i]! * scale) return;
-    const tile = photoAt(scene, tiles[i % tiles.length]!);
+  for (const { cell, photo: index, enter } of visibleTiles(scene, slot, frame, variant)) {
+    const [c, r] = CELLS[cell]!;
+    const tile = photoAt(scene, index);
     const tx = gx + colEdges[c]! * gridW;
     const tw = (colEdges[c + 1]! - colEdges[c]!) * gridW;
-    coverPhoto(ctx, get(tile.id, 'L', sampleFor(tile, slot, frame)), tile,
+    coverPhoto(ctx, get(tile.id, 'L', sampleFor(tile, slot, frame, enter)), tile,
       tx, gy + r * cellH, tw, cellH, 1);
-    if (variant === 'condensed' && framesIn === Math.round(IN[i]! * scale)) {
-      // Mother: tile entry frame is inverted, normal from next frame.
+    if (variant !== 'lyric' && frame === enter) {
+      // Mother: a tile enters as a one-frame negative.
       ctx.save();
       ctx.globalCompositeOperation = 'difference';
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(tx, gy + r * cellH, tw, cellH);
       ctx.restore();
     }
-  });
+  }
 }
 
 function drawSlot(
@@ -1140,17 +1166,14 @@ function drawSlot(
   const framesIn = frame - slot.start;
   const text = slot.text;
 
+  if (slot.kind === 'black') {
+    if (text) drawWord(ctx, text, W / 2, H * 0.477, {
+      cap: capPx(layout, variant, 0.161), face: 'ghostCond',
+      color: '#e60015', maxWidth: W * 0.92,
+    });
+    return;
+  }
   if (slot.kind === 'outro') {
-    if (variant === 'ghost' && text) {
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(0, 0, W, H);
-      if (frame >= slot.end - 8) return; // mother: last 8f pure black
-      drawWord(ctx, 'ALIVE', W / 2, H * 0.477, {
-        cap: capPx(layout, variant, 0.161), face: 'ghostCond',
-        color: '#e60015', maxWidth: W * 0.92,
-      });
-      return;
-    }
     const zoom = 1; const wordZoomOut = variant === 'condensed' ? 1 + 0.37 * p : 1;
     coverPhoto(ctx, get(photo.id, 'L', sampleFor(photo, slot, frame)), photo, 0, 0, W, H, zoom);
     if (!text) return;
@@ -1185,15 +1208,6 @@ function drawSlot(
     return;
   }
 
-  if (variant === 'ghost' && text === 'ALIVE') {
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, W, H);
-    drawWord(ctx, 'ALIVE', W / 2, H * 0.477, {
-      cap: capPx(layout, variant, 0.161), face: 'ghostCond',
-      color: '#e60015', maxWidth: W * 0.92,
-    });
-    return;
-  }
   if (slot.kind === 'collage') {
     drawCollage(ctx, frame, scene, get, layout, variant, slot);
     drawLyric(ctx, slot, layout, frame, variant);
@@ -1298,10 +1312,10 @@ function drawSlot(
   drawLyric(ctx, slot, layout, frame, variant);
 }
 
-/** Serif follows the v3 mother's word timing, whose audio starts 0.37 s
- *  earlier in the song than the v1 timing the other two share. */
+/** Each reproduction plays the sound of its own reference through its last
+ *  frame. The free design has no reference and keeps the soundtrack it had. */
 const SOUNDTRACK_BY_VARIANT: Record<Variant, TemplateId> = {
-  condensed: 'alive-lyric', lyric: 'alive-lyric', serif: 'alive-serif-wide', ghost: 'alive-ghost',
+  condensed: 'alive-condensed-wide', lyric: 'alive-lyric', serif: 'alive-serif-wide', ghost: 'alive-ghost',
 };
 
 export function makeTemplate(id: TemplateId, layout: Layout, variant: Variant = 'lyric'): Template {
@@ -1322,19 +1336,22 @@ export function makeTemplate(id: TemplateId, layout: Layout, variant: Variant = 
     assetsAt(frame, scene): AssetReq[] {
       if (!scene.photos.length) return [];
       const slot = slotAt(planFor(scene, variant), frame);
+      if (slot.kind === 'black') return [];
       const photo = photoAt(scene, slot.photo);
       const sample = sampleFor(photo, slot, frame);
       const reqs: AssetReq[] = [{ id: photo.id, tier: 'L', ...(sample === undefined ? {} : { sample }) }];
       const loveGeo = variant === 'serif' && slot.kind === 'repeat' && slot.text === 'LOVE'
         ? serifLoveRun(slot).geo : undefined;
       const columns = loveGeo ? serifLoveColumns(slot) : null;
-      const extra = slot.kind === 'collage' ? tilePhotos(scene, slot)
-        : columns ? columns.map(([, , index]) => index)
-        : loveGeo ? [slot.photo - 1] : [];
-      for (const idx of extra) {
-        const tile = photoAt(scene, idx);
+      const inset = loveGeo === 'inset' || loveGeo === 'inset2';
+      const extra: { photo: number; enter?: number }[] = slot.kind === 'collage'
+        ? visibleTiles(scene, slot, frame, variant)
+        : columns ? columns.map(([, , index]) => ({ photo: index }))
+        : inset ? [{ photo: slot.photo - 1 }] : [];
+      for (const { photo: index, enter } of extra) {
+        const tile = photoAt(scene, index);
         if (tile.id === photo.id || reqs.some(r => r.id === tile.id)) continue;
-        const tileSample = sampleFor(tile, slot, frame);
+        const tileSample = sampleFor(tile, slot, frame, enter);
         reqs.push({ id: tile.id, tier: 'L', ...(tileSample === undefined ? {} : { sample: tileSample }) });
       }
       return reqs;
