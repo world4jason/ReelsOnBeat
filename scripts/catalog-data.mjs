@@ -60,11 +60,16 @@ export function discover(root) {
     if (!Number.isSafeInteger(m.originalFrames) || m.originalFrames < 30) throw Error(`Invalid originalFrames: ${m.id}`);
     if (!Array.isArray(m.durations) || m.durations.length !== 4 || new Set(m.durations).size !== 4 || m.durations.some(v => !choices.has(v))) throw Error(`Invalid durations: ${m.id}`);
     if (m.music !== true && m.music !== false) throw Error(`Invalid music: ${m.id}`);
+    if (!Number.isSafeInteger(m.sourceCount) || m.sourceCount < 6 || m.sourceCount > 187) throw Error(`Invalid sourceCount: ${m.id}`);
+    if (!['none', 'partial', 'full'].includes(m.musicCoverage)) throw Error(`Invalid musicCoverage: ${m.id}`);
+    if (!['fixed', 'extendable'].includes(m.durationPolicy)) throw Error(`Invalid durationPolicy: ${m.id}`);
     if (m.version !== 1) throw Error(`Invalid manifest version: ${m.id}`);
     if (m.style !== undefined && !styles.has(m.style)) throw Error(`Invalid style: ${m.id}`);
     if (m.themeTags !== undefined && (!Array.isArray(m.themeTags) ||
       m.themeTags.some(tag => !themeTags.has(tag)) || new Set(m.themeTags).size !== m.themeTags.length)) throw Error(`Invalid themeTags: ${m.id}`);
     if (m.fixedCount !== undefined && (!Number.isSafeInteger(m.fixedCount) || m.fixedCount < 6 || m.fixedCount > 187)) throw Error(`Invalid fixedCount: ${m.id}`);
+    if (m.durationPolicy === 'fixed' && m.fixedCount !== m.sourceCount) throw Error(`Fixed duration requires fixedCount to equal sourceCount: ${m.id}`);
+    if (m.durationPolicy === 'extendable' && (m.fixedCount !== undefined || m.musicCoverage !== 'full' || !m.music || m.originalFrames >= 60 * 30)) throw Error(`Extendable duration requires a short reference and a verified full soundtrack: ${m.id}`);
     textFields(m.copy ?? {}, 'copy'); textFields(m.editableCopy ?? {}, 'editableCopy');
     result.push(m);
   }

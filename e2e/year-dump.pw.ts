@@ -27,6 +27,8 @@ test('年度拼貼 fills clockwise and reveals one continuous photograph before 
   await expect(page.locator('main')).toHaveAttribute('data-import-state', 'completed');
   const canvas = page.getByTestId('preview-canvas');
   await expect(canvas).toHaveAttribute('data-template', 'year-dump');
+  await expect(page.getByRole('region', { name: '替換素材' })).toContainText('111 個素材');
+  await expect(page.getByTestId('cut-length')).toHaveAttribute('data-frames', '1911');
   const scrubber = page.locator('input[type=range]').first();
   await expect(scrubber).toBeEnabled();
   const probe = async (frame: number, points: readonly (readonly [number, number])[]) => {
@@ -111,21 +113,21 @@ test('年度拼貼 fills clockwise and reveals one continuous photograph before 
     const order = inputs.length === 1 ? Array(4).fill(inputs[0]) : inputs;
     expect(await ids(beat), 'closing beat ' + beat).toEqual(order.map(n => (n - 1) % 12));
   };
-  for (const [first, last, start] of [[90,95,71],[101,105,81],[109,113,89],[119,123,100],[126,133,107]]) {
+  for (const [first, last, start] of [[90,95,71],[101,105,81],[109,111,89],[1,2,92],[8,12,100],[15,22,107]]) {
     for (let n = first; n <= last; n++) await expectShot(start + n - first, n);
   }
   await expectShot(77, 96, 98, 97, 99);
   await expectShot(78, 96, 98, 97, 99);
   await expectShot(79, 100, 98, 100, 99);
   await expectShot(80, 100);
-  await expectShot(94, 113, 113, 114, 113);
-  await expectShot(95, 113, 113, 114, 115);
-  await expectShot(96, 116, 113, 114, 115);
-  await expectShot(97, 116, 117, 114, 115);
-  expect((await probe(frameAt(98), [center]))[0]![0]).toBe((118 - 1) % 12);
-  expect((await read(frameAt(100) - 1)).map(cell => cell[0])).toEqual(Array(4).fill((118 - 1) % 12));
-  await expectShot(105, 124, 124, 123, 123);
-  await expectShot(106, 124, 124, 125, 125);
+  await expectShot(94, 2, 2, 3, 2);
+  await expectShot(95, 2, 2, 3, 4);
+  await expectShot(96, 5, 2, 3, 4);
+  await expectShot(97, 5, 6, 3, 4);
+  expect((await probe(frameAt(98), [center]))[0]![0]).toBe((7 - 1) % 12);
+  expect((await read(frameAt(100) - 1)).map(cell => cell[0])).toEqual(Array(4).fill((7 - 1) % 12));
+  await expectShot(105, 13, 13, 12, 12);
+  await expectShot(106, 13, 13, 14, 14);
   const prior = await ids(53), upper = await ids(54), lower = await ids(55);
   expect(await read(frameAt(54) - 1)).toEqual(await read(frameAt(53)));
   expect(upper[0]).toBe(upper[1]);

@@ -76,6 +76,7 @@ Revisit them only if the user supplies new audio.
 ## Check the item count and clip length
 
 Photos and clips each count as one item. The editor blocks export until the minimum is met. Never repeat media to reach it.
+The minimum count is the number of distinct items in the reference cut, counting a repeated item once. If the native cut is 60 seconds or longer, keep its native duration and fix the limit at that minimum. For a shorter cut, extend past the minimum only when the full soundtrack is available, and never exceed 60 seconds. Without the full soundtrack, keep the native duration and minimum count. Beat alignment and visual continuation are recommendations for other templates. `to-the-moon` specifically requires extensions to follow the beat and continue its rendered lyrics and visual style.
 
 | Template ID | Minimum items | Maximum items | Clip timing at minimum count |
 | --- | ---: | ---: | --- |
@@ -84,7 +85,7 @@ Photos and clips each count as one item. The editor blocks export until the mini
 | credits | 31 | 60 | Varies by slot |
 | dtmf-grid | 25 | 74 | About 1.7 seconds |
 | camera-roll | 15 | 28 | Varies by slot |
-| year-dump | 111 | 133 | Up to about 0.5 seconds |
+| year-dump | 111 | 111 | Up to about 0.5 seconds |
 | end-roll | 36 | 121 | About 5.7 seconds for the first, then 0.5 seconds |
 | travel-record | 17 | 37 | Varies by slot |
 | photo-dump | 92 | 92 | Varies by slot. Fixed 63-second cut, each item appears once. |
@@ -94,7 +95,7 @@ Photos and clips each count as one item. The editor blocks export until the mini
 | pop-grid | 8 | 95 | About 2.3 seconds |
 | here-with-me | 8 | 16 | About 4.7 seconds |
 | travel-2025 | 31 | 46 | Varies by slot |
-| city-moments | 33 | 34 | Varies by slot |
+| city-moments | 33 | 33 | Varies by slot |
 | thank-year | 61 | 61 | Varies by slot |
 | plane-window | 17 | 85 | Varies by slot |
 | month-book | 12 | 84 | About 6.8 seconds |

@@ -26,10 +26,10 @@ globalThis.OffscreenCanvas = class { getContext() { return this.ctx ??= recorder
 
 const base = sampleScene('year-dump', 'zh-Hant');
 for (const [label, count, copy, clips] of [
-  ['reference copy', 133, {}, []],
+  ['reference copy', 111, {}, []],
   ['20 photos', 20, {}, []],
-  ['opening clips', 133, {}, [0, 1]],
-  ['long copy', 133, { title: 'TWENTY TWENTY 26', subtitle: 'OUR YEAR IN REVIEW' }, []],
+  ['opening clips', 111, {}, [0, 1]],
+  ['long copy', 111, { title: 'TWENTY TWENTY 26', subtitle: 'OUR YEAR IN REVIEW' }, []],
 ]) {
   const input = {
     ...base, ...copy,
@@ -41,6 +41,15 @@ for (const [label, count, copy, clips] of [
   };
   const scene = editorScene(input, input.adjustment);
   const template = editorTemplate(yearDump, scene);
+  if (count === 111) {
+    assert.equal(scene.photos.length, 111, `${label}: 111 distinct source photos fit the mother`);
+    assert.equal(template.frames(111), 1911, `${label}: N photos retain the complete 63.7-second mother`);
+    const sourceIds = new Set();
+    for (let frame = 0; frame < 1911; frame++) {
+      for (const asset of template.assetsAt(frame, scene)) sourceIds.add(asset.id);
+    }
+    assert.equal(sourceIds.size, 111, `${label}: every distinct source photo appears in the mother`);
+  }
   const letters = Array.from(scene.title + scene.subtitle).length;
   const ctx = recorder();
   const end = Math.min(MAIN_START, template.frames(count));
@@ -62,11 +71,12 @@ for (const [label, count, copy, clips] of [
 
 const input = {
   ...base,
-  photos: Array.from({ length: 133 }, (_, i) => ({ ...base.photos[i % base.photos.length], id: String(i) })),
+  photos: Array.from({ length: 111 }, (_, i) => ({ ...base.photos[i % base.photos.length], id: String(i) })),
   adjustment: { ...initialState.adjustments['year-dump'] },
 };
 const scene = editorScene(input, input.adjustment);
 const template = editorTemplate(yearDump, scene);
+assert.equal(template.frames(111), 1911, '111 distinct photos keep the complete mother runtime');
 const ctx = recorder();
 for (const frame of [81, 90, 115, 124, 150, 168, 179, 184, 194]) {
   const active = template.assetsAt(frame, scene);

@@ -89,7 +89,7 @@ async function add(input, rawSlug, rawName) {
       .sort((a, b) => a - b) : [];
     const hasAudio = meta.hasAudio === true;
     const audioSeconds = Number(meta.audio?.durationSeconds ?? rawSeconds);
-    const shortScore = hasAudio && audioSeconds + 0.05 < Math.max(60, seconds);
+    const sourceCount = Math.min(187, Math.max(6, new Set(cuts.map(t => Math.round(t * 30))).size + 1));
     if (hasAudio && meta.audioFile !== 'audio.m4a') throw new Error('Analyzer did not provide its expected local audio file.');
     staging = await mkdtemp(path.join(studio, `.add-${slug}-`));
     const template = `import { makeRecipe } from '../../recipe';\n\nexport const template = makeRecipe(${JSON.stringify(slug)}, ${JSON.stringify({ seconds, landscape: meta.orientation === 'landscape', cuts, music: hasAudio })});\n`;
@@ -99,8 +99,12 @@ async function add(input, rawSlug, rawName) {
     await writeFile(path.join(stagedFolder, 'manifest.json'), JSON.stringify({
       version: 1, id: slug, name: displayName, orientation: meta.orientation,
       originalFrames: Math.round(seconds * 30), durations: ['original', '30', '45', '60'],
-      music: hasAudio, copy: {}, editableCopy: {},
-      ...(shortScore ? { fixedCount: Math.min(187, Math.max(6, new Set(cuts.map(t => Math.round(t * 30))).size + 1)) } : {}),
+      music: hasAudio,
+      sourceCount,
+      musicCoverage: hasAudio ? 'partial' : 'none',
+      durationPolicy: 'fixed',
+      fixedCount: sourceCount,
+      copy: {}, editableCopy: {},
     }, null, 2) + '\n', { flag: 'wx' });
     const destinations = [];
     if (hasAudio) {
@@ -123,7 +127,7 @@ async function add(input, rawSlug, rawName) {
     published = true;
     await runFile(process.execPath, [path.join(root, 'scripts/catalog.mjs')], { cwd: root, maxBuffer: 8 * 1024 * 1024 });
     registered = true;
-    if (shortScore) process.stdout.write('Short soundtrack. Fixed reference slots until a full-length track is available.\n');
+    process.stdout.write('Fixed source length and photo count. A verified complete soundtrack may allow extension for references under 60 seconds.\n');
     process.stdout.write(`Added ${displayName} (${slug}) from ${source}\n`);
     process.stdout.write(`Analysis: ${path.join(reference, 'report.md')}\n`);
   } finally {

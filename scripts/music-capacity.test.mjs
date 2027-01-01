@@ -3,7 +3,7 @@ import { FPS } from '../src/core/timeline.ts';
 import { editorTemplate, photoCapacity } from '../src/templates/editor-template.ts';
 import { fixedMusicPhotoCount } from '../src/templates/fixed-music.ts';
 import { mediaCapacity } from '../src/templates/media-capacity.ts';
-import { minimumMedia } from '../src/templates/media-requirements.ts';
+import { fixedNativePhotoCount, fixedPhotoCount, minimumMedia } from '../src/templates/media-requirements.ts';
 import { templates, offered, templateCatalog } from '../src/templates/registry.ts';
 import { isTemplateReleased } from '../src/templates/release-status.ts';
 import { sampleScene } from '../src/ui/sample-photos.ts';
@@ -46,7 +46,28 @@ for (const [id, frames] of [['city-moments', 1830], ['thank-year', 1833]]) {
   assert.equal(soundtrackFileName(id, 0, 0, nativeCut.durationFor(full.photos.length)), id,
     `${id} uses its source score over 60 seconds`);
   assert.equal(soundtrackFileName(id, 0, 0, 60), `${id}-60`, `${id} keeps the recut score at 60 seconds`);
-  assert.equal(capacity, id === 'city-moments' ? 34 : 61, `${id} keeps the existing photo capacity`);
+  assert.equal(capacity, minimumMedia(id), `${id} fixes its mother-photo count`);
+  assert.equal(fixedNativePhotoCount(id), minimumMedia(id), `${id} exposes its fixed native source count`);
+  assert.equal(fixedPhotoCount(id), minimumMedia(id), `${id} exposes its complete photo ceiling`);
+}
+
+// Every source that is at least one minute long keeps the mother runtime and N
+// distinct source photos. An extra supplied item cannot create a longer cut.
+for (const { id } of offered) {
+  const min = minimumMedia(id);
+  const motherFrames = templates[id].frames(min);
+  if (motherFrames < 60 * FPS) continue;
+  const count = mediaCapacity(id, initialState.adjustments[id]);
+  assert.equal(count, min, `${id} fixes the N-photo count for a 60-second-or-longer mother`);
+  assert.equal(fixedNativePhotoCount(id), min, `${id} records its fixed native source count`);
+  assert.equal(fixedPhotoCount(id), min, `${id} combines native and soundtrack limits`);
+  const exact = editorScene(sceneFor(id, min), initialState.adjustments[id]);
+  const exactCut = editorTemplate(templates[id], exact);
+  assert.equal(exactCut.frames(min), motherFrames, `${id} keeps its complete mother runtime with exactly N photos`);
+  const extra = editorScene(sceneFor(id, min + 1), initialState.adjustments[id]);
+  assert.equal(extra.photos.length, min, `${id} removes media beyond N`);
+  const extraCut = editorTemplate(templates[id], extra);
+  assert.equal(extraCut.frames(min), motherFrames, `${id} extra media cannot change the mother runtime`);
 }
 
 const cinema2026Native = editorTemplate(

@@ -71,19 +71,23 @@ const panelGroups = schedule.groups;
  * after those positions so it never restarts on the opening montage.
  */
 export function planYearDump(photos: readonly ScenePhoto[]): YearDumpPlan {
-  const introUsed = Math.min(22, photos.length);
+  const sourceCount = Math.min(photos.length, schedule.slots.length);
+  const introUsed = Math.min(22, sourceCount);
   const items: YearDumpItem[] = [];
   const singles = new Map<number, number>();
-  if (photos.length <= 22) {
+  if (sourceCount <= 22) {
     return { items, total: FIRST_BEAT_FRAME, used: introUsed, clipped: false, singles };
   }
 
   let slot = 0;
-  let used = 0;
+  let scheduled = 0;
   let total = FIRST_BEAT_FRAME;
   let clipped = false;
-  while (slot < schedule.slots.length && 22 + used < photos.length) {
-    const index = 22 + used;
+  const newMainCount = sourceCount - 22;
+  const mainSlotCount = sourceCount === schedule.slots.length ? schedule.slots.length : newMainCount;
+  const usedIndexes = new Set<number>(Array.from({ length: introUsed }, (_, index) => index));
+  while (slot < schedule.slots.length && scheduled < mainSlotCount) {
+    const index = scheduled < newMainCount ? 22 + scheduled : scheduled - newMainCount;
     const photo = photos[index]!;
     const start = schedule.slots[slot]!;
     if (start >= SOURCE_FRAMES) break;
@@ -95,7 +99,8 @@ export function planYearDump(photos: readonly ScenePhoto[]): YearDumpPlan {
       const panel = panelGroups.find(group => slot < group.first + group.count);
       if (panel) end = slot < panel.first ? Math.min(end, panel.start) : start;
     }
-    used++;
+    scheduled++;
+    usedIndexes.add(index);
 
     if (end > start) {
       if (end > SOURCE_FRAMES) clipped = true;
@@ -104,7 +109,7 @@ export function planYearDump(photos: readonly ScenePhoto[]): YearDumpPlan {
         slot++;
       }
       total = Math.min(SOURCE_FRAMES, end);
-      if (22 + used < photos.length && slot < schedule.slots.length) continue;
+      if (scheduled < mainSlotCount && slot < schedule.slots.length) continue;
       break;
     }
 
@@ -113,7 +118,7 @@ export function planYearDump(photos: readonly ScenePhoto[]): YearDumpPlan {
     total = nextDistinctSlot(slot - 1);
   }
 
-  const plan: YearDumpPlan = { items, total, used: introUsed + used, clipped, singles };
+  const plan: YearDumpPlan = { items, total, used: usedIndexes.size, clipped, singles };
   for (const group of schedule.groups) {
     if (group.start >= plan.total) continue;
     const distinctSlots: number[] = [];

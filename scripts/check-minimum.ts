@@ -136,6 +136,7 @@ for (const tpl of offered) {
       }
     }
     const extended = cut(min + 1);
+    const motherFrames = tpl.frames(min);
     if (id === 'photo-dump') {
       assert.equal(min, 92, 'photo-dump needs every slot of its reference');
       assert.equal(originalCut.frames, 1890, 'photo-dump keeps the full native 63-second soundtrack');
@@ -144,12 +145,16 @@ for (const tpl of offered) {
     assert.equal(originalCut.usage.used, min, id + ' must use every required item');
     const fixed = fixedMusicPhotoCount(id, variant);
     const capacity = mediaCapacity(id, sceneFor(min).adjustment);
-    const cappedAtMinimum = fixed !== undefined || isFixedReferenceLength(id) || capacity === min;
+    const hasLongMother = motherFrames >= 60 * FPS;
+    const cappedAtMinimum = fixed !== undefined || isFixedReferenceLength(id) || hasLongMother || capacity === min;
     if (cappedAtMinimum) {
       assert.equal(capacity, min, id + ' fixed capacity');
       if (fixed !== undefined) assert.equal(fixed, min, id + ' fixed source slots');
       assert.equal(extended.usage.used, min, id + ' excludes one extra photo');
-      if (id !== 'thank-year') assert.equal(extended.frames, originalCut.frames, id + ' retains its soundtrack length');
+      if (hasLongMother) {
+        assert.equal(originalCut.frames, motherFrames, id + ' retains its full over-minute source length');
+        assert.equal(extended.frames, motherFrames, id + ' extra media cannot extend a long mother cut');
+      } else assert.equal(extended.frames, originalCut.frames, id + ' retains its soundtrack length');
     } else {
       assert.equal(extended.usage.used, min + 1, id + ' must include the next item');
       if (id === 'sticker') {
@@ -161,25 +166,25 @@ for (const tpl of offered) {
       } else assert.ok(extended.frames > originalCut.frames, id + ' must extend by adding a photo');
     }
     const full = cut(187);
-    const expectedMaxFrames = cappedAtMinimum ? originalCut.frames : id === 'year-dump' ? 1911
-      : id === 'city-moments' ? 61 * FPS : id === 'thank-year' ? 1833 : 60 * FPS;
+    const expectedMaxFrames = hasLongMother ? motherFrames : cappedAtMinimum ? originalCut.frames : 60 * FPS;
     assert.ok(full.frames <= expectedMaxFrames && full.frames >= Math.min(extended.frames, 60 * FPS), id + ' must respect the maximum');
-    if (id === 'city-moments' || id === 'thank-year') {
-      assert.equal(tpl.frames(min), expectedMaxFrames, id + ' keeps its native over-minute frame count');
-      assert.equal(tpl.durationFor(min), expectedMaxFrames / FPS, id + ' keeps its native over-minute duration');
+    if (hasLongMother) {
+      assert.equal(full.frames, motherFrames, id + ' keeps its complete native duration at capacity');
+      assert.equal(full.usage.used, min, id + ' uses exactly N source photos for a long mother cut');
+      assert.equal(tpl.durationFor(min), motherFrames / FPS, id + ' keeps its native over-minute duration');
     }
     if (id === 'year-dump') {
       assert.equal(tpl.frames(12), 1911, 'reference keeps the full original');
       assert.equal(tpl.durationFor(12), 63.7);
       const capacity = yearDumpPhotoCapacity();
-      assert.equal(capacity, 133, '22 title photos plus 111 distinct main positions');
+      assert.equal(capacity, 111, 'the 22 title photos reappear in the 111-position main schedule');
       assert.equal(full.frames, 1911, 'year-dump keeps the complete 63.7-second original');
-      assert.equal(full.usage.used, capacity, 'year-dump uses every distinct source within the original length');
+      assert.equal(full.usage.used, min, 'year-dump uses N distinct source photos');
+      assert.equal(cut(min).frames, 1911, 'N distinct photos fill the complete 63.7-second mother');
       assert.equal(cut(capacity).frames, 1911, 'the final partial beat ends at the original last frame');
-      assert.equal(cut(capacity + 1).usage.used, capacity, 'year-dump does not overrun its source duration');
+      assert.equal(cut(capacity + 1).usage.used, min, 'year-dump does not overrun N distinct source photos');
       assert.equal(cut(capacity + 1).frames, 1911, 'year-dump remains capped to the original duration');
-      assert.ok(cut(min).frames < 1911, 'year-dump gets shorter when fewer photos are provided');
-      const atSourceLength = sceneFor(capacity);
+      const atSourceLength = sceneFor(min);
       const sourceLengthTemplate = editorTemplate(tpl, editorScene(atSourceLength, atSourceLength.adjustment));
       const seen = new Set<string>();
       for (let frame = 0; frame < 1911; frame++) {
@@ -187,7 +192,7 @@ for (const tpl of offered) {
         if (frame === 179) assert.equal(requests[0]?.id, '22', 'the main sequence follows the opening');
         for (const asset of requests) seen.add(asset.id);
       }
-      assert.equal(seen.size, capacity, 'each planned photo appears on screen');
+      assert.equal(seen.size, min, 'every distinct source photo appears on screen');
     }
     assert.ok(full.usage.used >= extended.usage.used, id + ' should retain the original material');
     assert.ok(capacity >= min, id + ' 60-second capacity must fit its minimum');
@@ -199,7 +204,7 @@ for (const tpl of offered) {
       assert.equal(overCapacity.usage.used, capacity, id + ' capacity +1 is excluded from the 60-second schedule');
       assert.ok(overCapacity.frames <= expectedMaxFrames, id + ' capacity +1 stays within the source-duration limit');
     }
-    // Year Dump permits exporting part of the 22-photo opening without
+    // Year Dump previews part of the 22-photo opening without
     // padding it to the usual 15 seconds or repeating any photo.
     if (id === 'year-dump') {
       assert.equal(min, 111);

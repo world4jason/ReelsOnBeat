@@ -6,7 +6,7 @@ import { isRecap, preset, type Adjustment, type Adjustments } from '../templates
 import { minimumMedia } from '../templates/media-requirements';
 import { mediaCapacity } from '../templates/media-capacity';
 import { mediaLimit } from '../core/timeline';
-import { fixedMusicPhotoCount } from '../templates/fixed-music';
+import { fixedPhotoCount } from '../templates/media-requirements';
 import { LIMITS, sanitizeDraft, sanitizeLine, sanitizeMultiline } from '../core/text';
 import { type Locale, videoStrings } from '../i18n';
 import type { UnsupportedReason } from '../media/exporter';
@@ -322,7 +322,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
       if (action.duplicates) toasts.push({ id: id++, kind: 'duplicates', count: action.duplicates });
       if (action.truncated > 0) {
         const selected = action.templateId ?? state.templateId;
-        const count = fixedMusicPhotoCount(selected, state.adjustments[selected]?.variant) ?? mediaLimit(selected);
+        const count = fixedPhotoCount(selected, state.adjustments[selected]?.variant) ?? mediaLimit(selected);
         toasts.push({ id: id++, kind: 'truncated', count });
       }
       // Only commit successfully decoded slots. A damaged input never shifts later replacements.
