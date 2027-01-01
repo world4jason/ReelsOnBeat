@@ -25,6 +25,7 @@ const copy = {
     goMedia: '查看素材',
     goAI: '前往 AI 頁面',
     feedback: '回報問題',
+    replay: '重新觀看新手教學',
   },
   'zh-Hans': {
     back: '返回模板库',
@@ -47,6 +48,7 @@ const copy = {
     goMedia: '查看素材',
     goAI: '前往 AI 页面',
     feedback: '反馈问题',
+    replay: '重新观看新手教学',
   },
   en: {
     back: 'Back to templates',
@@ -69,6 +71,7 @@ const copy = {
     goMedia: 'View my media',
     goAI: 'Open AI page',
     feedback: 'Report a problem',
+    replay: 'Replay the quick tutorial',
   },
   ja: {
     back: 'テンプレート一覧へ',
@@ -91,16 +94,19 @@ const copy = {
     goMedia: '素材を確認',
     goAI: 'AI ページへ',
     feedback: '問題を報告',
+    replay: '初めてのガイドをもう一度見る',
   },
 } as const;
 
 export default function GuideTab({
   locale,
+  onReplayTutorial,
   onBrowseTemplates,
   onOpenMedia,
   onOpenAI,
 }: {
   locale: Locale;
+  onReplayTutorial: () => void;
   onBrowseTemplates: () => void;
   onOpenMedia: () => void;
   onOpenAI: () => void;
@@ -166,6 +172,9 @@ export default function GuideTab({
       <div className={css.guideActions}>
         <p className={css.guideActionsCopy}>{c.shortcutsCopy}</p>
         <div className={css.actions}>
+          <button type="button" data-testid="onboarding-replay" onClick={onReplayTutorial} className="kit-button kit-secondary">
+            {c.replay}
+          </button>
           <button type="button" onClick={onOpenMedia} className="kit-button kit-primary">
             <Icon name="squares" className="size-4" />
             {c.goMedia}

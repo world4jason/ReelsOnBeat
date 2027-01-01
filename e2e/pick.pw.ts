@@ -202,7 +202,16 @@ test.describe('inside Threads', () => {
   test('on a short phone, scrolling shows both footer links below the main pick action', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 700 });
     await page.goto('/zh-tw');
-    await expect(page.getByTestId('in-app-banner')).toBeVisible();
+    const prompt = page.getByTestId('in-app-browser-dialog');
+    await expect(prompt).toBeVisible();
+    await expect(prompt).toContainText('Safari');
+    await expect(page.getByTestId('onboarding-tip')).toBeHidden();
+    await page.getByTestId('in-app-continue').click();
+    await expect(prompt).toBeHidden();
+    await expect(page.getByTestId('onboarding-tip')).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId('header-guide-btn')).toBeEnabled();
+    await expect(prompt).toBeHidden();
     const button = page.getByTestId('home-primary-cta');
     await expect(button).toBeEnabled();
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));

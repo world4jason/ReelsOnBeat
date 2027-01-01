@@ -540,6 +540,7 @@ function MobileStoryViewer({
         <button
           type="button"
           aria-label={t.cardPick.replace('{name}', name)}
+          data-testid="story-pick-btn"
           disabled={!ready || closing}
           onClick={() => triggerDockAction(onPick)}
           className={`pointer-events-auto h-11 flex-1 rounded-full px-4 text-[15px] font-semibold transition-opacity duration-150 enabled:active:opacity-70 disabled:opacity-30 ${libraryCount > 0 && onUseLibrary ? 'bg-white/15 text-white hover:bg-white/25 text-sm' : 'bg-white text-black enabled:hover:bg-[#e8e8e8]'}`}
@@ -806,7 +807,7 @@ function DesktopTemplateGallery({
               className="h-11 rounded-full bg-white/10 px-5 text-sm font-semibold hover:bg-white/20 disabled:opacity-40">
               {locale === 'zh-Hant' ? '用範例試編' : locale === 'zh-Hans' ? '用示例试编' : 'Edit sample'}
             </button>
-            <button type="button" disabled={!ready} onClick={() => onPick(tpl.id)}
+            <button type="button" data-testid="story-pick-btn" disabled={!ready} onClick={() => onPick(tpl.id)}
               className={libraryCount > 0 && onUseLibrary
                 ? 'h-11 rounded-full bg-white/15 px-5 text-sm font-semibold text-white hover:bg-white/25 disabled:opacity-40'
                 : 'h-11 rounded-full bg-white px-6 text-sm font-semibold text-black hover:bg-white/85 disabled:opacity-40'}>

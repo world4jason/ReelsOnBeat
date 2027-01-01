@@ -197,7 +197,7 @@ function MediaDock({ t, template, scene, lockAtMinimum, photos, spans, used, cou
   const timelineWidth = Math.max(900, safeTotal / FPS * 48);
   const pixelPerSecond = timelineWidth / (safeTotal / FPS);
   return (
-    <section className={css.mediaDock} aria-label={t.replaceMedia}>
+    <section className={css.mediaDock} aria-label={t.replaceMedia} data-testid="editor-media-dock">
       <div className={css.mediaBar}>
         <div className={css.mediaTools}>
           <button type="button" disabled={disabled} onClick={() => onReplace()} aria-label={t.batchReplace} className={css.batchReplace}>
@@ -304,6 +304,7 @@ export default function EditorScreen({
   onExportNameChange,
   openExportOnReturn,
   onExportSettingsOpened,
+  onExportSettingsOpenChange,
   appended,
   samplePreview,
   importing,
@@ -348,6 +349,7 @@ export default function EditorScreen({
   onExportNameChange: (name: string) => void;
   openExportOnReturn: boolean;
   onExportSettingsOpened: () => void;
+  onExportSettingsOpenChange: (open: boolean) => void;
   appended: boolean;
   samplePreview: boolean;
   importing: boolean;
@@ -427,6 +429,7 @@ export default function EditorScreen({
     return () => window.clearTimeout(timer);
   }, [id]);
   const [exportSettingsOpen, setExportSettingsOpen] = useState(false);
+  useEffect(() => onExportSettingsOpenChange(exportSettingsOpen), [exportSettingsOpen, onExportSettingsOpenChange]);
   const [cancelExportOpen, setCancelExportOpen] = useState(false);
   useEffect(() => {
     if (!openExportOnReturn) return;
@@ -952,7 +955,7 @@ export default function EditorScreen({
       onSwipeClose={() => setExportSettingsOpen(false)}
       onDone={() => { setExportSettingsOpen(false); onMake(quality, exportName); }}
     >
-      <div className={css.exportOptions}>
+      <div className={css.exportOptions} data-testid="editor-export-panel">
         <section className={css.exportMediaSummary} data-testid="media-range-summary" aria-label={t.mediaRangeSummary}>
           <h2>{t.mediaRangeSummary}</h2>
           <p><strong>{templateName(locale, t, id)}</strong> · {formatMessage(t.durationWithSeconds, { n: formatDurationClock(totalFrames / FPS) })} · {count}{samplePreview ? ` · ${t.sampleEdit}` : ''}</p>

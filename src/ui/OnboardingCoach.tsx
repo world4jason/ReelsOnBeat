@@ -1,0 +1,147 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import type { Locale } from '../i18n';
+import type { StudioTab } from '../features/navigation/use-project-navigation';
+import css from './onboarding-coach.module.css';
+
+type TipId = 'home' | 'media' | 'editor' | 'export';
+type TipCopy = { title: string; body: string; know: string; skip: string };
+
+const storageKey = (id: TipId) => 'reelsonbeat.onboarding.' + id + '.v1';
+const tipCopy: Record<Locale, Record<TipId, TipCopy>> = {
+  'zh-Hant': {
+    home: { title: '開始製作', body: '挑一個喜歡的模板，再選照片和短片。也可以先選素材，之後再挑模板。', know: '知道了', skip: '略過教學' },
+    media: { title: '選擇素材', body: '照片和短片可以混搭。選取時依照你想要的播放順序排列就好。', know: '知道了', skip: '略過教學' },
+    editor: { title: '調整播放順序', body: '拖曳下方素材即可調整順序，也可以點素材替換或裁切。', know: '知道了', skip: '略過教學' },
+    export: { title: '準備匯出', body: '影片製作期間請保持這個畫面開啟，完成後再下載 MP4。', know: '知道了', skip: '略過教學' },
+  },
+  'zh-Hans': {
+    home: { title: '开始制作', body: '挑一个喜欢的模板，再选照片和短片。也可以先选素材，之后再挑模板。', know: '知道了', skip: '跳过教学' },
+    media: { title: '选择素材', body: '照片和短片可以混搭。选择时按你想要的播放顺序排列就好。', know: '知道了', skip: '跳过教学' },
+    editor: { title: '调整播放顺序', body: '拖动下方素材即可调整顺序，也可以点素材替换或裁切。', know: '知道了', skip: '跳过教学' },
+    export: { title: '准备导出', body: '视频制作期间请保持这个页面打开，完成后再下载 MP4。', know: '知道了', skip: '跳过教学' },
+  },
+  en: {
+    home: { title: 'Get started', body: 'Pick a template, then choose photos and clips. You can also choose your media first.', know: 'Got it', skip: 'Skip tutorial' },
+    media: { title: 'Choose your media', body: 'Mix photos and clips, and select them in the order you want them to play.', know: 'Got it', skip: 'Skip tutorial' },
+    editor: { title: 'Arrange the order', body: 'Drag the items below to reorder them. Tap an item to replace or trim it.', know: 'Got it', skip: 'Skip tutorial' },
+    export: { title: 'Ready to export', body: 'Keep this screen open while your video is being made, then download the MP4.', know: 'Got it', skip: 'Skip tutorial' },
+  },
+  ja: {
+    home: { title: '動画を作る', body: 'テンプレートを選んでから写真や動画を選びます。先に素材を選ぶこともできます。', know: 'わかりました', skip: 'ガイドをスキップ' },
+    media: { title: '素材を選ぶ', body: '写真と動画を混ぜて使えます。再生したい順番で選んでください。', know: 'わかりました', skip: 'ガイドをスキップ' },
+    editor: { title: '順番を調整する', body: '下の素材をドラッグして順番を変えられます。素材をタップすると差し替えやトリミングができます。', know: 'わかりました', skip: 'ガイドをスキップ' },
+    export: { title: '書き出しの準備', body: '動画の作成中はこの画面を開いたままにしてください。完了後に MP4 を保存できます。', know: 'わかりました', skip: 'ガイドをスキップ' },
+  },
+};
+
+type Seen = Record<TipId, boolean>;
+const emptySeen = (): Seen => ({ home: false, media: false, editor: false, export: false });
+function readSeen(): Seen {
+  const seen = emptySeen();
+  try {
+    for (const id of Object.keys(seen) as TipId[]) seen[id] = localStorage.getItem(storageKey(id)) === '1';
+  } catch {}
+  return seen;
+}
+
+export function resetOnboardingProgress() {
+  try {
+    for (const id of Object.keys(emptySeen()) as TipId[]) localStorage.removeItem(storageKey(id));
+  } catch {}
+}
+
+export default function OnboardingCoach({ locale, phase, tab, storyOpen, exportSettingsOpen, resetVersion }: {
+  locale: Locale;
+  phase: string;
+  tab: StudioTab;
+  storyOpen: boolean;
+  exportSettingsOpen: boolean;
+  resetVersion: number;
+}) {
+  const [seen, setSeen] = useState<Seen | null>(null);
+  const [spotlight, setSpotlight] = useState<{ x: number; y: number; rx: number; ry: number } | null>(null);
+  const library = phase === 'home' && tab === 'media';
+  const stage = phase === 'edit' ? (exportSettingsOpen ? 'export' : 'editor')
+    : phase !== 'home' ? null
+    : storyOpen || library ? 'media' : tab === 'home' ? 'home' : null;
+
+  useEffect(() => setSeen(readSeen()), [stage, resetVersion]);
+  const id = stage && seen && !seen[stage] ? stage : null;
+
+  // Keep the current tip visible until the user moves on.
+  useEffect(() => {
+    if (!id) return;
+    try { localStorage.setItem(storageKey(id), '1'); } catch {}
+  }, [id]);
+
+  useEffect(() => {
+    if (!id) {
+      setSpotlight(null);
+      return;
+    }
+    const selector = id === 'home' ? '[data-testid="home-primary-cta"]'
+      : id === 'media' ? (library ? '[data-testid="library-add-empty"], [data-testid="library-add-tile"]' : '[data-testid="story-pick-btn"]')
+        : id === 'editor' ? '[data-testid="editor-media-dock"]'
+          : '[data-testid="editor-export-panel"]';
+    const target = document.querySelector<HTMLElement>(selector);
+    if (!target) {
+      setSpotlight(null);
+      return;
+    }
+    const previous = { outline: target.style.outline, outlineOffset: target.style.outlineOffset };
+    target.style.outline = '3px solid #a7f3d0';
+    target.style.outlineOffset = '4px';
+    const updatePosition = () => {
+      const rect = target.getBoundingClientRect();
+      setSpotlight({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, rx: rect.width / 2 + 30, ry: rect.height / 2 + 30 });
+    };
+    updatePosition();
+    const observer = new ResizeObserver(updatePosition);
+    observer.observe(target);
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    const restore = () => {
+      target.style.outline = previous.outline;
+      target.style.outlineOffset = previous.outlineOffset;
+      observer.disconnect();
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+    return restore;
+  }, [id, library, storyOpen, exportSettingsOpen]);
+
+  if (!id || !seen) return null;
+  const copy = tipCopy[locale][id];
+  const acknowledge = () => {
+    try { localStorage.setItem(storageKey(id), '1'); } catch {}
+    setSeen(current => current ? { ...current, [id]: true } : current);
+  };
+  const skip = () => {
+    const next: Seen = { home: true, media: true, editor: true, export: true };
+    try { for (const key of Object.keys(next) as TipId[]) localStorage.setItem(storageKey(key), '1'); } catch {}
+    setSeen(next);
+  };
+
+  return (
+    <>
+    {spotlight && <div className={css.spotlight} data-testid="onboarding-spotlight" aria-hidden="true"
+      style={{ background: `radial-gradient(ellipse ${spotlight.rx}px ${spotlight.ry}px at ${spotlight.x}px ${spotlight.y}px, transparent 0, transparent 82%, rgb(0 0 0 / 52%) 100%)` }} />}
+    <aside className={css.coach} data-testid="onboarding-tip" data-tip={id} aria-label={copy.title}>
+      <div className={css.coachTop}>
+        <span className={css.spark} aria-hidden="true">✦</span>
+        <div>
+          <p className={css.eyebrow}>{id === 'home' ? '1 / 4' : id === 'media' ? '2 / 4' : id === 'editor' ? '3 / 4' : '4 / 4'}</p>
+          <h2>{copy.title}</h2>
+        </div>
+      </div>
+      <p className={css.body}>{copy.body}</p>
+      <div className={css.actions}>
+        <button type="button" className={css.skip} onClick={skip}>{copy.skip}</button>
+        <button type="button" className={css.next} onClick={acknowledge}>{copy.know}</button>
+      </div>
+    </aside>
+    </>
+  );
+}
