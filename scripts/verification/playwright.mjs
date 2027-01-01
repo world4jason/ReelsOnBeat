@@ -13,7 +13,7 @@ if (!args.includes('--list')) await enterQueue('playwright', { kind, background 
 const has = name => args.some(arg => arg === name || arg.startsWith(name + '='));
 const limits = process.env.CI ? [] : [
   ...(has('--max-failures') || has('-x') ? [] : ['--max-failures=5']),
-  ...(kind === 'light' && !has('--timeout') ? ['--timeout=45000'] : []),
+  ...(classify(args, files, true).kind === 'light' && !has('--timeout') ? ['--timeout=45000'] : []),
 ];
 process.argv.splice(2, 0, 'test', ...limits);
 await import('@playwright/test/cli');

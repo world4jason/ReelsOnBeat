@@ -1,3 +1,4 @@
+import { watchRun } from './watchdog.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,17 +28,21 @@ async function waitForTurn(task, kind, background) {
       id INTEGER PRIMARY KEY AUTOINCREMENT, pid INTEGER, task TEXT, root TEXT
     )`);
   // Older checkouts share this table and ignore the added columns.
-  for (const column of ['kind TEXT', 'started INTEGER DEFAULT 0', 'background INTEGER DEFAULT 0']) {
+  for (const column of ['kind TEXT', 'started INTEGER DEFAULT 0', 'background INTEGER DEFAULT 0', 'rotation INTEGER']) {
     try {
       db.exec(`ALTER TABLE tickets ADD COLUMN ${column}`);
     } catch (error) {
       if (!/duplicate column/.test(error.message)) throw error;
     }
   }
-  const all = db.prepare('SELECT * FROM tickets ORDER BY id');
+  db.exec('CREATE TABLE IF NOT EXISTS export_turns (root TEXT PRIMARY KEY, turn INTEGER)');
+  const served = db.prepare(`INSERT OR REPLACE INTO export_turns(root, turn)
+    SELECT ?, COALESCE(MAX(turn), 0) + 1 FROM export_turns`);
+  const all = db.prepare(`SELECT tickets.*, COALESCE(turn, 0) AS served
+    FROM tickets LEFT JOIN export_turns USING(root) ORDER BY id`);
   const start = db.prepare('UPDATE tickets SET started = 1 WHERE id = ?');
   const remove = db.prepare('DELETE FROM tickets WHERE id = ?');
-  const next = db.prepare('INSERT INTO tickets(pid, task, root, kind, background) VALUES (?, ?, ?, ?, ?)');
+  const next = db.prepare('INSERT INTO tickets(pid, task, root, kind, background, rotation) VALUES (?, ?, ?, ?, ?, 1)');
   const inherited = Number(process.env.ROB_VERIFICATION_TICKET);
   if (inherited && all.all().some(ticket => ticket.id === inherited && ticket.started)) {
     db.close();
@@ -61,7 +66,10 @@ async function waitForTurn(task, kind, background) {
     db.exec('BEGIN IMMEDIATE');
     const tickets = all.all();
     const mine = startable(tickets).includes(Number(id));
-    if (mine) start.run(id);
+    if (mine) {
+      start.run(id);
+      if (kind === 'export') served.run(root);
+    }
     db.exec('COMMIT');
     if (mine) break;
     const running = tickets.filter((ticket, index) => ticket.started || (!ticket.kind && index === 0));
@@ -74,6 +82,7 @@ async function waitForTurn(task, kind, background) {
   }
   process.env.ROB_VERIFICATION_TICKET = String(id);
   record('running');
+  watchRun(join(dir, 'verification.jsonl'), { id, task, root, pid: process.pid });
 }
 
 function alive(pid) {

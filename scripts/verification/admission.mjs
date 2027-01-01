@@ -13,6 +13,18 @@ export function startable(tickets) {
   // An old checkout waits for every lower id, so moving one back behind it would leave both waiting.
   const waiting = byId.filter(ticket => !running(ticket));
   const order = byId.some(legacy) ? waiting : waiting.toSorted((a, b) => a.background - b.background || a.id - b.id);
+  // Old clients independently claim in FIFO order. Use their order until
+  // all clients understand rotation. Never move work across a solo barrier.
+  if (byId.every(ticket => ticket.rotation)) {
+    const barrier = order.findIndex(ticket => ticket.kind === 'solo');
+    const front = order.slice(0, barrier < 0 ? order.length : barrier);
+    const exports = front.filter(ticket => ticket.kind === 'export')
+      .sort((a, b) => a.background - b.background || a.served - b.served || a.id - b.id);
+    let index = 0;
+    for (const [i, ticket] of front.entries()) {
+      if (ticket.kind === 'export') order[i] = exports[index++];
+    }
+  }
   const ready = byId[0] && legacy(byId[0]) ? [byId[0].id] : [];
   // One checkout has one test port and one local Workers database.
   const place = ticket => `${ticket.root}\n${ticket.task}`;
