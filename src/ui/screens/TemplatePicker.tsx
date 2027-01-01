@@ -2,7 +2,7 @@ import { mediaRangeHint, referenceSeconds } from './media-hint';
 import { TemplateFilters, DEFAULT_TEMPLATE_FILTERS, matchesTemplateFilters, templateStyle, templateThemeTags } from './TemplateFilters';
 import { templateCopy } from '../template-copy';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
-import { MIN_PHOTOS } from '../../core/timeline';
+import { FEWEST_ITEMS } from '../../core/timeline';
 import type { Dictionary, Locale } from '../../i18n';
 import { representativeFrame } from '../../templates/adjustments';
 import type { Adjustments } from '../../templates/adjustments';
@@ -210,7 +210,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
       const { canvas, tpl } = card;
       const generation = (generations.get(canvas) ?? 0) + 1;
       generations.set(canvas, generation);
-      if (photos.length < MIN_PHOTOS) {
+      if (photos.length < FEWEST_ITEMS) {
         paintFallback(canvas, templateName(locale, t, tpl.id));
         return;
       }

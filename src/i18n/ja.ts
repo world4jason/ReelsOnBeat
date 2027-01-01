@@ -1,11 +1,11 @@
 import { AGENT_GUIDE_URL, BRAND, DOMAIN, YEAR } from '../config/brand';
-import { MIN_PHOTOS } from '../core/timeline';
+import { FEWEST_ITEMS } from '../core/timeline';
 import type { zhHant } from './zh-Hant';
 
 export const ja: Record<keyof typeof zhHant, string> = {
   tagline: `${YEAR}年の写真や動画で、1年を振り返るショート動画を作ろう`,
   homeTitle: `${YEAR}年の振り返り動画を写真で無料作成`,
-  homeDescription: `${MIN_PHOTOS}点以上の写真や動画で${YEAR}年の思い出を振り返る動画を作れます。友人向けテスト版は無料、登録不要です。素材はこの端末のブラウザー内で処理され、ReelsOnBeat サーバーにはアップロードされません。`,
+  homeDescription: `${FEWEST_ITEMS}点以上の写真や動画で${YEAR}年の思い出を振り返る動画を作れます。友人向けテスト版は無料、登録不要です。素材はこの端末のブラウザー内で処理され、ReelsOnBeat サーバーにはアップロードされません。`,
   language: '言語',
   browserLanguage: 'ブラウザの言語を使用',
 
@@ -90,7 +90,7 @@ export const ja: Record<keyof typeof zhHant, string> = {
   mediaRangeMixedPaced: 'ビート連動：素材{minimum}点以上',
   mediaRangeMixedTimed: '尺で調整：素材{minimum}点以上',
   mediaClipCapacityNote: '動画は枠に合わせて切るか、最後のコマを止めて補います。手動で延長した場合のみ後の拍点が変わります。',
-  stepPick: `素材を${MIN_PHOTOS}点以上選ぶ`,
+  stepPick: `素材を${FEWEST_ITEMS}点以上選ぶ`,
   stepPreview: 'すぐにプレビュー',
   stepSave: '写真アプリに保存',
   pickFromAlbum: '写真や動画を選ぶ',
@@ -224,11 +224,11 @@ export const ja: Record<keyof typeof zhHant, string> = {
   photoCount: '写真{n}枚',
   mediaGrid: '素材グリッド',
   length: `約{n}秒`,
-  atLeast: `素材は${MIN_PHOTOS}点以上`,
+  atLeast: `素材は${FEWEST_ITEMS}点以上`,
   needMore: '素材があと{n}点必要です',
   needMoreToPreview: '素材をあと{n}点追加するとプレビューできます',
   overCapacity: '素材を{n}点削除すると書き出せます',
-  range: `${MIN_PHOTOS}点以上、最大60秒に収まる素材数`,
+  range: `${FEWEST_ITEMS}点以上、最大60秒（元の動画がそれより長い場合はその長さ）に収まる素材数`,
   pickMore: '素材を追加',
   addPhotos: '素材を追加',
   sheetDone: '完了',
@@ -351,7 +351,7 @@ export const ja: Record<keyof typeof zhHant, string> = {
   shareCompressionNotice: 'LINE で動画を直接送ると 720p に圧縮されます。画質を保つにはファイル送信、AirDrop、またはクラウドリンクをご利用ください。',
   actualFileInfo: '書き出し {resolution} · {duration} · {size} · 平均総ビットレート {bitrate}',
   resultDetails: 'ファイル {name} · テンプレート {template}',
-  photoDumpTiming: '冒頭のコラージュの後は、元の動画と同じく3段、中央拡大、2×2と3×3のグリッド、1枚ずつのカット、フィルムの順に、ビートに合わせて切り替わります。長い動画は枠に合わせて切られます。素材が92点未満の場合は繰り返して全枠を埋め、92点を超える場合は最初の92点だけを使います。',
+  photoDumpTiming: '冒頭のコラージュの後は、元の動画と同じく3段、中央拡大、2×2と3×3のグリッド、1枚ずつのカット、フィルムの順に、ビートに合わせて切り替わります。長い動画は枠に合わせて切られます。素材は92点固定で、全体は63秒です。冒頭0.1秒の表示を除き、1点ずつ1回だけ表示します。',
   preview: '動画のプレビュー',
 
   make: '動画を作る',

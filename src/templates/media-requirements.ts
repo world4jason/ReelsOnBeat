@@ -44,45 +44,37 @@ export function sourceMediaCount(id: TemplateId, variant?: 0 | 1): number | unde
   return count ?? sourceMediaCounts[id];
 }
 
-// Measured against the default follow schedule by ../../work/numbers.ts.
-// The count includes the fixed opener when the template has one.
-const followMinimum: Partial<Record<TemplateId, number>> = {
-  calling: 23,
-  credits: 12,
-  'year-finale': 13,
-  'wild-travel': 7,
-  'year-dump': 20,
-  'end-roll': 17,
-  'travel-record': 12,
-  'season-end': 17,
-  'film-trip': 7,
-  'pop-grid': 18,
-  'travel-2025': 9,
-  'city-moments': 12,
-  'thank-year': 13,
-  'plane-window': 8,
-  'month-book': 13,
-  'city-recap': 12,
-  nest: 30,
-  pairs: 38,
-  pile: 24,
-  rollover: 24,
-  sticker: 24,
-  portal: 27,
-  mosaic: 38,
+/**
+ * Distinct photos counted shot by shot in each reference video. A photo that
+ * the reference shows again, such as an opening preview, counts once. These
+ * templates schedule their own photos, so the count does not pick a native cut.
+ */
+const referencePhotos: Partial<Record<TemplateId, number>> = {
+  credits: 31, // Title photo and 30 shots under the credits.
+  'year-dump': 111, // The opening title previews photos from the main cut.
+  'travel-record': 17, // Five in the collage and 12 full-screen shots.
+  'love-film': 18, // Thirteen shots and five photos seen only in the opening.
+  'film-trip': 14, // The opening flashes preview the later shots.
+  'travel-2025': 31, // The title tiles and one van shot are repeats.
+  'city-moments': 33, // Seven opening panels and 26 shots.
+  'thank-year': 61,
+  'plane-window': 17,
+  'retro-play': 22, // Four profiles, the series page and 17 player shots.
+  'city-recap': 52,
+  'travel-journal': 28,
 };
 
-/** The verified reference slot count takes precedence over the follow floor. */
+/** Templates drawn for this app have no reference video. */
+const ownMinimum: Partial<Record<TemplateId, number>> = {
+  nest: 30, pile: 24, rollover: 24, sticker: 24,
+};
+
+/** Every photo of the reference video has to be supplied, so nothing loops to fill the cut. */
 export function minimumMedia(id: TemplateId, pace?: CameraRollPace, variant?: 0 | 1): number {
   const fixedCount = fixedMusicPhotoCount(id, variant);
   if (fixedCount !== undefined) return Math.max(MIN_PHOTOS, fixedCount);
-  // Existing 28-item recap projects keep a full native run by merging the final two cuts.
-  if (id === 'recap-moments') return 28;
-  const sourceCount = sourceMediaCount(id, variant);
-  if (sourceCount !== undefined) return Math.max(MIN_PHOTOS, sourceCount);
-  if (id === 'camera-roll') return pace === 2 ? 12 : 7;
-  if (id === 'year-finale') return variant === 1 ? 14 : 13;
-  return Math.max(MIN_PHOTOS, followMinimum[id] ?? MIN_PHOTOS);
+  if (id === 'year-finale') return 14;
+  return Math.max(MIN_PHOTOS, referencePhotos[id] ?? sourceMediaCount(id, variant) ?? ownMinimum[id] ?? MIN_PHOTOS);
 }
 
 /** The same count is used as both the minimum and the initial recommendation. */

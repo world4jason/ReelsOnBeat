@@ -3,8 +3,8 @@ import { makeMany, pickPhotos } from './fixtures/photos';
 
 test('switching mobile panels keeps the preview, tabs and export button in place', async ({ page }) => {
   await page.goto('/zh-tw');
-  await page.locator('[data-testid="template-card"][data-id="photo-dump"]').getByRole('button').first().click();
-  await pickPhotos(page, await makeMany(page, 14), /用相簿快剪模板選(?:素材|照片)/);
+  await page.locator('[data-testid="template-card"][data-id="travel-record"]').getByRole('button').first().click();
+  await pickPhotos(page, await makeMany(page, 17), /用旅途紀錄模板選(?:素材|照片)/);
   await expect(page.locator('main')).toHaveAttribute('data-import-state', 'completed');
   const tab = page.getByRole('button', { name: '模板與配樂', exact: true });
   const canvas = page.getByTestId('preview-canvas');
@@ -17,7 +17,7 @@ test('switching mobile panels keeps the preview, tabs and export button in place
     expect(before[0]!.height).toBeGreaterThan(200);
     await tab.tap();
     await expect(tab).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('button[data-template-id="photo-dump"]')).toBeVisible();
+    await expect(page.locator('button[data-template-id="travel-record"]')).toBeVisible();
     expect(await geometry()).toEqual(before);
     await page.getByRole('button', { name: '素材網格', exact: true }).tap();
     expect(await geometry()).toEqual(before);
@@ -28,12 +28,12 @@ for (const desktop of [false, true]) {
   test(`${desktop ? 'desktop' : 'mobile'} template search combines with home favorites`, async ({ page }) => {
     if (desktop) await page.setViewportSize({ width: 1365, height: 900 });
     await page.goto('/zh-tw');
-    await page.locator('[data-testid="template-card"][data-id="photo-dump"]').getByRole('button').first().click();
+    await page.locator('[data-testid="template-card"][data-id="travel-record"]').getByRole('button').first().click();
     const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true });
     await page.getByTestId('story-star-button').click();
-    const files = await makeMany(page, 14);
+    const files = await makeMany(page, 17);
     const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('dialog').getByRole('button', { name: /選取照片或影片|用相簿快剪模板選(?:素材|照片)/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: /選取照片或影片|用旅途紀錄模板選(?:素材|照片)/ }).click();
     await (await chooser).setFiles(files);
     await expect(page.locator('main')).toHaveAttribute('data-import-state', 'completed');
     const position = page.getByRole('slider', { name: '預覽定位' });
@@ -43,7 +43,7 @@ for (const desktop of [false, true]) {
     const items = page.locator('button[data-template-id]');
     await button(/^收藏/).click();
     await expect(items).toHaveCount(1);
-    await expect(items).toHaveAttribute('data-template-id', 'photo-dump');
+    await expect(items).toHaveAttribute('data-template-id', 'travel-record');
     if (!desktop) await button('搜尋模板').tap();
     const search = page.getByRole('textbox', { name: '搜尋模板' });
     await search.fill('愛情底片');
@@ -52,8 +52,8 @@ for (const desktop of [false, true]) {
     await expect(search).toHaveValue('');
     await expect(search).toBeFocused();
     await expect(items).toHaveCount(1);
-    await expect(items).toHaveAttribute('data-template-id', 'photo-dump');
-    await search.fill('相簿');
+    await expect(items).toHaveAttribute('data-template-id', 'travel-record');
+    await search.fill('旅途');
     await expect(items).toHaveCount(1);
     if (!desktop) await button('關閉模板搜尋').tap();
     await button('全部').click();

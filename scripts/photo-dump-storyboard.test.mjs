@@ -6,7 +6,9 @@ import { templates } from '../src/templates/registry.ts';
 import { editorScene } from '../src/ui/editor-scene.ts';
 import { initialState } from '../src/ui/editor-state.ts';
 import { sampleScene } from '../src/ui/sample-photos.ts';
-import { planPhotoDump } from '../src/templates/local/photo-dump-schedule.ts';
+import { renderedTimeline } from '../src/ui/screens/timeline-model.ts';
+import { mediaUsage } from '../src/templates/media-usage.ts';
+import { soundtrackFileName } from '../src/media/soundtrack.ts';
 
 const id = 'photo-dump';
 const adjustment = initialState.adjustments[id];
@@ -59,43 +61,29 @@ for (const [source, expected] of storyboard)
 
 // The reported reference frame, 23.66 s, has two of the nine cells filled.
 assert.deepEqual(full.at(710), [44, 45]);
-assert.ok(cut(minimumMedia(id)).frames >= 450, 'the smallest set still runs 15 seconds');
-
-let previous = 0;
-for (let count = minimumMedia(id); count <= capacity; count++) {
-  const { frames, at } = cut(count);
-  assert.equal(frames, 1890, `${count} items keep the native soundtrack length`);
-  assert.ok(frames >= previous - 20, `${count} items: ${frames} frames after ${previous}`);
-  previous = frames;
-  const main = new Set(), all = new Set();
-  let last = 0;
-  for (let frame = 0; frame < frames; frame++) for (const item of at(frame)) {
-    all.add(item);
-    if (frame < 186) continue;
-    if (main.has(item)) continue;
-    assert.ok(!last || item === last % count + 1, `${count} items: ${item} follows ${last} at ${frame}`);
-    last = item;
-    main.add(item);
-  }
-  assert.equal(all.size, count, `${count} items must all appear`);
+// The reference fixes both the item count and the length, so nothing loops after the cover.
+assert.equal(minimumMedia(id), capacity);
+const usage = mediaUsage(full.template, full.scene, renderedTimeline(full.template, full.scene));
+assert.deepEqual([usage.used, usage.repeats], [capacity, 0]);
+// The 3-frame cover previews the collage; after it every item has one unbroken run.
+const runs = new Map();
+let onScreen = new Set();
+for (let frame = 3; frame < full.frames; frame++) {
+  const now = new Set(full.at(frame));
+  for (const item of now) if (!onScreen.has(item)) runs.set(item, (runs.get(item) ?? 0) + 1);
+  onScreen = now;
 }
-assert.deepEqual(cut(capacity + 2).template.paced, { used: capacity, clipped: true });
+assert.equal(runs.size, capacity);
+assert.deepEqual([...runs].filter(([, times]) => times > 1), []);
+assert.equal(soundtrackFileName(id, 0, 0, 63), id, 'the native 63-second score plays');
+const extra = cut(capacity + 2);
+assert.equal(extra.frames, 1890);
+assert.equal(extra.scene.photos.length, capacity, 'only the first 92 items are used');
 
 // A video never changes the 92-slot storyboard or pushes the ending later.
-const stillScene = cut(14).scene;
-const mixed = cut(14, { 11: 4 });
-const stillPlan = planPhotoDump(stillScene.photos);
-const mixedPlan = planPhotoDump(mixed.scene.photos);
-assert.equal(mixed.frames, 1890);
-assert.equal(mixedPlan.total, 1890);
-assert.deepEqual(mixedPlan.cells, stillPlan.cells, 'video duration does not extend or shift any beat');
-assert.equal(mixed.template.paced.used, 14);
-
 const filmMixed = cut(92, { 88: 4 });
-const filmPlan = planPhotoDump(filmMixed.scene.photos);
-assert.equal(filmMixed.template.paced.used, 92);
-const videoStart = filmPlan.cells[88 - 16].start;
-assert.equal(videoStart, 1404);
+assert.equal(filmMixed.frames, 1890);
+const videoStart = 1404;
 const sampleAt = frame => filmMixed.template.assetsAt(frame, filmMixed.scene).find(request => request.id === '88')?.sample;
 assert.equal(sampleAt(videoStart), 0);
 assert.equal(sampleAt(videoStart + 30), 30);

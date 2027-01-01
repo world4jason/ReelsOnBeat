@@ -105,7 +105,7 @@ for (const [id, reference] of Object.entries(referenceCadences)) {
   }
   const [nativeMinimum, nativeMaximum] = nativeRanges[id] ?? [reference.slots, reference.slots];
   const capacity = Math.max(nativeMaximum, referencePhotoCapacity(reference, base.frames(reference.slots)));
-  assert.equal(minimumMedia(id), nativeMinimum, `${id} minimum fills the native run`);
+  assert.equal(minimumMedia(id), nativeMaximum, `${id} needs every photo of its native run`);
   assert.equal(photoCapacity(base, exact), capacity);
   assert.equal(mediaCapacity(id), capacity, `${id} add button cap matches the 60s schedule`);
 

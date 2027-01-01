@@ -7,7 +7,7 @@ export const dynamic = 'force-static';
 
 export function GET() {
   const site = 'https://' + DOMAIN;
-  const { six, twelve, thirty, total } = guideStats;
+  const { seven, twelve, thirty, total } = guideStats;
   const tables = [false, true].map(landscape => {
     const list = templateLimits.filter(t => t.landscape === landscape).sort((a, b) => a.min - b.min);
     const lines = list.map(({ id, min, max }) => {
@@ -45,7 +45,7 @@ export function GET() {
 ## 準備素材
 
 以純照片計算，可套用的模板數量如下：
-- 6 張照片：可選 ${six} 款模板。
+- 7 張照片：可選 ${seven} 款模板。
 - 12 張照片：可選 ${twelve} 款模板。
 - 30 張照片：符合 ${guideStats.thirtyMinimum} 款模板的最低需求，其中 ${thirty} 款能排入全部 30 張。
 

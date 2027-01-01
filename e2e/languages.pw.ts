@@ -186,7 +186,7 @@ test('llms.txt leads agents to the assistant guide and support links', async ({ 
   expect(text).not.toContain('project-v1.schema.json');
   expect(text).not.toContain('#import');
   expect(text).toContain('以純照片計算，可套用的模板數量如下：');
-  expect(text).toMatch(/- 6 張照片：可選 \d+ 款模板。/);
+  expect(text).toMatch(/- 7 張照片：可選 \d+ 款模板。/);
   expect(text).toMatch(/- 12 張照片：可選 \d+ 款模板。/);
   expect(text).toMatch(/- 30 張照片：符合 \d+ 款模板的最低需求，其中 \d+ 款能排入全部 30 張。/);
   const links = Array.from(text.matchAll(/\[[^\]]+\]\(([^)]+)\)/g), match => match[1]);

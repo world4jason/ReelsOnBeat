@@ -9,9 +9,9 @@ import { startExport } from './helpers/export';
 const DURATION_SEC = 10;
 const FRAMES = 300;
 /** The first photo, which opens and closes the video, is a neutral dark grey: the plainest sign of a wrong range. */
-const FIXTURES = [{ ...PHOTOS[0]!, color: '#111111' }, ...PHOTOS.slice(1)];
+const FIXTURES = [{ ...PHOTOS[0]!, color: '#111111' }, ...PHOTOS.slice(1), PHOTOS[0]!];
 
-test('six photos become a 720x1280 silent H.264 MP4 without a watermark', async ({ page, baseURL, player }, testInfo) => {
+test('seven photos become a 720x1280 silent H.264 MP4 without a watermark', async ({ page, baseURL, player }, testInfo) => {
   const pageErrors: Error[] = [];
   page.on('pageerror', (error) => {
     if (!cutShort(error)) pageErrors.push(error);

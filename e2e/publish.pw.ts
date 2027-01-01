@@ -9,6 +9,9 @@ import { framePictures, probeMp4, sampleInChromium, test } from './helpers/mp4';
 import { openMobileEditor, startExport } from './helpers/export';
 import { openSavedAs } from './helpers/stored';
 
+/** The fewest photos a template accepts. */
+const SEVEN = [...SMALL, SMALL[0]!];
+
 /** Making the video, getting it out of the browser, and the videos made before. */
 
 let pageErrors: Error[];
@@ -153,7 +156,7 @@ async function cancelVideo(page: Page) {
 
 async function openEditor(page: Page) {
   await page.goto('/zh-tw');
-  await pickPhotos(page, await makePhotos(page, SMALL));
+  await pickPhotos(page, await makePhotos(page, SEVEN));
   await expect(make(page)).toBeEnabled();
 }
 
@@ -173,7 +176,7 @@ async function makeVideo(page: Page) {
 }
 
 async function pickSix(page: Page) {
-  await pickPhotos(page, await makePhotos(page, SMALL));
+  await pickPhotos(page, await makePhotos(page, SEVEN));
   await expect(make(page)).toBeEnabled();
 }
 
@@ -236,7 +239,7 @@ test('shows rising progress, keeps the screen awake, and ends on the done sheet'
 
   // Back keeps the photos; starting over drops them.
   await page.getByRole('button', { name: zhHant.returnToEdit }).click();
-  await expect(page.getByRole('button', { name: '6 個素材', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '7 個素材', exact: true })).toBeVisible();
   await startExport(page, 1080);
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
   await page.getByRole('button', { name: '做新的' }).click();
@@ -279,7 +282,7 @@ test('cancel in the middle of an export leaves no video behind', async ({ page }
   await cancelVideo(page);
 
   await expect(make(page)).toBeEnabled({ timeout: 2000 });
-  await expect(page.getByRole('button', { name: '6 個素材', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '7 個素材', exact: true })).toBeVisible();
   // At once, not when a job that went on would have ended.
   await expect.poll(lock, { timeout: 1000 }).toEqual({ requested: 1, released: 1 });
   const drawn = () => page.getByTestId('preview-canvas').getAttribute('data-frame');
@@ -361,7 +364,7 @@ test('says it tried again when the file is never finished, keeps the photos, and
 
   await expect(alert(page)).toContainText('我們也自動重試過一次', { timeout: 100_000 });
   await expect(done(page)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '6 個素材', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '7 個素材', exact: true })).toBeVisible();
 
   await withExport(page, () => page.getByRole('button', { name: '再試一次' }).click());
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
@@ -402,7 +405,7 @@ test('keeps the photos when the encoder throws, and can try again', async ({ pag
   await expect(page.getByRole('button', { name: '已複製' })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __copied: string }).__copied)).toBe(page.url());
   await page.getByRole('button', { name: '關閉' }).click();
-  await expect(page.getByRole('button', { name: '6 個素材', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '7 個素材', exact: true })).toBeVisible();
 
   await startExport(page, 1080);
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
@@ -425,7 +428,7 @@ test('"try again" in the alert starts a new export', async ({ page }) => {
 // puts the label right. A player that believes a wrong label shows the video washed out.
 
 /** A neutral dark grey opens the video: the plainest sign of a wrong range. */
-const GREY_FIRST = [{ ...SMALL[0]!, color: '#111111' }, ...SMALL.slice(1)];
+const GREY_FIRST = [{ ...SEVEN[0]!, color: '#111111' }, ...SEVEN.slice(1)];
 
 async function pickGreyFirst(page: Page) {
   await pickPhotos(page, await makePhotos(page, GREY_FIRST));
@@ -671,7 +674,7 @@ async function makeShared(page: Page, share: boolean) {
     });
   }, share);
   await page.goto('/zh-tw');
-  await pickPhotos(page, await makePhotos(page, SMALL));
+  await pickPhotos(page, await makePhotos(page, SEVEN));
   await makeVideo(page);
 }
 
@@ -744,7 +747,7 @@ for (const [name, userAgent, shown] of IN_APPS) {
 /** A finished video, made the way the user inside the app makes it. */
 async function makeInApp(page: Page) {
   await banner(page).getByRole('button', { name: '繼續在這裡做' }).click();
-  await pickPhotos(page, await makePhotos(page, SMALL));
+  await pickPhotos(page, await makePhotos(page, SEVEN));
   await startExport(page, 1080);
   await expect(page.locator('video')).toBeVisible({ timeout: 90_000 });
 }
@@ -815,7 +818,7 @@ test.describe('plain Safari', () => {
     // Nothing is offered before there is a video.
     await expect(banner(page)).toHaveCount(0);
     await expect(sheet(page)).toHaveCount(0);
-    await pickPhotos(page, await makePhotos(page, SMALL));
+    await pickPhotos(page, await makePhotos(page, SEVEN));
     await startExport(page, 1080);
     await expect(page.getByRole('link', { name: '下載影片檔' })).toBeVisible({ timeout: 90_000 });
     // Nothing about other apps here.
@@ -943,7 +946,7 @@ test('asks for a reload when the video library does not load, and then works', a
 
   offline = false;
   await page.getByRole('button', { name: '重新整理' }).click();
-  await pickPhotos(page, await makePhotos(page, SMALL));
+  await pickPhotos(page, await makePhotos(page, SEVEN));
   await startExport(page, 1080);
   await expect(downloadLink(page)).toBeVisible({ timeout: 90_000 });
   expect(requests).toBeGreaterThan(lost);
@@ -1155,7 +1158,7 @@ test.describe('history', () => {
   test('keeps the last 10 of 11 videos', async ({ page }) => {
     test.setTimeout(5 * 60_000);
     await page.goto('/zh-tw');
-    const files = await makePhotos(page, SMALL);
+    const files = await makePhotos(page, SEVEN);
     const ids: string[] = [];
     for (let i = 0; i < 11; i++) {
       await pickPhotos(page, files);
@@ -1233,7 +1236,7 @@ test.describe('history', () => {
     await page.reload();
     await expect(rows(page)).toHaveCount(1);
     await openRow(page);
-    await expect(page.getByRole('button', { name: '6 個素材', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '7 個素材', exact: true })).toBeVisible();
 
     // A change to a kept video: the earlier save stays as it was.
     await retitle('新的一句');
@@ -1244,7 +1247,7 @@ test.describe('history', () => {
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page)).toHaveText([/2026/]);
     await openRow(page);
-    await expect(page.getByRole('button', { name: '6 個素材', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '7 個素材', exact: true })).toBeVisible();
 
     // With room again the change is kept, and there is no warning.
     await retitle('新的一句');
@@ -1291,7 +1294,7 @@ test.describe('history', () => {
     await expect(notice(page)).toContainText('這筆紀錄打不開');
     await expect(rows(page)).toHaveCount(1);
     await openRow(page);
-    await expect(page.getByRole('button', { name: '6 個素材', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '7 個素材', exact: true })).toBeVisible();
   });
 
   test('says when history cannot be opened, and still makes the video', async ({ page }) => {
@@ -1344,7 +1347,7 @@ test.describe('history', () => {
     await page.reload();
     await expect(rows(page)).toHaveCount(1);
     await openRow(page);
-    await expect(page.getByRole('button', { name: '6 個素材', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '7 個素材', exact: true })).toBeVisible();
 
     await page.goto('/zh-tw');
     await lock(true);

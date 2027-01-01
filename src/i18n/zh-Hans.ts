@@ -1,11 +1,11 @@
 import { AGENT_GUIDE_URL, BRAND, DOMAIN, YEAR } from '../config/brand';
-import { MIN_PHOTOS } from '../core/timeline';
+import { FEWEST_ITEMS } from '../core/timeline';
 import type { zhHant } from './zh-Hant';
 
 export const zhHans: Record<keyof typeof zhHant, string> = {
   tagline: `用 ${YEAR} 的照片和视频做成回顾短片`,
   homeTitle: `${YEAR} 年度回顾视频制作・免费照片短片`,
-  homeDescription: `用至少 ${MIN_PHOTOS} 张照片或视频制作 ${YEAR} 年度回顾。亲友测试版免费、免注册；素材在这台设备的浏览器中处理，不会上传到 ReelsOnBeat 服务器。`,
+  homeDescription: `用至少 ${FEWEST_ITEMS} 张照片或视频制作 ${YEAR} 年度回顾。亲友测试版免费、免注册；素材在这台设备的浏览器中处理，不会上传到 ReelsOnBeat 服务器。`,
   language: '语言',
   browserLanguage: '使用浏览器语言',
 
@@ -91,7 +91,7 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   mediaRangeMixedTimed: '按片长：至少 {minimum} 个素材',
   mediaClipCapacityNote: '视频按格位裁切或定格；只有手动延长才会改变后续拍点。',
   templateSticker: '贴纸',
-  stepPick: `选至少 ${MIN_PHOTOS} 个素材`,
+  stepPick: `选至少 ${FEWEST_ITEMS} 个素材`,
   stepPreview: '马上看到成品',
   stepSave: '存进相册',
   pickFromAlbum: '选择照片或视频',
@@ -228,11 +228,11 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   photoCount: '{n} 张照片',
   mediaGrid: '素材网格',
   length: `约 {n} 秒`,
-  atLeast: `至少要 ${MIN_PHOTOS} 个素材`,
+  atLeast: `至少要 ${FEWEST_ITEMS} 个素材`,
   needMore: '还差 {n} 个素材',
   needMoreToPreview: '再选 {n} 个素材就能预览',
   overCapacity: '移除 {n} 个素材后才能导出',
-  range: `至少 ${MIN_PHOTOS} 个素材，最多 60 秒内可容纳的数量`,
+  range: `至少 ${FEWEST_ITEMS} 个素材，最多 60 秒内可容纳的数量；原片超过 60 秒时依原片长度`,
   pickMore: '再选素材',
   addPhotos: '加素材',
   sheetDone: '完成',
@@ -355,7 +355,7 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   shareCompressionNotice: '用 LINE 直接发送视频会被压缩成 720p，保留画质请用“发送文件”、AirDrop 或云端链接。',
   actualFileInfo: '成品 {resolution} · {duration} · {size} · 平均总码率 {bitrate}',
   resultDetails: '文件名 {name} · 模板 {template}',
-  photoDumpTiming: '开场拼贴后，画面按原片在三横幅、居中放大、四宫格、九宫格、单张快剪与胶片之间切换，每段都在拍点上换图，视频太长会被切掉。素材少于 92 个时会重复使用补满所有格位，超过 92 个只用前 92 个。',
+  photoDumpTiming: '开场拼贴后，画面按原片在三横幅、居中放大、四宫格、九宫格、单张快剪与胶片之间切换，每段都在拍点上换图，视频太长会被切掉。固定使用 92 个素材，片长 63 秒；除了开头 0.1 秒的画面，每个素材只出现一次。',
   preview: '视频预览',
 
   make: '制作视频',

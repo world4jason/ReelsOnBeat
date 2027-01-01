@@ -3,7 +3,7 @@ import { makeMany, pickPhotos } from './fixtures/photos';
 
 test.use({ viewport: { width: 1480, height: 1024 }, isMobile: false, hasTouch: false });
 
-for (const count of [6, 9, 15, 30]) {
+for (const count of [7, 9, 15, 30]) {
   test(`album import can export with ${count} items without selecting a template`, async ({ page }) => {
     await page.goto('/zh-tw');
     await pickPhotos(page, await makeMany(page, count), '選取照片或影片');

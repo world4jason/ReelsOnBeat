@@ -39,7 +39,7 @@ const availableAt = (count: number) => templateLimits.filter(
 ).length;
 
 export const guideStats = Object.freeze({
-  six: availableAt(6),
+  seven: availableAt(7),
   twelve: availableAt(12),
   thirty: availableAt(30),
   thirtyMinimum: templateLimits.filter(item => item.min <= 30).length,

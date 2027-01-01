@@ -2,6 +2,8 @@ export const FPS = 30;
 export const MIN_FRAMES = 300;
 export const MAX_FRAMES = 600;
 export const MIN_PHOTOS = 6;
+/** Fewest items any released template accepts. Guides and hints quote it. */
+export const FEWEST_ITEMS = 7;
 // Editors and projects keep a fixed technical ceiling. Templates with a
 // paced soundtrack expose their lower, count-based 60-second capacity.
 export const MAX_PHOTOS = 187;

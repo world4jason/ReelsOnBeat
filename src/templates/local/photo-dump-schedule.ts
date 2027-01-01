@@ -1,5 +1,3 @@
-import type { ScenePhoto } from '../contract';
-import { videoDurationFrames } from '../shared/video-timing';
 import { COLLAGE_SLOTS, MAIN_START } from './photo-dump-opening';
 
 export const TOTAL = 1890;
@@ -88,12 +86,3 @@ export function opacityAt({ fade, dissolve }: Cell, elapsed: number) {
 }
 
 export const CAPACITY = COLLAGE_SLOTS + storyboard.length;
-
-export function planPhotoDump(photos: readonly ScenePhoto[]) {
-  const used = Math.min(photos.length, CAPACITY);
-  const clipped = photos.length > used || storyboard.some(({ start, end }, index) => {
-    const photo = photos[(COLLAGE_SLOTS + index) % Math.max(1, used)];
-    return photo && videoDurationFrames(photo) > end - start;
-  });
-  return { cells: storyboard, total: TOTAL, used, clipped };
-}

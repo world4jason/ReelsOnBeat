@@ -40,6 +40,7 @@ export function mediaUsage(
   const montageStart = template.id === 'cinema' ? 446
     : template.id === 'dtmf-grid' ? 7
       : template.id === 'city-moments' ? 3
+        : template.id === 'photo-dump' ? 3
         : template.id === 'cinema-memories' ? VERTICAL_MOVIE_CUTS.memories.mediaStarts[0]
       : template.id === 'cinema-2026' ? VERTICAL_MOVIE_CUTS.recap2026.mediaStarts[0]
         : template.id === 'retro-play' ? RETRO_SERIES_START : 0;

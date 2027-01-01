@@ -16,7 +16,6 @@ import { planeWindowOnBeat } from './local/plane-window';
 import { RECORD_OPENING_PHOTOS, travelRecordOnBeat } from './local/travel-record';
 import { RETRO_PLAYER_START, RETRO_SERIES_START } from './local/retro-play';
 import { yearDumpOnBeat, yearDumpPhotoCapacity } from './local/year-dump';
-import { photoDumpOnBeat, photoDumpPhotoCapacity } from './local/photo-dump';
 import { sceneAtPhotoOffset, scoreSourceFrameAt, scoreTimingFor } from './score-timing';
 import { sourceMediaCount } from './media-requirements';
 import { appendNativeBeats } from './native-extension';
@@ -120,7 +119,6 @@ export function photoCapacity(base: Template, scene: Scene): number | undefined 
   if (!(a.lengthMode === 'minute' || (!a.lengthMode && a.option === 3))) return undefined;
   if (base.id === 'keep-smiling') return 24;
   if (base.id === 'to-the-moon') return MOON_CAPACITY;
-  if (base.id === 'photo-dump') return photoDumpPhotoCapacity();
   // Native beats fill the minute with 107 photos (guides: 35-107); the cue count is not the cap.
   if (base.id === 'season-end') return 107;
   const limit = templateLimit(base, a.variant);
@@ -352,7 +350,6 @@ function photoTemplate(base:Template, scene:Scene):Template {
   if (matched && id === 'camera-roll') return finishShortTail(base, scene, cameraRollOnBeat(base,scene), fixedCount);
   if (matched && id === 'month-book') return finishShortTail(base, scene, monthBookOnBeat(base,scene), fixedCount);
   if (native && id === 'year-dump') return finishShortTail(base, scene, yearDumpOnBeat(base,scene), fixedCount);
-  if (native && id === 'photo-dump') return finishShortTail(base, scene, photoDumpOnBeat(base,scene), fixedCount);
   if (bpm) return finishShortTail(base, scene, layoutOnBeat(base,scene) ?? montage(base,scene,key,bpm) ?? fallback(), fixedCount);
   return finishShortTail(base, scene, montage(base,scene,key) ?? fallback(), fixedCount);
 }

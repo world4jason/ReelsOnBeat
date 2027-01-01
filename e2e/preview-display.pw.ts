@@ -7,7 +7,7 @@ for (const desktop of [false, true]) {
 
     test('preview shows minutes and seconds and tracks the selected export resolution', async ({ page }) => {
       await page.goto('/zh-tw');
-      await pickPhotos(page, await makeMany(page, 6));
+      await pickPhotos(page, await makeMany(page, 12));
       await expect(page.locator('main')).toHaveAttribute('data-import-state', 'completed');
       const seek = page.getByRole('slider', { name: '預覽定位' });
       const bar = seek.locator('..');
