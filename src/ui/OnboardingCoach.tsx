@@ -81,7 +81,7 @@ export default function OnboardingCoach({ locale, phase, tab, storyOpen, exportS
       setSpotlight(null);
       return;
     }
-    const selector = id === 'home' ? '[data-testid="home-primary-cta"]'
+    const selector = id === 'home' ? '[data-testid="template-card"]'
       : id === 'media' ? (library ? '[data-testid="library-add-empty"], [data-testid="library-add-tile"]' : '[data-testid="story-pick-btn"]')
         : id === 'editor' ? '[data-testid="editor-media-dock"]'
           : '[data-testid="editor-export-panel"]';

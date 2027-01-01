@@ -199,7 +199,7 @@ test.describe('inside Threads', () => {
       'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Barcelona 390.0.0.28.85',
   });
 
-  test('on a short phone, scrolling shows both footer links below the main pick action', async ({ page }) => {
+  test('on a short phone, scrolling shows both footer links below the first template', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 700 });
     await page.goto('/zh-tw');
     const prompt = page.getByTestId('in-app-browser-dialog');
@@ -212,7 +212,7 @@ test.describe('inside Threads', () => {
     await page.reload();
     await expect(page.getByTestId('header-guide-btn')).toBeEnabled();
     await expect(prompt).toBeHidden();
-    const button = page.getByTestId('home-primary-cta');
+    const button = page.getByTestId('template-card').first().getByRole('button').first();
     await expect(button).toBeEnabled();
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
     const links = [

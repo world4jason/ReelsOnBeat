@@ -9,7 +9,7 @@ test('skip persists and the guide can restart onboarding', async ({ page }) => {
   await expect(page.getByTestId('in-app-browser-dialog')).toBeHidden();
   await tip.getByRole('button', { name: '略過教學' }).click();
   await page.reload();
-  await expect(page.getByTestId('home-primary-cta')).toBeEnabled();
+  await expect(page.getByTestId('template-card').first().getByRole('button').first()).toBeEnabled();
   await expect(tip).toBeHidden();
   await page.getByTestId('header-guide-btn').click();
   await expect(tip).toBeHidden();
