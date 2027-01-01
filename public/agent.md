@@ -72,7 +72,7 @@ Photos and clips each count as one item. The editor blocks export until the mini
 | year-dump | 111 | 133 | Up to about 0.5 seconds |
 | end-roll | 36 | 121 | About 5.7 seconds for the first, then 0.5 seconds |
 | travel-record | 17 | 37 | Varies by slot |
-| photo-dump | 92 | 92 | Varies by slot. Fixed 63-second cut. Apart from the 0.1-second cover, each item appears once. |
+| photo-dump | 92 | 92 | Varies by slot. Fixed 63-second cut, each item appears once. |
 | love-film | 18 | 25 | Varies by slot |
 | season-end | 35 | 107 | About 0.5 seconds |
 | film-trip | 14 | 35 | Varies by slot |

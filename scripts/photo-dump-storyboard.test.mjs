@@ -61,14 +61,15 @@ for (const [source, expected] of storyboard)
 
 // The reported reference frame, 23.66 s, has two of the nine cells filled.
 assert.deepEqual(full.at(710), [44, 45]);
-// The reference fixes both the item count and the length, so nothing loops after the cover.
+// The reference fixes both the item count and the length, so nothing loops.
 assert.equal(minimumMedia(id), capacity);
 const usage = mediaUsage(full.template, full.scene, renderedTimeline(full.template, full.scene));
 assert.deepEqual([usage.used, usage.repeats], [capacity, 0]);
-// The 3-frame cover previews the collage; after it every item has one unbroken run.
+// The reference's 3-frame cover flash was removed, so every item has one unbroken run from the first frame.
+for (const frame of [0, 1, 2]) assert.deepEqual(full.at(frame), [], 'no cover flash');
 const runs = new Map();
 let onScreen = new Set();
-for (let frame = 3; frame < full.frames; frame++) {
+for (let frame = 0; frame < full.frames; frame++) {
   const now = new Set(full.at(frame));
   for (const item of now) if (!onScreen.has(item)) runs.set(item, (runs.get(item) ?? 0) + 1);
   onScreen = now;

@@ -2,7 +2,10 @@ import type { AssetLookup, AssetReq, Ctx2D, Scene } from '../contract';
 import { sampleAtVideoFrame } from '../shared/video-timing';
 import { clamp, photo, text, uniqueRequests } from './collage-utils';
 
-// Trace the build, not the cover. In particular the middle window obscures
+// The reference flashes the finished collage and title for its first 3 frames.
+// The owner had that flash removed on 2027-01-01: it is harsh on the eyes and
+// repeats items. The title sits on the finished collage instead.
+// See docs/template-review.zh-TW.md. In particular the middle window obscures
 // the early centre card and the last two layers overlap the bottom right.
 type Card = readonly [start: number, fade: number, x: number, y: number, w: number, h: number];
 const cards: readonly Card[] = [
@@ -24,6 +27,9 @@ const cards: readonly Card[] = [
 ];
 export const COLLAGE_SLOTS = cards.length;
 export const MAIN_START = 186;
+/** The last layers have finished fading in. */
+const TITLE_START = 136;
+const TITLE_FADE = 10;
 /**
  * First frame of the clip in each slot. When a small set loops, an item can be
  * visible in several cells at once. Those cells share one clock.
@@ -46,15 +52,12 @@ const clocks: number[][] = [];
 
 function layers(frame: number, scene: Scene) {
   if (!scene.photos.length) return [];
-  const cover = frame < 3;
   const starts = clocks[scene.photos.length] ??= clipStarts(spans, scene.photos.length);
   return cards.flatMap(([start, fade, x, y, w, h], slot) => {
-    if (!cover && frame < start) return [];
-    if (slot === 3 && cover || frame >= spans[slot]!.end) return [];
-    const elapsed = cover ? 0 : frame - start;
+    if (frame < start || frame >= spans[slot]!.end) return [];
     const item = scene.photos[slot % scene.photos.length]!;
-    const sample = sampleAtVideoFrame(item, cover ? 0 : frame - starts[slot]!);
-    const alpha = cover ? 1 : clamp((elapsed + .5) / (fade - .5));
+    const sample = sampleAtVideoFrame(item, frame - starts[slot]!);
+    const alpha = clamp((frame - start + .5) / (fade - .5));
     return [{ item, sample, x, y, w, h, alpha }];
   });
 }
@@ -70,9 +73,12 @@ export function drawOpening(ctx: Ctx2D, frame: number, scene: Scene, get: AssetL
   for (const { item, sample, x, y, w, h, alpha } of layers(frame, scene)) {
     photo(ctx, get(item.id, 'S', sample), item, x, y, w, h, { alpha, zoom: 1 });
   }
-  if (frame < 3) {
+  if (frame >= TITLE_START) {
+    ctx.save();
+    ctx.globalAlpha *= clamp((frame - TITLE_START + 1) / TITLE_FADE);
     text(ctx, scene.title, 360, 636, 62, '#fff', 300, {
       family: "'Snell Roundhand', 'Apple Chancery', cursive", weight: 400, shadow: true,
     });
+    ctx.restore();
   }
 }

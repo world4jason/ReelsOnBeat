@@ -355,7 +355,7 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   shareCompressionNotice: '用 LINE 直接发送视频会被压缩成 720p，保留画质请用“发送文件”、AirDrop 或云端链接。',
   actualFileInfo: '成品 {resolution} · {duration} · {size} · 平均总码率 {bitrate}',
   resultDetails: '文件名 {name} · 模板 {template}',
-  photoDumpTiming: '开场拼贴后，画面按原片在三横幅、居中放大、四宫格、九宫格、单张快剪与胶片之间切换，每段都在拍点上换图，视频太长会被切掉。固定使用 92 个素材，片长 63 秒；除了开头 0.1 秒的画面，每个素材只出现一次。',
+  photoDumpTiming: '开场拼贴后，画面按原片在三横幅、居中放大、四宫格、九宫格、单张快剪与胶片之间切换，每段都在拍点上换图，视频太长会被切掉。固定使用 92 个素材，每个在 63 秒内只出现一次。',
   preview: '视频预览',
 
   make: '制作视频',
