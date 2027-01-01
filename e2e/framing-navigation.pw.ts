@@ -17,15 +17,20 @@ test('framing edits can be staged across media, applied together, or discarded t
   const previous = dialog.getByRole('button', { name: '上一個素材' });
 
   await expect(dialog).toContainText('1 / 6');
+  const frame = dialog.getByTestId('framing-frame');
+  const frameBox = (await frame.boundingBox())!;
+  const size = page.viewportSize()!.width > 760 ? 64 : 48;
   for (const arrow of [previous, next]) {
     const box = (await arrow.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(64);
-    expect(box.height).toBeGreaterThanOrEqual(48);
+    expect(box.width).toBe(size);
+    expect(box.height).toBe(size);
+    expect(Math.abs(box.y + box.height / 2 - frameBox.y - frameBox.height / 2)).toBeLessThan(1);
+    const center = box.x + box.width / 2;
+    if (arrow === previous) expect(center).toBeLessThan(frameBox.x + frameBox.width / 2);
+    else expect(center).toBeGreaterThan(frameBox.x + frameBox.width / 2);
   }
   await slider.press('End');
   await expect(zoom).toHaveText('500%');
-  const frame = dialog.getByTestId('framing-frame');
-  const frameBox = (await frame.boundingBox())!;
   const image = frame.locator('img');
   const initialLeft = await image.evaluate(element => element.style.left);
   await page.mouse.move(frameBox.x + frameBox.width / 2, frameBox.y + frameBox.height / 2);

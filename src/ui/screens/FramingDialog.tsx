@@ -297,15 +297,7 @@ export default function FramingDialog({ locale, t, photos, initialPhotoId, scene
             <h2 id="framing-title">{t.compositionTitle}</h2>
             <p>{photo.name}</p>
           </div>
-          {photos.length > 1 && <nav className={css.navigation} aria-label={t.photos}>
-            <button type="button" disabled={photoIndex === 0} onClick={() => selectPhoto(photoIndex - 1)} aria-label={nav.previous}>
-              <Icon name="chevronLeft" className="size-8" />
-            </button>
-            <span aria-live="polite">{photoIndex + 1} / {photos.length}</span>
-            <button type="button" disabled={photoIndex === photos.length - 1} onClick={() => selectPhoto(photoIndex + 1)} aria-label={nav.next}>
-              <Icon name="chevronRight" className="size-8" />
-            </button>
-          </nav>}
+          {photos.length > 1 && <span className={css.counter} aria-live="polite">{photoIndex + 1} / {photos.length}</span>}
           <button type="button" className={css.close} onClick={onClose} aria-label={t.close}>×</button>
         </header>
         <p className={css.hint}>{t.framingDragHelp} <span className={css.mouseHelp}>{t.framingMouseHelp}</span><span className={css.touchHelp}>{t.framingTouchHelp}</span></p>
@@ -341,6 +333,14 @@ export default function FramingDialog({ locale, t, photos, initialPhotoId, scene
                 style={imageStyle} onError={() => setSourceUrl(undefined)} />
             )}
           </div>
+          {photos.length > 1 && <nav className={css.navigation} aria-label={t.photos}>
+            <button type="button" disabled={photoIndex === 0} onClick={() => selectPhoto(photoIndex - 1)} aria-label={nav.previous}>
+              <Icon name="chevronLeft" className="size-8" />
+            </button>
+            <button type="button" disabled={photoIndex === photos.length - 1} onClick={() => selectPhoto(photoIndex + 1)} aria-label={nav.next}>
+              <Icon name="chevronRight" className="size-8" />
+            </button>
+          </nav>}
         </div>
         <label className={css.zoom}>
           <span>−</span>

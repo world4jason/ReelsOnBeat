@@ -38,30 +38,41 @@
 .header h2 { margin: 0; font-size: 18px; font-weight: 650; }
 .header p { overflow: hidden; margin: 3px 0 0; color: #a8abb1; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .close { width: 44px; height: 44px; flex: none; border-radius: 50%; background: #292b30; color: white; font-size: 28px; line-height: 1; }
-.navigation { display: flex; flex: none; align-items: center; gap: 10px; margin-right: 12px; }
+.counter { color: #e0e2e6; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.navigation {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
 .navigation button {
   display: grid;
   width: 64px;
-  height: 52px;
+  height: 64px;
   place-items: center;
-  border: 1px solid rgb(255 255 255 / 14%);
-  border-radius: 14px;
-  background: #34363c;
+  border: 1px solid rgb(255 255 255 / 24%);
+  border-radius: 50%;
+  background: rgb(44 46 52 / 90%);
   color: white;
+  pointer-events: auto;
   touch-action: manipulation;
 }
+.navigation button:focus-visible { outline: 2px solid #73e2c3; outline-offset: -3px; }
 .navigation button:enabled:hover { background: #44474e; }
 .navigation button:enabled:active { background: #50535b; }
-.navigation button:disabled { opacity: .38; }
-.navigation span { min-width: 5ch; color: #e0e2e6; font-size: 15px; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+.navigation button:disabled { opacity: .38; pointer-events: none; }
 
-@media (max-width: 480px) {
-  .header { flex-wrap: wrap; row-gap: 8px; }
-  .navigation { order: 1; flex-basis: 100%; justify-content: center; margin-right: 0; }
-  .navigation button { width: 72px; height: 48px; }
+@media (max-width: 760px) {
+  .navigation button { width: 48px; height: 48px; background: rgb(10 11 14 / 62%); }
+  .navigation svg { width: 26px; height: 26px; }
+}
+@media (min-width: 761px) {
+  .workArea:has(.navigation) .frame { max-width: calc(100% - 144px); }
 }
 .hint { margin: 0; color: #bec1c7; font-size: 13px; text-align: center; }
-.workArea { display: grid; min-height: 120px; flex: 1; place-items: center; overflow: auto; }
+.workArea { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 120px; flex: 1; place-items: center; overflow: auto; }
 .frame {
   position: relative;
   flex: none;
