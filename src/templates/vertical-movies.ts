@@ -176,7 +176,9 @@ function memoriesPage(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup,
     pointer(ctx, 570 - 135 * t, 1920 - 215 * smooth((frame - 185) / 28) - 600 * t, hit ? 0.75 : 1);
   }
 }
-const heroFrames = [167, 206, 221, 238, 251, 270] as const;
+// Mouse-down transient in the soundtrack. The first shot opens on the mouse-up.
+const RECAP_CLICK = 252;
+const heroFrames = [167, 206, 221, 238, VERTICAL_MOVIE_CUTS.recap2026.mediaStarts[0]] as const;
 function heroIndex(frame: number) {
   return heroFrames.findLastIndex((f) => frame >= f);
 }
@@ -257,13 +259,10 @@ function recapPage(ctx: Ctx2D, frame: number, scene: Scene, get: AssetLookup) {
   }
   box(ctx, 545, 1776, 42, 42, 21, RED);
   center(ctx, '1', 566, 1797, 26, 34);
-  if (frame >= 200)
-    pointer(
-      ctx,
-      930 - 406 * smooth((frame - 211) / 52),
-      1400 - 206 * smooth((frame - 211) / 52),
-      frame > 264 ? 0.48 : 0.63,
-    );
+  if (frame >= 200) {
+    const travel = smooth((frame - 205) / (RECAP_CLICK - 4 - 205));
+    pointer(ctx, 930 - 406 * travel, 1400 - 206 * travel, frame >= RECAP_CLICK ? 0.48 : 0.63);
+  }
 }
 function montage(
   ctx: Ctx2D,
