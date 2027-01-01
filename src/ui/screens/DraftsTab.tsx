@@ -95,7 +95,6 @@ export default function DraftsTab({
   onDeleteProject,
   onBrowseTemplates,
   onOpenMedia,
-  embedded = false,
 }: {
   locale: Locale;
   t: Dictionary;
@@ -113,7 +112,6 @@ export default function DraftsTab({
   onDeleteProject: (id: string) => void;
   onBrowseTemplates: () => void;
   onOpenMedia: () => void;
-  embedded?: boolean;
 }) {
   const c = copy[locale];
   const deleteTrigger = useRef<HTMLButtonElement>(null);
@@ -123,13 +121,11 @@ export default function DraftsTab({
   const draftDate = draft ? new Date(draft.updatedAt) : null;
 
   return (
-    <section className={embedded ? css.embeddedSection : css.section} aria-labelledby="drafts-tab-heading">
-      {!embedded && (
-        <button type="button" className={`focus-inset ${css.backLink}`} onClick={onBrowseTemplates}>
-          <Icon name="chevronLeft" className="size-4" />
-          {c.back}
-        </button>
-      )}
+    <section className={css.section} aria-labelledby="drafts-tab-heading">
+      <button type="button" className={`focus-inset ${css.backLink}`} onClick={onBrowseTemplates}>
+        <Icon name="chevronLeft" className="size-4" />
+        {c.back}
+      </button>
 
       <div className={css.head}>
         <div>

@@ -59,6 +59,7 @@
 .brandGlyph {
   width: 34px;
   height: 34px;
+  flex-shrink: 0;
   display: grid;
   place-items: center;
   border-radius: 10px;
@@ -69,12 +70,39 @@
   letter-spacing: -0.08em;
 }
 
+.brandText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
 .brand b {
   display: block;
   white-space: nowrap;
   font-size: 15px;
-  line-height: 17px;
+  line-height: 16px;
   letter-spacing: 0.01em;
+}
+
+.brandSub {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #8f949e;
+  font-size: 10.5px;
+  font-weight: 520;
+  line-height: 12px;
+  white-space: nowrap;
+}
+
+.brandSub > i {
+  width: 5px;
+  height: 5px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #7bc99a;
+  box-shadow: 0 0 8px rgb(123 201 154 / 55%);
 }
 
 .desktopTabs {
@@ -137,7 +165,7 @@
 .headerEnd {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
@@ -170,21 +198,28 @@
   cursor: default;
 }
 
-.localBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: #aeb1b6;
-  font-size: 12px;
-  white-space: nowrap;
+.guideButton {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 4%);
+  color: #c6cad2;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
-.localBadge > span {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #7bc99a;
-  box-shadow: 0 0 12px rgb(123 201 154 / 50%);
+.guideButton:hover {
+  background: rgb(255 255 255 / 10%);
+  border-color: rgb(255 255 255 / 22%);
+  color: #ffffff;
+}
+
+.guideButton[aria-pressed='true'] {
+  background: rgb(255 255 255 / 16%);
+  border-color: rgb(255 255 255 / 28%);
+  color: #ffffff;
 }
 
 .content {
@@ -243,12 +278,6 @@
 /* Mobile-only bottom navigation bar */
 .mobileBar {
   display: none;
-}
-
-@media (max-width: 1220px) {
-  .localBadge {
-    display: none;
-  }
 }
 
 @media (max-width: 800px) {
@@ -390,6 +419,25 @@
     width: 30px;
     height: 30px;
     font-size: 18px;
+  }
+
+  .brand b {
+    font-size: 14px;
+    line-height: 15px;
+  }
+
+  .brandSub {
+    font-size: 10px;
+    line-height: 11px;
+  }
+
+  .headerEnd {
+    gap: 4px;
+  }
+
+  .guideButton {
+    width: 34px;
+    height: 34px;
   }
 
   .footer {

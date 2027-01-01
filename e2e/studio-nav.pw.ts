@@ -29,49 +29,49 @@ async function dragTile(page: Page, fromIndex: number, toIndex: number) {
   await page.waitForTimeout(80);
 }
 
-test('desktop puts Guide, AI and Library in the header without a Home tab, plus a single create action', async ({ page }) => {
+test('desktop puts Media, AI and Drafts in the header without a Home tab, plus Guide (?) and a single create action', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto('/zh-tw');
 
   const desktopNav = page.getByTestId('desktop-nav');
   await expect(desktopNav).toBeVisible();
   await expect(page.getByTestId('mobile-nav')).toBeHidden();
-  await expect(desktopNav.getByRole('tab')).toHaveText(['教學', 'AI', '我的']);
+  await expect(desktopNav.getByRole('tab')).toHaveText(['素材', 'AI', '草稿夾']);
   await expect(desktopNav.getByRole('tab', { name: '首頁' })).toHaveCount(0);
   await expect(page.getByTestId('desktop-create-btn')).toBeVisible();
   await expect(page.getByRole('button', { name: '選取照片或影片' })).toHaveCount(1);
 
-  await desktopNav.getByRole('tab', { name: '教學' }).click();
+  await page.getByTestId('header-guide-btn').click();
   await expect(page.getByRole('heading', { level: 1, name: '怎麼玩 ReelsOnBeat' })).toBeVisible();
+
+  await desktopNav.getByRole('tab', { name: '素材' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '管理你的素材' })).toBeVisible();
 
   await desktopNav.getByRole('tab', { name: 'AI' }).click();
   await expect(page.getByRole('heading', { level: 1, name: '用 AI 做短片' })).toBeVisible();
 
-  await desktopNav.getByRole('tab', { name: '我的' }).click();
-  await expect(page.getByTestId('vault-switcher')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1, name: '管理你的素材' })).toBeVisible();
-
-  await page.getByTestId('vault-tab-drafts').click();
+  await desktopNav.getByRole('tab', { name: '草稿夾' }).click();
   await expect(page.getByRole('heading', { level: 1, name: '草稿夾' })).toBeVisible();
 
   // Clicking the brand logo returns to the home template gallery.
   await page.getByRole('link', { name: 'ReelsOnBeat home' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: '選一個模板，剪出你的回憶。' })).toBeVisible();
+  await expect(page.getByTestId('discovery-bar')).toBeVisible();
 });
 
-test('mobile shows a 5-slot bottom bar with Home on left, centered + create button, Library on right, and hides it in the editor', async ({ page }) => {
+test('mobile shows a 5-slot bottom bar (Home, Media, +, AI, Drafts), Guide (?) in the header, and hides the bar in the editor', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/zh-tw');
 
   const mobileNav = page.getByTestId('mobile-nav');
   await expect(mobileNav).toBeVisible();
   await expect(page.getByTestId('desktop-nav')).toBeHidden();
-  await expect(mobileNav.getByRole('tab')).toHaveText(['首頁', '教學', 'AI', '我的']);
+  await expect(mobileNav.getByRole('tab')).toHaveText(['首頁', '素材', 'AI', '草稿夾']);
   const createBtn = page.getByTestId('mobile-create-btn');
   await expect(createBtn).toBeVisible();
   await expect(page.getByRole('button', { name: '選取照片或影片' })).toHaveCount(1);
+  await expect(page.getByTestId('header-guide-btn')).toBeInViewport({ ratio: 1 });
 
-  // Verify visual left-to-right order: Home < Guide < (+) < AI < Library.
+  // Verify visual left-to-right order: Home < Media < (+) < AI < Drafts.
   const tabBoxes = await mobileNav.getByRole('tab').evaluateAll((nodes) =>
     nodes.map((node) => {
       const rect = node.getBoundingClientRect();
@@ -85,26 +85,23 @@ test('mobile shows a 5-slot bottom bar with Home on left, centered + create butt
   expect(tabBoxes[2]!.left).toBeLessThan(tabBoxes[3]!.left);
   expect(tabBoxes[0]!.bottom).toBeLessThanOrEqual(667);
 
-  await mobileNav.getByRole('tab', { name: '教學' }).click();
+  await page.getByTestId('header-guide-btn').click();
   await expect(page.getByRole('heading', { level: 1, name: '怎麼玩 ReelsOnBeat' })).toBeVisible();
 
-  await mobileNav.getByRole('tab', { name: '我的' }).click();
-  await page.getByTestId('vault-tab-drafts').click();
+  await mobileNav.getByRole('tab', { name: '草稿夾' }).click();
   await expect(page.getByTestId('drafts-empty')).toBeVisible();
 
   await mobileNav.getByRole('tab', { name: '首頁' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: '選一個模板，剪出你的回憶。' })).toBeVisible();
+  await expect(page.getByTestId('discovery-bar')).toBeVisible();
 
-  // Add media via Library -> Media and verify the bottom bar hides upon entering the editor.
-  await mobileNav.getByRole('tab', { name: '我的' }).click();
-  await page.getByTestId('vault-tab-media').click();
+  // Add media via Media tab and verify the bottom bar hides upon entering the editor.
+  await mobileNav.getByRole('tab', { name: '素材' }).click();
   const photos = await makeMany(page, 6);
   const chooser = page.waitForEvent('filechooser');
   await page.getByTestId('library-add-empty').click();
   await (await chooser).setFiles(photos);
   await expect(page.getByTestId('library-tile')).toHaveCount(6);
-  await expect(page.getByTestId('mobile-tab-badge-vault')).toHaveText('6');
-  await expect(page.getByTestId('vault-badge-media')).toHaveText('6');
+  await expect(page.getByTestId('mobile-tab-badge-media')).toHaveText('6');
 
   await page.getByRole('button', { name: '直接開剪' }).click();
   await expect(page.getByTestId('preview-canvas')).toBeVisible();
@@ -122,8 +119,7 @@ test('media library supports adding, reordering, undo delete, persistence across
 
   const tiles = page.getByTestId('library-tile');
   await expect(tiles).toHaveCount(6);
-  await expect(page.getByTestId('desktop-tab-badge-vault')).toHaveText('6');
-  await expect(page.getByTestId('vault-badge-media')).toHaveText('6');
+  await expect(page.getByTestId('desktop-tab-badge-media')).toHaveText('6');
 
   // Reorder the 6th tile to the 1st position.
   await dragTile(page, 5, 0);
@@ -167,23 +163,22 @@ test('media library supports adding, reordering, undo delete, persistence across
   await expect(page.getByTestId('photo-tile')).toHaveCount(5);
   await page.getByRole('button', { name: '完成', exact: true }).click();
 
-  // Save draft -> lands in Library -> Drafts sub-tab with Delete Draft support.
+  // Save draft -> lands in Drafts tab with Delete Draft support.
   await page.getByRole('button', { name: '回上一頁' }).click();
   await page.getByRole('alertdialog', { name: '回首頁？' }).getByRole('button', { name: '儲存草稿' }).click();
   await expect(page.getByTestId('active-draft-card')).toBeVisible();
   await expect(page.getByTestId('active-draft-card')).toContainText('5 個素材');
-  await expect(page.getByTestId('desktop-tab-badge-vault')).toHaveText('7');
-  await expect(page.getByTestId('vault-badge-drafts')).toHaveText('1');
+  await expect(page.getByTestId('desktop-tab-badge-drafts')).toHaveText('1');
 
   // Verify Media Library kept all 6 original items independently of the draft edit.
-  await page.getByTestId('vault-tab-media').click();
+  await page.getByTestId('desktop-tab-media').click();
   await expect(tiles).toHaveCount(6);
   expect(
     await tiles.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-name'))),
   ).toEqual(['photo-6.jpg', 'photo-1.jpg', 'photo-2.jpg', 'photo-3.jpg', 'photo-4.jpg', 'photo-5.jpg']);
 
   // Return to Drafts and delete the saved draft.
-  await page.getByTestId('vault-tab-drafts').click();
+  await page.getByTestId('desktop-tab-drafts').click();
   await page.getByRole('button', { name: '刪除草稿' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: '刪除', exact: true }).click();
   await expect(page.getByTestId('active-draft-card')).toHaveCount(0);
@@ -356,8 +351,7 @@ test('curated shelves, category pills, music vibe filters, hover audio toggle, s
   await dialog.getByRole('button', { name: '關閉' }).click();
 
   // 6. Adding 6 items to Media Library unlocks the dynamic "Fits your 6 items" category pill.
-  await page.getByTestId('desktop-tab-vault').click();
-  await page.getByTestId('vault-tab-media').click();
+  await page.getByTestId('desktop-tab-media').click();
   const photos = await makeMany(page, 6);
   const chooser = page.waitForEvent('filechooser');
   await page.getByTestId('library-add-empty').click();

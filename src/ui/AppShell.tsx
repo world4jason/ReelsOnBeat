@@ -35,7 +35,6 @@ import ProjectScreen from './screens/ProjectScreen';
 import PreparingScreen from './screens/PreparingScreen';
 import { QuoteFields } from './screens/QuoteFields';
 import StudioShell from './StudioShell';
-import VaultTab from './screens/VaultTab';
 import { CaptionMode, CreditsMode, TitleMode } from './screens/TextMode';
 import filmCredits from '../templates/local/credits-default.json';
 import endCredits from '../templates/local/end-roll-default.json';
@@ -352,59 +351,47 @@ export default function AppShell({ locale }: { locale: Locale }) {
                   onOpenAI={() => navigation.openTab('ai')}
                 />
               )}
-              {(tab === 'media' || tab === 'drafts') && (
-                <VaultTab
+              {tab === 'media' && (
+                <MediaLibraryTab
                   locale={locale}
-                  section={tab}
-                  mediaCount={mediaLibrary.items.length}
-                  draftsCount={draftsCount}
-                  onSection={(next) => navigation.openTab(next)}
+                  t={t}
+                  items={mediaLibrary.items}
+                  importing={mediaLibrary.importing}
+                  progress={mediaLibrary.progress}
+                  error={mediaLibrary.error}
+                  notice={mediaLibrary.notice}
+                  removedId={mediaLibrary.removed?.photo.id ?? null}
+                  onAddFiles={(files) => { void mediaLibrary.addFiles(files); }}
+                  onCancelImport={mediaLibrary.cancelImport}
+                  onReorder={mediaLibrary.reorder}
+                  onRemove={mediaLibrary.remove}
+                  onUndoRemove={mediaLibrary.undoRemove}
+                  onExpireRemoval={mediaLibrary.expireRemoval}
+                  onDismissNotice={mediaLibrary.dismissNotice}
+                  onClearAll={mediaLibrary.clearAll}
                   onBrowseTemplates={() => navigation.openTab('home')}
-                >
-                  {tab === 'media' ? (
-                    <MediaLibraryTab
-                      embedded
-                      locale={locale}
-                      t={t}
-                      items={mediaLibrary.items}
-                      importing={mediaLibrary.importing}
-                      progress={mediaLibrary.progress}
-                      error={mediaLibrary.error}
-                      notice={mediaLibrary.notice}
-                      removedId={mediaLibrary.removed?.photo.id ?? null}
-                      onAddFiles={(files) => { void mediaLibrary.addFiles(files); }}
-                      onCancelImport={mediaLibrary.cancelImport}
-                      onReorder={mediaLibrary.reorder}
-                      onRemove={mediaLibrary.remove}
-                      onUndoRemove={mediaLibrary.undoRemove}
-                      onExpireRemoval={mediaLibrary.expireRemoval}
-                      onDismissNotice={mediaLibrary.dismissNotice}
-                      onClearAll={mediaLibrary.clearAll}
-                      onBrowseTemplates={() => navigation.openTab('home')}
-                      onStartNow={() => startFromLibrary()}
-                    />
-                  ) : (
-                    <DraftsTab
-                      embedded
-                      locale={locale}
-                      t={t}
-                      ready={ready && draftReady}
-                      draft={localDraft}
-                      draftSaving={draftSaving}
-                      draftFailed={draftFailed}
-                      draftDiscarding={draftDiscarding}
-                      draftDiscardFailed={draftDiscardFailed}
-                      projects={history.projects}
-                      notice={historyNotice}
-                      onResumeDraft={() => { void resumeDraft(); }}
-                      onDeleteDraft={() => { void draftStorage.deleteSavedDraft(); }}
-                      onOpenProject={reopen}
-                      onDeleteProject={history.remove}
-                      onBrowseTemplates={() => navigation.openTab('home')}
-                      onOpenMedia={() => navigation.openTab('media')}
-                    />
-                  )}
-                </VaultTab>
+                  onStartNow={() => startFromLibrary()}
+                />
+              )}
+              {tab === 'drafts' && (
+                <DraftsTab
+                  locale={locale}
+                  t={t}
+                  ready={ready && draftReady}
+                  draft={localDraft}
+                  draftSaving={draftSaving}
+                  draftFailed={draftFailed}
+                  draftDiscarding={draftDiscarding}
+                  draftDiscardFailed={draftDiscardFailed}
+                  projects={history.projects}
+                  notice={historyNotice}
+                  onResumeDraft={() => { void resumeDraft(); }}
+                  onDeleteDraft={() => { void draftStorage.deleteSavedDraft(); }}
+                  onOpenProject={reopen}
+                  onDeleteProject={history.remove}
+                  onBrowseTemplates={() => navigation.openTab('home')}
+                  onOpenMedia={() => navigation.openTab('media')}
+                />
               )}
               {tab === 'ai' && (
                 <ProjectScreen

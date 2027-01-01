@@ -23,8 +23,7 @@ test('the shared prompt is selected for manual copying when clipboard access is 
   await prompt.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(0, 0));
   await copy.click();
   await expect.poll(selection).toEqual([0, length]);
-  await page.getByRole('tab', { name: /我的/ }).click();
-  await page.getByTestId('vault-tab-drafts').click();
+  await page.getByRole('tab', { name: /草稿夾/ }).click();
   await expect(page.locator('main')).not.toContainText('ZIP');
   await page.getByRole('link', { name: 'ReelsOnBeat home' }).click();
   await expect(button(page, '選取照片或影片')).toBeVisible();

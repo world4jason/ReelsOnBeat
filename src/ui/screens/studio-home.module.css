@@ -1,18 +1,5 @@
-.intro {
-  padding: 20px 0 16px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 24px;
-}
-
-.introCopy {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px 18px;
-  min-width: 0;
+.homeRoot {
+  padding-top: 14px;
 }
 
 .sectionEyebrow {
@@ -21,32 +8,6 @@
   font-weight: 650;
   letter-spacing: 0.15em;
   text-transform: uppercase;
-}
-
-.introCopy h1 {
-  margin: 0;
-  font-size: clamp(24px, 2.8vw, 34px);
-  font-weight: 670;
-  line-height: 1.12;
-  letter-spacing: -0.035em;
-  text-wrap: balance;
-}
-
-.introMeta {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  color: #8e939d;
-  font-size: 12px;
-}
-
-.introMeta > i {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: #55575c;
 }
 
 .heroSecondary {
@@ -954,12 +915,8 @@
 }
 
 @media (max-width: 800px) {
-  .intro {
-    padding: 16px 0 13px;
-  }
-
-  .introCopy h1 {
-    font-size: clamp(23px, 5vw, 30px);
+  .homeRoot {
+    padding-top: 10px;
   }
 
   .discoveryBar {
@@ -982,22 +939,8 @@
 }
 
 @media (max-width: 560px) {
-  .intro {
-    padding: 12px 0 11px;
-    gap: 6px;
-  }
-
-  .introCopy {
-    gap: 5px 12px;
-  }
-
-  .introCopy h1 {
-    font-size: clamp(21px, 6.2vw, 26px);
-  }
-
-  .introMeta {
-    gap: 7px;
-    font-size: 11px;
+  .homeRoot {
+    padding-top: 8px;
   }
 
   .poolBanner {

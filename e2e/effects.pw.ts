@@ -300,7 +300,7 @@ test('portal: a short video moves in the export, loops and plays with the score'
   await expect(page.locator('video')).toHaveJSProperty('muted', false);
   await expect(link).toBeVisible();
   await page.getByRole('button', { name: '做新的' }).click();
-  await page.getByRole('tab', { name: /我的/ }).click();
+  await page.getByRole('tab', { name: /草稿夾/ }).click();
   const row = page.getByTestId('history-row').first();
   await expect(row).toContainText('時光門');
   await page.reload();
@@ -407,7 +407,7 @@ test('pairs: the preview, MP4 and reopened project use the chosen months and ord
   expect(boxes.map((_, i) => identify(frame![i]!.rgb))).toEqual(final);
 
   await choose(page, '做新的');
-  await page.getByRole('tab', { name: /我的/ }).click();
+  await page.getByRole('tab', { name: /草稿夾/ }).click();
   const row = page.getByTestId('history-row').first();
   await expect(row).toContainText('雙月格');
   await page.reload();

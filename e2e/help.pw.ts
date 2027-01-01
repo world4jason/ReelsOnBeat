@@ -6,10 +6,11 @@ import { colourClip } from './helpers/mp4';
 test('help and local feedback are reachable on a small phone', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/zh-tw');
-  // Mobile bottom navigation bar keeps Home, Guide, centered + create action, AI and Library within reach.
-  for (const label of ['首頁', '教學', 'AI', '我的']) {
+  // Mobile bottom navigation bar keeps Home, Media, centered + create action, AI and Drafts within reach; Guide (?) sits in header.
+  for (const label of ['首頁', '素材', 'AI', '草稿夾']) {
     await expect(page.getByRole('tab', { name: label })).toBeInViewport({ ratio: 1 });
   }
+  await expect(page.getByTestId('header-guide-btn')).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: '選取照片或影片' })).toBeInViewport({ ratio: 1 });
   const helpLink = page.getByRole('link', { name: '使用說明' });
   await expect(helpLink).toHaveAttribute('href', '/zh-tw/help');

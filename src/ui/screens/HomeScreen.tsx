@@ -473,19 +473,9 @@ export default function HomeScreen({
   const isWideGrid = discovery.category === 'widescreen' || discovery.orientation === 'landscape';
 
   return (
-    <div ref={root}>
+    <div ref={root} className={css.homeRoot}>
       <div inert={!!story}>
-        <section className={css.intro}>
-          <div className={css.introCopy}>
-            <h1>{copy.title}</h1>
-            <p className={css.introMeta}>
-              {t.noSignup}
-              <i />
-              <Icon name="lock" className="size-3.5" />
-              {t.noUpload}
-            </p>
-          </div>
-        </section>
+        <h1 className="sr-only">{copy.title}</h1>
 
         {poolCount > 0 && (
           <section className={css.poolBanner} aria-label={copy.poolTitle(poolCount)} data-testid="home-library-banner">
