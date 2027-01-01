@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { startable } from './verification/admission.mjs';
 import { classify } from './verification/classify.mjs';
@@ -32,4 +33,33 @@ assert.deepEqual(classify(['title-fonts'], files), { kind: 'export', background:
 assert.deepEqual(classify(['nothing-matches'], files), { kind: 'export', background: false });
 assert.deepEqual(classify(['-c', 'playwright.guide.config.ts'], files), { kind: 'export', background: false });
 assert.deepEqual(classify(['a.pw', '-g', 'title'], files), { kind: 'export', background: false }, 'an unknown shape is treated as an export');
+const actual = Object.fromEntries(['edit', 'desktop-export', 'studio-nav'].map(name => {
+  const path = 'e2e/' + name + '.pw.ts';
+  return [path, readFileSync(new URL('../' + path, import.meta.url), 'utf8')];
+}));
+assert.equal(classify(['e2e/edit.pw.ts:59', 'e2e/studio-nav.pw.ts:32'], actual).kind, 'light');
+assert.equal(classify(['e2e/edit.pw.ts', 'e2e/desktop-export.pw.ts'], actual).kind, 'export');
+const turn = (id, root, served) => ({ ...t(id, 'export'), root, served, rotation: 1 });
+const batch = [turn(2, 'A', 1), turn(3, 'A', 1), turn(4, 'B', 0), turn(5, 'C', 0)];
+assert.deepEqual(ids(...batch), [4]);
+assert.deepEqual(ids(...batch, t(6, 'export')), [2], 'older clients still see FIFO');
+assert.deepEqual(ids(batch[0], { ...t(3, 'solo'), rotation: 1 }, batch[2]), [2]);
+const mixed = { ...files, 'mixed.pw.ts': [
+  "test('ui', async ({page}) => {", '  await page.title();', '});',
+  "test('encode', async ({page}) => {", "  await page.waitForEvent('download');", '});',
+].join('\n') };
+assert.equal(classify(['mixed.pw.ts:1'], mixed).kind, 'light');
+assert.equal(classify(['mixed.pw.ts:4'], mixed).kind, 'export');
+assert.equal(classify(['mixed.pw.ts:1', 'mixed.pw.ts:4'], mixed).kind, 'export');
+assert.equal(classify(['mixed.pw.ts:1'], mixed, true).kind, 'export', 'keep existing timeout');
+const sample = (id, started = 0) => ({ ...t(id, 'export', started), task: 'sample', rotation: 2, served: 0 });
+const parallel = (...tickets) => startable(tickets, { parallelSamples: true });
+assert.deepEqual(parallel(sample(1), sample(2), sample(3), t(4, 'light')), [1, 2, 4]);
+assert.deepEqual(parallel(sample(1, 1), { ...sample(2), root: '/1' }, sample(3)), [3]);
+assert.deepEqual(parallel(sample(1, 1), t(2, 'export'), sample(3)), []);
+assert.deepEqual(parallel(t(1, 'export', 1), sample(2)), []);
+assert.deepEqual(parallel({ ...sample(1, 1), rotation: 1 }, sample(2)), []);
+assert.deepEqual(parallel(sample(1, 1), t(2, 'solo'), sample(3)), []);
+assert.deepEqual(ids(sample(1), sample(2)), [1], 'unknown or elevated pressure');
+assert.deepEqual(ids(sample(1, 1), sample(2, 1), sample(3)), []);
 console.log('verification queue ok');

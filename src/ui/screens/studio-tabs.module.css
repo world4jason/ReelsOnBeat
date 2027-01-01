@@ -393,6 +393,29 @@
   color: #ffffff;
 }
 
+.tileInspect {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #f3f4f6;
+}
+
+.tileInspect > span {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 76%);
+}
+
 .liftedTile {
   position: relative;
   width: 100%;

@@ -21,6 +21,7 @@ test('a new desktop edit exports 4K without changing the quality', async ({ page
   await openDesktopEditor(page);
   await expect(page.getByRole('combobox', { name: '匯出畫質', exact: true })).toHaveValue('2160');
   await page.getByRole('button', { name: '製作影片', exact: true }).click();
+  await page.getByRole('dialog', { name: '匯出設定' }).getByRole('button', { name: '開始匯出' }).click();
   const link = page.getByRole('link', { name: '下載影片檔' });
   await expect(link).toBeVisible({ timeout: 300_000 });
   const waiting = page.waitForEvent('download');
@@ -39,6 +40,7 @@ test('a desktop without 4K encoding can still open the editor and choose 1080p',
   });
   await openDesktopEditor(page);
   await page.getByRole('button', { name: '製作影片', exact: true }).click();
+  await page.getByRole('dialog', { name: '匯出設定' }).getByRole('button', { name: '開始匯出' }).click();
   const alert = page.getByRole('alertdialog');
   await expect(alert).toContainText('改選較低畫質');
   await alert.getByRole('button', { name: '關閉', exact: true }).click();
@@ -49,5 +51,6 @@ test('a desktop without 4K encoding can still open the editor and choose 1080p',
   await alert.getByRole('button', { name: '繼續編輯', exact: true }).click();
   await page.getByRole('combobox', { name: '匯出畫質', exact: true }).selectOption('1080');
   await page.getByRole('button', { name: '製作影片', exact: true }).click();
+  await page.getByRole('dialog', { name: '匯出設定' }).getByRole('button', { name: '開始匯出' }).click();
   await expect(page.getByText(/^成品 1080p .*平均總碼率/)).toBeVisible({ timeout: 300_000 });
 });

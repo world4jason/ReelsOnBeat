@@ -1,6 +1,6 @@
 import { closestCenter, DndContext, type DragEndEvent, DragOverlay } from '@dnd-kit/core';
 import { rectSortingStrategy, SortableContext, useSortable } from '@dnd-kit/sortable';
-import { type DragEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_PHOTOS, MIN_PHOTOS } from '../../core/timeline';
 import type { MediaLibraryNotice } from '../../features/media-library/use-media-library';
 import { type Dictionary, fill, type Locale } from '../../i18n';
@@ -9,6 +9,7 @@ import AlertDialog, { ALERT_ROW } from '../AlertDialog';
 import type { Photo } from '../editor-state';
 import Icon from '../Icon';
 import { templateLimits } from '../template-limits';
+import PixelInspector from './PixelInspector';
 import { usePhotoDrag } from './use-photo-drag';
 import css from './studio-tabs.module.css';
 
@@ -128,13 +129,17 @@ function LibraryTile({
   index,
   t,
   tileAriaLabel,
+  inspectAriaLabel,
   onRemove,
+  onInspect,
 }: {
   photo: Photo;
   index: number;
   t: Dictionary;
   tileAriaLabel: string;
+  inspectAriaLabel: string;
   onRemove: (id: string) => void;
+  onInspect: (id: string) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: photo.id });
   const isVideo = Boolean(photo.videoOriginal || photo.motion);
@@ -194,6 +199,16 @@ function LibraryTile({
             <Icon name="cross" className="size-3.5" />
           </span>
         </button>
+
+        <button
+          type="button"
+          className={`focus-inset ${css.tileInspect}`}
+          aria-label={inspectAriaLabel}
+          title={t.pixelInspect}
+          onClick={() => onInspect(photo.id)}
+        >
+          <span aria-hidden="true"><Icon name="image" className="size-3.5" /></span>
+        </button>
       </div>
     </li>
   );
@@ -244,6 +259,8 @@ export default function MediaLibraryTab({
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropOver, setDropOver] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [inspectId, setInspectId] = useState<string | null>(null);
+  const closeInspector = useCallback(() => setInspectId(null), []);
 
   const ids = useMemo(() => items.map((item) => item.id), [items]);
   const { grid, sensors, accessibility } = usePhotoDrag<HTMLOListElement>(t, ids);
@@ -458,7 +475,9 @@ export default function MediaLibraryTab({
                       index={index}
                       t={t}
                       tileAriaLabel={c.tileLabel(index + 1, photo.name)}
+                      inspectAriaLabel={`${t.pixelInspect} ${fill(t.photoTile, index + 1)} ${photo.name}`}
                       onRemove={onRemove}
+                      onInspect={setInspectId}
                     />
                   ))}
                 </SortableContext>
@@ -525,6 +544,24 @@ export default function MediaLibraryTab({
             </button>
           </div>
         </AlertDialog>
+      )}
+
+      {inspectId && items.length > 0 && (
+        <PixelInspector
+          photos={items}
+          initialPhotoId={inspectId}
+          copy={{
+            title: t.pixelViewerTitle,
+            fit: t.pixelViewerFit,
+            sourceSize: t.pixelViewerSourceSize,
+            zoom: t.zoom,
+            previous: t.pixelViewerPrevious,
+            next: t.pixelViewerNext,
+            close: t.close,
+            itemNumber: (current, total) => `${current} / ${total}`,
+          }}
+          onClose={closeInspector}
+        />
       )}
     </section>
   );

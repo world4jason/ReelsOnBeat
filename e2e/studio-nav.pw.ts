@@ -29,17 +29,19 @@ async function dragTile(page: Page, fromIndex: number, toIndex: number) {
   await page.waitForTimeout(80);
 }
 
-test('desktop puts Guide, Media, AI and Drafts in the header without a Home tab', async ({ page }) => {
+test('desktop puts Media, AI and Drafts in the header without a Home tab, plus Guide (?) and a single create action', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto('/zh-tw');
 
   const desktopNav = page.getByTestId('desktop-nav');
   await expect(desktopNav).toBeVisible();
   await expect(page.getByTestId('mobile-nav')).toBeHidden();
-  await expect(desktopNav.getByRole('tab')).toHaveText(['教學', '素材', 'AI', '草稿夾']);
+  await expect(desktopNav.getByRole('tab')).toHaveText(['素材', 'AI', '草稿夾']);
   await expect(desktopNav.getByRole('tab', { name: '首頁' })).toHaveCount(0);
+  await expect(page.getByTestId('desktop-create-btn')).toBeVisible();
+  await expect(page.getByRole('button', { name: '選取照片或影片' })).toHaveCount(1);
 
-  await desktopNav.getByRole('tab', { name: '教學' }).click();
+  await page.getByTestId('header-guide-btn').click();
   await expect(page.getByRole('heading', { level: 1, name: '怎麼玩 ReelsOnBeat' })).toBeVisible();
 
   await desktopNav.getByRole('tab', { name: '素材' }).click();
@@ -53,40 +55,46 @@ test('desktop puts Guide, Media, AI and Drafts in the header without a Home tab'
 
   // Clicking the brand logo returns to the home template gallery.
   await page.getByRole('link', { name: 'ReelsOnBeat home' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: '選一個模板，剪出你的回憶。' })).toBeVisible();
+  await expect(page.getByTestId('discovery-bar')).toBeVisible();
 });
 
-test('mobile shows a 5-tab bottom bar with Home on the left, Drafts on the right, and hides it in the editor', async ({ page }) => {
+test('mobile shows a 5-slot bottom bar (Home, Media, +, AI, Drafts), Guide (?) in the header, and hides the bar in the editor', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/zh-tw');
 
   const mobileNav = page.getByTestId('mobile-nav');
   await expect(mobileNav).toBeVisible();
   await expect(page.getByTestId('desktop-nav')).toBeHidden();
-  await expect(mobileNav.getByRole('tab')).toHaveText(['首頁', '教學', '素材', 'AI', '草稿夾']);
+  await expect(mobileNav.getByRole('tab')).toHaveText(['首頁', '素材', 'AI', '草稿夾']);
+  const createBtn = page.getByTestId('mobile-create-btn');
+  await expect(createBtn).toBeVisible();
+  await expect(page.getByRole('button', { name: '選取照片或影片' })).toHaveCount(1);
+  await expect(page.getByTestId('header-guide-btn')).toBeInViewport({ ratio: 1 });
 
-  // Verify visual left-to-right order in the viewport.
-  const boxes = await mobileNav.getByRole('tab').evaluateAll((nodes) =>
+  // Verify visual left-to-right order: Home < Media < (+) < AI < Drafts.
+  const tabBoxes = await mobileNav.getByRole('tab').evaluateAll((nodes) =>
     nodes.map((node) => {
       const rect = node.getBoundingClientRect();
       return { left: rect.left, bottom: rect.bottom };
     }),
   );
-  for (let i = 1; i < boxes.length; i++) {
-    expect(boxes[i]!.left).toBeGreaterThan(boxes[i - 1]!.left);
-  }
-  expect(boxes[0]!.bottom).toBeLessThanOrEqual(667);
+  const createBox = (await createBtn.boundingBox())!;
+  expect(tabBoxes[0]!.left).toBeLessThan(tabBoxes[1]!.left);
+  expect(tabBoxes[1]!.left).toBeLessThan(createBox.x);
+  expect(createBox.x).toBeLessThan(tabBoxes[2]!.left);
+  expect(tabBoxes[2]!.left).toBeLessThan(tabBoxes[3]!.left);
+  expect(tabBoxes[0]!.bottom).toBeLessThanOrEqual(667);
 
-  await mobileNav.getByRole('tab', { name: '教學' }).click();
+  await page.getByTestId('header-guide-btn').click();
   await expect(page.getByRole('heading', { level: 1, name: '怎麼玩 ReelsOnBeat' })).toBeVisible();
 
   await mobileNav.getByRole('tab', { name: '草稿夾' }).click();
   await expect(page.getByTestId('drafts-empty')).toBeVisible();
 
   await mobileNav.getByRole('tab', { name: '首頁' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: '選一個模板，剪出你的回憶。' })).toBeVisible();
+  await expect(page.getByTestId('discovery-bar')).toBeVisible();
 
-  // Add media via the Media tab and verify the bottom bar hides upon entering the editor.
+  // Add media via Media tab and verify the bottom bar hides upon entering the editor.
   await mobileNav.getByRole('tab', { name: '素材' }).click();
   const photos = await makeMany(page, 6);
   const chooser = page.waitForEvent('filechooser');
@@ -237,17 +245,19 @@ test('mobile StoryViewer picker works right after swipe and across saved-draft c
 
   const layering = await exportSheet.evaluate((dialog) => {
     const backdrop = dialog.parentElement!;
-    const editor = backdrop.previousElementSibling as HTMLElement | null;
+    const editor = document.querySelector<HTMLElement>('[inert]');
     const editorZ = editor ? getComputedStyle(editor).zIndex : null;
     const backdropZ = getComputedStyle(backdrop).zIndex;
     return {
+      portaledToBody: backdrop.parentElement === document.body,
       editorZ,
       backdropZ,
       editorCoversBackdrop: editorZ !== null && editorZ !== 'auto' && Number(editorZ) >= Number(backdropZ),
     };
   });
+  expect(layering.portaledToBody).toBe(true);
   expect(layering.editorCoversBackdrop).toBe(false);
-  expect(Number(layering.backdropZ)).toBeGreaterThanOrEqual(20);
+  expect(Number(layering.backdropZ)).toBeGreaterThanOrEqual(50);
 
   // Cancel export settings, confirm editor responds again, and verify Text sheet also renders above .editor.
   await exportSheet.getByRole('button', { name: '取消', exact: true }).click();
@@ -260,7 +270,137 @@ test('mobile StoryViewer picker works right after swipe and across saved-draft c
     const editor = document.querySelector<HTMLElement>('[inert]');
     const editorZ = editor ? getComputedStyle(editor).zIndex : null;
     const backdropZ = getComputedStyle(backdrop).zIndex;
-    return editorZ !== null && editorZ !== 'auto' && Number(editorZ) >= Number(backdropZ);
+    return {
+      portaledToBody: backdrop.parentElement === document.body,
+      covered: editorZ !== null && editorZ !== 'auto' && Number(editorZ) >= Number(backdropZ),
+    };
   });
-  expect(textLayering).toBe(false);
+  expect(textLayering.portaledToBody).toBe(true);
+  expect(textLayering.covered).toBe(false);
+  await textSheet.getByRole('button', { name: '完成', exact: true }).click();
+
+  // 4. On a small phone (375x667), Template & Music tab keeps vertical preview readable, scrolls above the bottom bar, and supports Compatible-only filter.
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.getByRole('button', { name: '模板與配樂', exact: true }).click();
+  const compatibleToggle = page.getByTestId('filter-compatible-only');
+  await expect(compatibleToggle).toBeVisible();
+  const layout = await page.evaluate(() => {
+    const canvas = document.querySelector<HTMLElement>('[data-testid="preview-canvas"]');
+    const dockContent = document.querySelector<HTMLElement>('[data-settings="true"] [data-settings="true"]');
+    const bottom = document.querySelector<HTMLElement>('[data-return="make"]')?.parentElement;
+    return {
+      previewHeight: canvas ? canvas.getBoundingClientRect().height : 0,
+      dockBottom: dockContent ? dockContent.getBoundingClientRect().bottom : 0,
+      bottomTop: bottom ? bottom.getBoundingClientRect().top : 0,
+    };
+  });
+  expect(layout.previewHeight).toBeGreaterThanOrEqual(135);
+  expect(layout.dockBottom).toBeLessThanOrEqual(layout.bottomTop + 1);
+
+  const allTemplateCount = await page.locator('[role="group"][aria-label="模板"] button[data-template-id]').count();
+  await compatibleToggle.click();
+  await expect(compatibleToggle).toHaveAttribute('aria-pressed', 'true');
+  const compatibleCount = await page.locator('[role="group"][aria-label="模板"] button[data-template-id]').count();
+  expect(compatibleCount).toBeGreaterThan(0);
+  expect(compatibleCount).toBeLessThan(allTemplateCount);
+});
+
+test('curated shelves, category pills, music vibe filters, hover audio toggle, swipe-listen, and similar switcher work cleanly', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/zh-tw');
+
+  // 1. Default curated shelves partition every offered template with zero duplicates, lead with Featured -> Recap -> Cinema, and separate 16:9.
+  const shelves = page.getByTestId('template-shelf');
+  await expect(shelves).toHaveCount(6);
+  await expect(shelves.first()).toHaveAttribute('data-shelf', 'featured');
+  await expect(shelves.first().getByRole('heading', { level: 2 })).toHaveText('Featured');
+  await expect(shelves.nth(1)).toHaveAttribute('data-shelf', 'fast-beat');
+  await expect(shelves.nth(1).getByRole('heading', { level: 2 })).toHaveText('Recap');
+  await expect(shelves.nth(2)).toHaveAttribute('data-shelf', 'cinema');
+  await expect(shelves.nth(2).getByRole('heading', { level: 2 })).toHaveText('Cinema');
+  const widescreenShelf = page.locator('[data-testid="template-shelf"][data-shelf="widescreen"]');
+  await expect(widescreenShelf.locator('[data-testid="template-card"][data-id="cinema"]')).toBeVisible();
+  await expect(widescreenShelf.locator('[data-testid="template-card"][data-id="shibuya-night"]')).toBeVisible();
+  const cardIds = await page.getByTestId('template-card').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-id')));
+  expect(new Set(cardIds).size).toBe(cardIds.length);
+
+  // 1b. Starring templates works from cards and StoryViewer, persists across reload, and filters via "我的收藏".
+  const loveStar = page.locator('[data-testid="template-star"][data-star-id="love-film"]');
+  await loveStar.click();
+  await expect(loveStar).toHaveAttribute('aria-pressed', 'true');
+  const starredPill = page.getByTestId('category-pill-starred');
+  await expect(starredPill).toContainText('1');
+
+  await page.getByTestId('swipe-listen-btn').click();
+  const starPreviewDialog = page.getByRole('dialog');
+  await expect(starPreviewDialog).toBeVisible();
+  const storyStar = starPreviewDialog.getByTestId('story-star-button');
+  await storyStar.click();
+  await expect(storyStar).toHaveAttribute('aria-pressed', 'true');
+  await starPreviewDialog.getByRole('button', { name: '關閉' }).click();
+  await expect(starredPill).toContainText('2');
+
+  await page.reload();
+  await expect(page.getByTestId('category-pill-starred')).toContainText('2');
+  await page.getByTestId('category-pill-starred').click();
+  await expect(page.getByTestId('template-card')).toHaveCount(2);
+  await page.locator('[data-testid="template-star"][data-star-id="love-film"]').click();
+  await expect(page.getByTestId('template-card')).toHaveCount(1);
+  await page.getByRole('button', { name: '回到策展瀏覽' }).click();
+  await expect(page.getByTestId('template-shelf')).toHaveCount(6);
+
+  // 2. Category pill switches to full filtered grid, and Back returns to curated shelves.
+  await page.getByTestId('category-pill-widescreen').click();
+  await expect(page.getByTestId('filtered-results')).toBeVisible();
+  await expect(page.getByTestId('template-shelf')).toHaveCount(0);
+  await expect(page.locator('[data-testid="template-card"][data-id="cinema"]')).toBeVisible();
+  await expect(page.locator('[data-testid="template-card"][data-id="love-film"]')).toHaveCount(0);
+  await page.getByRole('button', { name: '回到策展瀏覽' }).click();
+  await expect(page.getByTestId('template-shelf')).toHaveCount(6);
+
+  // 3. Advanced filter drawer filters by music vibe.
+  await page.getByTestId('discovery-filter-toggle').click();
+  await expect(page.getByTestId('discovery-filter-panel')).toBeVisible();
+  await page.getByTestId('vibe-chip-high-energy').click();
+  const vibes = await page.getByTestId('template-card').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-vibe')));
+  expect(vibes.length).toBeGreaterThan(0);
+  expect(vibes.every((v) => v === 'high-energy')).toBe(true);
+  await page.getByRole('button', { name: '重設' }).click();
+  await expect(page.getByTestId('template-shelf')).toHaveCount(6);
+
+  // 4. Desktop hover-listen toggle flips cleanly.
+  const hoverToggle = page.getByTestId('hover-audio-toggle');
+  await expect(hoverToggle).toHaveAttribute('aria-pressed', 'false');
+  await hoverToggle.click();
+  await expect(hoverToggle).toHaveAttribute('aria-pressed', 'true');
+
+  // 5. Swipe & listen button opens StoryViewer with Similar vibes quick-jump chips.
+  await page.getByTestId('swipe-listen-btn').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  const initialName = await dialog.getAttribute('aria-label');
+  const similarStrip = dialog.getByTestId('story-similar-strip');
+  await expect(similarStrip).toBeVisible();
+  const firstSimilar = similarStrip.getByRole('button').first();
+  await firstSimilar.click();
+  await expect(dialog).not.toHaveAttribute('aria-label', initialName!);
+  await dialog.getByRole('button', { name: '關閉' }).click();
+
+  // 6. Adding 6 items to Media Library unlocks the dynamic "Fits your 6 items" category pill.
+  await page.getByTestId('desktop-tab-media').click();
+  const photos = await makeMany(page, 6);
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('library-add-empty').click();
+  await (await chooser).setFiles(photos);
+  await expect(page.getByTestId('library-tile')).toHaveCount(6);
+  await page.getByRole('button', { name: '去選模板套用' }).click();
+
+  const fitsPill = page.getByTestId('category-pill-fits-library');
+  await expect(fitsPill).toBeVisible();
+  await fitsPill.click();
+  const mins = await page
+    .locator('[data-testid="template-card"] [data-testid="template-min-badge"]')
+    .evaluateAll((nodes) => nodes.map((n) => Number(n.getAttribute('data-min'))));
+  expect(mins.length).toBeGreaterThanOrEqual(3);
+  expect(mins.every((m) => m <= 6)).toBe(true);
 });

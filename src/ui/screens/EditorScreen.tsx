@@ -25,7 +25,7 @@ import Icon from '../Icon';
 import { editorScene } from '../editor-scene';
 import { VIDEO_FILE_NAME } from '../../platform/share';
 import { type Adjustment, controls, preset, reshuffle } from '../../templates/adjustments';
-import { fixedTrackLabel, LengthMusic } from './LengthMusic';
+import { fixedTrackLabel, LengthMusic, TimingDetails } from './LengthMusic';
 import { selectedSoundtrack } from '../../media/soundtrack';
 import { selectedSoundtrackAvailable } from '../../media/audio-availability';
 import { templateName } from '../template-names';
@@ -38,7 +38,7 @@ import TemplatePicker from './TemplatePicker';
 import { frameTimecode, renderedTimeline, videoSlotHints } from './timeline-model';
 import PhotoGrid from './PhotoGrid';
 import ExportQualityEstimate from './ExportQualityEstimate';
-import PixelInspector from './PixelInspector';
+import summaryCss from './media-summary.module.css';
 
 /** An icon alone: a word under it would reach the template's heading. The hit area is 44 px. */
 function Tool({ label, onClick, children }: { label: string; onClick: (button: HTMLElement) => void; children: ReactNode }) {
@@ -56,6 +56,10 @@ function Tool({ label, onClick, children }: { label: string; onClick: (button: H
 
 function formatMessage(template: string, values: Record<string, string | number>) {
   return template.replace(/\{(\w+)\}/g, (_match, key: string) => String(values[key] ?? ''));
+}
+
+function localDateStamp(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
 function RemovalOffer({ t, onUndo, onExpire }: { t: Dictionary; onUndo: () => void; onExpire: () => void }) {
@@ -375,12 +379,6 @@ export default function EditorScreen({
   const exporting = percent !== null;
   const locked = exporting || importing;
 
-  const requestExport = (trigger: HTMLButtonElement) => {
-    if (window.matchMedia('(max-width: 950px)').matches) {
-      exportTrigger.current = trigger;
-      setExportSettingsOpen(true);
-    } else onMake(quality, exportName);
-  };
   const audioInput = useRef<HTMLInputElement>(null);
   const [loadingAudio, setLoadingAudio] = useState(false);
   const [audioError, setAudioError] = useState(false);
@@ -412,7 +410,17 @@ export default function EditorScreen({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exportSettingsOpen, setExportSettingsOpen] = useState(false);
   const exportTrigger = useRef<HTMLButtonElement | null>(null);
+  const generatedExportName = useRef<string | null>(null);
   const exportSettingsWasOpen = useRef(false);
+  const requestExport = (trigger: HTMLButtonElement) => {
+    exportTrigger.current = trigger;
+    if (!exportName.trim() || exportName === generatedExportName.current) {
+      const nextDefault = `${templateName(locale, t, id)}-${localDateStamp()}`;
+      generatedExportName.current = nextDefault;
+      onExportNameChange(nextDefault);
+    }
+    setExportSettingsOpen(true);
+  };
   const [pickerMounted, setPickerMounted] = useState(false);
   const [original, compare] = useState(false);
   const [notice, setNotice] = useState(0);
@@ -498,12 +506,10 @@ export default function EditorScreen({
   }, [exportSettingsOpen, exporting]);
   const totalFrames = tpl.frames(photos.length);
   const landscape = tpl.stage && tpl.stage.width > tpl.stage.height;
-  const previewHint = !missing && !exporting && !importing && !panel && (
-    <p className={css.previewHint}>{t.previewQuality.replace('{quality}', quality === 2160 ? '4K' : quality + 'p')}</p>
-  );
+  const exportPreviewWarning = t.previewQuality.replace('{quality}', quality === 2160 ? '4K' : quality + 'p');
   const outputSize = exportDimensions(stageFor(tpl), quality);
   const has4KSource = photos.some(photo => Math.max(photo.width, photo.height) >= 3840);
-  const qualityEstimate = <ExportQualityEstimate t={t} stage={stageFor(tpl)} quality={quality}
+  const qualityEstimate = <ExportQualityEstimate locale={locale} t={t} stage={stageFor(tpl)} quality={quality}
     durationSeconds={totalFrames / FPS} withAudio={!!timelineTrack} has4KSource={has4KSource} />;
   const qualityPicker = (
     <div className={css.qualityControl}>
@@ -516,7 +522,6 @@ export default function EditorScreen({
           <option value="2160">4K</option>
         </select>
       </label>
-      <p className={css.qualityHint}>{t.exportQualityHint}</p>
     </div>
   );
   const editorFrame = useRef<HTMLDivElement>(null);
@@ -666,8 +671,6 @@ export default function EditorScreen({
             </div>
           )}
         </div>
-        {previewHint}
-        {!exporting && !importing && photos.length > 0 && <PixelInspector t={t} photos={photos} />}
         <aside className={css.desktopInspector}>
           {importProgress && <div className={css.importProgress} role="status" data-testid="progressive-import-progress">
             <div className={css.importProgressCopy}>
@@ -693,21 +696,35 @@ export default function EditorScreen({
             {showTitleTool && <button type="button" disabled={exporting} onClick={onEditTitle}>{t.textPanel}</button>}
             {!importing && <button type="button" aria-pressed={settingsOpen} onClick={() => { setPickerMounted(true); setSettingsOpen(true); }}>{t.templateMusicTab}</button>}
           </div>
-          <div className={css.durationChoice} data-testid="media-range-summary" data-short={shortfall > 0 || overCapacity || !!usageNotice}>
-            <div aria-live="polite" data-testid="media-range-desktop-summary" aria-label={t.mediaRangeSummary}>
-              <strong data-testid="cut-length" data-frames={totalFrames}>{formatMessage(t.durationWithSeconds, { n: (totalFrames / FPS).toFixed(2) })} · {samplePreview ? `${t.sampleEdit} · ${fill(t.mediaCount, photos.length)}` : rangeHint}</strong>
-              <p>{selectedCountHint}</p>
-              <p>{usedCountHint}</p>
-              {mixedPhotoHint && <p>{mixedPhotoHint}</p>}
-              {shortfall > 0 && <span>{outputRequirement}</span>}
-              {overCapacity && <span>{overCapacityMessage}</span>}
-              {usageNotice && <span data-testid="usage-notice">{formatMessage(t.placedCount, { used, total: photos.length })} · {usageNotice}</span>}
-              {!shortfall && !usageNotice && selectedVideoCount === 0 && <span>{fixedMusic ? t.reorderOrReplace : photos.length >= photoLimit ? t.templateAtLimit : totalFrames >= FPS * maxSeconds ? formatMessage(t.durationAtLimit, { n: maxSeconds }) : formatMessage(t.extendByAdding, { n: maxSeconds })}</span>}
+          <div className={css.dockContent} data-settings={settingsOpen} inert={importing || undefined}>
+          <div className={css.durationChoice} data-testid="media-range-summary" data-short={shortfall > 0 || overCapacity || omitted > 0}>
+            <div className={summaryCss.content} aria-live="polite" data-testid="media-range-desktop-summary" aria-label={t.mediaRangeSummary}>
+              <strong data-testid="cut-length" data-frames={totalFrames}>
+                {formatMessage(t.durationWithSeconds, { n: (totalFrames / FPS).toFixed(1) })} · {omitted > 0 ? formatMessage(t.placedCount, { used, total: photos.length }) : fill(t.mediaCount, photos.length)}{samplePreview && ` · ${t.sampleEdit}`}
+              </strong>
+              {shortfall > 0 && <span className={summaryCss.alert}>{outputRequirement}</span>}
+              {overCapacity && <span className={summaryCss.alert}>{overCapacityMessage}</span>}
+              <details className={summaryCss.details}>
+                <summary>{t.mediaDetails}</summary>
+                <div>
+                  <p>{rangeHint}</p>
+                  <p>{selectedCountHint}</p>
+                  <p>{usedCountHint}</p>
+                  {usageNotice && <span data-testid="usage-notice">{formatMessage(t.placedCount, { used, total: photos.length })} · {usageNotice}</span>}
+                  {mixedPhotoHint && <p>{mixedPhotoHint}</p>}
+                  {id !== 'timeline' && <TimingDetails id={id} count={photos.length} duration={tpl.durationFor(photos.length)} capacity={selectedVideoCount ? undefined : photoLimit} maxSeconds={maxSeconds} paced={tpl.paced ? { ...tpl.paced, used } : undefined} value={preview.adjustment} t={t} />}
+                  {!tpl.paced && !shortfall && !overCapacity && selectedVideoCount === 0 && <p>{fixedMusic ? t.reorderOrReplace : photos.length >= photoLimit ? t.templateAtLimit : totalFrames >= FPS * maxSeconds ? formatMessage(t.durationAtLimit, { n: maxSeconds }) : formatMessage(t.extendByAdding, { n: maxSeconds })}</p>}
+                </div>
+              </details>
             </div>
           </div>
-          <div className={css.dockContent} data-settings={settingsOpen} inert={importing || undefined}>
           <div className={css.mobileSettings}>
-          {!importing && pickerMounted && <TemplatePicker adjustments={adjustments} locale={locale} t={t} scene={scene} photos={photos} disabled={exporting} onSelect={onTemplate} />}
+          {!importing && pickerMounted && <TemplatePicker adjustments={adjustments} locale={locale} t={t} scene={scene} photos={photos} disabled={exporting} onSelect={onTemplate}>
+            {id !== 'timeline' && <LengthMusic id={id} value={preview.adjustment}
+              soundtrackIsAvailable={soundtrackIsAvailable} unavailableLabel={unavailableLabel}
+              musicDisabled={musicDisabled} onMusicDisabled={onMusicDisabled}
+              disabled={exporting || !!missing} t={t} hasTrack={!!tpl.soundtrack} onAdjust={onAdjust} />}
+          </TemplatePicker>}
           {id === 'year-finale' && (
             <fieldset className={css.tools} aria-label={t.variantStyles}>
               <button type="button" disabled={exporting || !!missing}
@@ -741,10 +758,6 @@ export default function EditorScreen({
               ))}
             </fieldset>
           )}
-          {id !== 'timeline' && <LengthMusic id={id} count={photos.length} duration={tpl.durationFor(photos.length)} capacity={selectedVideoCount ? undefined : photoLimit} maxSeconds={maxSeconds} paced={tpl.paced ? { ...tpl.paced, used } : undefined} value={preview.adjustment}
-            soundtrackIsAvailable={soundtrackIsAvailable} unavailableLabel={unavailableLabel}
-            musicDisabled={musicDisabled} onMusicDisabled={onMusicDisabled}
-            disabled={exporting || !!missing} t={t} hasTrack={!!tpl.soundtrack} onAdjust={onAdjust} />}
           {spec && (
             <div className={css.tools}>
               <button type="button" disabled={exporting || !!missing} onClick={e => open('tune', e.currentTarget)}>
@@ -863,11 +876,6 @@ export default function EditorScreen({
             </button>
           )}
           <div className={css.desktopTopbarSpacer} />
-          <div className={css.desktopQualityInfo}>
-            {previewHint}
-            {qualityEstimate}
-            {timelineTrack && !preview.localAudio && <p className="text-[11px] leading-[14px] text-kit-text-2">{t.musicRightsNotice}</p>}
-          </div>
           {!exporting && empty < 0 && qualityPicker}
           {exporting ? <ExportBar t={t} percent={percent} onCancel={onCancel} /> : empty >= 0 ? (
             <button type="button" className={css.desktopExport} disabled={importing} onClick={onOpenPairs}>
@@ -889,6 +897,7 @@ export default function EditorScreen({
       title={t.exportSettings}
       label={t.exportSettings}
       doneLabel={t.startExport}
+      centered
       keyboard
       onCancel={() => setExportSettingsOpen(false)}
       onSwipeClose={() => setExportSettingsOpen(false)}
@@ -897,14 +906,25 @@ export default function EditorScreen({
       <div className={css.exportOptions}>
         <section className={css.exportMediaSummary} data-testid="media-range-summary" aria-label={t.mediaRangeSummary}>
           <h2>{t.mediaRangeSummary}</h2>
-          <p>{rangeHint}</p>
-          <p>{selectedCountHint}</p>
-          <p>{usedCountHint}</p>
-          {mixedPhotoHint && <p>{mixedPhotoHint}</p>}
+          <p>{formatMessage(t.durationWithSeconds, { n: (totalFrames / FPS).toFixed(2) })} · {fill(t.mediaCount, photos.length)}{samplePreview ? ` · ${t.sampleEdit}` : ''}</p>
+          <details>
+            <summary>{t.mediaDetails}</summary>
+            <div className={css.exportMediaDetails}>
+              <p>{rangeHint}</p>
+              <p>{selectedCountHint}</p>
+              <p>{usedCountHint}</p>
+              {mixedPhotoHint && <p>{mixedPhotoHint}</p>}
+              {shortfall > 0 && <p>{outputRequirement}</p>}
+              {overCapacity && <p>{overCapacityMessage}</p>}
+            </div>
+          </details>
         </section>
         <label htmlFor="export-file-name">{t.exportFileName}</label>
-        <input id="export-file-name" aria-label={t.exportFileName} type="text" autoComplete="off" enterKeyHint="done" maxLength={100}
-          placeholder={VIDEO_FILE_NAME.slice(0, -4)} value={exportName} onChange={event => onExportNameChange(event.currentTarget.value)} />
+        <div className={css.exportNameField}>
+          <input id="export-file-name" aria-label={t.exportFileName} type="text" autoComplete="off" enterKeyHint="done" maxLength={100}
+            placeholder={VIDEO_FILE_NAME.slice(0, -4)} value={exportName} onChange={event => onExportNameChange(event.currentTarget.value)} />
+          {!/\.mp4$/iu.test(exportName.trim()) && <span aria-hidden="true">.mp4</span>}
+        </div>
         <label htmlFor="export-resolution">{t.exportResolution}</label>
         <select id="export-resolution" aria-describedby="export-quality-hint export-estimate" aria-label={t.exportResolution} value={quality} onChange={event => onQualityChange(event.target.value === '2160' ? 2160 : event.target.value === '1080' ? 1080 : 720)}>
           <option value="720">720p</option>
@@ -912,15 +932,18 @@ export default function EditorScreen({
           <option value="2160">4K</option>
         </select>
         <p id="export-quality-hint" className={css.qualityHint}>{t.exportQualityHint}</p>
-        <div id="export-estimate">{qualityEstimate}</div>
-        {timelineTrack && !preview.localAudio && <p className="text-xs leading-5 text-kit-text-2">{t.musicRightsNotice}</p>}
+        <p className={css.exportPreviewWarning} data-testid="export-preview-warning">{exportPreviewWarning}</p>
+        <div id="export-estimate" className={css.exportEstimate}>{qualityEstimate}</div>
+        {timelineTrack && <p className={css.exportMusicNotice}>{t.musicRightsNotice}</p>}
       </div>
     </EditorSheet>}
-    {framingPhoto && <FramingDialog locale={locale} t={t} photo={framingPhoto} scene={preview} stage={stageFor(tpl)}
+    {framingPhoto && <FramingDialog locale={locale} t={t} photos={photos} initialPhotoId={framingPhoto.id} scene={preview} stage={stageFor(tpl)}
       onClose={() => setFramingId(null)}
-      onSet={(framing, videoEdit) => {
-        onFramePhoto(framingPhoto.id, framing);
-        if (videoEdit) onVideoEdit(framingPhoto.id, videoEdit);
+      onSet={updates => {
+        for (const update of updates) {
+          onFramePhoto(update.id, update.framing);
+          if (update.videoEdit) onVideoEdit(update.id, update.videoEdit);
+        }
         setFramingId(null);
       }} />}
     </>

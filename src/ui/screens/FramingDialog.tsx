@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { originalStillSource } from '../../media/photo-pipeline';
 import type { Dictionary, Locale } from '../../i18n';
 import type { Photo } from '../editor-state';
@@ -11,25 +11,38 @@ type Point = { x: number; y: number };
 type Props = {
   locale: Locale;
   t: Dictionary;
-  photo: Photo;
+  photos: readonly Photo[];
+  initialPhotoId: string;
   scene: Scene;
   stage: Stage;
   onClose: () => void;
-  onSet: (framing: PhotoFraming, videoEdit?: VideoEdit) => void;
+  onSet: (updates: readonly { id: string; framing: PhotoFraming; videoEdit?: VideoEdit }[]) => void;
 };
 
 type Drag = { pointer: number; x: number; y: number; startX: number; startY: number };
 type Pinch = { distance: number; zoom: number; anchorX: number; anchorY: number };
+type Draft = { framing: PhotoFraming; videoEdit?: VideoEdit };
 const MAX_ZOOM = 5;
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
-export default function FramingDialog({ locale, t, photo, scene, stage, onClose, onSet }: Props) {
+const navigationCopy = {
+  'zh-Hant': { previous: '上一個素材', next: '下一個素材' },
+  'zh-Hans': { previous: '上一个素材', next: '下一个素材' },
+  en: { previous: 'Previous media item', next: 'Next media item' },
+  ja: { previous: '前の素材', next: '次の素材' },
+} as const;
+
+export default function FramingDialog({ locale, t, photos, initialPhotoId, scene, stage, onClose, onSet }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const drag = useRef<Drag | undefined>(undefined);
   const pinch = useRef<Pinch | undefined>(undefined);
   const pointers = useRef(new Map<number, Point>());
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const [selectedId, setSelectedId] = useState(initialPhotoId);
+  const photo = photos.find(item => item.id === selectedId) ?? photos[0]!;
+  const photoIndex = Math.max(0, photos.findIndex(item => item.id === photo.id));
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [framing, setFraming] = useState<Point>(photo.framing ?? { x: 0.5, y: 0.5 });
   const [zoom, setZoom] = useState(photo.framing?.zoom ?? 1);
   const isVideo = !!photo.videoOriginal;
@@ -41,6 +54,72 @@ export default function FramingDialog({ locale, t, photo, scene, stage, onClose,
   });
   const [playing, setPlaying] = useState(false);
   const copy = videoEditCopy(locale);
+  const nav = navigationCopy[locale];
+
+  function saveDraft(nextFraming: Point, nextZoom: number, nextVideoEdit = videoEdit) {
+    setDrafts(current => ({
+      ...current,
+      [photo.id]: {
+        framing: { ...nextFraming, zoom: nextZoom },
+        ...(isVideo ? { videoEdit: nextVideoEdit } : {}),
+      },
+    }));
+  }
+
+  function changeFraming(next: Point, nextZoom = zoom) {
+    setFraming(next);
+    setZoom(nextZoom);
+    saveDraft(next, nextZoom);
+  }
+
+  function changeZoom(next: number) {
+    setZoom(next);
+    saveDraft(framing, next);
+  }
+
+  function updateVideoEdit(next: VideoEdit) {
+    setPlaying(false);
+    video.current?.pause();
+    setVideoEdit(next);
+    saveDraft(framing, zoom, next);
+    const element = video.current;
+    if (element && element.readyState >= 1) element.currentTime = next.startSeconds;
+  }
+
+  function selectPhoto(index: number) {
+    const nextPhoto = photos[index];
+    if (!nextPhoto || nextPhoto.id === photo.id) return;
+    video.current?.pause();
+    setPlaying(false);
+    pointers.current.clear();
+    drag.current = undefined;
+    pinch.current = undefined;
+    setSelectedId(nextPhoto.id);
+    const draft = drafts[nextPhoto.id];
+    setFraming(draft?.framing ?? nextPhoto.framing ?? { x: 0.5, y: 0.5 });
+    setZoom(draft?.framing.zoom ?? nextPhoto.framing?.zoom ?? 1);
+    const nextSeconds = Math.max(0, nextPhoto.videoSeconds ?? 0);
+    setVideoEdit(draft?.videoEdit ?? nextPhoto.videoEdit ?? {
+      startSeconds: 0,
+      endSeconds: nextSeconds,
+      extend: false,
+    });
+  }
+
+  const applyWheelZoom = useEffectEvent((delta: number) => changeZoom(clamp(zoom * Math.exp(-delta * 0.002), 1, MAX_ZOOM)));
+  const handleKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      onClose();
+      return;
+    }
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName))) return;
+    const nextIndex = photoIndex + (event.key === 'ArrowRight' ? 1 : -1);
+    if (nextIndex < 0 || nextIndex >= photos.length) return;
+    event.preventDefault();
+    selectPhoto(nextIndex);
+  });
   const startSeconds = videoEdit.startSeconds;
   const endSeconds = videoEdit.endSeconds;
   const baseVideoInfo = useMemo(() => isVideo
@@ -61,7 +140,7 @@ export default function FramingDialog({ locale, t, photo, scene, stage, onClose,
     function wheel(event: WheelEvent) {
       event.preventDefault();
       const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element!.clientHeight : 1);
-      setZoom(value => clamp(value * Math.exp(-delta * 0.002), 1, MAX_ZOOM));
+      applyWheelZoom(delta);
     }
     element.addEventListener('wheel', wheel, { passive: false });
     const observer = new ResizeObserver(measure);
@@ -74,12 +153,9 @@ export default function FramingDialog({ locale, t, photo, scene, stage, onClose,
   }, []);
 
   useEffect(() => {
-    function key(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose();
-    }
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [onClose]);
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, []);
 
   const source = photo.videoOriginal ?? originalStillSource(photo) ?? photo.large;
   const [sourceUrl, setSourceUrl] = useState<string>();
@@ -106,14 +182,6 @@ export default function FramingDialog({ locale, t, photo, scene, stage, onClose,
   const segmentHint = selectedSeconds > slotSeconds
     ? copy.long.replace('{seconds}', timeLabel(slotSeconds))
     : selectedSeconds < slotSeconds ? copy.short : '';
-
-  function updateVideoEdit(next: VideoEdit) {
-    setPlaying(false);
-    video.current?.pause();
-    setVideoEdit(next);
-    const element = video.current;
-    if (element && element.readyState >= 1) element.currentTime = next.startSeconds;
-  }
 
   function playSegment() {
     const element = video.current;
@@ -191,16 +259,15 @@ export default function FramingDialog({ locale, t, photo, scene, stage, onClose,
       const nextVisibleY = Math.min(1, size.height / nextHeight);
       const centerX = (first.x + second.x) / 2 - bounds.left;
       const centerY = (first.y + second.y) / 2 - bounds.top;
-      setZoom(nextZoom);
-      setFraming({
+      changeFraming({
         x: clamp(initialPinch.anchorX - (centerX - size.width / 2) / nextWidth, nextVisibleX / 2, 1 - nextVisibleX / 2),
         y: clamp(initialPinch.anchorY - (centerY - size.height / 2) / nextHeight, nextVisibleY / 2, 1 - nextVisibleY / 2),
-      });
+      }, nextZoom);
       return;
     }
     const initial = drag.current;
     if (!initial || initial.pointer !== event.pointerId) return;
-    setFraming({
+    changeFraming({
       x: clamp(initial.x - (event.clientX - initial.startX) / imageWidth, visibleX / 2, 1 - visibleX / 2),
       y: clamp(initial.y - (event.clientY - initial.startY) / imageHeight, visibleY / 2, 1 - visibleY / 2),
     });
@@ -229,6 +296,11 @@ export default function FramingDialog({ locale, t, photo, scene, stage, onClose,
             <h2 id="framing-title">{t.compositionTitle}</h2>
             <p>{photo.name}</p>
           </div>
+          {photos.length > 1 && <nav className={css.navigation} aria-label={t.photos}>
+            <button type="button" disabled={photoIndex === 0} onClick={() => selectPhoto(photoIndex - 1)} aria-label={nav.previous}>‹</button>
+            <span aria-live="polite">{photoIndex + 1} / {photos.length}</span>
+            <button type="button" disabled={photoIndex === photos.length - 1} onClick={() => selectPhoto(photoIndex + 1)} aria-label={nav.next}>›</button>
+          </nav>}
           <button type="button" className={css.close} onClick={onClose} aria-label={t.close}>×</button>
         </header>
         <p className={css.hint}>{t.framingDragHelp} <span className={css.mouseHelp}>{t.framingMouseHelp}</span><span className={css.touchHelp}>{t.framingTouchHelp}</span></p>
@@ -268,7 +340,7 @@ export default function FramingDialog({ locale, t, photo, scene, stage, onClose,
         <label className={css.zoom}>
           <span>−</span>
           <input type="range" min="1" max={MAX_ZOOM} step="0.01" value={zoom}
-            aria-label={t.zoom} onChange={event => setZoom(event.currentTarget.valueAsNumber)} />
+            aria-label={t.zoom} onChange={event => changeZoom(event.currentTarget.valueAsNumber)} />
           <span>+</span>
           <output aria-label={t.zoom} data-testid="framing-zoom-value">{Math.round(zoom * 100)}%</output>
         </label>
@@ -314,9 +386,10 @@ export default function FramingDialog({ locale, t, photo, scene, stage, onClose,
             : selectedSeconds >= slotSeconds && <p className={css.videoHint}>{copy.cannotExtend}</p>}
         </section>}
         <footer className={css.footer}>
-          <button type="button" className={css.reset} onClick={() => { setFraming({ x: 0.5, y: 0.5 }); setZoom(1); }}>{t.centerFraming}</button>
+          <button type="button" className={css.reset} onClick={() => changeFraming({ x: 0.5, y: 0.5 }, 1)}>{t.centerFraming}</button>
           <button type="button" className={css.cancel} data-testid="video-edit-cancel" onClick={onClose}>{t.cancel}</button>
-          <button type="button" className={css.apply} onClick={() => onSet({ x: focusX, y: focusY, zoom }, isVideo ? videoEdit : undefined)}>{t.applyFraming}</button>
+          <button type="button" className={css.apply} data-testid="framing-apply" onClick={() => onSet(Object.entries(drafts)
+            .map(([id, draft]) => ({ id, framing: draft.framing, ...(draft.videoEdit ? { videoEdit: draft.videoEdit } : {}) })))}>{t.applyFraming}</button>
         </footer>
       </dialog>
     </div>

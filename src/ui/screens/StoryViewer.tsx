@@ -7,6 +7,7 @@ import { offered } from '../../templates/registry';
 import TemplateArt from '../TemplateArt';
 import Icon from '../Icon';
 import { templateName } from '../template-names';
+import { discoveryCopy, similarTemplates, templateMusicVibe, templateSongLabel } from './template-discovery';
 import TemplatePreview from './TemplatePreview';
 
 type Direction = -1 | 1;
@@ -44,7 +45,7 @@ const poolStartLabel = (locale: Locale, count: number) =>
         : `用素材庫的 ${count} 個素材開始`;
 
 function MobileStoryViewer({
-  t, locale, start, origin, ready, libraryCount = 0, onUseLibrary, onPick, onSamples, onClose,
+  t, locale, start, origin, ready, libraryCount = 0, isFavorite, onToggleFavorite, onUseLibrary, onPick, onSamples, onClose,
 }: {
   t: Dictionary;
   locale: Locale;
@@ -52,6 +53,8 @@ function MobileStoryViewer({
   origin: string;
   ready: boolean;
   libraryCount?: number;
+  isFavorite?: (id: TemplateId) => boolean;
+  onToggleFavorite?: (id: TemplateId) => void;
   onUseLibrary?: (id: TemplateId) => void;
   onPick: (id: TemplateId) => void;
   onSamples: (id: TemplateId) => void;
@@ -76,6 +79,11 @@ function MobileStoryViewer({
   const pullTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const tpl = offered[at]!;
   const name = templateName(locale, t, tpl.id);
+  const dCopy = discoveryCopy[locale];
+  const vibeLabel = dCopy.vibes[templateMusicVibe(tpl.id)];
+  const songLabel = templateSongLabel(tpl.id);
+  const similar = similarTemplates(tpl.id, offered, 4);
+  const starred = isFavorite?.(tpl.id) ?? false;
 
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const face = (index: number) => stage.current?.querySelector<HTMLElement>(`[data-face="${index}"]`);
@@ -386,7 +394,29 @@ function MobileStoryViewer({
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm leading-[18px]"><b className="font-semibold">{pane.id === 'timeline' && '🔥 '}{label}</b><span className="ml-1.5 text-white/70 tabular-nums">{referenceLength(locale)} {length}</span></p>
                   <p data-testid="story-template-range" className="text-xs leading-snug break-words" title={mediaRangeHint(pane.id, t)}>{mediaRangeHint(pane.id, t)}</p>
+                  {current && (
+                    <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-white/80">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 font-medium backdrop-blur-xs">
+                        <Icon name="music" className="size-3" />
+                        {vibeLabel}
+                      </span>
+                      {songLabel && <span className="truncate text-white/65">{songLabel}</span>}
+                    </p>
+                  )}
                 </div>
+                {current && onToggleFavorite && (
+                  <button
+                    type="button"
+                    aria-pressed={starred}
+                    aria-label={starred ? dCopy.starRemove(label) : dCopy.starAdd(label)}
+                    title={starred ? dCopy.starRemove(label) : dCopy.starAdd(label)}
+                    data-testid="story-star-button"
+                    onClick={() => onToggleFavorite(pane.id)}
+                    className={`focus-inset grid size-10 shrink-0 place-items-center rounded-lg active:opacity-60 ${starred ? 'bg-[#2a1e07]/80 text-[#f6c453]' : 'bg-black/25 text-white'}`}
+                  >
+                    <Icon name="star" filled={starred} className="size-5 drop-shadow-[0_1px_2px_#0006]" />
+                  </button>
+                )}
                 {current && (
                   <button type="button" aria-label={soundEnabled ? t.mute : t.listen} title={soundEnabled ? t.mute : t.listen}
                     onClick={() => setSoundEnabled(value => !value)}
@@ -405,7 +435,23 @@ function MobileStoryViewer({
           );
         })}
       </div>
-      <div className="kit-story-dock flex flex-wrap gap-2 shrink-0 px-4 pt-3.5 pb-[18px] opacity-[var(--dim,1)] desk:px-0 desk:pb-0">
+      <div className="kit-story-dock flex flex-wrap gap-2 shrink-0 px-4 pt-3 pb-[18px] opacity-[var(--dim,1)] desk:px-0 desk:pb-0">
+        {similar.length > 0 && (
+          <div className="pointer-events-auto flex w-full items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-testid="story-similar-strip">
+            <span className="shrink-0 text-[11px] font-medium text-white/60">{dCopy.similarLabel}</span>
+            {similar.map((item) => (
+              <button
+                key={item.tpl.id}
+                type="button"
+                onClick={() => show(item.index)}
+                className="shrink-0 rounded-full border border-white/18 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90 transition-colors hover:bg-white/20 active:opacity-70"
+              >
+                {templateName(locale, t, item.tpl.id)}
+                <span className="ml-1 text-white/60 tabular-nums">{item.min}+</span>
+              </button>
+            ))}
+          </div>
+        )}
         <p className="w-full text-center text-xs leading-snug text-white drop-shadow-md">{t.videoPickHint}</p>
         {libraryCount > 0 && onUseLibrary && (
           <button
@@ -451,13 +497,15 @@ function MobileStoryViewer({
 
 
 function DesktopTemplateGallery({
-  t, locale, start, ready, libraryCount = 0, onUseLibrary, onPick, onSamples, onClose,
+  t, locale, start, ready, libraryCount = 0, isFavorite, onToggleFavorite, onUseLibrary, onPick, onSamples, onClose,
 }: {
   t: Dictionary;
   locale: Locale;
   start: number;
   ready: boolean;
   libraryCount?: number;
+  isFavorite?: (id: TemplateId) => boolean;
+  onToggleFavorite?: (id: TemplateId) => void;
   onUseLibrary?: (id: TemplateId) => void;
   onPick: (id: TemplateId) => void;
   onSamples: (id: TemplateId) => void;
@@ -473,8 +521,13 @@ function DesktopTemplateGallery({
   const length = clock(referenceSeconds(tpl));
   const stage = stageFor(tpl);
   const ratio = stage.width / stage.height;
+  const dCopy = discoveryCopy[locale];
+  const vibeLabel = dCopy.vibes[templateMusicVibe(tpl.id)];
+  const songLabel = templateSongLabel(tpl.id);
+  const similar = similarTemplates(tpl.id, offered, 4);
+  const starred = isFavorite?.(tpl.id) ?? false;
   // Reserve space inside the flex panel for the actions, gap and breathing room.
-  const screenHeight = `min(54dvh, ${(ratio > 1 ? 78 : 58) / ratio}vw, 100% - 76px)`;
+  const screenHeight = `min(50dvh, ${(ratio > 1 ? 76 : 56) / ratio}vw, 100% - 108px)`;
 
   useLayoutEffect(() => {
     playButton.current?.focus({ preventScroll: true });
@@ -534,6 +587,19 @@ function DesktopTemplateGallery({
           <h1 className="mt-1 truncate text-xl font-semibold">{name}</h1>
         </div>
         <p className="shrink-0 text-sm tabular-nums text-white/60">{referenceLength(locale)} {length}</p>
+        {onToggleFavorite && (
+          <button
+            type="button"
+            aria-pressed={starred}
+            aria-label={starred ? dCopy.starRemove(name) : dCopy.starAdd(name)}
+            title={starred ? dCopy.starRemove(name) : dCopy.starAdd(name)}
+            data-testid="story-star-button"
+            onClick={() => onToggleFavorite(tpl.id)}
+            className={`grid size-11 shrink-0 place-items-center rounded-full transition-colors ${starred ? 'bg-[#362709] text-[#f6c453] ring-1 ring-[#f6c453]/45 hover:bg-[#46330d]' : 'bg-white/10 text-white hover:bg-white/20'}`}
+          >
+            <Icon name="star" filled={starred} className="size-5" />
+          </button>
+        )}
         <button type="button" aria-label={soundEnabled ? t.mute : t.listen} title={soundEnabled ? t.mute : t.listen}
           onClick={() => setSoundEnabled(value => !value)}
           className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/20">
@@ -568,9 +634,32 @@ function DesktopTemplateGallery({
         </div>
         <div className="flex w-full max-w-5xl items-center justify-between gap-5">
           <div className="min-w-0">
-            <p className="text-sm font-semibold">{name}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-semibold">{name}</p>
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white/85">
+                <Icon name="music" className="size-3" />
+                {vibeLabel}
+              </span>
+              {songLabel && <span className="truncate text-xs text-white/55">{songLabel}</span>}
+            </div>
             <p data-testid="story-template-range" className="mt-0.5 text-xs text-white/55" title={mediaRangeHint(tpl.id, t)}>{mediaRangeHint(tpl.id, t)}</p>
             <p className="mt-1 text-xs text-white/80">{t.videoPickHint}</p>
+            {similar.length > 0 && (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="story-similar-strip">
+                <span className="text-[11px] font-medium text-white/50">{dCopy.similarLabel}：</span>
+                {similar.map((item) => (
+                  <button
+                    key={item.tpl.id}
+                    type="button"
+                    onClick={() => { setAt(item.index); setPaused(false); }}
+                    className="rounded-full border border-white/14 bg-white/8 px-2.5 py-1 text-[11px] font-medium text-white/85 transition-colors hover:border-white/30 hover:bg-white/16"
+                  >
+                    {templateName(locale, t, item.tpl.id)}
+                    <span className="ml-1 text-white/50 tabular-nums">{item.min}+</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <div className="flex shrink-0 gap-2">
             <button type="button" disabled={!ready} onClick={() => onSamples(tpl.id)}
@@ -605,6 +694,11 @@ function DesktopTemplateGallery({
               <span className="relative block aspect-[9/16] w-full overflow-hidden rounded-md bg-[#222]">
                 <TemplateArt index={index} />
                 <TemplatePreview tpl={item} locale={locale} mode="still" size="card" className="absolute inset-0 size-full object-cover" />
+                {isFavorite?.(item.id) && (
+                  <span aria-hidden="true" className="absolute top-1 right-1 grid size-4.5 place-items-center rounded-full bg-black/70 text-[#f6c453]">
+                    <Icon name="star" filled className="size-3" />
+                  </span>
+                )}
               </span>
               <span className="w-full truncate px-0.5 text-xs font-medium">{itemName}</span>
             </button>
@@ -622,6 +716,8 @@ export default function StoryViewer(props: {
   origin: string;
   ready: boolean;
   libraryCount?: number;
+  isFavorite?: (id: TemplateId) => boolean;
+  onToggleFavorite?: (id: TemplateId) => void;
   onUseLibrary?: (id: TemplateId) => void;
   onPick: (id: TemplateId) => void;
   onSamples: (id: TemplateId) => void;

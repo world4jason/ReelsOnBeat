@@ -25,7 +25,9 @@ test('來年呼喚 retains the chosen template from the first preview through a 
   await expect(page.getByRole('button', { name: '製作影片', exact: true })).toBeEnabled();
   expect(await previews.jsonValue()).toEqual(['calling']);
   await page.getByRole('combobox', { name: '匯出畫質' }).selectOption('2160');
-  await expect(page.getByText(/預覽解析度較低.*4K/).filter({visible: true})).toBeVisible();
+  await page.getByRole('button', { name: '製作影片', exact: true }).click();
+  await expect(page.getByTestId('export-preview-warning')).toContainText('4K');
+  await page.getByRole('dialog').getByRole('button', { name: '取消', exact: true }).click();
 
   // Force a fresh document after the draft has committed, even with a back/forward cache.
   await waitForDraft(page, 61);

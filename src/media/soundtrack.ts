@@ -27,6 +27,7 @@ export function isGeneratedMusic(track: string): track is GeneratedMusic {
 const files = new Map<string, Promise<{ file: Blob; url: string }>>();
 const originalOnlyMusic = new Set<TemplateId>(['year-dump', 'travel-journal', 'minute-vlog']);
 const sourceLengthMusic = new Set<TemplateId>(['city-moments', 'thank-year']);
+const nativeRecapDuration: Partial<Record<TemplateId, number>> = { 'cinema-2026': 1249 / 30 };
 
 export function soundtrackFileName(track: Track, _option = 0, variant = 0, requiredDuration?: number) {
   if (isGeneratedMusic(track)) return track;
@@ -35,6 +36,8 @@ export function soundtrackFileName(track: Track, _option = 0, variant = 0, requi
   if (isFixedMusicTemplate(track as TemplateId, variant === 1 ? 1 : 0)) return base;
   if (originalOnlyMusic.has(track as TemplateId)) return base;
   if (sourceLengthMusic.has(track as TemplateId) && requiredDuration !== undefined && requiredDuration > 60) return base;
+  const nativeDuration = nativeRecapDuration[track as TemplateId];
+  if (nativeDuration !== undefined && requiredDuration !== undefined && requiredDuration <= nativeDuration) return base;
   return isRecap(track as TemplateId) ? `${base}-60` : base;
 }
 

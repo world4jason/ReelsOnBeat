@@ -187,7 +187,7 @@ export default function PreviewCanvas({
   useEffect(() => {
     if (importing) setPlaying(false);
     else if (!reduced.matches) setPlaying(true);
-  }, [importing, reduced]);
+  }, [importing, reduced, tpl.id]);
   useEffect(() => {
     onPlayingChange?.(playing);
     if (!playing) reportFrame(playback.current.frame, playback.current.total);

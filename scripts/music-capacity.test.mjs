@@ -49,6 +49,20 @@ for (const [id, frames] of [['city-moments', 1830], ['thank-year', 1833]]) {
   assert.equal(capacity, id === 'city-moments' ? 34 : 61, `${id} keeps the existing photo capacity`);
 }
 
+const cinema2026Native = editorTemplate(
+  templates['cinema-2026'],
+  editorScene(sceneFor('cinema-2026', 60), initialState.adjustments['cinema-2026']),
+);
+assert.equal(cinema2026Native.frames(60), 1249, 'cinema-2026 keeps its original 1249-frame cut');
+assert.equal(soundtrackFileName('cinema-2026', 0, 0, 30), 'cinema-2026',
+  'cinema-2026 short cuts use the source soundtrack');
+assert.equal(soundtrackFileName('cinema-2026', 0, 0, cinema2026Native.durationFor(60)), 'cinema-2026',
+  'cinema-2026 original cut uses the source soundtrack');
+assert.equal(soundtrackFileName('cinema-2026', 0, 0, 45), 'cinema-2026-60',
+  'cinema-2026 longer cuts keep the extended soundtrack');
+assert.equal(soundtrackFileName('cinema-2026', 0, 0, 60), 'cinema-2026-60',
+  'cinema-2026 minute cuts keep the extended soundtrack');
+
 assert.deepEqual(offered, templateCatalog.filter(({ id }) => isTemplateReleased(id)),
   'new-work capacity checks use the released catalog while hidden templates remain registered');
 const activeFixed = offered.filter(({ id }) => fixedMusicPhotoCount(id) !== undefined).map(({ id }) => id).sort();

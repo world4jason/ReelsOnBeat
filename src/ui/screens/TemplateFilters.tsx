@@ -11,11 +11,12 @@ export type TemplateFiltersValue = {
   duration: 'all' | 'short' | 'medium' | 'long';
   style: 'all' | TemplateStyle;
   themeTags: readonly ThemeTag[];
+  compatibleOnly: boolean;
 };
 
 export type TemplateFilterItem = { orientation: 'portrait' | 'landscape'; durationSeconds: number; style: TemplateStyle; themeTags: readonly ThemeTag[] };
 
-export const DEFAULT_TEMPLATE_FILTERS: TemplateFiltersValue = { orientation: 'all', duration: 'all', style: 'all', themeTags: [] };
+export const DEFAULT_TEMPLATE_FILTERS: TemplateFiltersValue = { orientation: 'all', duration: 'all', style: 'all', themeTags: [], compatibleOnly: false };
 
 const styleByTemplate: Record<TemplateId, TemplateStyle> = {
   'shibuya-night': 'cinematic',
@@ -107,7 +108,7 @@ export function templateThemeTags(id: TemplateId): readonly ThemeTag[] {
 }
 
 export function hasTemplateFilters(value: TemplateFiltersValue) {
-  return value.orientation !== 'all' || value.duration !== 'all' || value.style !== 'all' || value.themeTags.length > 0;
+  return value.orientation !== 'all' || value.duration !== 'all' || value.style !== 'all' || value.themeTags.length > 0 || value.compatibleOnly;
 }
 
 export function matchesTemplateFilters(value: TemplateFiltersValue, item: TemplateFilterItem) {
@@ -121,19 +122,20 @@ export function matchesTemplateFilters(value: TemplateFiltersValue, item: Templa
 }
 
 const labels = {
-  'zh-Hant': { orientation: '畫面', allOrientations: '全部', portrait: '直式', landscape: '橫式', duration: '片長', allDurations: '全部', short: '15 秒內', medium: '16–30 秒', long: '31 秒以上', style: '風格', allStyles: '全部', quick: '快剪', cinematic: '電影感', collage: '拼貼', themes: '主題（可複選，符合任一項就顯示）', travel: '旅行', month: '月份', year: '年度', recap: '回顧', todayVlog: '今日 Vlog', count: (shown: number, total: number) => `顯示 ${shown}／${total} 個模板`, reset: '清除篩選' },
-  'zh-Hans': { orientation: '画面', allOrientations: '全部', portrait: '竖版', landscape: '横版', duration: '时长', allDurations: '全部', short: '15 秒内', medium: '16–30 秒', long: '31 秒以上', style: '风格', allStyles: '全部', quick: '快剪', cinematic: '电影感', collage: '拼贴', themes: '主题（可多选，符合任一项就显示）', travel: '旅行', month: '月份', year: '年度', recap: '回顾', todayVlog: '今日 Vlog', count: (shown: number, total: number) => `显示 ${shown}／${total} 个模板`, reset: '清除筛选' },
-  en: { orientation: 'Format', allOrientations: 'All', portrait: 'Portrait', landscape: 'Landscape', duration: 'Length', allDurations: 'All', short: 'Up to 15 sec', medium: '16–30 sec', long: '31+ sec', style: 'Style', allStyles: 'All', quick: 'Fast cuts', cinematic: 'Cinematic', collage: 'Collage', themes: 'Themes · Match any selected', travel: 'Travel', month: 'Month', year: 'Year', recap: 'Recap', todayVlog: 'Today Vlog', count: (shown: number, total: number) => `Showing ${shown} of ${total} templates`, reset: 'Clear filters' },
-  ja: { orientation: '画面', allOrientations: 'すべて', portrait: '縦型', landscape: '横型', duration: '長さ', allDurations: 'すべて', short: '15秒以内', medium: '16–30秒', long: '31秒以上', style: 'スタイル', allStyles: 'すべて', quick: 'テンポよく', cinematic: '映画風', collage: 'コラージュ', themes: 'テーマ（複数選択可・いずれかに一致）', travel: '旅行', month: '月', year: '年間', recap: '振り返り', todayVlog: '今日のVlog', count: (shown: number, total: number) => `${total}個中${shown}個を表示`, reset: 'クリア' },
+  'zh-Hant': { orientation: '畫面', allOrientations: '全部', portrait: '直式', landscape: '橫式', duration: '片長', allDurations: '全部', short: '15 秒內', medium: '16–30 秒', long: '31 秒以上', style: '風格', allStyles: '全部', quick: '快剪', cinematic: '電影感', collage: '拼貼', themes: '主題（可複選，符合任一項就顯示）', travel: '旅行', month: '月份', year: '年度', recap: '回顧', todayVlog: '今日 Vlog', compatibleOnly: (count: number) => `只看相容（${count}）`, count: (shown: number, total: number) => `顯示 ${shown}／${total} 個模板`, reset: '清除篩選' },
+  'zh-Hans': { orientation: '画面', allOrientations: '全部', portrait: '竖版', landscape: '横版', duration: '时长', allDurations: '全部', short: '15 秒内', medium: '16–30 秒', long: '31 秒以上', style: '风格', allStyles: '全部', quick: '快剪', cinematic: '电影感', collage: '拼贴', themes: '主题（可多选，符合任一项就显示）', travel: '旅行', month: '月份', year: '年度', recap: '回顾', todayVlog: '今日 Vlog', compatibleOnly: (count: number) => `只看兼容（${count}）`, count: (shown: number, total: number) => `显示 ${shown}／${total} 个模板`, reset: '清除筛选' },
+  en: { orientation: 'Format', allOrientations: 'All', portrait: 'Portrait', landscape: 'Landscape', duration: 'Length', allDurations: 'All', short: 'Up to 15 sec', medium: '16–30 sec', long: '31+ sec', style: 'Style', allStyles: 'All', quick: 'Fast cuts', cinematic: 'Cinematic', collage: 'Collage', themes: 'Themes · Match any selected', travel: 'Travel', month: 'Month', year: 'Year', recap: 'Recap', todayVlog: 'Today Vlog', compatibleOnly: (count: number) => `Compatible only (${count})`, count: (shown: number, total: number) => `Showing ${shown} of ${total} templates`, reset: 'Clear filters' },
+  ja: { orientation: '画面', allOrientations: 'すべて', portrait: '縦型', landscape: '横型', duration: '長さ', allDurations: 'すべて', short: '15秒以内', medium: '16–30秒', long: '31秒以上', style: 'スタイル', allStyles: 'すべて', quick: 'テンポよく', cinematic: '映画風', collage: 'コラージュ', themes: 'テーマ（複数選択可・いずれかに一致）', travel: '旅行', month: '月', year: '年間', recap: '振り返り', todayVlog: '今日のVlog', compatibleOnly: (count: number) => `対応のみ（${count}）`, count: (shown: number, total: number) => `${total}個中${shown}個を表示`, reset: 'クリア' },
 } as const;
 
-export function TemplateFilters({ value, onChange, locale, compact = false, resultCount, totalCount }: {
+export function TemplateFilters({ value, onChange, locale, compact = false, resultCount, totalCount, compatibleCount }: {
   value: TemplateFiltersValue;
   onChange: (next: TemplateFiltersValue) => void;
   locale: Locale;
   compact?: boolean;
   resultCount?: number;
   totalCount?: number;
+  compatibleCount?: number;
 }) {
   const t = labels[locale];
   const active = hasTemplateFilters(value);
@@ -143,6 +145,22 @@ export function TemplateFilters({ value, onChange, locale, compact = false, resu
   });
   return (
     <div className={compact ? `${css.filters} ${css.compact}` : css.filters}>
+      {compatibleCount !== undefined && (
+        <button
+          type="button"
+          className={css.compatibleToggle}
+          data-testid="filter-compatible-only"
+          aria-pressed={value.compatibleOnly}
+          onClick={() => onChange({ ...value, compatibleOnly: !value.compatibleOnly })}
+        >
+          {t.compatibleOnly(compatibleCount)}
+        </button>
+      )}
+      {compact && (
+        <button type="button" className={css.compactReset} disabled={!active} onClick={() => onChange(DEFAULT_TEMPLATE_FILTERS)}>
+          {t.reset}
+        </button>
+      )}
       <label>
         <span>{t.orientation}</span>
         <select aria-label={t.orientation} value={value.orientation}
@@ -173,7 +191,7 @@ export function TemplateFilters({ value, onChange, locale, compact = false, resu
         </select>
       </label>
       <fieldset className={css.themeGroup}>
-        <legend className={css.themeLabel}>{t.themes}</legend>
+        <legend className={compact ? css.srOnly : css.themeLabel}>{t.themes}</legend>
         <div className={css.themes}>
           {(['travel', 'month', 'year', 'recap', 'today-vlog'] as const).map(tag => {
             const label = tag === 'today-vlog' ? t.todayVlog : t[tag];
@@ -182,9 +200,11 @@ export function TemplateFilters({ value, onChange, locale, compact = false, resu
         </div>
       </fieldset>
       {resultCount !== undefined && totalCount !== undefined && <span className={css.count} aria-live="polite">{t.count(resultCount, totalCount)}</span>}
-      <button type="button" disabled={!active} onClick={() => onChange(DEFAULT_TEMPLATE_FILTERS)}>
-        {t.reset}
-      </button>
+      {!compact && (
+        <button type="button" disabled={!active} onClick={() => onChange(DEFAULT_TEMPLATE_FILTERS)}>
+          {t.reset}
+        </button>
+      )}
     </div>
   );
 }

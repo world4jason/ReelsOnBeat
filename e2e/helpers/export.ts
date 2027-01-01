@@ -3,15 +3,8 @@ import { expect, type Page } from '@playwright/test';
 
 export type ExportQuality = 720 | 1080 | 2160;
 
-/** Opens the phone export settings and starts encoding at the requested quality. */
+/** Opens the export settings and starts encoding at the requested quality. */
 export async function startExport(page: Page, quality: ExportQuality) {
-  const viewport = page.viewportSize();
-  if (!viewport || viewport.width > 950) {
-    const editorQuality = page.getByRole('combobox', { name: '匯出畫質', exact: true });
-    if (await editorQuality.isVisible()) await editorQuality.selectOption(String(quality));
-    await page.getByRole('button', { name: '製作影片', exact: true }).click();
-    return;
-  }
   await page.getByRole('button', { name: '製作影片', exact: true }).click();
   const settings = page.getByRole('dialog', { name: '匯出設定', exact: true });
   await expect(settings).toBeVisible();

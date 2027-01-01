@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import type { Dictionary } from '../../i18n';
 import css from './editor.module.css';
 
@@ -47,10 +48,11 @@ export function SheetHeader({ t, title, doneLabel, onDone, onCancel, onSwipeClos
 }
 
 /** The existing editor is paused and inert underneath this panel. */
-export function EditorSheet({ t, title, label, doneLabel, covered, onDone, onCancel, onSwipeClose, children, keyboard = false }: {
+export function EditorSheet({ t, title, label, doneLabel, covered, onDone, onCancel, onSwipeClose, children, keyboard = false, centered = false }: {
   t: Dictionary; title: ReactNode; label: string; covered?: boolean; onDone: () => void;
-  children: ReactNode; keyboard?: boolean; onCancel?: () => void; onSwipeClose?: () => void; doneLabel?: string;
+  children: ReactNode; keyboard?: boolean; centered?: boolean; onCancel?: () => void; onSwipeClose?: () => void; doneLabel?: string;
 }) {
+  const backdrop = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const close = () => dismissSheet(sheet.current, onDone);
   const cancel = () => dismissSheet(sheet.current, onCancel ?? onDone);
@@ -65,11 +67,12 @@ export function EditorSheet({ t, title, label, doneLabel, covered, onDone, onCan
   useEffect(() => {
     // Keep Done and both inputs above the on-screen keyboard on mobile Safari.
     const viewport = window.visualViewport;
-    if (!keyboard || !viewport) return;
-    const layer = sheet.current!.parentElement!;
+    const layer = backdrop.current;
+    if (!keyboard || !viewport || !layer) return;
     const align = () => {
       layer.style.top = viewport.offsetTop + 'px';
       layer.style.height = viewport.height + 'px';
+      layer.style.bottom = 'auto';
     };
     align();
     viewport.addEventListener('resize', align);
@@ -77,10 +80,13 @@ export function EditorSheet({ t, title, label, doneLabel, covered, onDone, onCan
     return () => {
       viewport.removeEventListener('resize', align);
       viewport.removeEventListener('scroll', align);
+      layer.style.top = '';
+      layer.style.height = '';
+      layer.style.bottom = '';
     };
   }, [keyboard]);
-  return (
-    <div className={css.backdrop} inert={covered} aria-hidden={covered || undefined}>
+  const content = (
+    <div ref={backdrop} className={css.backdrop} data-centered={centered || undefined} inert={covered} aria-hidden={covered || undefined}>
       <div ref={sheet} role="dialog" aria-modal="true" aria-label={label}
         className={css.sheet} data-keyboard={keyboard || undefined}>
         <SheetHeader t={t} title={title} doneLabel={doneLabel} onDone={close} onCancel={onCancel && cancel}
@@ -89,4 +95,5 @@ export function EditorSheet({ t, title, label, doneLabel, covered, onDone, onCan
       </div>
     </div>
   );
+  return typeof document === 'undefined' ? content : createPortal(content, document.body);
 }
