@@ -1,5 +1,5 @@
 import { type KeyboardEvent, type ReactNode } from 'react';
-import { BRAND, SOURCE_URL } from '../config/brand';
+import { BRAND, INSTAGRAM, INSTAGRAM_URL, SOURCE_URL } from '../config/brand';
 import { type Dictionary, LOCALE_PATH, type Locale } from '../i18n';
 import type { StudioTab } from '../features/navigation/use-project-navigation';
 import Icon from './Icon';
@@ -220,6 +220,20 @@ export default function StudioShell({
               <Icon name="help" className="size-4.5" />
               <span>{copy.guide}</span>
             </button>
+            <a
+              href={INSTAGRAM_URL}
+              target="_blank"
+              rel="noopener"
+              aria-label={`Instagram @${INSTAGRAM}`}
+              title={`Instagram @${INSTAGRAM}`}
+              className={`focus-inset ${css.guideButton} ${css.instagram}`}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="5" />
+                <circle cx="12" cy="12" r="4" />
+                <circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none" />
+              </svg>
+            </a>
             <LanguageSwitch t={t} locale={locale} ready={ready} />
           </div>
         </header>
@@ -237,6 +251,9 @@ export default function StudioShell({
             <a href={`${LOCALE_PATH[locale]}/licenses`}>{t.licensesLink}</a>
             <a href={SOURCE_URL} target="_blank" rel="noopener">
               {t.footerSourceLink}
+            </a>
+            <a href={INSTAGRAM_URL} target="_blank" rel="noopener">
+              Instagram @{INSTAGRAM}
             </a>
           </nav>
         </footer>

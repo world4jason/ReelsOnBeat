@@ -66,7 +66,7 @@ export default function LanguageSwitch({ t, locale, ready }: { t: Dictionary; lo
         onClick={() => setOpen(!open)}
       >
         <Icon name="globe" className="size-[18px]" />
-        {LANGUAGE_NAMES[locale]}
+        <span className="max-[440px]:sr-only">{LANGUAGE_NAMES[locale]}</span>
         <Icon name="chevronRight" className={`size-3.5 ${open ? '-rotate-90' : 'rotate-90'}`} />
       </button>
       <div

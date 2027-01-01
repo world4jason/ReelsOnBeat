@@ -237,7 +237,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 28px 0 16px;
+  padding: 28px 64px 16px 0;
   margin-top: 32px;
   border-top: 1px solid rgb(255 255 255 / 7%);
   color: #a0a3aa;
@@ -453,11 +453,46 @@
     font-size: 12px;
     gap: 8px;
     padding-top: 22px;
+    padding-right: 0;
   }
 
   .footer nav a {
     display: inline-flex;
     min-height: 40px;
     align-items: center;
+  }
+}
+
+.guideButton.instagram {
+  min-width: 0;
+  aspect-ratio: 1;
+  padding: 0;
+}
+
+@media (max-width: 440px), (801px <= width <= 1050px) {
+  .guideButton {
+    min-width: 0;
+    aspect-ratio: 1;
+    padding: 0;
+  }
+
+  .guideButton span,
+  .desktopCreate span {
+    display: none;
+  }
+}
+
+@media (801px <= width <= 1050px) {
+  .header {
+    padding-inline: 18px;
+  }
+
+  .headerStart,
+  .headerEnd {
+    gap: 8px;
+  }
+
+  .desktopTab {
+    padding-inline: 7px;
   }
 }
