@@ -17,7 +17,7 @@ import { drawsCaption, templates } from '../templates/registry';
 import AlertDialog, { ALERT_ROW, returnTarget } from './AlertDialog';
 import { fieldLabels } from './field-labels';
 import { loadSamples } from './sample-photos';
-import { buildScene, initialState, reducer } from './editor-state';
+import { buildScene, initialState, NEW_PROJECT_EXPORT_QUALITY, reducer } from './editor-state';
 import DoneScreen from './screens/DoneScreen';
 import DraftsTab from './screens/DraftsTab';
 import EditorScreen from './screens/EditorScreen';
@@ -52,10 +52,6 @@ import { useProjectNavigation } from '../features/navigation/use-project-navigat
 import { useNewProjectGuard } from '../features/navigation/use-new-project-guard';
 import { useTemplateSelection } from '../features/templates/use-template-selection';
 
-function defaultExportQuality(): ExportQuality {
-  return 2160;
-}
-
 export default function AppShell({ locale }: { locale: Locale }) {
   const t = dictionaries[locale];
   const [state, dispatch] = useReducer(reducer, initialState);
@@ -66,9 +62,9 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const [captionId, setCaptionId] = useState<string | null>(null);
   const [localAudio, setLocalAudio] = useState<TimelineAudio>();
   const [titleOpen, setTitleOpen] = useState(false);
-  const [exportQuality, setExportQuality] = useState<ExportQuality>(2160);
   const [exportName, setExportName] = useState('');
-  useEffect(() => { setExportQuality(defaultExportQuality()); }, []);
+  const exportQuality = state.exportQuality;
+  const setExportQuality = useCallback((quality: ExportQuality) => dispatch({ type: 'exportQualitySet', quality }), []);
   /** The close button, while the question it asks is up. */
   const [partialExport, setPartialExport] = useState<{
     quality: ExportQuality; fileName: string; used: number; trigger: HTMLElement | null;
@@ -86,7 +82,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     openingRef: opening,
     onAppended: setAppended,
     onCloseSheet: () => setSheetOpen(false),
-    onResetQuality: () => setExportQuality(defaultExportQuality()),
+    onResetQuality: () => dispatch({ type: 'exportQualitySet', quality: NEW_PROJECT_EXPORT_QUALITY }),
   });
   const navigation = useProjectNavigation({
     state,
@@ -178,7 +174,6 @@ export default function AppShell({ locale }: { locale: Locale }) {
       const editorPhotos = mediaLibrary.cloneForEditor();
       setAppended(false);
       setExportName('');
-      setExportQuality(defaultExportQuality());
       setLocalAudio(undefined);
       navigation.clearHashForEditor();
       dispatch({ type: 'startedFromLibrary', photos: editorPhotos, seed: nextSeed!, templateId: wantedTemplate, locale });
@@ -224,7 +219,6 @@ export default function AppShell({ locale }: { locale: Locale }) {
     draftStorage.resetForStartOver();
     setAppended(false);
     setExportName('');
-    setExportQuality(defaultExportQuality());
     setLocalAudio(undefined);
     for (const photo of state.photos) URL.revokeObjectURL(photo.thumb);
     dispatch({ type: 'startedOver' });

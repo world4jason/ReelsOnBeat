@@ -503,7 +503,7 @@ export default function EditorScreen({
   );
   const outputSize = exportDimensions(stageFor(tpl), quality);
   const has4KSource = photos.some(photo => Math.max(photo.width, photo.height) >= 3840);
-  const qualityEstimate = <ExportQualityEstimate t={t} stage={stageFor(tpl)} quality={quality}
+  const qualityEstimate = <ExportQualityEstimate locale={locale} t={t} stage={stageFor(tpl)} quality={quality}
     durationSeconds={totalFrames / FPS} withAudio={!!timelineTrack} has4KSource={has4KSource} />;
   const qualityPicker = (
     <div className={css.qualityControl}>
@@ -693,6 +693,7 @@ export default function EditorScreen({
             {showTitleTool && <button type="button" disabled={exporting} onClick={onEditTitle}>{t.textPanel}</button>}
             {!importing && <button type="button" aria-pressed={settingsOpen} onClick={() => { setPickerMounted(true); setSettingsOpen(true); }}>{t.templateMusicTab}</button>}
           </div>
+          <div className={css.dockContent} data-settings={settingsOpen} inert={importing || undefined}>
           <div className={css.durationChoice} data-testid="media-range-summary" data-short={shortfall > 0 || overCapacity || !!usageNotice}>
             <div aria-live="polite" data-testid="media-range-desktop-summary" aria-label={t.mediaRangeSummary}>
               <strong data-testid="cut-length" data-frames={totalFrames}>{formatMessage(t.durationWithSeconds, { n: (totalFrames / FPS).toFixed(2) })} · {samplePreview ? `${t.sampleEdit} · ${fill(t.mediaCount, photos.length)}` : rangeHint}</strong>
@@ -705,7 +706,6 @@ export default function EditorScreen({
               {!shortfall && !usageNotice && selectedVideoCount === 0 && <span>{fixedMusic ? t.reorderOrReplace : photos.length >= photoLimit ? t.templateAtLimit : totalFrames >= FPS * maxSeconds ? formatMessage(t.durationAtLimit, { n: maxSeconds }) : formatMessage(t.extendByAdding, { n: maxSeconds })}</span>}
             </div>
           </div>
-          <div className={css.dockContent} data-settings={settingsOpen} inert={importing || undefined}>
           <div className={css.mobileSettings}>
           {!importing && pickerMounted && <TemplatePicker adjustments={adjustments} locale={locale} t={t} scene={scene} photos={photos} disabled={exporting} onSelect={onTemplate} />}
           {id === 'year-finale' && (

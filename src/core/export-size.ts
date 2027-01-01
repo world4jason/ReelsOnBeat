@@ -10,6 +10,13 @@ export const EXPORT_VIDEO_BITRATE_TARGET: Record<ExportQuality, number> = {
   2160: 35_000_000,
 };
 
+/** Typical VBR output range for real photo/video mixes at each quality tier. */
+export const EXPORT_VIDEO_BITRATE_RANGE: Record<ExportQuality, { min: number; max: number }> = {
+  720: { min: 4_200_000, max: 7_800_000 },
+  1080: { min: 9_000_000, max: 16_000_000 },
+  2160: { min: 26_000_000, max: 45_000_000 },
+};
+
 /** Maximum average bitrate of the complete 1080p file, including audio. */
 export const EXPORT_1080_AVERAGE_BITRATE_LIMIT = 16_000_000;
 export const EXPORT_AUDIO_ESTIMATED_BITRATE = 160_000;
@@ -23,11 +30,13 @@ export type ExportQualityEstimate = {
   estimatedBitrate: number;
   estimatedVideoBitrate: number;
   estimatedBytes: number;
+  estimatedMinBytes: number;
+  estimatedMaxBytes: number;
   canMeetTarget: boolean;
   warning: 'bitrate-limited' | null;
 };
 
-/** Estimate file size from the VBR target and the encoder's supported bitrate ceiling. */
+/** Estimate file size range from the VBR target and the encoder's supported bitrate ceiling. */
 export function exportQualityEstimate(
   stage: { width: number; height: number },
   quality: ExportQuality,
@@ -38,15 +47,27 @@ export function exportQualityEstimate(
   // Validate the dimensions here so callers cannot accidentally estimate for an unusable frame size.
   exportDimensions(stage, quality);
   const targetBitrate = exportVideoBitrate(quality);
+  const range = EXPORT_VIDEO_BITRATE_RANGE[quality];
   const supportedBitrate = Math.max(0, Number.isFinite(maxSupportedBitrate) ? maxSupportedBitrate : 0);
+  const audioBitrate = withAudio ? EXPORT_AUDIO_ESTIMATED_BITRATE : 0;
   const estimatedVideoBitrate = Math.min(targetBitrate, supportedBitrate);
-  const estimatedBitrate = supportedBitrate > 0 ? estimatedVideoBitrate + (withAudio ? EXPORT_AUDIO_ESTIMATED_BITRATE : 0) : 0;
+  const estimatedBitrate = supportedBitrate > 0 ? estimatedVideoBitrate + audioBitrate : 0;
+  const minVideoBitrate = supportedBitrate > 0
+    ? (supportedBitrate >= targetBitrate ? range.min : Math.min(range.min, Math.round(supportedBitrate * 0.75)))
+    : 0;
+  const maxVideoBitrate = supportedBitrate > 0
+    ? (supportedBitrate >= targetBitrate ? range.max : supportedBitrate)
+    : 0;
+  const minTotalBitrate = supportedBitrate > 0 ? minVideoBitrate + audioBitrate : 0;
+  const maxTotalBitrate = supportedBitrate > 0 ? Math.max(minVideoBitrate, maxVideoBitrate) + audioBitrate : 0;
   const safeDuration = Math.max(0, Number.isFinite(durationSec) ? durationSec : 0);
   return {
     targetBitrate,
     estimatedBitrate,
     estimatedVideoBitrate,
     estimatedBytes: Math.round(estimatedBitrate * safeDuration / 8),
+    estimatedMinBytes: Math.round(minTotalBitrate * safeDuration / 8),
+    estimatedMaxBytes: Math.round(maxTotalBitrate * safeDuration / 8),
     canMeetTarget: supportedBitrate >= targetBitrate,
     warning: supportedBitrate >= targetBitrate ? null : 'bitrate-limited',
   };

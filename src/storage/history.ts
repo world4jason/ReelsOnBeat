@@ -2,6 +2,7 @@ import { type PairGroups, readPairGroups } from '../templates/pair-groups';
 import { type Adjustments, readAdjustments } from '../templates/adjustments';
 /** One IndexedDB database with two stores, and every project/media change is atomic. */
 import { STORAGE_NS } from '../config/storage';
+import type { ExportQuality } from '../core/export-size';
 import { TEMPLATE_IDS as TEMPLATES } from '../core/template-ids';
 import { LIMITS, sanitizeLine, sanitizeMultiline } from '../core/text';
 import { mediaLimit, MIN_PHOTOS } from '../core/timeline';
@@ -37,6 +38,8 @@ export type Project = {
   draft?: boolean;
   copyDrafts?: Record<string, CopyDraft>;
   musicDisabled?: boolean;
+  /** Chosen export resolution for this draft or project; absent on older saves. */
+  exportQuality?: ExportQuality;
   /** In video order. */
   photos: readonly ProjectPhoto[];
 };
@@ -80,6 +83,7 @@ const TEMPLATE_IDS: ReadonlySet<string> = new Set<TemplateId>(TEMPLATES);
 const isText = (value: unknown): value is string => typeof value === 'string';
 const isSize = (value: unknown): value is number => Number.isFinite(value) && (value as number) > 0;
 const isTextOrNull = (value: unknown): value is string | null => value === null || isText(value);
+const isExportQuality = (value: unknown): value is ExportQuality => value === 720 || value === 1080 || value === 2160;
 
 function parsePhoto(value: unknown): ProjectPhoto | null {
   const { id, name, width, height, caption, framing } = (value ?? {}) as Partial<Record<keyof ProjectPhoto, unknown>>;
@@ -144,6 +148,7 @@ function parseProject(value: unknown): Project | null {
   const draft = record.draft === true;
   if (record.draft !== undefined && typeof record.draft !== 'boolean') return null;
   if (record.musicDisabled !== undefined && typeof record.musicDisabled !== 'boolean') return null;
+  const exportQuality = isExportQuality(record.exportQuality) ? record.exportQuality : undefined;
   const photos = record.photos.map(parsePhoto).filter((photo) => photo !== null);
   if (photos.length !== record.photos.length || photos.length < (draft ? 1 : MIN_PHOTOS) || photos.length > mediaLimit(templateId)) return null;
   if (new Set(photos.map((photo) => photo.id)).size !== photos.length) return null;
@@ -164,6 +169,7 @@ function parseProject(value: unknown): Project | null {
     ...(draft && { draft: true }),
     ...(copyDrafts && { copyDrafts }),
     ...(record.musicDisabled === true && { musicDisabled: true }),
+    ...(exportQuality !== undefined && { exportQuality }),
     photos,
   };
 }
@@ -469,6 +475,7 @@ export function deleteLocalDraftIfVersion(expected: Project): Promise<boolean> {
         && current.updatedAt === expected.updatedAt && current.locale === expected.locale
         && current.seed === expected.seed && current.templateId === expected.templateId
         && current.title === expected.title && current.subtitle === expected.subtitle
+        && current.exportQuality === expected.exportQuality
         && current.photos.length === expected.photos.length
         && current.photos.every((photo, index) => photo.id === expected.photos[index]?.id);
       if (!sameVersion) return;

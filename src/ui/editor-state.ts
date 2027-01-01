@@ -16,6 +16,9 @@ import type { Project } from '../storage/history';
 import { CINEMA_COPY_LIMIT, CINEMA_DESCRIPTION_LIMIT, readVideoEdit, type CinemaCopy, type PhotoFraming, type Scene, type TemplateId, type VideoEdit } from '../templates/contract';
 import type { ExportQuality } from '../core/export-size';
 
+/** Default export quality for brand-new projects and legacy drafts that predate per-draft quality storage. */
+export const NEW_PROJECT_EXPORT_QUALITY: ExportQuality = 2160;
+
 /**
  * `thumb` is an object URL of the small tier. The shell creates and revokes it.
  * The caption lives on the photo, so it moves with it and goes when it goes.
@@ -46,6 +49,8 @@ export type EditorState = {
   adjustments: Adjustments;
   /** Project-wide audio preference, retained while switching templates. */
   musicDisabled: boolean;
+  /** Project-wide export resolution, persisted in drafts and saved projects. */
+  exportQuality: ExportQuality;
   templateId: TemplateId;
   /** `null` until edited: the video then shows the words of its language. */
   title: string | null;
@@ -83,6 +88,7 @@ export type Action =
   | { type: 'pairsSet'; groups?: PairGroups }
   | { type: 'adjusted'; value: Adjustment }
   | { type: 'musicDisabledSet'; disabled: boolean }
+  | { type: 'exportQualitySet'; quality: ExportQuality }
   | { type: 'templateSet'; templateId: TemplateId }
   | { type: 'photosRead'; done: number; photos: readonly Photo[] }
   | { type: 'ingestFinished'; failed: number; truncated: number; duplicates: number; templateId?: TemplateId; samplePreview?: boolean; updates?: ReadonlyMap<number, Photo> }
@@ -148,6 +154,7 @@ export const initialState: EditorState = {
   removed: null,
   adjustments: newMixes(),
   musicDisabled: false,
+  exportQuality: NEW_PROJECT_EXPORT_QUALITY,
   templateId: offered.find(template => template.id === 'nest')?.id ?? offered[0]!.id,
   title: null,
   subtitle: null,
@@ -218,6 +225,8 @@ export function reducer(state: EditorState, action: Action): EditorState {
         // This keeps cancelled or wholly unreadable imports from changing it.
         phase: 'preparing',
         removed: null,
+        // New projects start at the default 4K quality; adding media to an edit keeps the user's choice.
+        ...(state.phase === 'home' && !state.photos.length ? { exportQuality: NEW_PROJECT_EXPORT_QUALITY } : {}),
         // Kept while adding more, so the video does not reshuffle.
         seed: state.photos.length > 0 ? state.seed : action.seed,
         // With no photos left it is a new video, not a change to the one kept.
@@ -285,6 +294,8 @@ export function reducer(state: EditorState, action: Action): EditorState {
       return { ...switchCopy(state, state.templateId, action.value.variant ?? 0), adjustments: { ...state.adjustments, [state.templateId]: action.value } };
     case 'musicDisabledSet':
       return { ...state, musicDisabled: action.disabled };
+    case 'exportQualitySet':
+      return state.exportQuality === action.quality ? state : { ...state, exportQuality: action.quality };
     case 'templateSet':
       return isTemplateReleased(action.templateId) ? switchCopy(state, action.templateId) : state;
     case 'photosRead':
@@ -432,6 +443,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
         pairGroups: action.project.pairGroups,
         copyDrafts: action.project.copyDrafts ?? {},
         musicDisabled: action.project.musicDisabled ?? false,
+        exportQuality: action.project.exportQuality ?? NEW_PROJECT_EXPORT_QUALITY,
         projectId: id,
         videoLocale: locale,
         nextToastId: state.nextToastId,
@@ -491,5 +503,6 @@ export function toProject(state: EditorState, id: string, locale: Locale, update
     ...(Object.keys(state.copyDrafts).length && { copyDrafts: state.copyDrafts }),
     ...(cinemaCopy && { cinemaCopy }),
     ...(state.musicDisabled && { musicDisabled: true }),
+    exportQuality: state.exportQuality,
   };
 }

@@ -81,15 +81,21 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
   const selected = scene.templateId;
   const hasClips = photos.some(photo => photo.videoSeconds);
   const videoCount = photos.filter(photo => (photo.videoSeconds ?? 0) > 0).length;
-  const limits = (id: TemplateId) => {
+  const limits = useCallback((id: TemplateId) => {
     const adjustment = adjustments?.[id] ?? (id === selected ? scene.adjustment : undefined);
     const { min: minimum, max: maximum } = getTemplateLimit(id, adjustment);
     return { minimum, maximum };
-  };
+  }, [adjustments, selected, scene.adjustment]);
+  const isCompatible = useCallback((id: TemplateId) => {
+    const { minimum, maximum } = limits(id);
+    return hasClips ? photos.length >= minimum : photos.length >= minimum && photos.length <= maximum;
+  }, [hasClips, photos.length, limits]);
   const selectedLimits = limits(selected);
   const selectedStatus = hasClips && photos.length >= selectedLimits.minimum ? '' : rangeStatus(locale, photos.length, selectedLimits.minimum, selectedLimits.maximum);
   const [filters, setFilters] = useState(DEFAULT_TEMPLATE_FILTERS);
+  const compatibleCount = useMemo(() => offered.filter(tpl => isCompatible(tpl.id)).length, [isCompatible]);
   const choices = useMemo(() => offered.filter(tpl => {
+    if (filters.compatibleOnly && !isCompatible(tpl.id)) return false;
     const stage = stageFor(tpl);
     return matchesTemplateFilters(filters, {
       orientation: stage.width > stage.height ? 'landscape' : 'portrait',
@@ -97,7 +103,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
       style: templateStyle(tpl.id),
       themeTags: templateThemeTags(tpl.id),
     });
-  }), [filters]);
+  }), [filters, isCompatible]);
   const [edges, setEdges] = useState({ left: false, right: false });
 
   const syncEdges = useCallback(() => {
@@ -276,7 +282,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
       <span className={css.mix}>{mediaCountHint(t, 'selected', photos.length - videoCount, videoCount)}</span>
       {hasClips && <span className={css.caveat}>{t.mediaClipCapacityNote}</span>}
     </p>
-    <TemplateFilters value={filters} onChange={setFilters} locale={locale} compact resultCount={choices.length} totalCount={offered.length} />
+    <TemplateFilters value={filters} onChange={setFilters} locale={locale} compact resultCount={choices.length} totalCount={offered.length} compatibleCount={compatibleCount} />
     <div className={css.picker}>
       <button
         className={css.arrow}
