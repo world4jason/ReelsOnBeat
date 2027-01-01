@@ -1,4 +1,5 @@
 import { verificationUrl } from './verification/studio.mjs';
+import { runExport } from './verification/export-lease.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
@@ -36,7 +37,7 @@ try {
   console.log('upload editor ready');
   const qualitySelect = page.locator('select[aria-label="匯出畫質"]:visible').first();
   assert.equal(await qualitySelect.inputValue(), '2160', 'Mobile projects must default to 4K');
-  const musicToggle = button('關閉配樂');
+  const musicToggle = button('配樂：開');
   if (await musicToggle.isVisible()) await musicToggle.click();
   await confirmMobileExport();
   console.log('first 4K export started');

@@ -20,14 +20,27 @@ test('help and local feedback are reachable on a small phone', async ({ page }) 
   await expect(guide).toContainText('5–10 秒');
   expect(await page.evaluate(() => document.body.scrollHeight / innerHeight)).toBeLessThanOrEqual(1.5);
   await page.getByRole('link', { name: /請 AI 幫你做/ }).click();
-  await expect(page.getByRole('link', { name: '查看 AI 會讀的完整指南' })).toHaveAttribute('href', '/agent.md');
+  await expect(page.getByRole('link', { name: '看 ReelsOnBeat 的 AI 使用說明' })).toHaveAttribute('href', '/agent.md');
+  await expect(page.locator('ol')).toContainText('把你願意分享的照片和影片附到 AI 對話');
+  await expect(page.locator('ol li')).toHaveCount(3);
+  await expect(page.getByText(/交由該 AI 服務處理/)).toBeVisible();
+  await expect(page.getByText(/如果 AI 不能讀取附件或操作瀏覽器/)).toBeVisible();
   await page.getByRole('tab', { name: '首頁' }).click();
   await page.getByRole('link', { name: '回報問題' }).click();
-  await expect(page.getByRole('textbox')).toHaveValue(/裝置型號[\s\S]+重現步驟[\s\S]+草稿/);
+  const report = page.getByRole('textbox');
+  await expect(report).toHaveValue(/裝置型號[\s\S]+瀏覽器與作業系統[\s\S]+發生的問題[\s\S]+重現方式/);
+  await expect(report).not.toHaveAttribute('readonly');
+  await report.fill('瀏覽器與作業系統（自動填入，可刪改）：test browser\n發生的問題：test report');
   await page.getByRole('button', { name: '複製回報範本' }).click();
   await expect(page.getByRole('status')).toContainText(/已複製|手動複製/);
   await expect(page.getByRole('link', { name: 'Instagram @world4jason' })).toHaveAttribute('href', INSTAGRAM_URL);
   await expect(page.getByRole('link', { name: 'GitHub', exact: true })).toHaveAttribute('href', ISSUES_URL);
+  await page.goto('/licenses');
+  await expect(page.getByRole('heading', { name: '授權與隱私' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '草稿、紀錄與清除' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '使用 AI 時' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '配樂' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '聯絡方式' })).toBeVisible();
 });
 
 test('agent table, gallery and editor use the same photo limits', async ({ page }) => {
@@ -49,7 +62,9 @@ test('agent table, gallery and editor use the same photo limits', async ({ page 
     expect(row, id + ' must be listed in the public guide').toBeDefined();
     await page.locator('[data-template-id="' + id + '"]').click();
     await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', id);
-    await expect(page.getByTestId('cut-length')).toContainText('最多 ' + row[3] + ' 張');
+    const capacityDetails = page.getByTestId('media-range-summary').locator('details');
+    await capacityDetails.locator('summary').click();
+    await expect(capacityDetails).toContainText('最多 ' + row[3] + ' 張');
   }
 });
 

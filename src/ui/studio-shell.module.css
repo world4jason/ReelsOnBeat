@@ -199,14 +199,20 @@
 }
 
 .guideButton {
-  width: 36px;
+  min-width: 76px;
   height: 36px;
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 10px;
   border: 1px solid rgb(255 255 255 / 12%);
   border-radius: 999px;
   background: rgb(255 255 255 / 4%);
   color: #c6cad2;
+  font-size: 12px;
+  font-weight: 620;
+  white-space: nowrap;
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
@@ -436,8 +442,9 @@
   }
 
   .guideButton {
-    width: 34px;
     height: 34px;
+    min-width: 72px;
+    padding-inline: 8px;
   }
 
   .footer {

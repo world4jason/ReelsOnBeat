@@ -101,7 +101,7 @@ test('the whole flow, screen by screen', async ({ page }) => {
     await shoot(page, `04-editor-${id}`);
   }
 
-  await page.getByRole('button', { name: /張照片/ }).click();
+  await page.getByRole('button', { name: /^\d+ 個素材$/ }).click();
   await expect(page.getByTestId('photo-tile')).toHaveCount(6);
   await shoot(page, '05-photo-sheet');
   await doneButton(page).click();
@@ -162,7 +162,7 @@ test('the whole flow, screen by screen', async ({ page }) => {
   // Only a video saved with Polaroid or Months still has the caption screen.
   await page.getByRole('alertdialog').getByRole('button', { name: '取消' }).click();
   await openSavedAs(page, 'polaroid');
-  await page.getByRole('button', { name: /張照片/ }).click();
+  await page.getByRole('button', { name: /^\d+ 個素材$/ }).click();
   await page.getByRole('button', { name: '第 1 張，寫一句話' }).click();
   await page.getByRole('textbox', { name: '這張照片的一句話' }).fill('第一次去北海道');
   await shoot(page, '06-caption');

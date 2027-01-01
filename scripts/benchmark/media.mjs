@@ -174,7 +174,7 @@ try {
       throw Error(`Requested ${length}, current cut has ${frames} frames`);
     }
     if (options.has('mute')) {
-      const mute = page.getByRole('button', { name: '關閉配樂', exact: true });
+      const mute = page.getByRole('button', { name: '配樂：開', exact: true });
       if (await mute.count()) await mute.click();
     }
     await page.getByRole('combobox', { name: '匯出畫質' }).selectOption(quality);

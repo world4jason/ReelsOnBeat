@@ -57,7 +57,9 @@ node scripts/sample.mjs trip-video 60
 tail -20 "$(git rev-parse --git-common-dir)/reelsonbeat/verification.jsonl"
 ```
 
-同優先級的匯出會在工作區之間輪替。指定測試時可用 `e2e/檔名.pw.ts:行號` 選取單一測項。只檢查製作按鈕狀態可以和匯出並行，包含實際匯出的 Playwright 批次仍獨占匯出名額。
+同優先級的匯出會在工作區之間輪替。指定測試時可用 `e2e/檔名.pw.ts:行號` 選取單一測項。Playwright、指南及試剪先取得一般瀏覽器名額。每次確認製作或重試時才申請匯出，製作完成、失敗、取消或關閉頁面時釋放，接下來的下載與檢查不占匯出名額。同一批次可以多次申請，紀錄中的 `export-wait`、`export-start` 和 `export-end` 標示各段。已啟動的舊版批次保留原有排程直到退出。
+
+新增驗收時，優先沿用 `startExport`。若需直接點擊確認、重試或測試連點，Playwright 測試請用 `withExport(page, () => …)` 包住啟動製作的動作，獨立腳本則用 `runExport`。開啟設定、選擇解析度和下載不需要包住。等待名額的時間不扣除測項原本的執行時間。
 
 取得名額後才開始計時。主執行緒失去回應或 Playwright 連續 10 分鐘沒有輸出時，監控程式會在上述紀錄留下 `watchdog` 及原因，並終止自己的驗證行程。試剪上限為 20 分鐘，其餘為 3 小時。使用靜默報表或長時間驗收時，可用環境變數 `ROB_VERIFICATION_STALL_MS` 和 `ROB_VERIFICATION_TIMEOUT_MS` 分別調整無回應及總時限（正整數毫秒）。逾時視為失敗，仍須重跑未完成的驗收。
 

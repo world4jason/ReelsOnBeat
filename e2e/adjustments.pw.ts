@@ -129,7 +129,7 @@ test('timeline: exports a local track and remembers visual settings without savi
   await expect(page.getByRole('link', { name: '下載影片檔' })).toBeVisible({ timeout: 60000 });
   await button(page, '做新的').click();
   await openSavedAs(page, 'timeline');
-  await expect(button(page, '6 張照片')).toBeVisible();
+  await expect(button(page, '6 個素材')).toBeVisible();
   // One second of PCM with a short click. A local track shorter than the
   // sequence should end in silence and leave the video length untouched.
   const wav = Buffer.alloc(44 + 16000);

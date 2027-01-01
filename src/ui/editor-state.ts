@@ -1,4 +1,4 @@
-import { localCopy } from '../templates/local-copy';
+import { templateCopy, isTemplateDefault as isLocalizedTemplateDefault } from './template-copy';
 import type { PairGroups } from '../templates/pair-groups';
 import { offered, templateCatalog } from '../templates/registry';
 import { isTemplateReleased } from '../templates/release-status';
@@ -173,7 +173,7 @@ export const initialState: EditorState = {
 };
 
 function isTemplateDefault(state: EditorState, templateId: TemplateId, field: 'title' | 'subtitle', value: string) {
-  if (value === localCopy[templateId]?.[field]) return true;
+  if (isLocalizedTemplateDefault(templateId, field, value)) return true;
   if (state.videoLocale) return value === videoStrings(state.videoLocale)[field];
   return false;
 }
@@ -473,8 +473,8 @@ export function buildScene(
   return {
     templateId: state.templateId,
     pairGroups: state.pairGroups,
-    title: state.title ?? localCopy[state.templateId]?.title ?? words.title,
-    subtitle: state.subtitle ?? localCopy[state.templateId]?.subtitle ?? words.subtitle,
+    title: state.title ?? templateCopy(state.templateId, locale)?.title ?? words.title,
+    subtitle: state.subtitle ?? templateCopy(state.templateId, locale)?.subtitle ?? words.subtitle,
     ...(state.cinemaCopy && { cinemaCopy: state.cinemaCopy }),
     ...(state.credits === null || state.credits === undefined ? {} : { credits: sanitizeMultiline(state.credits) }),
     photos: state.photos.map(({ id, width, height, caption, cutout, motion, videoSamples, videoSeconds, videoEdit, detail, framing }) => ({

@@ -9,6 +9,18 @@ export an MP4 and give the user the finished video. All 50 templates are availab
 If you cannot control the browser, select the approved files or export the video, explain
 where you are blocked.
 
+## Find the editing guides first
+
+Before you suggest an edit, open the [guide index](https://raw.githubusercontent.com/world4jason/ReelsOnBeat/main/public/guides/index.md). It lists every guide file.
+
+1. Read the [general editing guide](https://raw.githubusercontent.com/world4jason/ReelsOnBeat/main/public/guides/editing.md). It covers choosing shots, pacing and checks for every template.
+2. Once a template is likely, look up its ID in the index and read `guides/templates/<template ID>.md` if it is listed.
+   It tells you how long each shot stays, which effects hide detail and which items come back.
+3. If a template is not listed, use the general guide and the editor preview. Do not invent timings.
+
+The guides are in Traditional Chinese. Talk to the user in the user's language.
+What the user says always comes before the guides.
+
 ## Discuss the edit before you build
 
 Start this conversation yourself, in the user's language. Do not wait to be asked.

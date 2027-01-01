@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { AGENT_GUIDE_URL, BRAND, BUGFIX_TEMPLATE_URL, DOMAIN, INSTAGRAM_URL, ISSUES_URL, YEAR } from '../src/config/brand';
+import { AGENT_GUIDE_URL, BRAND, BUGFIX_TEMPLATE_URL, DOMAIN, EDITING_GUIDES_URL, INSTAGRAM_URL, ISSUES_URL, YEAR } from '../src/config/brand';
 import { dictionaries } from '../src/i18n';
 import { cutShort } from './fixtures/errors';
 
@@ -188,14 +188,24 @@ test('llms.txt leads agents to the assistant guide and support links', async ({ 
   const site = `https://${DOMAIN}`;
   expect(links).toEqual(expect.arrayContaining([
     `${site}/agent.md`, `${site}/en/licenses`, SOURCE,
-    AGENT_GUIDE_URL, BUGFIX_TEMPLATE_URL, INSTAGRAM_URL, ISSUES_URL,
+    AGENT_GUIDE_URL, EDITING_GUIDES_URL, BUGFIX_TEMPLATE_URL, INSTAGRAM_URL, ISSUES_URL,
   ]));
 
   const guide = await page.request.get('/agent.md');
   expect(guide.status()).toBe(200);
   const guideText = await guide.text();
-  for (const part of ['Discuss the edit before you build', 'Operate the website', ISSUES_URL, INSTAGRAM_URL, BUGFIX_TEMPLATE_URL]) {
+  for (const part of ['Discuss the edit before you build', 'Operate the website', EDITING_GUIDES_URL, ISSUES_URL, INSTAGRAM_URL, BUGFIX_TEMPLATE_URL]) {
     expect(guideText).toContain(part);
+  }
+  // Follow the same path an assistant does: index, general guide, then one per listed template.
+  const index = await page.request.get('/guides/index.md');
+  expect(index.status()).toBe(200);
+  const files = Array.from((await index.text()).matchAll(/\]\(((?:templates\/)?[\w-]+\.md)\)/g), match => match[1]);
+  expect(files).toContain('editing.md');
+  expect(files).toContain('templates/to-the-moon.md');
+  for (const file of files) expect((await page.request.get('/guides/' + file)).status(), file).toBe(200);
+  for (const path of ['/llms.txt', '/agent.md', '/guides/index.md', ...files.map(file => '/guides/' + file)]) {
+    expect((await page.request.get(path)).headers()['content-type'], path).toMatch(/charset=utf-8/i);
   }
   expect(guideText).not.toContain('project.json');
   expect(guideText).not.toContain('project-v1.schema.json');

@@ -40,6 +40,9 @@ export type Project = {
   musicDisabled?: boolean;
   /** Chosen export resolution for this draft or project; absent on older saves. */
   exportQuality?: ExportQuality;
+  /** Actual exported file metadata; absent on records created before this was stored. */
+  outputSeconds?: number;
+  outputBytes?: number;
   /** In video order. */
   photos: readonly ProjectPhoto[];
 };
@@ -149,6 +152,10 @@ function parseProject(value: unknown): Project | null {
   if (record.draft !== undefined && typeof record.draft !== 'boolean') return null;
   if (record.musicDisabled !== undefined && typeof record.musicDisabled !== 'boolean') return null;
   const exportQuality = isExportQuality(record.exportQuality) ? record.exportQuality : undefined;
+  const outputSeconds = isSize(record.outputSeconds) ? record.outputSeconds : undefined;
+  const outputBytes = isSize(record.outputBytes) ? record.outputBytes : undefined;
+  if (record.outputSeconds !== undefined && outputSeconds === undefined) return null;
+  if (record.outputBytes !== undefined && outputBytes === undefined) return null;
   const photos = record.photos.map(parsePhoto).filter((photo) => photo !== null);
   if (photos.length !== record.photos.length || photos.length < (draft ? 1 : MIN_PHOTOS) || photos.length > mediaLimit(templateId)) return null;
   if (new Set(photos.map((photo) => photo.id)).size !== photos.length) return null;
@@ -170,6 +177,8 @@ function parseProject(value: unknown): Project | null {
     ...(copyDrafts && { copyDrafts }),
     ...(record.musicDisabled === true && { musicDisabled: true }),
     ...(exportQuality !== undefined && { exportQuality }),
+    ...(outputSeconds !== undefined && { outputSeconds }),
+    ...(outputBytes !== undefined && { outputBytes }),
     photos,
   };
 }

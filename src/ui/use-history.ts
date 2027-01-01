@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Locale } from '../i18n';
+import type { ExportQuality } from '../core/export-size';
 import {
   deleteProject,
   type ListedProject,
@@ -42,10 +43,19 @@ export function useHistory(atHome: boolean) {
   }, [atHome, refresh]);
 
   /** Keeps the video just made from `state` as the record `id`. */
-  const save = async (state: EditorState, id: string, locale: Locale): Promise<boolean> => {
+  const save = async (
+    state: EditorState,
+    id: string,
+    locale: Locale,
+    output?: { seconds: number; bytes: number; quality: ExportQuality },
+  ): Promise<boolean> => {
     setNotSaved(null);
     try {
-      const first = await saveProject(toProject(state, id, locale, Date.now()), state.photos);
+      const project = toProject(state, id, locale, Date.now());
+      const first = await saveProject({
+        ...project,
+        ...(output && { exportQuality: output.quality, outputSeconds: output.seconds, outputBytes: output.bytes }),
+      }, state.photos);
       // Asked once, with the first video: keeps the browser from clearing it when space runs low.
       if (first) void navigator.storage?.persist?.().catch(() => {});
       // The home page may already be on screen.

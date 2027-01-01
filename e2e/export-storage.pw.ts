@@ -71,6 +71,25 @@ async function localDraftPhotoCount(page: Page): Promise<number | null> {
   }));
 }
 
+async function latestHistoryOutput(page: Page) {
+  return page.evaluate(() => new Promise<{ quality?: number; seconds?: number; bytes?: number } | null>((resolve, reject) => {
+    const open = indexedDB.open('pw1');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const request = db.transaction('projects').objectStore('projects').getAll();
+      request.onerror = () => { db.close(); reject(request.error); };
+      request.onsuccess = () => {
+        const saved = (request.result as Array<{ draft?: boolean; updatedAt: number; exportQuality?: number; outputSeconds?: number; outputBytes?: number }>)
+          .filter((project) => !project.draft)
+          .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+        db.close();
+        resolve(saved ? { quality: saved.exportQuality, seconds: saved.outputSeconds, bytes: saved.outputBytes } : null);
+      };
+    };
+  }));
+}
+
 test('shows a finished video before history finishes and keeps a newer draft', async ({ page }) => {
   await holdHistoryCommit(page);
 
@@ -85,11 +104,15 @@ test('shows a finished video before history finishes and keeps a newer draft', a
   await page.addLocatorHandler(safariHint, () => safariHint.getByRole('button', { name: '知道了' }).click());
   await page.getByRole('button', { name: '做新的' }).click();
   await page.getByRole('button', { name: '選取照片或影片' }).click();
-  await pickPhotos(page, await makeMany(page, 7), '開始新作品');
+  await pickPhotos(page, await makeMany(page, 7), '取代草稿');
   await waitForDraft(page, 7);
   await page.evaluate(() => (window as Window & { __releaseHistoryCommit?: () => void }).__releaseHistoryCommit?.());
   await page.waitForTimeout(100);
   await expect.poll(() => localDraftPhotoCount(page)).toBe(7);
+  await expect.poll(() => latestHistoryOutput(page)).toMatchObject({ quality: 720 });
+  const output = await latestHistoryOutput(page);
+  expect(output?.seconds).toBeGreaterThan(0);
+  expect(output?.bytes).toBeGreaterThan(0);
 
   await page.reload();
   await expect(page.locator('article[data-photo-index]')).toHaveCount(7);
@@ -103,7 +126,7 @@ test('returning to editing before history finishes keeps the exported draft', as
   await expect(page.getByRole('heading', { name: '影片做好了' })).toBeVisible({ timeout: 90_000 });
   await expect.poll(() => page.evaluate(() => (window as Window & { __historyCommitHeld?: boolean }).__historyCommitHeld)).toBe(true);
 
-  await page.getByRole('button', { name: '回去修改', exact: true }).click();
+  await page.getByRole('button', { name: '返回編輯', exact: true }).click();
   await expect(page.locator('article[data-photo-index]')).toHaveCount(15);
   await page.evaluate(() => (window as Window & { __releaseHistoryCommit?: () => void }).__releaseHistoryCommit?.());
   await page.waitForTimeout(150);
@@ -119,7 +142,7 @@ test('deleting the last media clears the old draft before reload', async ({ page
   await waitForDraft(page, 6);
 
   const sheet = page.getByRole('dialog', { name: '素材' });
-  await page.getByRole('button', { name: '6 張照片', exact: true }).click();
+  await page.getByRole('button', { name: '6 個素材', exact: true }).click();
   for (let remaining = 6; remaining > 0; remaining -= 1) {
     await sheet.getByRole('button', { name: '刪除第 1 個素材', exact: true }).click();
   }

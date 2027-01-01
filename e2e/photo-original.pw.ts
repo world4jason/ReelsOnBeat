@@ -4,7 +4,7 @@ import { makeMany, PHOTOS, pickPhotos } from './fixtures/photos';
 test('photo originals stay available in a saved draft', async ({ page }) => {
   await page.goto('/zh-tw');
   await pickPhotos(page, await makeMany(page, 6, PHOTOS), /選取照片或影片|從相簿選照片/);
-  await expect(page.getByRole('button', { name: '6 張照片', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: '6 個素材', exact: true })).toBeEnabled();
 
   await page.getByRole('button', { name: '回上一頁' }).click();
   const exit = page.getByRole('alertdialog', { name: '回首頁？' });

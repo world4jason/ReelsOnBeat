@@ -56,7 +56,7 @@ test('pinch framing and video segment edits apply, cancel, and survive a draft r
   const items = [...photos.slice(0, 4), clip, ...photos.slice(5)];
   await page.locator('[data-testid="template-card"][data-id="retro-play"]').getByRole('button').click();
   await pickPhotos(page, items, /^用復古放映室模板選素材$/);
-  await expect(page.getByRole('button', { name: '8 個項目', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '8 個素材', exact: true })).toBeVisible();
 
   await expect(page.getByRole('button', { name: /構圖/ })).toHaveCount(8);
   const initialVideoHint = page.getByTestId('video-timing-hint').first();

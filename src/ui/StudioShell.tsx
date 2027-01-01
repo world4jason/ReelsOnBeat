@@ -10,7 +10,7 @@ import css from './studio-shell.module.css';
 const navCopy = {
   'zh-Hant': {
     navLabel: '工作區分頁',
-    trust: '免註冊 · 不上傳',
+    trust: '免費 · 免註冊',
     home: '首頁',
     guide: '教學',
     media: '素材',
@@ -23,7 +23,7 @@ const navCopy = {
   },
   'zh-Hans': {
     navLabel: '工作区分页',
-    trust: '免注册 · 不上传',
+    trust: '免费 · 免注册',
     home: '首页',
     guide: '教学',
     media: '素材',
@@ -36,7 +36,7 @@ const navCopy = {
   },
   en: {
     navLabel: 'Studio sections',
-    trust: 'No signup · On-device',
+    trust: 'Free · No sign-up',
     home: 'Home',
     guide: 'Guide',
     media: 'Media',
@@ -49,7 +49,7 @@ const navCopy = {
   },
   ja: {
     navLabel: 'スタジオメニュー',
-    trust: '登録不要・端末処理',
+    trust: '無料・登録不要',
     home: 'ホーム',
     guide: 'ガイド',
     media: '素材',
@@ -218,6 +218,7 @@ export default function StudioShell({
               className={`focus-inset ${css.guideButton}`}
             >
               <Icon name="help" className="size-4.5" />
+              <span>{copy.guide}</span>
             </button>
             <LanguageSwitch t={t} locale={locale} ready={ready} />
           </div>

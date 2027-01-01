@@ -1,4 +1,5 @@
 import { verificationUrl } from './verification/studio.mjs';
+import { runExport } from './verification/export-lease.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { runExport } from './verification/export-lease.mjs';

@@ -30,16 +30,16 @@ test('replaces only the selected position when a clip is picked', async ({ page 
   const clip = await colourClip(page);
   await pickPhotos(page, photos, /選取照片或影片|從相簿選照片/);
 
-  await expect(page.getByRole('button', { name: '6 張照片', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '6 個素材', exact: true })).toBeVisible();
   await page.locator('main[data-import-state="completed"]').waitFor({ state: 'attached' });
   const selected = await page.getByTestId('preview-canvas').getAttribute('data-template');
   expect(selected).toBeTruthy();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: /^替換(?:素材 2|第 2 個素材|第 2 張(?:照片)?)$/ }).click();
   await (await chooser).setFiles([clip]);
-  await expect(page.getByRole('button', { name: '6 個項目', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '6 個素材', exact: true })).toBeVisible();
   await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', selected!);
-  await page.getByRole('button', { name: '6 個項目', exact: true }).click();
+  await page.getByRole('button', { name: '6 個素材', exact: true }).click();
   await expect(page.getByTestId('photo-tile')).toHaveCount(6);
   await expect(page.getByTestId('photo-tile').evaluateAll((tiles) =>
     tiles.map((tile) => tile.getAttribute('data-name')),
@@ -90,9 +90,9 @@ test('keeps a video import alive while the page is in the background, then still
   await page.evaluate(() => (window as Window & { __setVisibility?: (value: 'hidden' | 'visible') => void }).__setVisibility?.('visible'));
   await expect.poll(() => page.evaluate(() => document.visibilityState)).toBe('visible');
   await page.evaluate(() => (window as Window & { __releasePoster?: () => void }).__releasePoster?.());
-  await expect(page.getByRole('button', { name: '1 個項目', exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: '1 個素材', exact: true })).toBeVisible({ timeout: 15_000 });
 
-  await page.getByRole('button', { name: '1 個項目', exact: true }).click();
+  await page.getByRole('button', { name: '1 個素材', exact: true }).click();
   await page.evaluate(() => {
     const state = window as Window & { __holdPoster?: boolean; __heldPosterCallbacks?: Array<() => void> };
     state.__holdPoster = true;
@@ -104,7 +104,7 @@ test('keeps a video import alive while the page is in the background, then still
   await (await addChooser).setFiles([otherClip]);
   await expect.poll(() => page.evaluate(() => (window as Window & { __heldPosterCallbacks?: unknown[] }).__heldPosterCallbacks?.length ?? 0)).toBeGreaterThan(0);
   await page.getByRole('button', { name: '取消' }).click();
-  await expect(page.getByRole('button', { name: '1 個項目', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '1 個素材', exact: true })).toBeVisible();
   await page.evaluate(() => (window as Window & { __releasePoster?: () => void }).__releasePoster?.());
-  await expect(page.getByRole('button', { name: '1 個項目', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '1 個素材', exact: true })).toBeVisible();
 });

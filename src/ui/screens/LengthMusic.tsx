@@ -37,14 +37,15 @@ export function LengthMusic({ id, value, disabled, hasTrack, soundtrackIsAvailab
   const current = value ?? preset(id);
   const song = current.music;
   const pastLives = id === 'camera-roll' && !!matchedMusicFor(id, current);
+  const fixedTemplateTrack = id !== 'timeline' && hasTrack && (song === undefined || song === 'original');
   const pace = current.cameraPace ?? 4;
   return <div className={styles.panel}>
     <div className={styles.song}>
-      <span>{t.musicLabel}</span>
+      <span>{fixedTemplateTrack ? t.templateFixedMusic : t.musicLabel}</span>
       <strong>{musicDisabled ? t.noMusicSelected : soundtrackIsAvailable ? fixedTrackLabel(id, current, hasTrack, t) : unavailableLabel}</strong>
       {soundtrackIsAvailable && <button type="button" className={styles.musicToggle} disabled={disabled} aria-pressed={!musicDisabled}
         onClick={() => onMusicDisabled(!musicDisabled)}>
-        {musicDisabled ? t.musicOn : t.musicOff}
+        {musicDisabled ? t.musicStateOff : t.musicStateOn}
       </button>}
       {song && song !== 'original' && <details>
         <summary>{t.musicCreditHeading}</summary>

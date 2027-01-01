@@ -32,9 +32,9 @@ try {
   await button('清除篩選').click();
   await sample('sticker');
   await timeline.getByText('Carefree', { exact: true }).waitFor();
-  await button('關閉配樂').click();
+  await button('配樂：開').click();
   assert.doesNotMatch(await timeline.innerText(), /Carefree/);
-  await button('恢復配樂').click();
+  await button('配樂：關').click();
   await button('調整第 1 張構圖').click();
   const crop = page.getByRole('dialog', { name: '調整構圖' });
   await crop.waitFor();

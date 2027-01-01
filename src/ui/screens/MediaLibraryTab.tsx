@@ -29,7 +29,9 @@ const copy = {
     startNow: '直接開剪',
     emptyTitle: '還沒加入任何素材',
     emptyBody: '點下方按鈕或直接把照片、影片拖進來。影片建議每支 5–10 秒，把精華放開頭。',
-    privacy: '照片和影片只存在這台裝置的瀏覽器，不會上傳',
+    draftHint: (count: number) => `未完成草稿另有 ${count} 個素材，與這個素材庫分開保存。`,
+    resumeDraft: '繼續編輯草稿',
+    privacy: '照片和影片在這台裝置的瀏覽器處理，ReelsOnBeat 不會把素材上傳到伺服器。',
     reorderHint: '拖曳卡片即可調整播放順序，左上角編號就是出現在影片裡的順序。',
     summary: (photos: number, videos: number, total: number) =>
       `${photos} 張照片 · ${videos} 支影片 · 共 ${total} 個素材`,
@@ -56,7 +58,9 @@ const copy = {
     startNow: '直接开剪',
     emptyTitle: '还没加入任何素材',
     emptyBody: '点击下方按钮或直接把照片、视频拖进来。视频建议每支 5–10 秒，精华放开头。',
-    privacy: '照片和视频只存在这台设备的浏览器，不会上传',
+    draftHint: (count: number) => `未完成草稿另有 ${count} 个素材，与这个素材库分开保存。`,
+    resumeDraft: '继续编辑草稿',
+    privacy: '照片和视频在这台设备的浏览器中处理，ReelsOnBeat 不会把素材上传到服务器。',
     reorderHint: '拖动卡片即可调整播放顺序，左上角编号就是出现在视频里的顺序。',
     summary: (photos: number, videos: number, total: number) =>
       `${photos} 张照片 · ${videos} 支视频 · 共 ${total} 个素材`,
@@ -83,7 +87,9 @@ const copy = {
     startNow: 'Start editing',
     emptyTitle: 'No media added yet',
     emptyBody: 'Tap below or drop photos and clips here. Aim for 5–10 second clips with the best moment first.',
-    privacy: 'Photos and clips stay in this browser on your device and are never uploaded',
+    draftHint: (count: number) => `Your unfinished draft has ${count} items. Draft media is kept separately from this library.`,
+    resumeDraft: 'Resume draft',
+    privacy: 'Photos and videos are processed in this browser on this device. ReelsOnBeat does not upload media to its servers.',
     reorderHint: 'Drag tiles to reorder. Numbers show the exact order used in your video.',
     summary: (photos: number, videos: number, total: number) =>
       `${photos} photos · ${videos} clips · ${total} total`,
@@ -110,7 +116,9 @@ const copy = {
     startNow: 'そのまま編集',
     emptyTitle: 'まだ素材がありません',
     emptyBody: '下のボタンまたはドラッグ＆ドロップで追加できます。動画は 5〜10 秒、見せ場を先頭にするのがおすすめです。',
-    privacy: '写真と動画はこの端末のブラウザーにのみ保存され、アップロードされません',
+    draftHint: (count: number) => `編集中の下書きには素材が ${count} 件あります。このライブラリとは別に保存されます。`,
+    resumeDraft: '下書きの編集を再開',
+    privacy: '写真と動画はこの端末のブラウザーで処理され、ReelsOnBeat のサーバーにはアップロードされません。',
     reorderHint: 'カードをドラッグして順番を並べ替えられます。左上の番号が再生順です。',
     summary: (photos: number, videos: number, total: number) =>
       `写真 ${photos} 枚 · 動画 ${videos} 本 · 合計 ${total} 件`,
@@ -233,6 +241,8 @@ export default function MediaLibraryTab({
   onClearAll,
   onBrowseTemplates,
   onStartNow,
+  draftMediaCount,
+  onResumeDraft,
 }: {
   locale: Locale;
   t: Dictionary;
@@ -252,6 +262,8 @@ export default function MediaLibraryTab({
   onClearAll: () => void;
   onBrowseTemplates: () => void;
   onStartNow: () => void;
+  draftMediaCount: number;
+  onResumeDraft: () => void;
 }) {
   const c = copy[locale];
   const fileInput = useRef<HTMLInputElement>(null);
@@ -412,6 +424,14 @@ export default function MediaLibraryTab({
           onDragLeave={() => setDropOver(false)}
           onDrop={handleFileDrop}
         >
+          {draftMediaCount > 0 && (
+            <output className={`${css.notice} mb-5 w-full max-w-xl text-left`}>
+              <span>{c.draftHint(draftMediaCount)}</span>
+              <button type="button" onClick={onResumeDraft} className="kit-button kit-primary shrink-0">
+                {c.resumeDraft}
+              </button>
+            </output>
+          )}
           <span className={css.dropIcon} aria-hidden="true">
             <Icon name="image" className="size-7" />
           </span>
