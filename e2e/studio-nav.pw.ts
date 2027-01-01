@@ -341,8 +341,10 @@ test('curated shelves, category pills, music vibe filters, hover audio toggle, s
   const primary = await ids(page.locator('[data-shelf]:not([data-shelf="featured"]) [data-testid="template-card"]'));
   expect(new Set(primary).size).toBe(primary.length);
   expect(primary).toEqual(expect.arrayContaining(featured));
-  expect(featured).not.toContain('photo-dump');
-  expect(primary).toContain('photo-dump');
+  for (const id of ['photo-dump', 'here-with-me', 'film-trip']) {
+    expect(featured).not.toContain(id);
+    expect(primary).toContain(id);
+  }
 
   // 1b. Both copies share one favorite.
   const loveStar = shelves.first().locator('[data-testid="template-star"][data-star-id="love-film"]');
