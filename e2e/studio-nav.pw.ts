@@ -341,7 +341,7 @@ test('curated shelves, category pills, music vibe filters, hover audio toggle, s
   const primary = await ids(page.locator('[data-shelf]:not([data-shelf="featured"]) [data-testid="template-card"]'));
   expect(new Set(primary).size).toBe(primary.length);
   expect(primary).toEqual(expect.arrayContaining(featured));
-  for (const id of ['photo-dump', 'here-with-me', 'film-trip']) {
+  for (const id of ['photo-dump', 'here-with-me', 'film-trip', 'vlog-one']) {
     expect(featured).not.toContain(id);
     expect(primary).toContain(id);
   }
