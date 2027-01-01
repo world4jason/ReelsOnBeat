@@ -82,20 +82,22 @@ for (const [id, variant] of Object.entries(DESIGNS)) {
 
 // Words follow the song: every longer cut shows, at each frame, the words the
 // full minute shows there, and ends on a cut of that minute.
+// The free design also signs its shortest cut with the project title.
 const words = (cut, frame) => {
   const calls = [];
   drawn(cut, frame, calls);
-  return calls.filter(([name]) => name === 'fillText' || name === 'strokeText').map(([, text]) => text);
+  return calls.filter(([name]) => name === 'fillText' || name === 'strokeText').map(([, text]) => text)
+    .filter(text => text !== cut.scene.title.trim().toUpperCase());
 };
 for (const [id, variant] of Object.entries(DESIGNS)) {
   const [min, max] = LIMITS[variant];
   const full = cutOf(id, max);
   const fullWords = Array.from({ length: 1800 }, (_, f) => words(full, f));
-  for (let count = min + 1; count < max; count++) {
+  for (let count = min; count < max; count++) {
     const cut = cutOf(id, count);
     const total = cut.template.frames(count);
     for (let f = 0; f < total; f++) assert.deepEqual(words(cut, f), fullWords[f], `${id} ${count} F${f} words`);
-    if (total < 1800) assert.notDeepEqual(full.template.assetsAt(total, full.scene)[0]?.id, full.template.assetsAt(total - 1, full.scene)[0]?.id, `${id} ${count} ends on a cut`);
+    if (count > min && total < 1800) assert.notEqual(full.template.assetsAt(total, full.scene)[0]?.id, full.template.assetsAt(total - 1, full.scene)[0]?.id, `${id} ${count} ends on a cut`);
   }
 }
 

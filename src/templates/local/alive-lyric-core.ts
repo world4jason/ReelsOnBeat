@@ -47,7 +47,8 @@ import { coverPhoto } from '../shared/draw';
 
 export const BPM = 175;
 export const BEAT_FRAMES = (FPS * 60) / BPM;
-export const MOTHER_BEATS = 67;
+/** The free design has no reference to keep: it ends where the song leaves ALIVE. */
+export const MOTHER_BEATS = 57;
 export const MOTHER_FRAMES = Math.round(MOTHER_BEATS * BEAT_FRAMES);
 export const MINUTE_FRAMES = 60 * FPS;
 
@@ -348,16 +349,12 @@ export function aliveLyricPhotoCapacity(variant: Variant = 'lyric'): number {
 /**
  * A cut longer than the mother is the opening of the full minute: it runs to
  * the end of its last item's shot, so cuts and words stay on the song. Once
- * every scheduled shot is in, the closing ALIVE holds the last item. The free
- * design's own ending outlasts its next few shots; there the last item stays
- * through the first cut after that ending, so more items never shorten it.
+ * every scheduled shot is in, the closing ALIVE holds the last item.
  */
 function extended(variant: Variant, count: number): { body: Omit<Slot, 'photo'>[]; end: number; outro: boolean } {
   const authored = AUTHORED[variant];
-  const next = authored.findIndex(s => s.shot >= count && s.start === s.shotStart && s.start > MOTHER_FRAMES_BY_VARIANT[variant]);
-  const held = authored.find(s => s.shot === count - 1)?.shotStart;
-  const body = (next < 0 ? authored : authored.slice(0, next))
-    .map(s => (s.shot < count ? s : { ...s, shot: count - 1, shotStart: held }));
+  const next = authored.findIndex(s => s.shot >= count);
+  const body = next < 0 ? authored : authored.slice(0, next);
   const end = body.at(-1)!.end;
   const outro = !body.some(s => s.shot === count - 1);
   return { body, end: outro ? Math.min(MINUTE_FRAMES, end + beatFrame(OUTRO_BEATS_BY_VARIANT[variant], variant)) : end, outro };
