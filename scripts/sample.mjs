@@ -31,8 +31,8 @@ try {
   page.on('pageerror', err => console.error(err.message));
   await page.goto(studioUrl() + '/zh-tw');
   const card = page.locator('[data-testid="template-card"][data-id="' + id + '"]');
+  const hint = (await card.innerText()).match(/(固定|至少)\s*(\d+) 個素材/u);
   if (!input.length) {
-    const hint = (await card.innerText()).match(/(固定|至少)\s*(\d+) 個素材/u);
     if (hint) {
       const needed = Number(hint[2]);
       const source = photos.slice();
@@ -77,7 +77,8 @@ try {
   await (await downloading).saveAs(file);
   const info = JSON.parse(execFileSync('ffprobe',['-v','error','-show_entries','stream=codec_name,width,height,duration,nb_frames','-of','json',file]));
   const video = info.streams.find(t=>t.codec_name === 'h264');
-  if (!video || Number(video.nb_frames) !== frames || (length === 'follow' ? !(+video.duration > 0 && +video.duration <= 60) : expectedSeconds !== undefined && Math.abs(+video.duration - expectedSeconds) > 0.05)) throw Error('Unexpected video format or duration');
+  if (!video || Number(video.nb_frames) !== frames || Math.abs(+video.duration - frames / 30) > 0.05 ||
+      (length === 'follow' && frames > 1800 && hint?.[1] !== '固定')) throw Error('Unexpected video format or duration');
   execFileSync('ffmpeg',['-v','error','-i',file,'-vf','fps=12/'+Number(video.duration).toFixed(4)+',scale=224:-2,tile=4x3','-frames:v','1',join(dir,'frames.jpg')]);
   if (evidence) {
     await writeNumberedEvidence({ ...evidence, videoPath: file, samples });

@@ -24,7 +24,7 @@ function introStart(slot: number) {
 }
 
 export function yearDumpPhotoCapacity() {
-  return 22 + schedule.slots.length;
+  return schedule.slots.length;
 }
 
 function layout(frame: number, plan?: Plan): Panel[] {

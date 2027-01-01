@@ -3,9 +3,8 @@ import { editorTemplate } from './editor-template';
 import { isRecap, preset } from './adjustments';
 import type { Adjustment, MusicChoice } from './adjustments';
 import type { Scene, TemplateId } from './contract';
-import { sourceMediaCount } from './media-requirements';
+import { fixedPhotoCount, sourceMediaCount } from './media-requirements';
 import { templates } from './registry';
-import { fixedMusicPhotoCount } from './fixed-music';
 
 const capacities = new Map<string, number>();
 const photo = (index: number) => ({
@@ -41,7 +40,7 @@ function verifiedDefault(id: TemplateId, adjustment: Adjustment): number | undef
  * It probes the same minute-mode schedule used by the editor and export.
  */
 export function mediaCapacity(id: TemplateId, adjustment?: Scene['adjustment']): number {
-  const fixedCount = fixedMusicPhotoCount(id, adjustment?.variant);
+  const fixedCount = fixedPhotoCount(id, adjustment?.variant);
   if (fixedCount !== undefined) return fixedCount;
   const selected: Adjustment = { ...preset(id), ...adjustment, lengthMode: 'minute' };
   const key = JSON.stringify([id, selected]);

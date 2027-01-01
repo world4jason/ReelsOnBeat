@@ -1,6 +1,6 @@
 import { adjustedScene, isRecap, preset, type Adjustment } from '../templates/adjustments';
 import type { Scene } from '../templates/contract';
-import { sourceMediaCount } from '../templates/media-requirements';
+import { fixedNativePhotoCount, fixedPhotoCount, sourceMediaCount } from '../templates/media-requirements';
 import { isFixedReferenceLength } from '../templates/reference-extension';
 import { fixedMusicPhotoCount } from '../templates/fixed-music';
 
@@ -8,14 +8,17 @@ import { fixedMusicPhotoCount } from '../templates/fixed-music';
  * The length option is now an internal soundtrack selector, never a user override. */
 export function editorScene(scene: Scene, value?: Adjustment): Scene {
   const id = scene.templateId;
-  const fixedCount = fixedMusicPhotoCount(id, (value ?? scene.adjustment)?.variant);
+  const fixedCount = fixedPhotoCount(id, (value ?? scene.adjustment)?.variant);
+  const fixedMusicCount = fixedMusicPhotoCount(id, (value ?? scene.adjustment)?.variant);
+  const fixedNativeCount = fixedNativePhotoCount(id, (value ?? scene.adjustment)?.variant);
   if (fixedCount !== undefined && scene.photos.length > fixedCount) {
     scene = { ...scene, photos: scene.photos.slice(0, fixedCount) };
   }
   if (id === 'timeline' || scene.localAudio) return adjustedScene(scene, value);
   const current = value ?? preset(id);
   const slots = sourceMediaCount(id, current.variant);
-  const original = id !== 'camera-roll' && (fixedCount !== undefined
+  const original = id !== 'camera-roll' && (fixedMusicCount !== undefined
+    || (fixedNativeCount !== undefined && scene.photos.length >= fixedNativeCount)
     || (slots !== undefined && (scene.photos.length <= slots || isFixedReferenceLength(id))));
   return adjustedScene(scene, {
     ...current,

@@ -18,15 +18,14 @@ import { RECORD_OPENING_PHOTOS, travelRecordOnBeat } from './local/travel-record
 import { RETRO_PLAYER_START, RETRO_SERIES_START } from './local/retro-play';
 import { yearDumpOnBeat, yearDumpPhotoCapacity } from './local/year-dump';
 import { sceneAtPhotoOffset, scoreSourceFrameAt, scoreTimingFor } from './score-timing';
-import { sourceMediaCount } from './media-requirements';
+import { fixedPhotoCount, sourceMediaCount } from './media-requirements';
 import { appendNativeBeats } from './native-extension';
 import { extendReference, referenceCadenceFor, referencePhotoCapacity } from './reference-extension';
-import { fixedMusicPhotoCount } from './fixed-music';
 import { sampleAtVideoFrame, videoDurationFrames } from './shared/video-timing';
 
 const MINUTE_LIMIT = 60 * FPS;
 const nativeOverMinuteMediaCounts: Partial<Record<TemplateId, number>> = {
-  'city-moments': 34,
+  'city-moments': 33,
   'thank-year': 61,
 };
 // Native frames before the full-screen sequence. Grid reveals, captions and
@@ -308,7 +307,7 @@ function finishShortTail(base: Template, scene: Scene, cut: Template, fixedCount
 
 /** Use exactly the same ordered material and duration for preview and export. */
 function photoTemplate(base:Template, scene:Scene):Template {
-  const fixedCount = fixedMusicPhotoCount(base.id, scene.adjustment?.variant);
+  const fixedCount = fixedPhotoCount(base.id, scene.adjustment?.variant);
   if (fixedCount !== undefined && scene.photos.length > fixedCount) {
     scene = { ...scene, photos: scene.photos.slice(0, fixedCount) };
   }
@@ -386,7 +385,7 @@ function layoutFor(base: Template, scene: Scene) {
   const bpm = id === 'camera-roll' && isMatchedCameraRoll(scene.adjustment) ? 116
     : track?.bpm ?? pulses[track?.key ?? id] ?? videoBpm[id];
   const beat = bpm ? FPS * 60 / bpm : referenceCadenceFor(id)?.step ?? 0;
-  const fixed = scene.localAudio || fixedMusicPhotoCount(id, scene.adjustment?.variant) !== undefined
+  const fixed = scene.localAudio || fixedPhotoCount(id, scene.adjustment?.variant) !== undefined
     || ['year-dump', 'travel-journal', 'minute-vlog'].includes(id);
   const layout = videoLayout(cut, still, scene, beat, fixed ? 0 : MINUTE_LIMIT);
   if (base === templates[scene.templateId]) layouts.set(scene, layout);

@@ -90,4 +90,20 @@ verse.forEach((caption, i) => {
   assert.ok(caption.to - caption.from >= 9, `${caption.text} at ${caption.from} is too short to read`);
   if (i) assert.ok(caption.from >= verse[i - 1].to && caption.from - verse[i - 1].to <= 32, `gap or overlap before ${caption.text} at ${caption.from}`);
 });
+// The returning hook reuses the original typography and movement up to the closing card.
+const hook = ALL_CAPTIONS.filter(caption => caption.from < 470);
+const faces = new Set(hook.map(caption => caption.face));
+assert.equal(verse.length, 40, 'the complete bridge includes all lyric cues');
+for (const cue of verse) assert.ok(faces.has(cue.face), `unexpected lyric style at ${cue.from}`);
+const cardStart = full.at(-1).start;
+const reprise = hook.map(cue => ({
+  ...cue, from: repriseFrame(cue.from), to: repriseFrame(cue.to - 1) + 1,
+})).filter(cue => cue.from < cardStart);
+assert.deepEqual(ALL_CAPTIONS.filter(cue => cue.from >= 1270 && cue.from < cardStart), reprise);
+for (const original of full.filter(shot => shot.start < 436)) {
+  const repeated = full.find(shot => shot.start === repriseFrame(original.start));
+  for (const key of ['motion', 'track', 'leak']) {
+    assert.equal(repeated[key], original[key], `returning hook ${key} at ${repeated.start}`);
+  }
+}
 console.log(`to-the-moon: 28–${capacity} photos, 17.1–60 s, cuts on the beat.`);

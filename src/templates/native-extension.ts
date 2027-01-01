@@ -30,8 +30,11 @@ export function appendNativeBeats(base: Template, scene: Scene, sourceCount: num
   };
   const nativeFrames = base.frames(sourceCount);
   const limit = Math.max(MINUTE_LIMIT, nativeFrames);
-  const { bpm, beats = 1, closing = 0 } = cadence[base.id]!;
-  const interval = FPS * 60 * beats / bpm;
+  const authoredCadence = cadence[base.id];
+  const closing = authoredCadence?.closing ?? 0;
+  const interval = authoredCadence
+    ? FPS * 60 * (authoredCadence.beats ?? 1) / authoredCadence.bpm
+    : inferredPhotoInterval(base, source, sourceCount, nativeFrames);
   const start = nativeFrames - closing;
   const lastShotEnd = limit - closing;
   const calendar = base.id === 'month-book';
@@ -215,4 +218,20 @@ export function appendNativeBeats(base: Template, scene: Scene, sourceCount: num
       base.draw(ctx, native, display, resolveGet, pixelScale);
     },
   };
+}
+
+/** Continue an imported cut's recent photo cadence when it has no authored beat map. */
+function inferredPhotoInterval(base: Template, scene: Scene, sourceCount: number, nativeFrames: number): number {
+  const starts = [0];
+  let previous = base.assetsAt(0, scene).at(-1)?.id;
+  for (let frame = 1; frame < nativeFrames; frame++) {
+    const current = base.assetsAt(frame, scene).at(-1)?.id;
+    if (current !== undefined && current !== previous) starts.push(frame);
+    previous = current;
+  }
+  const intervals = starts.slice(1).map((frame, index) => frame - starts[index]!).filter(value => value > 0);
+  const recent = intervals.slice(-Math.min(8, Math.max(1, sourceCount - 1))).sort((a, b) => a - b);
+  if (!recent.length) return FPS / 2;
+  const middle = Math.floor(recent.length / 2);
+  return recent.length % 2 ? recent[middle]! : (recent[middle - 1]! + recent[middle]!) / 2;
 }

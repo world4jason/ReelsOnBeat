@@ -1,5 +1,5 @@
 import { useEffect, useRef, type Dispatch, type MutableRefObject } from 'react';
-import { fixedMusicPhotoCount } from '../../templates/fixed-music';
+import { fixedPhotoCount } from '../../templates/media-requirements';
 import { mediaLimit } from '../../core/timeline';
 import { ingestFiles, warmPhotoImport } from '../../media/photo-pipeline';
 import type { TemplateId } from '../../templates/contract';
@@ -70,7 +70,7 @@ export function useMediaImport({ state, locale, dispatch, openingRef, onAppended
     wanted.current = undefined;
     const selected = requestedTemplate ?? state.templateId;
     const fixedCount = selected !== 'portal' && (requestedTemplate || state.photos.length > 0)
-      ? fixedMusicPhotoCount(selected, state.adjustments[selected]?.variant)
+      ? fixedPhotoCount(selected, state.adjustments[selected]?.variant)
       : undefined;
     const limit = typeof target === 'number' ? 1 : Math.min(mediaLimit(selected), fixedCount ?? mediaLimit(selected));
     const total = Math.max(0, Math.min(files.length, limit - existingCount));

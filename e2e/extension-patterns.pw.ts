@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { makePhotos, SMALL } from './fixtures/photos';
+import { makeMany, makePhotos, SMALL } from './fixtures/photos';
 import { colourClip } from './helpers/mp4';
 import { isTemplateReleased } from '../src/templates/release-status';
 
@@ -125,6 +125,24 @@ test('City Moments opens on three stacked rows, then fills a 2x2 grid', async ({
   await shows(0, [0, 1, 2, 0, 2]);
   await expect.poll(() => activeAt(timeline, 140)).toEqual([7]);
 });
+
+for (const item of [
+  { id: 'city-moments', count: 33, frames: 1830 },
+  { id: 'thank-year', count: 61, frames: 1833 },
+]) {
+  test(`${item.id} keeps its over-minute mother length and caps imports at N`, async ({ page }) => {
+    await page.goto('/zh-tw');
+    const card = page.locator(`[data-testid="template-card"][data-id="${item.id}"]`);
+    await expect(card.getByTestId('template-media-range')).toContainText(`固定 ${item.count} 個素材`);
+    await card.getByRole('button').first().click();
+    await pickPhotos(page, await makeMany(page, item.count + 1));
+
+    await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', item.id);
+    await expect(page.getByRole('region', { name: '替換素材' })).toContainText(`${item.count} 個素材`);
+    await expect(page.getByTestId('cut-length')).toHaveAttribute('data-frames', String(item.frames));
+    await expect(page.getByTestId('media-range-summary')).toHaveAttribute('data-short', 'false');
+  });
+}
 
 test('Shibuya assigns a near-exact beat clip one beat and samples it at source speed', async ({ page }) => {
   await page.goto('/zh-tw');

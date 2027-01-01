@@ -28,7 +28,7 @@ export async function loadNumberedMedia(worktreeRoot, templateId, requestedCount
   }));
 
   if (!entries.length) throw new Error(`No numbered fixture entries in ${orderPath}`);
-  const count = requestedCount ?? (templateId === 'year-dump' ? entries.length : DEFAULT_COUNT);
+  const count = requestedCount ?? (templateId === 'year-dump' ? 111 : DEFAULT_COUNT);
   if (!Number.isInteger(count) || count < MIN_COUNT || count > entries.length) {
     throw new Error(`--numbered count must be from ${MIN_COUNT} to ${entries.length}.`);
   }
@@ -70,11 +70,18 @@ async function previewSamples(page, entries, templateId, totalFrames, outputDir)
     addSample(samples, frame, 'evenly spaced', totalFrames);
   }
 
+  if (templateId === 'to-the-moon' && totalFrames > 513) {
+    for (const cut of [470, 513, 1270, totalFrames - 43]) {
+      if (cut >= totalFrames) continue;
+      for (const offset of [-1, 0, 1]) addSample(samples, cut + offset, 'moon extension cue', totalFrames);
+    }
+  }
+
   if (templateId === 'year-dump') {
     // Frame numbers for the original 30 fps cut, from standard-v1/README.md.
     const cuts = [632, 647, 662, 737, 768, 843, 858, 873, 888, 903, 918, 924, 933];
     for (const cut of cuts) {
-      for (const [offset, label] of [[-1, 'before cut'], [0, 'cut'], [2, 'after cut +2']]) {
+      for (const [offset, label] of [[-1, 'before cut'], [0, 'cut'], [1, 'after cut'], [2, 'after cut +2']]) {
         addSample(samples, cut + offset, `standard-v1 ${label} ${cut}`, totalFrames);
       }
     }

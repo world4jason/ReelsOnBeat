@@ -68,6 +68,7 @@ function build() {
   updates.set(path.join(generated, 'names.ts'), `${header}export const generatedLocalNames = ${JSON.stringify(Object.fromEntries(templates.map(m => [m.id, m.name])), null, 2)} as const;\n`);
   updates.set(path.join(generated, 'copy.ts'), `${header}export const generatedLocalCopy = ${JSON.stringify(Object.fromEntries(templates.map(m => [m.id, m.copy ?? {}])), null, 2)} as const;\nexport const generatedEditableCopy = ${JSON.stringify(Object.fromEntries(templates.map(m => [m.id, m.editableCopy ?? {}])), null, 2)} as const;\n`);
   updates.set(path.join(generated, 'slots.ts'), `${header}export const generatedShortDraftSlots = ${JSON.stringify(Object.fromEntries(templates.filter(m => m.fixedCount !== undefined).map(m => [m.id, m.fixedCount])), null, 2)} as const;\n`);
+  updates.set(path.join(generated, 'source-counts.ts'), `${header}export const generatedSourceMediaCounts = ${JSON.stringify(Object.fromEntries(templates.filter(m => m.sourceCount !== undefined).map(m => [m.id, m.sourceCount])), null, 2)} as const;\n`);
   updates.set(path.join(generated, 'filters.ts'), `${header}export const generatedTemplateStyles = ${JSON.stringify(Object.fromEntries(templates.map(m => [m.id, m.style ?? 'quick'])), null, 2)} as const;\nexport const generatedTemplateThemeTags = ${JSON.stringify(Object.fromEntries(templates.map(m => [m.id, m.themeTags ?? []])), null, 2)} as const;\n`);
   if (slug && slug !== '--watch') {
     validateSlug(slug); validateName(label);

@@ -1,13 +1,16 @@
-import { MIN_PHOTOS } from '../core/timeline';
+import { FPS, MIN_PHOTOS } from '../core/timeline';
 import type { Scene, TemplateId } from './contract';
 import type { CameraRollPace } from './camera-roll-pace';
 import { referenceSlots } from './reference-extension';
 import { fixedMusicPhotoCount } from './fixed-music';
+import { templates } from './registry';
+import { generatedSourceMediaCounts } from './local/generated/source-counts';
 
 // Verified slot counts from the reference template, not scene-cut detections.
 // Keep variants separate when their source versions have different slots.
 type SourceMediaKey = TemplateId | `${TemplateId}:${0 | 1}`;
 const sourceMediaCounts: Partial<Record<SourceMediaKey, number>> = {
+  ...generatedSourceMediaCounts,
   // Full-screen sequence has 36 measured photo positions after the profiles.
   cinema: 36,
   // Two independently edited vertical cinema references.
@@ -21,8 +24,6 @@ const sourceMediaCounts: Partial<Record<SourceMediaKey, number>> = {
   'camera-roll': 15,
   // The reference uses eight separate couple images.
   'here-with-me': 8,
-  // The reference cuts between 28 separate clips.
-  'to-the-moon': 28,
   // Nine grid cells, fifteen story shots and one closing photo.
   'dtmf-grid': 25,
   // Alive lyric designs: measured mother-film shot counts (condensed/ghost/serif/lyric).
@@ -80,6 +81,18 @@ export function minimumMedia(id: TemplateId, pace?: CameraRollPace, variant?: 0 
   if (fixedCount !== undefined) return Math.max(MIN_PHOTOS, fixedCount);
   if (id === 'year-finale') return 14;
   return Math.max(MIN_PHOTOS, referencePhotos[id] ?? sourceMediaCount(id, variant) ?? ownMinimum[id] ?? MIN_PHOTOS);
+}
+
+/** A reference whose native runtime reaches a minute keeps exactly its source media count. */
+export function fixedNativePhotoCount(id: TemplateId, variant?: 0 | 1): number | undefined {
+  const count = minimumMedia(id, undefined, variant);
+  const template = templates[id];
+  return template && template.frames(count) >= 60 * FPS ? count : undefined;
+}
+
+/** Media ceiling for either a fixed soundtrack or a reference at least one minute long. */
+export function fixedPhotoCount(id: TemplateId, variant?: 0 | 1): number | undefined {
+  return fixedMusicPhotoCount(id, variant) ?? fixedNativePhotoCount(id, variant);
 }
 
 /** The same count is used as both the minimum and the initial recommendation. */
