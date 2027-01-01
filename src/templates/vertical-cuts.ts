@@ -20,10 +20,10 @@ export const VERTICAL_MOVIE_CUTS = {
   recap2026: {
     fps: 30,
     sourceFrames: 1249,
-    // The reference opens its first shot at 270, half a second after the click.
-    // Open it on the mouse-up sound instead, which also falls on the beat.
+    // The reference opens its first shot at F270, half a second after the click.
+    // Keep the cover visible through the mouse-up and align the full-screen cut.
     mediaStarts: [
-      255, 288, 305, 321, 337, 354, 370, 392, 401, 419, 435, 451, 467, 483,
+      270, 288, 305, 321, 337, 354, 370, 392, 401, 419, 435, 451, 467, 483,
       500, 516, 533, 549, 566, 581, 597, 614, 630, 647, 662, 679, 695,
       711, 728, 744, 761, 776, 793, 809, 825, 842, 857, 874, 890, 906,
       923, 939, 955, 971, 988, 1004, 1020, 1036, 1052, 1069, 1086, 1102,
