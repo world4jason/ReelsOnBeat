@@ -29,14 +29,19 @@ test('mobile text and export sheets stay in the visible viewport', async ({ page
   ]) {
     await page.setViewportSize(viewport);
 
-    await page.getByRole('button', { name: '文字', exact: true }).click();
+    await page.getByRole('button', { name: '文字', exact: true }).tap();
     const textSheet = page.getByRole('dialog');
     await expect(textSheet).toBeVisible();
     await page.waitForTimeout(350);
     await expectInVisualViewport(textSheet);
     await expectInVisualViewport(textSheet.getByRole('button', { name: '完成', exact: true }));
     await expectInVisualViewport(textSheet.getByRole('textbox').last());
-    await textSheet.getByRole('button', { name: '完成', exact: true }).click();
+    // Opening the panel by touch must not raise the keyboard during its entrance.
+    const title = textSheet.getByRole('textbox').first();
+    await expect(title).not.toBeFocused();
+    await title.tap();
+    await expect(title).toBeFocused();
+    await textSheet.getByRole('button', { name: '完成', exact: true }).tap();
     await expect(textSheet).toHaveCount(0);
 
     await page.getByRole('button', { name: '製作影片', exact: true }).click();
