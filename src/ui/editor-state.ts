@@ -27,8 +27,17 @@ export type Photo = PhotoAsset & { thumb: string; caption: string };
 
 export type Toast = { id: number; kind: 'unreadable' | 'truncated' | 'duplicates'; count: number };
 
-/** `stalled` and `restart` are reported after the automatic retry stalled too. */
-export type Failure = 'error' | 'stalled' | 'restart' | 'quality';
+export type Failure = {
+  /** `stalled` is reported after the automatic retry stalled too. `restart`: the page was left meanwhile. */
+  kind: 'unsupported' | 'encoder' | 'media' | 'music' | 'stalled' | 'restart' | 'unknown';
+  quality: ExportQuality;
+  /** Names the resolution, the step and the frame. The same in every language, so it can be searched for. */
+  code: string;
+  /** Sanitized report prepared for an explicit copy action. */
+  diagnostic: string;
+  /** The item that could not be read. */
+  photoId?: string;
+};
 
 export type Result = { blob: Blob; url: string; seconds: number; quality: ExportQuality; fileName: string; poster: string; audioIncluded: boolean; outputBytes?: number; averageBitrate?: number; averageVideoBitrate?: number; width?: number; height?: number; bitrateRangeMet?: boolean | null };
 

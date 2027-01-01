@@ -42,7 +42,7 @@ test('a desktop without 4K encoding can still open the editor and choose 1080p',
   await page.getByRole('button', { name: '製作影片', exact: true }).click();
   await withExport(page, () => page.getByRole('dialog', { name: '匯出設定' }).getByRole('button', { name: '開始匯出' }).click());
   const alert = page.getByRole('alertdialog');
-  await expect(alert).toContainText('改選較低畫質');
+  await expect(alert).toContainText('這個瀏覽器做不了 4K 影片');
   await alert.getByRole('button', { name: '關閉', exact: true }).click();
   await expect(alert).toHaveCount(0);
   // The browser's own Back button still asks before leaving.

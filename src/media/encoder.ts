@@ -1,6 +1,6 @@
 import { FPS } from '../core/timeline';
 import { exportVideoBitrate, type ExportQuality } from '../core/export-size';
-import { score } from './soundtrack';
+import type { score } from './soundtrack';
 
 let warned = false;
 
@@ -54,10 +54,7 @@ function blobFromSegments(segments: readonly BlobSegment[], byteLength: number) 
 export async function openEncoder(
   canvas: HTMLCanvasElement,
   onPacket: (packet: import('mediabunny').EncodedPacket, meta: EncodedVideoChunkMetadata | undefined) => void,
-  music?: string | Promise<Blob>,
-  speed = 100,
-  duration?: number,
-  repeatMusic = true,
+  audio?: Awaited<ReturnType<typeof score>> | null,
   videoBitrate?: number,
 ) {
   const { BufferTarget, CanvasSource, Mp4OutputFormat, Output, Quality, StreamTarget } = await import('mediabunny');
@@ -82,7 +79,6 @@ export async function openEncoder(
     onEncodedPacket: onPacket,
   });
   output.addVideoTrack(source, { frameRate: FPS });
-  const audio = music ? await score(await music, speed, duration, repeatMusic) : null;
   if (audio) output.addAudioTrack(audio.source);
   await output.start();
   if (audio) await audio.write();

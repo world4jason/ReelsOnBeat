@@ -615,7 +615,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
             <FailedAlert
               t={t}
               failure={state.failure}
-              lastQuality={videoExport.lastQuality.current}
+              photoIndex={photos.findIndex(photo => photo.id === state.failure?.photoId)}
               onRetry={(quality) => {
                 setExportQuality(quality);
                 void make(quality, exportName, true);

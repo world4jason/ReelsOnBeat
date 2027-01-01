@@ -15,6 +15,14 @@ const VIDEO_READER_LIMIT = 2;
 const VIDEO_SMALL_EDGE_HD = 720;
 const VIDEO_SMALL_EDGE_4K = 1280;
 
+/** An export could not read this photo or clip. */
+export class AssetError extends Error {
+  constructor(readonly photoId: PhotoId, cause: unknown) {
+    super('cannot read an item', { cause });
+    this.name = 'AssetError';
+  }
+}
+
 type SourceVideo = { framing?: { zoom?: number }; videoOriginal?: Blob; videoSamples?: number; videoSeconds?: number };
 
 function hasVideoFrames(source: SourceVideo | undefined): source is SourceVideo & {
@@ -197,7 +205,9 @@ export class BitmapCache implements AssetProvider {
     const protectedKeys = new Set([...currentKeys, ...this.upcomingKeys]);
     const protectedIds = new Set([...currentIds, ...this.upcomingIds]);
     const all = Promise.all(reqs.map(async (req) => {
-      const bitmap = await this.load(req, protectedKeys, protectedIds, signal);
+      const bitmap = await this.load(req, protectedKeys, protectedIds, signal).catch((error: unknown) => {
+        throw this.quality === undefined || signal?.aborted ? error : new AssetError(req.id, error);
+      });
       found.set(keyOf(req.id, req.tier, req.sample), bitmap);
     }));
     void all.finally(() => this.evictReaders(protectedIds)).catch(() => {});

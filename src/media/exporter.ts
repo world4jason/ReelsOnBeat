@@ -12,7 +12,7 @@ import { renderFrame } from '../render/compositor';
 import { type AssetProvider, type Scene, stageFor, type Template } from '../templates/contract';
 import { isRecap } from '../templates/adjustments';
 import { loadCanvasFonts } from '../templates/shared/draw';
-import { isGeneratedMusic, selectedSoundtrack, soundtrackFile } from './soundtrack';
+import { isGeneratedMusic, score, selectedSoundtrack, soundtrackFile } from './soundtrack';
 import { adjustedSoundtrackAvailable, soundtrackAvailable } from './audio-availability';
 import { detectFullRange, labelColorRange } from './color-range';
 import { discardEncoder, openEncoder } from './encoder';
@@ -41,16 +41,18 @@ export type ExportOutcome =
   | { kind: 'cancelled' }
   | { kind: 'unsupported'; reason: UnsupportedReason };
 
-export type EncoderStage = 'setup' | 'asset' | 'frame' | 'finalize';
+export type EncoderStage = 'setup' | 'music' | 'asset' | 'frame' | 'finalize';
 
 /** How long one call to the encoder may take before it counts as stalled. */
-const STALL_MS: Record<EncoderStage, number> = { setup: 15_000, asset: 45_000, frame: 15_000, finalize: 30_000 };
+const STALL_MS: Record<EncoderStage, number> = { setup: 15_000, music: 30_000, asset: 45_000, frame: 15_000, finalize: 30_000 };
 
 export class EncoderError extends Error {
   constructor(
     readonly stage: EncoderStage,
     cause: unknown,
     readonly stalled: boolean,
+    /** Which frame was being made, counted from 1. */
+    readonly frame?: number,
   ) {
     super(`video encoder ${stalled ? 'stalled' : 'failed'} at ${stage}`, { cause });
     this.name = 'EncoderError';
@@ -129,7 +131,7 @@ const STALLED = new Error('the encoder stopped answering');
  * Every wait on the encoder goes through here. A hung encoder never settles its own promise, so the wait
  * races the cancel signal and a timeout.
  */
-function encoderCall<T>(stage: EncoderStage, pending: Promise<T>, signal: AbortSignal): Promise<T> {
+function encoderCall<T>(stage: EncoderStage, pending: Promise<T>, signal: AbortSignal, frame?: number): Promise<T> {
   return new Promise((resolve, reject) => {
     const settle = () => {
       clearTimeout(timer);
@@ -137,7 +139,7 @@ function encoderCall<T>(stage: EncoderStage, pending: Promise<T>, signal: AbortS
     };
     const fail = (cause: unknown) => {
       settle();
-      reject(signal.aborted ? signal.reason : new EncoderError(stage, cause, cause === STALLED));
+      reject(signal.aborted ? signal.reason : new EncoderError(stage, cause, cause === STALLED, frame));
     };
     const onAbort = () => fail(signal.reason);
     const timer = setTimeout(() => fail(STALLED), STALL_MS[stage]);
@@ -240,10 +242,14 @@ async function encodeOnce(
       : selected;
   const measure = (window as BenchmarkWindow).__reelsOnBeatBenchmarkHook;
   const started = measure ? performance.now() : 0;
+  // Loaded before the encoder opens, so that a failed download is not taken for a failed encoder.
+  const audio = music
+    ? await encoderCall('music', Promise.resolve(music).then(file => score(file, audioSpeed, outputDuration, repeatMusic)), signal)
+    : null;
   const opening = openEncoder(canvas, (packet, meta) => {
     videoBytes += packet.byteLength;
     labelColorRange(meta, fullRange);
-  }, music, audioSpeed, outputDuration, repeatMusic, videoBitrate);
+  }, audio, videoBitrate);
   try {
     const assetFrames = measure ? [] as number[] : undefined;
     const drawFrames = measure ? [] as number[] : undefined;
@@ -257,7 +263,7 @@ async function encodeOnce(
     for (let frame = 0; frame < total; frame++) {
       signal.throwIfAborted();
       const assetsStarted = measure ? performance.now() : 0;
-      const lookup = await encoderCall('asset', assets.ensure(schedule.at(frame), signal), signal);
+      const lookup = await encoderCall('asset', assets.ensure(schedule.at(frame), signal), signal, frame + 1);
       if (measure) {
         const elapsed = performance.now() - assetsStarted;
         assetsMs += elapsed;
@@ -273,7 +279,7 @@ async function encodeOnce(
       if (frame === 0) poster = canvas.toDataURL('image/jpeg', 0.9);
       assets.prefetch?.(schedule.upcoming(frame));
       const encoderStarted = measure ? performance.now() : 0;
-      await encoderCall('frame', encoder.add(frame / FPS, 1 / FPS), signal);
+      await encoderCall('frame', encoder.add(frame / FPS, 1 / FPS), signal, frame + 1);
       if (measure) {
         const elapsed = performance.now() - encoderStarted;
         encoderMs += elapsed;

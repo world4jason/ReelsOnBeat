@@ -1,7 +1,8 @@
 import { useEffect, useRef, type Dispatch } from 'react';
-import { BitmapCache } from '../../media/bitmap-cache';
+import { AssetError, BitmapCache } from '../../media/bitmap-cache';
 import { EncoderError, exportVideo, probeExport } from '../../media/exporter';
-import { DEFAULT_EXPORT_QUALITY, exportDimensions, FALLBACK_EXPORT_QUALITY, type ExportQuality } from '../../core/export-size';
+import { describeFailure, unsupportedFailure } from './export-failure';
+import { exportDimensions, type ExportQuality } from '../../core/export-size';
 import { blobOfTier } from '../../media/photo-pipeline';
 import { keepScreenAwake } from '../../platform/wake-lock';
 import { LOCAL_DRAFT_ID } from '../../storage/history';
@@ -18,7 +19,6 @@ type VideoExportOptions = {
 /** Owns browser capability checks and the cancellable encode lifecycle. */
 export function useVideoExport({ state, dispatch, onCloseSheet, onSucceeded }: VideoExportOptions) {
   const exporting = useRef<AbortController | null>(null);
-  const lastQuality = useRef<ExportQuality>(DEFAULT_EXPORT_QUALITY);
   const latest = useRef({ state, dispatch, onCloseSheet, onSucceeded });
   latest.current = { state, dispatch, onCloseSheet, onSucceeded };
 
@@ -37,7 +37,6 @@ export function useVideoExport({ state, dispatch, onCloseSheet, onSucceeded }: V
     const { state: snapshot, dispatch: send, onCloseSheet: closeSheet, onSucceeded: succeeded } = latest.current;
     if (exporting.current) return;
     const controller = new AbortController();
-    lastQuality.current = quality;
     exporting.current = controller;
     closeSheet();
     send({ type: 'exportStarted' });
@@ -115,18 +114,17 @@ export function useVideoExport({ state, dispatch, onCloseSheet, onSucceeded }: V
         void Promise.resolve().then(() => succeeded(snapshot, result, projectId))
           .catch((error: unknown) => console.warn(error));
       } else if (outcome.kind === 'unsupported') {
-        if (quality > FALLBACK_EXPORT_QUALITY && outcome.reason === 'no-avc') send({ type: 'exportFailed', failure: 'quality' });
+        if (outcome.reason === 'no-avc') send({ type: 'exportFailed', failure: unsupportedFailure(quality) });
         else send({ type: 'unsupported', reason: outcome.reason });
       }
     } catch (error) {
       if (controller.signal.aborted) return;
       console.error(error);
-      const stalled = error instanceof EncoderError && error.stalled;
-      // A cached capability probe can succeed even when the encoder rejects
-      // the configuration on setup or the first submitted frame.
-      const canTryLower = quality > FALLBACK_EXPORT_QUALITY && error instanceof EncoderError
-        && error.stage !== 'finalize' && shown === 0;
-      const failure = stalled ? (wasHidden ? 'restart' : 'stalled') : canTryLower ? 'quality' : 'error';
+      const asset = error instanceof EncoderError && error.cause instanceof AssetError
+        ? error.cause
+        : error instanceof AssetError ? error : null;
+      const index = asset ? snapshot.photos.findIndex((photo) => photo.id === asset.photoId) : -1;
+      const failure = describeFailure(error, quality, wasHidden, shown, index >= 0 ? index + 1 : undefined);
       send({ type: 'exportFailed', failure });
     } finally {
       tidy();
@@ -140,5 +138,5 @@ export function useVideoExport({ state, dispatch, onCloseSheet, onSucceeded }: V
     latest.current.dispatch({ type: 'exportCancelled' });
   }
 
-  return { start, cancel, isRunning: () => exporting.current !== null, lastQuality };
+  return { start, cancel, isRunning: () => exporting.current !== null };
 }

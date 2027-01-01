@@ -1,34 +1,72 @@
+import { useRef } from 'react';
 import { FALLBACK_EXPORT_QUALITY, type ExportQuality } from '../../core/export-size';
 import type { Dictionary } from '../../i18n';
+import { detectInApp } from '../../platform/env';
 import AlertDialog, { ALERT_ROW, returnTarget } from '../AlertDialog';
-import CopyLinkButton from '../CopyLinkButton';
+import CopyLinkButton, { CopyButton } from '../CopyLinkButton';
 import type { Failure } from '../editor-state';
+
+const nameOf = (quality: ExportQuality) => (quality === 2160 ? '4K' : `${quality}p`);
 
 export default function FailedAlert({
   t,
   failure,
-  lastQuality,
+  photoIndex,
   onRetry,
   onClose,
 }: {
   t: Dictionary;
   failure: Failure;
-  lastQuality: ExportQuality;
+  /** Where the item that could not be read is in the grid, or -1. */
+  photoIndex: number;
   onRetry: (quality: ExportQuality) => void;
   onClose: () => void;
 }) {
-  const retryQuality = failure === 'quality' ? (lastQuality === 2160 ? 1080 : FALLBACK_EXPORT_QUALITY) : lastQuality;
-  const body = { error: t.failedError, stalled: t.failedStalled, restart: t.failedRestart, quality: t.failedQuality }[failure];
+  const { kind, quality, code } = failure;
+  const viewing = useRef(false);
+  const named = kind === 'media' && photoIndex >= 0;
+  const lower = quality === 2160 ? 1080 : quality > FALLBACK_EXPORT_QUALITY ? FALLBACK_EXPORT_QUALITY : null;
+  const offerLower = lower !== null && (kind === 'unsupported' || kind === 'encoder' || kind === 'media');
+  // Another browser reads the same files and the same music.
+  const browserMatters = kind !== 'media' && kind !== 'music' && kind !== 'restart';
+  const body = {
+    unsupported: t.failedUnsupported,
+    encoder: t.failedEncoder,
+    media: named ? t.failedMedia.replace('{n}', String(photoIndex + 1)) : t.failedError,
+    music: t.failedMusic,
+    stalled: t.failedStalled,
+    restart: t.failedRestart,
+    unknown: t.failedError,
+  }[kind].replace('{quality}', nameOf(quality));
+  const inApp = browserMatters && detectInApp(navigator.userAgent) !== null;
+
+  function home() {
+    const tile = viewing.current && document.querySelector<HTMLElement>(`[data-photo-index="${photoIndex}"] button`);
+    if (!tile) return returnTarget('make', 'cancel-export');
+    tile.scrollIntoView({ block: 'center' });
+    return tile;
+  }
+
+  const row = (label: string, primary: boolean, onClick: () => void) => (
+    <button type="button" onClick={onClick} className={`${ALERT_ROW}${primary ? ' font-bold text-kit-blue' : ''}`}>{label}</button>
+  );
   return (
     // The button that started the video was replaced while it was made. After a retry there is only cancel.
-    <AlertDialog title={t.failedTitle} body={body} home={() => returnTarget('make', 'cancel-export')} onCancel={onClose}>
-      <button type="button" onClick={() => onRetry(retryQuality)} className={`${ALERT_ROW} font-bold text-kit-blue`}>
-        {t.retry}{failure === 'quality' && ` · ${retryQuality}p`}
-      </button>
-      <CopyLinkButton t={t} className={ALERT_ROW} />
-      <button type="button" onClick={onClose} className={ALERT_ROW}>
-        {t.close}
-      </button>
+    <AlertDialog title={t.failedTitle} body={inApp ? `${body} ${t.failedInApp}` : body} home={home} onCancel={onClose}>
+      {named && row(t.failedViewMedia, true, () => { viewing.current = true; onClose(); })}
+      {offerLower && row(t.failedUseQuality.replace('{quality}', nameOf(lower)), !named, () => onRetry(lower))}
+      {kind !== 'unsupported' && row(t.retry, !named && !offerLower, () => onRetry(quality))}
+      {browserMatters && <CopyLinkButton t={t} className={ALERT_ROW} />}
+      {row(t.close, false, onClose)}
+      <div className="border-t border-kit-line px-4 py-2 text-xs leading-4 text-kit-text-2">
+        <p data-testid="failure-code" className="select-text">{t.failedCode.replace('{code}', code)}</p>
+        <CopyButton
+          t={t}
+          label={t.failedCopyDetails}
+          text={() => [`Error code: ${code}`, failure.diagnostic].join('\n')}
+          className="min-h-8 underline"
+        />
+      </div>
     </AlertDialog>
   );
 }
