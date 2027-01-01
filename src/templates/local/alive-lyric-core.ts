@@ -193,7 +193,7 @@ const VERSE: { at: number; text: string; kind?: Kind; holdPrev?: boolean }[] = [
   { at: 64, text: 'HEARTS' },
   { at: 67, text: 'UNDER' },
   { at: 68.5, text: 'INFLUENCE', holdPrev: true },
-  { at: 71, text: '', kind: 'collage' },
+  { at: 71, text: 'INFLUENCE', kind: 'collage' }, // still sung until 25.3 s
   { at: 76.75, text: "I'M OUT" },
   { at: 77.75, text: 'MY DAMN MIND' },
   { at: 83.25, text: '' },
@@ -604,71 +604,162 @@ function drawScript(
 
 type VersePart = {
   text: string; x: number; y: number; cap: number;
-  color?: string; face?: Face; alpha?: number;
+  color?: string; face?: Face; alpha?: number; blend?: GlobalCompositeOperation;
   /** White handwriting over the word, changing face like TO in the chorus. */
   script?: boolean;
+  /** The part itself is handwriting that changes face every 4 frames. */
+  rotate?: boolean;
+  /** On 2 frames, off 2 frames, like the serif SO. */
+  blink?: boolean;
+  /** Sits left (-1) or right (1) of the part before it, whatever its width. */
+  beside?: -1 | 1;
+  /** Serif LOVE: a new face every 5 frames. */
+  loveRuns?: boolean;
 };
+const big = (text: string, cap: number, rest: Partial<VersePart> = {}): VersePart =>
+  ({ text, x: 0.496, y: 0.498, cap, ...rest });
+const side = (text: string, beside: -1 | 1, face?: Face): VersePart => ({ text, x: 0, y: 0.498, cap: 0.053, face, beside });
+const inverted = { blend: 'difference' } as const;
+const didone = { face: 'didone' } as const;
 /**
- * Free design, verse lettering. It reuses the chorus devices (small side
- * words, red under white handwriting, a pale giant behind a small word) at
- * a smaller size, and moves each line around the frame.
+ * Verse lettering. The mothers stop before the verse, so each design goes
+ * on with the devices of its own chorus.
  */
-const VERSE_LETTERING: Record<string, VersePart[]> = {
-  CHASING: [{ text: 'CHASING', x: 0.30, y: 0.36, cap: 0.068 }],
-  HEARTS: [{ text: 'HEARTS', x: 0.66, y: 0.60, cap: 0.085, color: RED, script: true }],
-  UNDER: [{ text: 'UNDER', x: 0.22, y: 0.40, cap: 0.046 }],
-  INFLUENCE: [
-    { text: 'UNDER', x: 0.22, y: 0.40, cap: 0.046 },
-    { text: 'INFLUENCE', x: 0.47, y: 0.46, cap: 0.052, color: RED, face: 'didoneWide' },
-  ],
-  "I'M OUT": [{ text: "I'M OUT", x: 0.72, y: 0.34, cap: 0.058 }],
-  'MY DAMN MIND': [
-    { text: 'MY', x: 0.29, y: 0.64, cap: 0.042 },
-    { text: 'DAMN', x: 0.45, y: 0.64, cap: 0.085, color: RED },
-    { text: 'MIND', x: 0.635, y: 0.64, cap: 0.042 },
-  ],
-  'TONGUE-TIED': [
-    { text: 'TONGUE', x: 0.30, y: 0.37, cap: 0.050, face: 'didoneWide' },
-    { text: 'TIED', x: 0.70, y: 0.43, cap: 0.050, face: 'didoneWide', color: RED },
-  ],
-  'YOU TOOK': [{ text: 'YOU TOOK', x: 0.28, y: 0.60, cap: 0.056 }],
-  'MY BREATH': [
-    { text: 'MY', x: 0.475, y: 0.36, cap: 0.042 },
-    { text: 'BREATH', x: 0.66, y: 0.36, cap: 0.075, color: RED, script: true },
-  ],
-  AWAY: [
-    { text: 'AWAY', x: 0.50, y: 0.58, cap: 0.20, alpha: 0.35 },
-    { text: 'AWAY', x: 0.50, y: 0.58, cap: 0.050, color: RED },
-  ],
-  FELL: [{ text: 'FELL', x: 0.28, y: 0.38, cap: 0.070, color: RED }],
-  IN: [
-    { text: 'FELL', x: 0.28, y: 0.38, cap: 0.070, color: RED },
-    { text: 'IN', x: 0.40, y: 0.38, cap: 0.042 },
-  ],
-  LOVE: [{ text: 'LOVE', x: 0.64, y: 0.62, cap: 0.095, color: RED, script: true }],
-  'I LOST': [{ text: 'I LOST', x: 0.73, y: 0.38, cap: 0.058 }],
-  'MY SIGHT': [
-    { text: 'SIGHT', x: 0.50, y: 0.42, cap: 0.20, alpha: 0.35 },
-    { text: 'MY SIGHT', x: 0.50, y: 0.42, cap: 0.045, color: RED },
-  ],
-  'IN FLASHING': [
-    { text: 'IN', x: 0.135, y: 0.60, cap: 0.045 },
-    { text: 'FLASHING', x: 0.48, y: 0.60, cap: 0.052, face: 'didoneWide' },
-  ],
-  LIGHTS: [{ text: 'LIGHTS', x: 0.62, y: 0.40, cap: 0.085, color: RED, script: true }],
+const VERSE_LETTERING: Partial<Record<Variant, Record<string, VersePart[]>>> = {
+  // v1: centred, red under rotating handwriting, small side words, and the
+  // photo inverted inside the letters. FELL, IN and LOVE match the chorus.
+  condensed: {
+    CHASING: [big('CHASING', 0.181)],
+    HEARTS: [big('HEARTS', 0.189, { color: COND_RED, script: true })],
+    UNDER: [big('UNDER', 0.170, { color: COND_RED })],
+    INFLUENCE: [
+      big('UNDER', 0.170, { color: COND_RED }),
+      big('influence', 0.085, { y: 0.513, rotate: true }),
+    ],
+    "I'M OUT": [big("I'M OUT", 0.181)],
+    'MY DAMN MIND': [big('DAMN', 0.189, { color: COND_RED }), side('MY', -1), side('MIND', 1)],
+    'TONGUE-TIED': [big('TONGUE-TIED', 0.181, inverted)],
+    'YOU TOOK': [big('YOU TOOK', 0.181, inverted)],
+    'MY BREATH': [big('BREATH', 0.189, { color: COND_RED, script: true }), side('MY', -1)],
+    AWAY: [big('AWAY', 0.181, inverted)],
+    'I LOST': [big('I LOST', 0.181)],
+    'MY SIGHT': [big('SIGHT', 0.186), side('MY', -1)],
+    'IN FLASHING': [big('FLASHING', 0.189, { color: COND_RED }), side('IN', -1)],
+    LIGHTS: [big('LIGHTS', 0.189, { color: COND_RED, script: true })],
+  },
+  // v3: white and red Didone, small Georgia side words, inverted words, the
+  // blinking word and the LOVE face runs.
+  serif: {
+    CHASING: [big('CHASING', 0.190, didone)],
+    HEARTS: [big('Hearts', 0.265, { ...didone, color: RED })],
+    UNDER: [big('Under', 0.190, didone)],
+    INFLUENCE: [
+      big('Influence', 0.200, { ...didone, color: RED }),
+      { text: 'Under', x: 0.325, y: 0.405, cap: 0.055, face: 'serifWide' },
+    ],
+    "I'M OUT": [big("I'm out", 0.180, { face: 'serifWide', ...inverted })],
+    'MY DAMN MIND': [
+      big('Damn', 0.265, { ...didone, color: RED }), side('My', -1, 'serifWide'), side('Mind', 1, 'serifWide'),
+    ],
+    'TONGUE-TIED': [big('TONGUE-TIED', 0.214, { ...didone, ...inverted })],
+    'YOU TOOK': [big('YOU TOOK', 0.190, didone)],
+    'MY BREATH': [big('Breath', 0.265, { ...didone, color: RED }), side('My', -1, 'serifWide')],
+    AWAY: [big('AWAY', 0.214, { ...didone, ...inverted })],
+    FELL: [big('Fell', 0.280, { ...didone, color: RED })],
+    IN: [
+      big('Fell', 0.280, { ...didone, color: RED }),
+      { text: 'In', x: 0.38, y: 0.42, cap: 0.055, face: 'serifWide' },
+    ],
+    LOVE: [big('LOVE', 0.200, { color: RED, loveRuns: true })],
+    'I LOST': [big('I lost', 0.180, { face: 'serifWide', ...inverted })],
+    'MY SIGHT': [big('MY SIGHT', 0.190, didone)],
+    'IN FLASHING': [big('IN FLASHING', 0.214, { ...didone, ...inverted, blink: true })],
+    LIGHTS: [big('Lights', 0.265, { ...didone, color: RED })],
+  },
+  // Free design: the same devices at a smaller size, moved around the frame.
+  lyric: {
+    CHASING: [{ text: 'CHASING', x: 0.30, y: 0.36, cap: 0.068 }],
+    HEARTS: [{ text: 'HEARTS', x: 0.66, y: 0.60, cap: 0.085, color: RED, script: true }],
+    UNDER: [{ text: 'UNDER', x: 0.50, y: 0.50, cap: 0.100, color: RED }],
+    INFLUENCE: [
+      { text: 'UNDER', x: 0.50, y: 0.50, cap: 0.100, color: RED },
+      { text: 'influence', x: 0.50, y: 0.51, cap: 0.050, rotate: true },
+    ],
+    "I'M OUT": [{ text: "I'M OUT", x: 0.72, y: 0.34, cap: 0.058 }],
+    'MY DAMN MIND': [
+      { text: 'MY', x: 0.29, y: 0.64, cap: 0.042 },
+      { text: 'DAMN', x: 0.45, y: 0.64, cap: 0.085, color: RED },
+      { text: 'MIND', x: 0.635, y: 0.64, cap: 0.042 },
+    ],
+    'TONGUE-TIED': [
+      { text: 'TONGUE', x: 0.30, y: 0.37, cap: 0.050, face: 'didoneWide' },
+      { text: 'TIED', x: 0.70, y: 0.43, cap: 0.050, face: 'didoneWide', color: RED },
+    ],
+    'YOU TOOK': [{ text: 'YOU TOOK', x: 0.28, y: 0.60, cap: 0.056 }],
+    'MY BREATH': [
+      { text: 'MY', x: 0.475, y: 0.36, cap: 0.042 },
+      { text: 'BREATH', x: 0.66, y: 0.36, cap: 0.075, color: RED, script: true },
+    ],
+    AWAY: [
+      { text: 'AWAY', x: 0.50, y: 0.58, cap: 0.20, alpha: 0.35 },
+      { text: 'AWAY', x: 0.50, y: 0.58, cap: 0.050, color: RED },
+    ],
+    FELL: [{ text: 'FELL', x: 0.28, y: 0.38, cap: 0.070, color: RED }],
+    IN: [
+      { text: 'FELL', x: 0.28, y: 0.38, cap: 0.070, color: RED },
+      { text: 'IN', x: 0.40, y: 0.38, cap: 0.042 },
+    ],
+    LOVE: [{ text: 'LOVE', x: 0.64, y: 0.62, cap: 0.095, color: RED, script: true }],
+    'I LOST': [{ text: 'I LOST', x: 0.73, y: 0.38, cap: 0.058 }],
+    'MY SIGHT': [
+      { text: 'SIGHT', x: 0.50, y: 0.42, cap: 0.20, alpha: 0.35 },
+      { text: 'MY SIGHT', x: 0.50, y: 0.42, cap: 0.045, color: RED },
+    ],
+    'IN FLASHING': [
+      { text: 'IN', x: 0.135, y: 0.60, cap: 0.045 },
+      { text: 'FLASHING', x: 0.48, y: 0.60, cap: 0.052, face: 'didoneWide' },
+    ],
+    LIGHTS: [{ text: 'LIGHTS', x: 0.62, y: 0.40, cap: 0.085, color: RED, script: true }],
+  },
 };
 
-function drawVerse(ctx: Ctx2D, slot: Slot, layout: Layout, framesIn: number) {
-  for (const part of VERSE_LETTERING[slot.text] ?? []) {
-    drawWord(ctx, part.text, layout.width * part.x, layout.height * part.y, {
-      cap: capPx(layout, 'lyric', part.cap), face: part.face ?? 'condensed',
-      color: part.color ?? WHITE, alpha: part.alpha, maxWidth: layout.width * 0.92,
-    });
+/** Draws a verse word. Returns false when the chorus lettering applies. */
+function drawVerse(ctx: Ctx2D, slot: Slot, layout: Layout, framesIn: number, variant: Variant): boolean {
+  const parts = VERSE_LETTERING[variant]?.[slot.text];
+  if (!parts) return false;
+  const { width: W, height: H } = layout;
+  // A word held through the collage keeps its handwriting clock running.
+  let main = { x: 0, width: 0 };
+  for (const part of parts) {
+    if (part.blink && framesIn % 4 >= 2) continue;
+    if (part.rotate) {
+      drawScript(ctx, part.text, layout, variant, part.cap, part.y, part.x, framesIn);
+      continue;
+    }
+    const run = part.loveRuns
+      ? SERIF_LOVE_RUNS[Math.floor(framesIn / 5) % SERIF_LOVE_RUNS.length] : undefined;
+    const face = run?.face ?? part.face ?? 'condensed';
+    const opts = {
+      cap: capPx(layout, variant, part.cap), face, color: part.color ?? WHITE,
+      alpha: part.alpha, blend: part.blend, maxWidth: W * (run?.maxW ?? 0.92),
+      squeeze: run?.squeeze ?? (variant === 'condensed' ? condensedSqueeze(layout) : undefined),
+    };
+    if (part.beside) {
+      const { width } = drawWord(ctx, part.text, 0, -9999, opts); // measure only
+      drawWord(ctx, part.text, main.x + part.beside * (main.width / 2 + W * 0.018 + width / 2), H * part.y, opts);
+      continue;
+    }
+    main = { x: W * part.x, ...drawWord(ctx, run?.shown ?? part.text, W * part.x, H * part.y, opts) };
     if (part.script) {
-      drawScript(ctx, part.text.toLowerCase(), layout, 'lyric', part.cap * 0.55, part.y + 0.012, part.x, framesIn);
+      drawScript(ctx, part.text.toLowerCase(), layout, variant, part.cap * 0.55, part.y + 0.012, part.x, framesIn);
     }
   }
+  return true;
 }
+
+/** Mother 4:3 squeeze 0.65; widen on wider stages so word %W holds. */
+const condensedSqueeze = ({ width, height }: Layout) =>
+  Math.max(0.65, Math.min(0.90, 0.65 * (width / height) / (4 / 3)));
 
 function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, variant: Variant) {
   const { width: W, height: H } = layout;
@@ -679,11 +770,11 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
   const framesIn = frame - slot.start;
   const cap = (frac: number) => capPx(layout, variant, frac) * wordZoom(variant, slot, p);
   const maxW = W * 0.92;
+  if (slot.verse && drawVerse(ctx, slot, layout, framesIn, variant)) return;
 
   if (variant === 'condensed') {
     const cy = H * 0.498;
-    // Mother 4:3 squeeze 0.65; widen on wider stages so word %W holds.
-    const condSqueeze = Math.max(0.65, Math.min(0.90, 0.65 * (W / H) / (4 / 3)));
+    const condSqueeze = condensedSqueeze(layout);
     const cxWord = W * 0.496;
     if (text === 'TO') {
       drawWord(ctx, 'TO', cxWord, cy, { cap: cap(0.189), face: 'condensed', color: COND_RED, maxWidth: maxW, squeeze: condSqueeze });
@@ -880,10 +971,6 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
   }
 
   // lyric (free merged design)
-  if (slot.verse) {
-    drawVerse(ctx, slot, layout, framesIn);
-    return;
-  }
   const cy = H * layout.lyricY;
   if (text === 'TO') {
     drawWord(ctx, 'TO', cx, cy, { cap: cap(0.16), face: 'condensed', color: COND_RED, maxWidth: maxW });
@@ -891,10 +978,12 @@ function drawLyric(ctx: Ctx2D, slot: Slot, layout: Layout, frame: number, varian
     return;
   }
   if (text === 'LOVE' && slot.kind === 'repeat') {
-    // Red and white take turns, one change per beat: red appears, white
+    // Red and white take turns, one change per half beat
+    // (5 frames, the pace of the mothers' LOVE runs): red appears, white
     // appears over it, red changes face, white changes face, and so on.
     const faces: Face[] = ['condensed', 'didoneWide', 'scriptYellowtail'];
-    const step = Math.round((slot.start - slot.blockStart) / BEAT_FRAMES) + Math.floor(framesIn / BEAT_FRAMES);
+    const half = BEAT_FRAMES / 2;
+    const step = Math.round((slot.start - slot.blockStart) / half) + Math.floor(framesIn / half);
     drawWord(ctx, 'LOVE', cx, cy, {
       cap: cap(0.17), face: faces[Math.floor(step / 2) % faces.length]!, color: RED, maxWidth: maxW,
     });
@@ -1192,6 +1281,18 @@ function drawSlot(
     ctx.globalCompositeOperation = 'saturation';
     ctx.fillStyle = '#808080';
     ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+  if (variant === 'ghost' && !text && slot.end - slot.start < 8) {
+    // Instrumental runs of half-beat cuts: the mother inverts the photo
+    // inside TO and changes its size on every cut. With nothing sung, a
+    // plain window does the same.
+    const [scale] = GHOST_TO[slot.inBlock % GHOST_TO.length]!;
+    const size = W * Math.min(0.9, 0.34 * scale + 0.12);
+    ctx.save();
+    ctx.globalCompositeOperation = 'difference';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect((W - size) / 2, H * 0.487 - size / 2, size, size);
     ctx.restore();
   }
   drawLyric(ctx, slot, layout, frame, variant);
