@@ -677,7 +677,7 @@ export default function EditorScreen({
     <div inert={obscured} aria-hidden={obscured || undefined} className={css.editor}>
       <div className={css.frame} ref={editorFrame} data-settings={settingsOpen} data-panel={panel?.mode}
         data-original={original || undefined} data-importing={importing || undefined}>
-        <div className={css.stage}>
+        <div className={css.stage} data-testid="editor-stage">
           <div className={css.movie} data-landscape={tpl.stage && tpl.stage.width > tpl.stage.height || undefined}>
             {missing > 0 ? tooFew : (
               <PreviewCanvas t={t} scene={preview} tpl={tpl} photos={photos} hold={hold} importing={importing}
