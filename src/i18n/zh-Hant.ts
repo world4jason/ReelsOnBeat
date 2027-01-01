@@ -82,7 +82,7 @@ export const zhHant = {
   mediaSelectedCount: '已選：{photos} 張照片 · {videos} 支影片 · 共 {total} 個素材',
   mediaUsedCount: '實際排入：{photos} 張照片 · {videos} 支影片 · 共 {total} 個素材',
   mediaDurationNote: '每張秒數會計入重複播放；拼貼素材會同時播放，因此不能直接相加。上方顯示的是成品片長。',
-  videoTrimmedHint: '超過格位，按原速裁切至 {seconds} 秒',
+  videoTrimmedHint: '自動裁切至 {seconds} 秒',
   videoFreezeHint: '短於格位，最後一幀定格補滿',
   mediaRangeSummary: '素材容量與排入情況',
   mediaDetails: '查看素材詳情',
