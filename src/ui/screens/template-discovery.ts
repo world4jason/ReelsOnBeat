@@ -7,7 +7,7 @@ import { templateStyle, templateThemeTags, type ThemeTag } from './TemplateFilte
 
 export type MusicVibe = 'chill' | 'upbeat' | 'high-energy' | 'cinematic';
 
-export type ShelfId = 'featured' | 'cinema' | 'travel' | 'fast-beat' | 'collage-vlog' | 'widescreen';
+export type ShelfId = 'featured' | 'take-me' | 'cinema' | 'travel' | 'fast-beat' | 'collage-vlog' | 'widescreen';
 
 export type QuickCategory =
   | 'all'
@@ -17,6 +17,7 @@ export type QuickCategory =
   | 'starter'
   | 'travel'
   | 'cinema'
+  | 'take-me'
   | 'fast-beat'
   | 'collage-vlog'
   | 'widescreen';
@@ -132,17 +133,16 @@ export function templateMusicVibe(id: TemplateId): MusicVibe {
 
 /** Explicit family assignment for portrait templates so curated shelves feel intentional and cohesive. */
 const PORTRAIT_SHELF_BY_TEMPLATE: Partial<Record<TemplateId, Exclude<ShelfId, 'widescreen'>>> = {
-  // Featured picks (flagship portraits across moods & counts)
-  'cinema-memories': 'featured',
-  calling: 'featured',
-  'love-film': 'featured',
-  'photo-dump': 'featured',
-  'plane-window': 'featured',
-  'here-with-me': 'featured',
-  'film-trip': 'featured',
-  'keep-smiling': 'featured',
-  'travel-2025': 'featured',
-  'vlog-one': 'featured',
+  'cinema-memories': 'cinema',
+  calling: 'fast-beat',
+  'love-film': 'cinema',
+  'photo-dump': 'fast-beat',
+  'plane-window': 'travel',
+  'here-with-me': 'collage-vlog',
+  'film-trip': 'travel',
+  'keep-smiling': 'collage-vlog',
+  'travel-2025': 'travel',
+  'vlog-one': 'collage-vlog',
 
   // Cinema, series intro & credits
   'cinema-2026': 'cinema',
@@ -157,7 +157,6 @@ const PORTRAIT_SHELF_BY_TEMPLATE: Partial<Record<TemplateId, Exclude<ShelfId, 'w
   'city-moments': 'travel',
   'flight-abc': 'travel',
   'travel-journal': 'travel',
-  'to-the-moon': 'travel',
   'platform-diary': 'travel',
 
   // Recap, year-in-review & fast beat cuts
@@ -183,10 +182,11 @@ const PORTRAIT_SHELF_BY_TEMPLATE: Partial<Record<TemplateId, Exclude<ShelfId, 'w
 
 /** Preferred lead ordering inside each shelf so iconic templates open every row. */
 const SHELF_PRIORITY: Record<ShelfId, readonly TemplateId[]> = {
-  featured: ['cinema-memories', 'calling', 'love-film', 'photo-dump', 'plane-window', 'here-with-me', 'film-trip', 'keep-smiling', 'travel-2025', 'vlog-one'],
-  'fast-beat': ['recap-2025', 'year-dump', 'rollover', 'season-end', 'party-recap', 'pop-grid', 'recap-moments'],
+  featured: ['cinema-memories', 'calling', 'love-film', 'plane-window', 'here-with-me', 'film-trip', 'keep-smiling', 'travel-2025', 'vlog-one'],
+  'take-me': ['to-the-moon', 'alive-lyric', 'alive-ghost', 'alive-condensed-wide', 'alive-serif-wide'],
+  'fast-beat': ['recap-2025', 'photo-dump', 'year-dump', 'rollover', 'season-end', 'party-recap', 'pop-grid', 'recap-moments'],
   cinema: ['cinema-2026', 'end-roll', 'moments-cinema', 'camera-roll', 'thank-year'],
-  travel: ['travel-record', 'city-recap', 'flight-abc', 'to-the-moon', 'travel-journal', 'platform-diary', 'city-moments'],
+  travel: ['travel-record', 'city-recap', 'flight-abc', 'travel-journal', 'platform-diary', 'city-moments'],
   'collage-vlog': ['month-book', 'dtmf-grid', 'nest', 'vlog-three', 'vlog-two', 'portal', 'little-moments', 'minute-vlog', 'mosaic'],
   widescreen: ['cinema', 'shibuya-night', 'credits', 'retro-play', 'osaka-neon', 'tokyo-flash', 'year-in-motion', 'year-laurels'],
 };
@@ -195,6 +195,7 @@ export const SHELF_ORDER: readonly ShelfId[] = [
   'featured',
   'fast-beat',
   'cinema',
+  'take-me',
   'travel',
   'collage-vlog',
   'widescreen',
@@ -202,6 +203,7 @@ export const SHELF_ORDER: readonly ShelfId[] = [
 
 /** Assigns every offered template to exactly ONE primary shelf (mutually exclusive & exhaustive). */
 export function primaryShelfFor(tpl: Template): ShelfId {
+  if (SHELF_PRIORITY['take-me'].includes(tpl.id)) return 'take-me';
   const stage = stageFor(tpl);
   if (stage.width > stage.height) return 'widescreen';
   const explicit = PORTRAIT_SHELF_BY_TEMPLATE[tpl.id];
@@ -217,6 +219,7 @@ export function primaryShelfFor(tpl: Template): ShelfId {
 export type IndexedTemplate = {
   tpl: Template;
   index: number;
+  previewIndex: number;
   landscape: boolean;
   min: number;
   max: number;
@@ -234,6 +237,7 @@ export function indexTemplates(list: readonly Template[]): IndexedTemplate[] {
     return {
       tpl,
       index,
+      previewIndex: index,
       landscape: stage.width > stage.height,
       min,
       max,
@@ -249,7 +253,13 @@ export function indexTemplates(list: readonly Template[]): IndexedTemplate[] {
 export function buildCuratedShelves(items: readonly IndexedTemplate[]): { id: ShelfId; items: IndexedTemplate[] }[] {
   const grouped = new Map<ShelfId, IndexedTemplate[]>();
   for (const id of SHELF_ORDER) grouped.set(id, []);
-  for (const item of items) grouped.get(item.shelf)!.push(item);
+  // Featured is an extra placement. Its preview must not share visibility or audio with the primary card.
+  for (const item of items) {
+    grouped.get(item.shelf)!.push(item);
+    if (SHELF_PRIORITY.featured.includes(item.tpl.id)) {
+      grouped.get('featured')!.push({ ...item, previewIndex: item.index + items.length });
+    }
+  }
 
   return SHELF_ORDER.map((id) => {
     const priority = SHELF_PRIORITY[id];
@@ -278,7 +288,9 @@ export function matchesQuickCategory(
     case 'starred':
       return favorites.has(item.tpl.id);
     case 'featured':
-      return item.shelf === 'featured';
+      return SHELF_PRIORITY.featured.includes(item.tpl.id);
+    case 'take-me':
+      return item.shelf === 'take-me';
     case 'fits-library':
       return poolCount > 0 ? item.min <= poolCount : item.min <= 12;
     case 'starter':
@@ -288,7 +300,7 @@ export function matchesQuickCategory(
     case 'cinema':
       return item.shelf === 'cinema' || item.vibe === 'cinematic' || item.tpl.id === 'cinema' || item.tpl.id === 'credits' || item.tpl.id === 'year-laurels';
     case 'fast-beat':
-      return item.shelf === 'fast-beat' || item.tags.includes('recap') || item.tags.includes('year') || item.vibe === 'high-energy';
+      return item.shelf === 'fast-beat';
     case 'collage-vlog':
       return item.shelf === 'collage-vlog' || templateStyle(item.tpl.id) === 'collage' || item.tags.includes('today-vlog');
     case 'widescreen':
@@ -347,6 +359,10 @@ export function filterAndSortTemplates(
   }
   if (state.sort === 'duration-asc') {
     return [...filtered].sort((a, b) => a.seconds - b.seconds || a.min - b.min || a.index - b.index);
+  }
+  if (state.category === 'featured') {
+    const ids = SHELF_PRIORITY.featured;
+    return [...filtered].sort((a, b) => ids.indexOf(a.tpl.id) - ids.indexOf(b.tpl.id));
   }
   // Curated order: keep user's most-recently-starred order when browsing Starred
   return [...filtered].sort((a, b) => {
@@ -411,7 +427,8 @@ export function compactCardMediaRange(fullHint: string): string {
 const SHELF_TITLES: Record<Locale, Record<ShelfId, { title: string }>> = {
   'zh-Hant': {
     featured: { title: '精選模板' },
-    'fast-beat': { title: '節奏快剪' },
+    'take-me': { title: 'Take Me · Ian Asher' },
+    'fast-beat': { title: '回顧' },
     cinema: { title: '電影感' },
     travel: { title: '旅行與城市' },
     'collage-vlog': { title: '拼貼與日常' },
@@ -419,7 +436,8 @@ const SHELF_TITLES: Record<Locale, Record<ShelfId, { title: string }>> = {
   },
   'zh-Hans': {
     featured: { title: '精选模板' },
-    'fast-beat': { title: '节奏快剪' },
+    'take-me': { title: 'Take Me · Ian Asher' },
+    'fast-beat': { title: '回顾' },
     cinema: { title: '电影感' },
     travel: { title: '旅行与城市' },
     'collage-vlog': { title: '拼贴与日常' },
@@ -427,6 +445,7 @@ const SHELF_TITLES: Record<Locale, Record<ShelfId, { title: string }>> = {
   },
   en: {
     featured: { title: 'Featured' },
+    'take-me': { title: 'Take Me · Ian Asher' },
     'fast-beat': { title: 'Recap' },
     cinema: { title: 'Cinema' },
     travel: { title: 'Travel' },
@@ -435,7 +454,8 @@ const SHELF_TITLES: Record<Locale, Record<ShelfId, { title: string }>> = {
   },
   ja: {
     featured: { title: 'おすすめ' },
-    'fast-beat': { title: 'ビートに合わせた編集' },
+    'take-me': { title: 'Take Me · Ian Asher' },
+    'fast-beat': { title: '振り返り' },
     cinema: { title: '映画風' },
     travel: { title: '旅行・街歩き' },
     'collage-vlog': { title: 'コラージュと日常' },
@@ -475,7 +495,7 @@ export const discoveryCopy = {
       starter: '少素材就能剪',
       travel: '旅行與城市',
       cinema: '電影與片尾',
-      fastBeat: '節奏快剪',
+      fastBeat: SHELF_TITLES['zh-Hant']['fast-beat'].title,
       collageVlog: '多格與日常',
       widescreen: '橫式 16:9',
     },
@@ -550,7 +570,7 @@ export const discoveryCopy = {
       starter: '少素材就能剪',
       travel: '旅行与城市',
       cinema: '电影与片尾',
-      fastBeat: '节奏快剪',
+      fastBeat: SHELF_TITLES['zh-Hans']['fast-beat'].title,
       collageVlog: '多格与日常',
       widescreen: '横版 16:9',
     },
@@ -625,7 +645,7 @@ export const discoveryCopy = {
       starter: 'Quick start (≤12)',
       travel: 'Travel & city',
       cinema: 'Cinema & credits',
-      fastBeat: 'テンポよく編集',
+      fastBeat: SHELF_TITLES['en']['fast-beat'].title,
       collageVlog: 'Collage & vlog',
       widescreen: 'Widescreen 16:9',
     },
@@ -700,7 +720,7 @@ export const discoveryCopy = {
       starter: '少なめで開始',
       travel: '旅行・街歩き',
       cinema: '映画・エンドロール',
-      fastBeat: 'Recap',
+      fastBeat: SHELF_TITLES['ja']['fast-beat'].title,
       collageVlog: 'コラージュ・日常',
       widescreen: '横型 16:9',
     },

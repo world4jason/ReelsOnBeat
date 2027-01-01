@@ -120,7 +120,7 @@ function TemplateCard({
   listening: boolean;
   starred: boolean;
   onToggleStar: (id: TemplateId) => void;
-  onHover: (id: TemplateId | null) => void;
+  onHover: (index: number | null) => void;
   onAudioBlocked: () => void;
   onOpen: (event: MouseEvent<HTMLButtonElement>, index: number) => void;
 }) {
@@ -145,13 +145,13 @@ function TemplateCard({
           aria-label={`${name} ${durationLabel(tpl)}`}
           onClick={(event) => onOpen(event, index)}
           onPointerEnter={(event) => {
-            if (event.pointerType === 'mouse') onHover(tpl.id);
+            if (event.pointerType === 'mouse') onHover(item.previewIndex);
           }}
           onPointerLeave={(event) => {
             if (event.pointerType === 'mouse') onHover(null);
           }}
           className={`focus-inset ${css.cardButton}`}
-          data-preview-index={index}
+          data-preview-index={item.previewIndex}
           data-listening={listening || undefined}
         >
           <span className={wide ? `${css.cardVisual} ${css.cardVisualWide}` : css.cardVisual} data-landscape={landscape || undefined}>
@@ -232,7 +232,7 @@ function ShelfRow({
   locale,
   poolCount,
   modeFor,
-  hoveredId,
+  hoveredIndex,
   hoverAudio,
   isFavorite,
   onToggleStar,
@@ -246,12 +246,12 @@ function ShelfRow({
   t: Dictionary;
   locale: Locale;
   poolCount: number;
-  modeFor: (index: number, id: TemplateId) => 'off' | 'still' | 'play';
-  hoveredId: TemplateId | null;
+  modeFor: (index: number) => 'off' | 'still' | 'play';
+  hoveredIndex: number | null;
   hoverAudio: boolean;
   isFavorite: (id: TemplateId) => boolean;
   onToggleStar: (id: TemplateId) => void;
-  onHover: (id: TemplateId | null) => void;
+  onHover: (index: number | null) => void;
   onAudioBlocked: () => void;
   onOpen: (event: MouseEvent<HTMLButtonElement>, index: number) => void;
   onSeeAll: (shelfId: ShelfId) => void;
@@ -301,10 +301,10 @@ function ShelfRow({
             item={item}
             t={t}
             locale={locale}
-            mode={modeFor(item.index, item.tpl.id)}
+            mode={modeFor(item.previewIndex)}
             poolCount={poolCount}
             wide={wide}
-            listening={hoverAudio && hoveredId === item.tpl.id}
+            listening={hoverAudio && hoveredIndex === item.previewIndex}
             starred={isFavorite(item.tpl.id)}
             onToggleStar={onToggleStar}
             onHover={onHover}
@@ -345,14 +345,14 @@ export default function HomeScreen({
   const [near, setNear] = useState<ReadonlySet<number>>(() => new Set());
   const [inView, setInView] = useState<ReadonlySet<number>>(() => new Set());
   const [reduced, setReduced] = useState(true);
-  const [story, setStory] = useState<{ start: number; origin: string } | null>(null);
+  const [story, setStory] = useState<{ start: number; origin: string; previewIndex: number } | null>(null);
   const [discovery, setDiscovery] = useState(DEFAULT_DISCOVERY);
   const [search, setSearch] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [backToTopVisible, setBackToTopVisible] = useState(false);
   const [hoverAudio, setHoverAudio] = useState(false);
   const [hoverAudioHint, setHoverAudioHint] = useState(false);
-  const [hoveredId, setHoveredId] = useState<TemplateId | null>(null);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const { favorites, count: favoriteCount, isFavorite, toggleFavorite } = useFavoriteTemplates();
   const copy = studioCopy[locale];
   const dCopy = discoveryCopy[locale];
@@ -360,7 +360,7 @@ export default function HomeScreen({
 
   useEffect(() => {
     onStoryOpenChange?.(Boolean(story));
-    if (story) setHoveredId(null);
+    if (story) setHoveredIndex(null);
     return () => onStoryOpenChange?.(false);
   }, [story, onStoryOpenChange]);
 
@@ -452,8 +452,8 @@ export default function HomeScreen({
 
   function openStory(event: MouseEvent<HTMLButtonElement>, index: number) {
     const bounds = event.currentTarget.getBoundingClientRect();
-    setHoveredId(null);
-    setStory({ start: index, origin: `${bounds.left + bounds.width / 2}px ${bounds.top + bounds.height / 2}px` });
+    setHoveredIndex(null);
+    setStory({ start: index, previewIndex: Number(event.currentTarget.dataset.previewIndex ?? index), origin: `${bounds.left + bounds.width / 2}px ${bounds.top + bounds.height / 2}px` });
   }
 
   function openSwipeListen(event: MouseEvent<HTMLButtonElement>) {
@@ -470,9 +470,9 @@ export default function HomeScreen({
     setDiscovery((current) => ({ ...current, category: shelfId }));
   }
 
-  const modeFor = (index: number, id: TemplateId): 'off' | 'still' | 'play' => {
+  const modeFor = (index: number): 'off' | 'still' | 'play' => {
     if (story) return near.has(index) ? 'still' : 'off';
-    if (hoveredId === id) return 'play';
+    if (hoveredIndex === index) return 'play';
     if (!near.has(index)) return 'off';
     return !reduced && inView.has(index) ? 'play' : 'still';
   };
@@ -485,6 +485,7 @@ export default function HomeScreen({
       : []),
     { id: 'fast-beat', label: dCopy.categories.fastBeat },
     { id: 'cinema', label: dCopy.categories.cinema },
+    { id: 'take-me', label: 'Take Me' },
     { id: 'starter', label: dCopy.categories.starter },
     { id: 'travel', label: dCopy.categories.travel },
     { id: 'collage-vlog', label: dCopy.categories.collageVlog },
@@ -770,11 +771,11 @@ export default function HomeScreen({
                 locale={locale}
                 poolCount={poolCount}
                 modeFor={modeFor}
-                hoveredId={hoveredId}
+                hoveredIndex={hoveredIndex}
                 hoverAudio={hoverAudio}
                 isFavorite={isFavorite}
                 onToggleStar={toggleFavorite}
-                onHover={setHoveredId}
+                onHover={setHoveredIndex}
                 onAudioBlocked={() => setHoverAudioHint(true)}
                 onOpen={openStory}
                 onSeeAll={openShelfGrid}
@@ -807,13 +808,13 @@ export default function HomeScreen({
                     item={item}
                     t={t}
                     locale={locale}
-                    mode={modeFor(item.index, item.tpl.id)}
+                    mode={modeFor(item.previewIndex)}
                     poolCount={poolCount}
                     wide={isWideGrid}
-                    listening={hoverAudio && hoveredId === item.tpl.id}
+                    listening={hoverAudio && hoveredIndex === item.previewIndex}
                     starred={isFavorite(item.tpl.id)}
                     onToggleStar={toggleFavorite}
-                    onHover={setHoveredId}
+                    onHover={setHoveredIndex}
                     onAudioBlocked={() => setHoverAudioHint(true)}
                     onOpen={openStory}
                   />
@@ -858,7 +859,7 @@ export default function HomeScreen({
           onPick={onPick}
           onSamples={onSamples}
           onClose={(at) => {
-            restore.current = at;
+            restore.current = at === story.start ? story.previewIndex : at;
             setStory(null);
           }}
         />

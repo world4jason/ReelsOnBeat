@@ -319,25 +319,36 @@ test('curated shelves, category pills, music vibe filters, hover audio toggle, s
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/zh-tw');
 
-  // 1. Default curated shelves partition every offered template with zero duplicates, lead with Featured -> Recap -> Cinema, and separate 16:9.
+  // 1. Featured repeats recommendations from the main shelves, which remain disjoint.
   const shelves = page.getByTestId('template-shelf');
-  await expect(shelves).toHaveCount(6);
+  await expect(shelves).toHaveCount(7);
   await expect(shelves.first()).toHaveAttribute('data-shelf', 'featured');
   await expect(shelves.first().getByRole('heading', { level: 2 })).toHaveText('精選模板');
   await expect(shelves.nth(1)).toHaveAttribute('data-shelf', 'fast-beat');
-  await expect(shelves.nth(1).getByRole('heading', { level: 2 })).toHaveText('節奏快剪');
+  await expect(shelves.nth(1).getByRole('heading', { level: 2 })).toHaveText('回顧');
   await expect(shelves.nth(2)).toHaveAttribute('data-shelf', 'cinema');
   await expect(shelves.nth(2).getByRole('heading', { level: 2 })).toHaveText('電影感');
   const widescreenShelf = page.locator('[data-testid="template-shelf"][data-shelf="widescreen"]');
   await expect(widescreenShelf.locator('[data-testid="template-card"][data-id="cinema"]')).toBeVisible();
   await expect(widescreenShelf.locator('[data-testid="template-card"][data-id="shibuya-night"]')).toBeVisible();
-  const cardIds = await page.getByTestId('template-card').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-id')));
-  expect(new Set(cardIds).size).toBe(cardIds.length);
+  const series = shelves.nth(3);
+  await expect(series).toHaveAttribute('data-shelf', 'take-me');
+  const ids = (cards: import('@playwright/test').Locator) => cards.evaluateAll(nodes => nodes.map(n => n.getAttribute('data-id')));
+  expect(await ids(series.getByTestId('template-card'))).toEqual([
+    'to-the-moon', 'alive-lyric', 'alive-ghost', 'alive-condensed-wide', 'alive-serif-wide',
+  ]);
+  const featured = await ids(shelves.first().getByTestId('template-card'));
+  const primary = await ids(page.locator('[data-shelf]:not([data-shelf="featured"]) [data-testid="template-card"]'));
+  expect(new Set(primary).size).toBe(primary.length);
+  expect(primary).toEqual(expect.arrayContaining(featured));
+  expect(featured).not.toContain('photo-dump');
+  expect(primary).toContain('photo-dump');
 
-  // 1b. Starring templates works from cards and StoryViewer, persists across reload, and filters via "我的收藏".
-  const loveStar = page.locator('[data-testid="template-star"][data-star-id="love-film"]');
+  // 1b. Both copies share one favorite.
+  const loveStar = shelves.first().locator('[data-testid="template-star"][data-star-id="love-film"]');
   await loveStar.click();
   await expect(loveStar).toHaveAttribute('aria-pressed', 'true');
+  await expect(shelves.nth(2).locator('[data-star-id="love-film"]')).toHaveAttribute('aria-pressed', 'true');
   const starredPill = page.getByTestId('category-pill-starred');
   await expect(starredPill).toContainText('1');
 
@@ -357,7 +368,7 @@ test('curated shelves, category pills, music vibe filters, hover audio toggle, s
   await page.locator('[data-testid="template-star"][data-star-id="love-film"]').click();
   await expect(page.getByTestId('template-card')).toHaveCount(1);
   await page.getByRole('button', { name: '回到策展瀏覽' }).click();
-  await expect(page.getByTestId('template-shelf')).toHaveCount(6);
+  await expect(page.getByTestId('template-shelf')).toHaveCount(7);
 
   // 2. Category pill switches to full filtered grid, and Back returns to curated shelves.
   await page.getByTestId('category-pill-widescreen').click();
@@ -366,7 +377,7 @@ test('curated shelves, category pills, music vibe filters, hover audio toggle, s
   await expect(page.locator('[data-testid="template-card"][data-id="cinema"]')).toBeVisible();
   await expect(page.locator('[data-testid="template-card"][data-id="love-film"]')).toHaveCount(0);
   await page.getByRole('button', { name: '回到策展瀏覽' }).click();
-  await expect(page.getByTestId('template-shelf')).toHaveCount(6);
+  await expect(page.getByTestId('template-shelf')).toHaveCount(7);
 
   // 3. Advanced filter drawer filters by music vibe.
   await page.getByTestId('discovery-filter-toggle').click();
@@ -376,7 +387,7 @@ test('curated shelves, category pills, music vibe filters, hover audio toggle, s
   expect(vibes.length).toBeGreaterThan(0);
   expect(vibes.every((v) => v === 'high-energy')).toBe(true);
   await page.getByRole('button', { name: '重設' }).click();
-  await expect(page.getByTestId('template-shelf')).toHaveCount(6);
+  await expect(page.getByTestId('template-shelf')).toHaveCount(7);
 
   // 4. Desktop hover-listen toggle flips cleanly.
   const hoverToggle = page.getByTestId('hover-audio-toggle');

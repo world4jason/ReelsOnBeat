@@ -30,7 +30,7 @@ try {
   page.setDefaultTimeout(20000);
   page.on('pageerror', err => console.error(err.message));
   await page.goto(studioUrl() + '/zh-tw');
-  const card = page.locator('[data-testid="template-card"][data-id="' + id + '"]');
+  const card = page.locator('[data-testid="template-card"][data-id="' + id + '"]').first();
   const hint = (await card.innerText()).match(/(固定|至少)\s*(\d+) 個素材/u);
   if (!input.length) {
     if (hint) {

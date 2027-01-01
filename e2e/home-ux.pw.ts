@@ -23,9 +23,9 @@ test('home explains the three steps, offers search, and keeps empty favorites cl
   await expect(page.locator('[data-testid="template-card"][data-id="to-the-moon"]')).toBeVisible();
   await expect(page.getByTestId('template-card')).toHaveCount(1);
   await page.getByTestId('home-search-clear').click();
-  await expect(page.getByTestId('template-shelf')).toHaveCount(6);
+  await expect(page.getByTestId('template-shelf')).toHaveCount(7);
 
-  const movieCard = page.locator('[data-testid="template-card"][data-id="cinema-memories"]');
+  const movieCard = page.locator('[data-shelf="featured"] [data-testid="template-card"][data-id="cinema-memories"]');
   await movieCard.scrollIntoViewIfNeeded();
   await expect(movieCard.locator('img')).toBeAttached();
   await expect(movieCard.locator('canvas')).not.toHaveAttribute('data-live', '');
