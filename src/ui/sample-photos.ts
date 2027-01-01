@@ -55,6 +55,17 @@ export async function loadTrialFiles(id: TemplateId): Promise<File[]> {
   for (let start = 0; start < ids.length; start += 8) {
     const batch = await Promise.all(ids.slice(start, start + 8).map(async name => {
       const blob = await loadSample(name);
+      const url = URL.createObjectURL(blob);
+      try {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+      } catch (error) {
+        loading.delete(name);
+        throw error;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
       return new File([blob], name + '.webp', { type: blob.type });
     }));
     files.push(...batch);

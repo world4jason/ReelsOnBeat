@@ -140,6 +140,8 @@ export const zhHant = {
   photoGridTab: '照片網格',
   templateMusicTab: '模板與配樂',
   sampleEdit: '試玩中',
+  trialLoadFailed: '範例照片載入失敗，請再試一次。',
+  trialMediaHint: '建議用照片或 3–5 秒短影片',
   trySamplePhotos: '用範例照片試玩',
   useOwnMedia: '用我的素材',
   replaceTrialMedia: '換成我的素材',

@@ -336,7 +336,7 @@ export default function HomeScreen({
   onPick: (templateId?: TemplateId) => void;
   onUseLibrary: (templateId?: TemplateId) => void;
   onOpenMedia: () => void;
-  onSamples: (id: TemplateId) => void;
+  onSamples: (id: TemplateId, signal: AbortSignal) => Promise<boolean>;
   onStoryOpenChange?: (open: boolean) => void;
   notice: string | null;
 }) {

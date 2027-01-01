@@ -141,6 +141,8 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   photoGridTab: '照片网格',
   templateMusicTab: '模板与配乐',
   sampleEdit: '试玩中',
+  trialLoadFailed: '示例照片加载失败，请重试。',
+  trialMediaHint: '建议用照片或 3–5 秒短视频',
   trySamplePhotos: '用示例照片试玩',
   useOwnMedia: '用我的素材',
   replaceTrialMedia: '换成我的素材',

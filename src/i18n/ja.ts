@@ -139,6 +139,8 @@ export const ja: Record<keyof typeof zhHant, string> = {
   photoGridTab: '写真グリッド',
   templateMusicTab: 'テンプレートと音楽',
   sampleEdit: 'お試し中',
+  trialLoadFailed: 'サンプル写真を読み込めませんでした。',
+  trialMediaHint: '写真か3〜5秒の動画がおすすめ',
   trySamplePhotos: 'サンプル写真で試す',
   useOwnMedia: '自分の素材を使う',
   replaceTrialMedia: '自分の素材に変更',

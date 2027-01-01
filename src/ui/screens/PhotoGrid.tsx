@@ -10,6 +10,7 @@ import { usePhotoDrag } from './use-photo-drag';
 import css from './photo-grid.module.css';
 
 type PhotoGridProps = {
+  samplePreview: boolean;
   t: Dictionary;
   photos: readonly Photo[];
   included: ReadonlySet<number>;
@@ -146,7 +147,7 @@ function LiftedTile({ photo, index, duration, included, t, videoHint }: {
   );
 }
 
-export default function PhotoGrid({ t, photos, included, minimum, lockAtMinimum, disabled, onReplace, onReorder, onRemove, onFrame, onAdd, canAdd, spans, videoHints }: PhotoGridProps) {
+export default function PhotoGrid({ t, samplePreview, photos, included, minimum, lockAtMinimum, disabled, onReplace, onReorder, onRemove, onFrame, onAdd, canAdd, spans, videoHints }: PhotoGridProps) {
   const [dragging, setDragging] = useState<string | null>(null);
   const ids = useMemo(() => photos.map(photo => photo.id), [photos]);
   const durations = useMemo(() => {
@@ -176,7 +177,7 @@ export default function PhotoGrid({ t, photos, included, minimum, lockAtMinimum,
       {(spans.length > durations.size || spans.some(span => span.lane > 0)) && (
         <p className={css.durationHint}>{t.mediaDurationNote}</p>
       )}
-      <p className={css.guidance}>{t.reorderHint} · {t.batchReplaceHelp}</p>
+      <p className={css.guidance}>{t.reorderHint} · {samplePreview ? t.trialMediaHint : t.batchReplaceHelp}</p>
       <ul ref={grid} className={css.grid} aria-label={t.photos}>
         <SortableContext items={ids} strategy={rectSortingStrategy}>
           {photos.map((photo, index) => (

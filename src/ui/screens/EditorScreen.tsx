@@ -151,7 +151,7 @@ type TimelinePlaybackUI = {
 };
 type TimelinePlaybackElement = keyof TimelinePlaybackUI;
 
-function MediaDock({ t, template, scene, lockAtMinimum, photos, spans, used, countLabel, included, minimum, total, frame, playing, track, disabled, setPlaybackElement, onReplace, onReorder, onRemove, onSeek, onToggle, onAdd, canAdd, onFrame, appended }: {
+function MediaDock({ t, samplePreview, template, scene, lockAtMinimum, photos, spans, used, countLabel, included, minimum, total, frame, playing, track, disabled, setPlaybackElement, onReplace, onReorder, onRemove, onSeek, onToggle, onAdd, canAdd, onFrame, appended }: {
   t: Dictionary;
   template: Template;
   scene: Scene;
@@ -162,6 +162,7 @@ function MediaDock({ t, template, scene, lockAtMinimum, photos, spans, used, cou
   appended: boolean;
   spans: ReturnType<typeof renderedTimeline>;
   used: number;
+  samplePreview: boolean;
   countLabel: string;
   included: ReadonlySet<number>;
   minimum: number;
@@ -227,7 +228,7 @@ function MediaDock({ t, template, scene, lockAtMinimum, photos, spans, used, cou
         </button>
       </div>
       <div ref={grid} hidden={detailed} className={css.gridScroll}>
-        <PhotoGrid {...{ t, photos, spans, minimum, lockAtMinimum, included, disabled, onReplace, onRemove, onReorder, onFrame, onAdd, canAdd, videoHints }} />
+        <PhotoGrid {...{ t, samplePreview, photos, spans, minimum, lockAtMinimum, included, disabled, onReplace, onRemove, onReorder, onFrame, onAdd, canAdd, videoHints }} />
       </div>
       {detailed && (
           <div className={css.actualTimeline}>
@@ -899,6 +900,7 @@ export default function EditorScreen({
         </aside>
         {!importing && (
           <MediaDock
+            samplePreview={samplePreview}
             t={t} template={tpl} scene={preview} appended={appended} onAdd={onAdd} onFrame={setFramingId} canAdd={!samplePreview && photos.length < photoLimit}
             used={used}
             included={included}

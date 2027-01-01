@@ -131,6 +131,8 @@ If you cannot operate the site, select files or export, or if the soundtrack is 
   photoGridTab: 'Photo grid',
   templateMusicTab: 'Templates and music',
   sampleEdit: 'Trying samples',
+  trialLoadFailed: 'Sample photos could not load.',
+  trialMediaHint: 'Try photos or 3–5 second clips',
   trySamplePhotos: 'Try sample photos',
   useOwnMedia: 'Use my media',
   replaceTrialMedia: 'Switch to my media',

@@ -98,6 +98,8 @@ for (const width of [375, 1280]) {
     const tip = page.getByTestId('onboarding-tip');
     const next = tip.getByRole('button', { name: '知道了' });
     await expect(tip).toContainText('內建照片');
+    await expect(tip).toContainText('照片或 3–5 秒短影片');
+    await page.screenshot({ path: info.outputPath('trial-first.png'), scale: 'css' });
     await next.click();
     const card = page.locator('[data-testid="template-card"][data-id="vlog-one"]').first();
     await card.getByRole('button').first().click();
@@ -110,6 +112,8 @@ for (const width of [375, 1280]) {
     const preview = page.getByTestId('preview-canvas');
     await expect(preview).toHaveAttribute('data-template', 'vlog-one', { timeout: 15000 });
     await expect(tip).toContainText('換成我的素材');
+    await expect(tip).toContainText('照片或 3–5 秒短影片');
+    await expect(page.getByTestId('editor-media-dock')).toContainText('照片或 3–5 秒短影片');
     await page.screenshot({ path: info.outputPath('trial-edit.png') });
     await next.click();
     const own = page.getByRole('button', { name: '換成我的素材', exact: true });
@@ -148,4 +152,63 @@ test('the largest trial uses 111 separate photos without a file picker', async (
   await page.reload();
   await page.locator('[data-testid="template-card"][data-id="year-dump"]').first().getByRole('button').first().click();
   await expect(page.getByTestId('story-pick-btn')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+});
+
+for (const width of [320, 1280]) {
+  test('failed trial can retry the same template at width ' + width, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 800 });
+    let attempts = 0;
+    // This photo is only fetched for the largest trial, never for gallery previews.
+    await page.route('**/samples/111.webp', route => {
+      if (++attempts > 1) return route.continue();
+      return width === 320 ? route.fulfill({ status: 503 }) :
+        route.fulfill({ contentType: 'image/webp', body: 'broken image' });
+    });
+    await page.goto('/zh-tw');
+    await page.getByTestId('onboarding-tip').getByRole('button', { name: '略過教學' }).click();
+    await page.locator('[data-testid="template-card"][data-id="year-dump"]').first().getByRole('button').first().click();
+    await page.getByTestId('story-sample-btn').click();
+    await expect(page.getByTestId('trial-load-error')).toContainText('範例照片載入失敗', { timeout: 15000 });
+    await expect(page.getByTestId('trial-retry-btn')).toBeInViewport();
+    expect(await page.evaluate(() => localStorage.getItem('reelsonbeat.trial.choice.v1'))).toBeNull();
+    await page.screenshot({ path: info.outputPath('trial-retry.png'), scale: 'css' });
+    await page.getByTestId('trial-retry-btn').click();
+    await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'year-dump', { timeout: 15000 });
+    await expect(page.getByTestId('editor-media-dock').locator('article[data-photo-index]')).toHaveCount(111);
+    expect(attempts).toBe(2);
+    expect(await page.evaluate(() => localStorage.getItem('reelsonbeat.trial.choice.v1'))).toBe('1');
+  });
+}
+
+test('an unreadable personal file does not change the first visit preference', async ({ page }) => {
+  await page.goto('/zh-tw');
+  await page.getByTestId('onboarding-tip').getByRole('button', { name: '略過教學' }).click();
+  const card = page.locator('[data-testid="template-card"][data-id="vlog-one"]').first();
+  await card.getByRole('button').first().click();
+  const picker = page.waitForEvent('filechooser');
+  await page.getByTestId('story-pick-btn').click();
+  await (await picker).setFiles([{ name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('invalid') }]);
+  await expect(page.getByText(/有 1 個素材無法讀取/).first()).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('reelsonbeat.trial.choice.v1'))).toBeNull();
+  await page.reload();
+  await card.getByRole('button').first().click();
+  await expect(page.getByTestId('story-sample-btn')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  const valid = await makeMany(page, 7);
+  const nextPicker = page.waitForEvent('filechooser');
+  await page.getByTestId('story-pick-btn').click();
+  await (await nextPicker).setFiles(valid);
+  await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'vlog-one');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('reelsonbeat.trial.choice.v1'))).toBe('1');
+});
+
+test('a failed trial does not offer to retry a different template', async ({ page }) => {
+  await page.route('**/samples/111.webp', route => route.fulfill({ status: 503 }));
+  await page.goto('/zh-tw');
+  await page.getByTestId('onboarding-tip').getByRole('button', { name: '略過教學' }).click();
+  await page.locator('[data-testid="template-card"][data-id="year-dump"]').first().getByRole('button').first().click();
+  await page.getByTestId('story-sample-btn').click();
+  await expect(page.getByTestId('trial-load-error')).toBeVisible({ timeout: 15000 });
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('trial-load-error')).toHaveCount(0);
+  await expect(page.getByTestId('story-sample-btn')).toBeEnabled();
 });

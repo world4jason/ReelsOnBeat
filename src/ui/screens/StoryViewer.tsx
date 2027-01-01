@@ -60,6 +60,45 @@ function compactMediaRange(id: TemplateId, locale: Locale, t: Dictionary) {
         : `純照片最多 ${max} 張`;
   return `${minimum} · ${maximum}`;
 }
+function useSampleTrial(templateId: TemplateId, onSamples: (id: TemplateId, signal: AbortSignal) => Promise<boolean>) {
+  const request = useRef<AbortController | null>(null);
+  const [pending, setPending] = useState<TemplateId>();
+  const [failed, setFailed] = useState<TemplateId>();
+
+  useLayoutEffect(() => {
+    setFailed(undefined);
+    setPending(undefined);
+    return () => {
+      request.current?.abort();
+      request.current = null;
+    };
+  }, [templateId]);
+
+  async function runSampleTrial(id: TemplateId) {
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setPending(id);
+    setFailed(undefined);
+    const imported = await onSamples(id, controller.signal);
+    if (controller.signal.aborted) return;
+    request.current = null;
+    setPending(undefined);
+    if (!imported) setFailed(id);
+  }
+
+  return { trialFailed: failed === templateId, trialPending: pending === templateId, runSampleTrial };
+}
+
+function TrialLoadFailure({ t, onRetry }: { t: Dictionary; onRetry: () => void }) {
+  return (
+    <div role="alert" data-testid="trial-load-error" className="pointer-events-auto flex w-full items-center justify-between gap-3 rounded-lg bg-red-950/80 px-3 py-2 text-xs text-white">
+      <span>{t.trialLoadFailed}</span>
+      <button type="button" data-testid="trial-retry-btn" onClick={onRetry} className="h-9 shrink-0 rounded-md bg-white px-3 font-semibold text-black">{t.retry}</button>
+    </div>
+  );
+}
+
 const poolStartLabel = (locale: Locale, count: number) =>
   locale === 'en'
     ? `Use ${count} from Media`
@@ -82,7 +121,7 @@ function MobileStoryViewer({
   onToggleFavorite?: (id: TemplateId) => void;
   onUseLibrary?: (id: TemplateId) => void;
   onPick: (id: TemplateId) => void;
-  onSamples: (id: TemplateId) => void;
+  onSamples: (id: TemplateId, signal: AbortSignal) => Promise<boolean>;
   onClose: (at: number) => void;
 }) {
   const [at, setAt] = useState(start);
@@ -90,6 +129,7 @@ function MobileStoryViewer({
   const [paused, setPaused] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [closing, setClosing] = useState(false);
+  const { trialFailed, trialPending, runSampleTrial } = useSampleTrial(offered[at]!.id, onSamples);
   const viewer = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -116,6 +156,7 @@ function MobileStoryViewer({
   const scrubber = useRef<HTMLInputElement>(null);
   const [seekFrame, setSeekFrame] = useState<number>();
   const resumeAfterSeek = useRef(false);
+
 
   function beginSeek() {
     if (!resumeAfterSeek.current) resumeAfterSeek.current = !paused;
@@ -549,10 +590,11 @@ function MobileStoryViewer({
         >
           {t.useOwnMedia}
         </button>
-        <button type="button" data-testid="story-sample-btn" disabled={!ready || closing} onClick={() => triggerDockAction(onSamples)}
+        <button type="button" data-testid="story-sample-btn" disabled={!ready || closing || trialPending} aria-busy={trialPending || undefined} onClick={() => triggerDockAction(runSampleTrial)}
           className={`pointer-events-auto h-11 flex-1 rounded-full px-2 font-semibold transition-opacity duration-150 enabled:active:opacity-70 disabled:opacity-30 ${trialFirst ? 'bg-white text-black text-[15px] enabled:hover:bg-[#e8e8e8]' : 'bg-white/15 text-sm text-white hover:bg-white/25'}`}>
           {t.trySamplePhotos}
         </button>
+        {trialFailed && <TrialLoadFailure t={t} onRetry={() => void runSampleTrial(tpl.id)} />}
       </div>
       {([-1, 1] as const).map((dir) => (
         <button
@@ -585,12 +627,13 @@ function DesktopTemplateGallery({
   onToggleFavorite?: (id: TemplateId) => void;
   onUseLibrary?: (id: TemplateId) => void;
   onPick: (id: TemplateId) => void;
-  onSamples: (id: TemplateId) => void;
+  onSamples: (id: TemplateId, signal: AbortSignal) => Promise<boolean>;
   onClose: (at: number) => void;
 }) {
   const [at, setAt] = useState(start);
   const [paused, setPaused] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const { trialFailed, trialPending, runSampleTrial } = useSampleTrial(offered[at]!.id, onSamples);
   const playButton = useRef<HTMLButtonElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const tpl = offered[at]!;
@@ -609,6 +652,7 @@ function DesktopTemplateGallery({
   const scrubber = useRef<HTMLInputElement>(null);
   const [seekFrame, setSeekFrame] = useState<number>();
   const resumeAfterSeek = useRef(false);
+
 
   function selectTemplate(index: number) {
     setAt(index);
@@ -806,7 +850,7 @@ function DesktopTemplateGallery({
             )}
           </div>
           <div className="flex shrink-0 gap-2">
-            <button type="button" data-testid="story-sample-btn" disabled={!ready} onClick={() => onSamples(tpl.id)}
+            <button type="button" data-testid="story-sample-btn" disabled={!ready || trialPending} aria-busy={trialPending || undefined} onClick={() => void runSampleTrial(tpl.id)}
               className={`h-11 rounded-full px-5 text-sm font-semibold disabled:opacity-40 ${trialFirst ? 'bg-white text-black hover:bg-white/85' : 'bg-white/10 hover:bg-white/20'}`}>
               {t.trySamplePhotos}
             </button>
@@ -823,6 +867,7 @@ function DesktopTemplateGallery({
               </button>
             )}
           </div>
+          {trialFailed && <div className="w-full max-w-5xl"><TrialLoadFailure t={t} onRetry={() => void runSampleTrial(tpl.id)} /></div>}
         </div>
       </main>
       <nav ref={strip} aria-label={locale === 'zh-Hant' ? '選擇模板' : 'Choose a template'}
@@ -864,7 +909,7 @@ export default function StoryViewer(props: {
   onToggleFavorite?: (id: TemplateId) => void;
   onUseLibrary?: (id: TemplateId) => void;
   onPick: (id: TemplateId) => void;
-  onSamples: (id: TemplateId) => void;
+  onSamples: (id: TemplateId, signal: AbortSignal) => Promise<boolean>;
   onClose: (at: number) => void;
 }) {
   const [desktop, setDesktop] = useState<boolean | null>(null);

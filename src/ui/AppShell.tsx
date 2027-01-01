@@ -198,11 +198,17 @@ export default function AppShell({ locale }: { locale: Locale }) {
     });
   }
 
-  async function trySamples(id: TemplateId) {
+  async function trySamples(id: TemplateId, signal: AbortSignal): Promise<boolean> {
     const turn = ++opening.current;
-    const files = await loadTrialFiles(id);
-    if (turn !== opening.current || mediaImport.isReading()) return;
-    if (await mediaImport.addSampleFiles(files, id)) markTrialChoiceMade();
+    try {
+      const files = await loadTrialFiles(id);
+      if (signal.aborted || turn !== opening.current || mediaImport.isReading()) return false;
+      const imported = await mediaImport.addSampleFiles(files, id);
+      if (imported) markTrialChoiceMade();
+      return imported;
+    } catch {
+      return false;
+    }
   }
 
   function replaceTrialMedia() {
@@ -353,8 +359,11 @@ export default function AppShell({ locale }: { locale: Locale }) {
             const files = Array.from(event.target.files ?? []);
             // Cleared, so picking the same files again still fires.
             event.target.value = '';
-            if (files.length > 0) markTrialChoiceMade();
-            void mediaImport.addFiles(files);
+            if (files.length > 0) {
+              void mediaImport.addFiles(files).then(imported => {
+                if (imported) markTrialChoiceMade();
+              }).catch(() => {});
+            }
           }}
         />
       )}
