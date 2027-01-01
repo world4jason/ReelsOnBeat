@@ -48,9 +48,9 @@ export function SheetHeader({ t, title, doneLabel, onDone, onCancel, onSwipeClos
 }
 
 /** The existing editor is paused and inert underneath this panel. */
-export function EditorSheet({ t, title, label, doneLabel, covered, onDone, onCancel, onSwipeClose, children, keyboard = false }: {
+export function EditorSheet({ t, title, label, doneLabel, covered, onDone, onCancel, onSwipeClose, children, keyboard = false, centered = false }: {
   t: Dictionary; title: ReactNode; label: string; covered?: boolean; onDone: () => void;
-  children: ReactNode; keyboard?: boolean; onCancel?: () => void; onSwipeClose?: () => void; doneLabel?: string;
+  children: ReactNode; keyboard?: boolean; centered?: boolean; onCancel?: () => void; onSwipeClose?: () => void; doneLabel?: string;
 }) {
   const backdrop = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
@@ -86,7 +86,7 @@ export function EditorSheet({ t, title, label, doneLabel, covered, onDone, onCan
     };
   }, [keyboard]);
   const content = (
-    <div ref={backdrop} className={css.backdrop} inert={covered} aria-hidden={covered || undefined}>
+    <div ref={backdrop} className={css.backdrop} data-centered={centered || undefined} inert={covered} aria-hidden={covered || undefined}>
       <div ref={sheet} role="dialog" aria-modal="true" aria-label={label}
         className={css.sheet} data-keyboard={keyboard || undefined}>
         <SheetHeader t={t} title={title} doneLabel={doneLabel} onDone={close} onCancel={onCancel && cancel}

@@ -28,8 +28,8 @@ function formatMessage(message: string, values: Record<string, string | number>)
   return result;
 }
 
-export function LengthMusic({ id, count, duration, capacity, maxSeconds, paced, value, disabled, hasTrack, soundtrackIsAvailable, unavailableLabel, musicDisabled, onMusicDisabled, onAdjust, t }: {
-  id: TemplateId; count: number; duration: number; capacity?: number; maxSeconds: number; paced?: Template['paced']; value?: Adjustment; disabled: boolean; hasTrack: boolean;
+export function LengthMusic({ id, value, disabled, hasTrack, soundtrackIsAvailable, unavailableLabel, musicDisabled, onMusicDisabled, onAdjust, t }: {
+  id: TemplateId; value?: Adjustment; disabled: boolean; hasTrack: boolean;
   soundtrackIsAvailable: boolean; unavailableLabel: string;
   musicDisabled: boolean; onMusicDisabled: (disabled: boolean) => void;
   onAdjust: (next: Adjustment) => void; t: Dictionary;
@@ -39,7 +39,6 @@ export function LengthMusic({ id, count, duration, capacity, maxSeconds, paced, 
   const pastLives = id === 'camera-roll' && !!matchedMusicFor(id, current);
   const pace = current.cameraPace ?? 4;
   return <div className={styles.panel}>
-    {id === 'keep-smiling' && <p className={styles.cap}>{t.keepSmilingPace}</p>}
     <div className={styles.song}>
       <span>{t.musicLabel}</span>
       <strong>{musicDisabled ? t.noMusicSelected : soundtrackIsAvailable ? fixedTrackLabel(id, current, hasTrack, t) : unavailableLabel}</strong>
@@ -62,7 +61,20 @@ export function LengthMusic({ id, count, duration, capacity, maxSeconds, paced, 
         ))}
       </fieldset>
     </>}
-    {paced && <>
+  </div>;
+}
+
+export function TimingDetails({ id, count, duration, capacity, maxSeconds, paced, value, t }: {
+  id: TemplateId; count: number; duration: number; capacity?: number; maxSeconds: number;
+  paced?: Template['paced']; value?: Adjustment; t: Dictionary;
+}) {
+  if (!paced && id !== 'keep-smiling' && id !== 'photo-dump') return null;
+  const current = value ?? preset(id);
+  const pastLives = id === 'camera-roll' && !!matchedMusicFor(id, current);
+  const pace = current.cameraPace ?? 4;
+  return <div className={styles.info}>
+      {id === 'keep-smiling' && <p className={styles.cap}>{t.keepSmilingPace}</p>}
+      {paced && <>
       <div className={styles.timing} aria-live="polite">
         <span>{id === 'keep-smiling' ? t.keepSmilingTiming : pastLives ? t.cameraRollTiming : id === 'calling' && !!matchedMusicFor(id, current) ? t.callingTiming : formatMessage(t.followingMediaTiming, { n: maxSeconds })}</span>
         <strong>{formatMessage(t.durationWithSeconds, { n: duration.toFixed(2) })}</strong>
@@ -75,7 +87,7 @@ export function LengthMusic({ id, count, duration, capacity, maxSeconds, paced, 
         {paced.clipped && id !== 'photo-dump' && formatMessage(t.pacingClipped, { n: maxSeconds })}
         {pastLives && pace === 4 && t.fasterPaceHint}
       </output>}
-    </>}
-    {id === 'photo-dump' && <p className={styles.cap}>{t.photoDumpTiming}</p>}
+      </>}
+      {id === 'photo-dump' && <p className={styles.cap}>{t.photoDumpTiming}</p>}
   </div>;
 }

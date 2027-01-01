@@ -80,6 +80,8 @@ async function assertUsageMatches(page, actual, inputCount) {
   const notice = page.getByTestId('usage-notice');
   const omitted = inputCount - actual.used;
   if (omitted || actual.repeated) {
+    const details = page.getByTestId('media-range-desktop-summary').locator('details');
+    if (!await details.evaluate(node => node.open)) await details.locator('summary').click();
     const text = await notice.innerText();
     assert.match(text, new RegExp('已排入\\s*' + actual.used + '／' + inputCount), text);
     if (omitted) assert.match(text, new RegExp(omitted + ' 個素材未排入'), text);
@@ -116,6 +118,8 @@ async function samplePreviewCuts(page, templateId, spans) {
 
 async function verifyExportConfirmation(page, actual, inputCount, id) {
   await page.getByRole('button', { name: '製作影片', exact: true }).click();
+  const settings = page.getByRole('dialog', { name: '匯出設定' });
+  await settings.getByRole('button', { name: '開始匯出' }).click();
   const omitted = inputCount - actual.used;
   if (omitted) {
     const confirm = page.getByRole('alertdialog');

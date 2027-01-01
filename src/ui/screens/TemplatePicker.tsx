@@ -1,38 +1,25 @@
-import { mediaCountHint, mediaRangeHint, referenceSeconds } from './media-hint';
+import { mediaRangeHint, referenceSeconds } from './media-hint';
 import { TemplateFilters, DEFAULT_TEMPLATE_FILTERS, matchesTemplateFilters, templateStyle, templateThemeTags } from './TemplateFilters';
 import { localCopy } from '../../templates/local-copy';
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MIN_PHOTOS } from '../../core/timeline';
 import type { Dictionary, Locale } from '../../i18n';
 import { representativeFrame } from '../../templates/adjustments';
 import type { Adjustments } from '../../templates/adjustments';
 import { type Scene, stageFor, type TemplateId } from '../../templates/contract';
 import { offered } from '../../templates/registry';
-import { isFixedMusicTemplate } from '../../templates/fixed-music';
 import { getTemplateLimit } from '../template-limits';
 import { loadCanvasFonts } from '../../templates/shared/draw';
 import type { Photo } from '../editor-state';
 import { templateName } from '../template-names';
+import { useFavoriteTemplates } from '../../features/favorites/use-favorite-templates';
+import Icon from '../Icon';
 import css from './template-picker.module.css';
 
 // Use the first montage beat for cuts whose default still is a dark title card.
 const montageFrames: Partial<Record<TemplateId, number>> = {
   'season-end': 178, 'recap-2025': 15, 'moments-cinema': 25, 'retro-play': 246,
 };
-
-function rangeLabel(locale: Locale, mixedRange: string | undefined, minimum: number, maximum: number, fixed = false) {
-  if (fixed) {
-    if (locale === 'en') return `Fixed ${minimum} media items`;
-    if (locale === 'ja') return `固定${minimum}個`;
-    if (locale === 'zh-Hans') return `固定 ${minimum} 个素材`;
-    return `固定 ${minimum} 個素材`;
-  }
-  if (mixedRange) return mixedRange.replace('{minimum}', String(minimum)).replace('{maximum}', String(maximum));
-  if (locale === 'en') return `At least ${minimum} items · up to ${maximum} photos`;
-  if (locale === 'ja') return `最低${minimum}個 · 写真は最大${maximum}枚`;
-  if (locale === 'zh-Hans') return `至少 ${minimum} 个 · 纯照片最多 ${maximum} 张`;
-  return `至少 ${minimum} 個 · 純照片最多 ${maximum} 張`;
-}
 
 function rangeStatus(locale: Locale, count: number, minimum: number, maximum: number, compact = false) {
   if (count < minimum) {
@@ -54,6 +41,13 @@ function rangeStatus(locale: Locale, count: number, minimum: number, maximum: nu
   return locale === 'en' ? 'Fits' : locale === 'ja' ? '使用可能' : locale === 'zh-Hans' ? '可直接用' : '可直接用';
 }
 
+function pickerCopy(locale: Locale) {
+  if (locale === 'en') return { all: 'All', favorites: 'Favorites', search: 'Search templates', closeSearch: 'Close template search', filters: 'Filters', noFavorites: 'No favorites yet' };
+  if (locale === 'ja') return { all: 'すべて', favorites: 'お気に入り', search: 'テンプレートを検索', closeSearch: '検索を閉じる', filters: '絞り込み', noFavorites: 'お気に入りはまだありません' };
+  if (locale === 'zh-Hans') return { all: '全部', favorites: '收藏', search: '搜索模板', closeSearch: '关闭模板搜索', filters: '筛选', noFavorites: '还没有收藏的模板' };
+  return { all: '全部', favorites: '收藏', search: '搜尋模板', closeSearch: '關閉模板搜尋', filters: '篩選', noFavorites: '還沒有收藏的模板' };
+}
+
 // One still per template. Only the small local thumbnails needed for the
 // chosen frames are decoded. Discard their references after painting.
 function paintFallback(canvas: HTMLCanvasElement, name: string) {
@@ -73,14 +67,14 @@ function paintFallback(canvas: HTMLCanvasElement, name: string) {
   context.fillText(name, canvas.width / 2, canvas.height / 2, canvas.width - 12);
 }
 
-export default function TemplatePicker({ locale, t, scene, photos, disabled, onSelect, adjustments }: {
+export default function TemplatePicker({ locale, t, scene, photos, disabled, onSelect, adjustments, children }: {
   locale: Locale; t: Dictionary; scene: Scene; photos: readonly Photo[]; disabled: boolean; onSelect: (id: TemplateId) => void;
-  adjustments?: Adjustments;
+  adjustments?: Adjustments; children?: ReactNode;
 }) {
   const row = useRef<HTMLDivElement>(null);
   const selected = scene.templateId;
+  const copy = pickerCopy(locale);
   const hasClips = photos.some(photo => photo.videoSeconds);
-  const videoCount = photos.filter(photo => (photo.videoSeconds ?? 0) > 0).length;
   const limits = useCallback((id: TemplateId) => {
     const adjustment = adjustments?.[id] ?? (id === selected ? scene.adjustment : undefined);
     const { min: minimum, max: maximum } = getTemplateLimit(id, adjustment);
@@ -90,20 +84,42 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
     const { minimum, maximum } = limits(id);
     return hasClips ? photos.length >= minimum : photos.length >= minimum && photos.length <= maximum;
   }, [hasClips, photos.length, limits]);
-  const selectedLimits = limits(selected);
-  const selectedStatus = hasClips && photos.length >= selectedLimits.minimum ? '' : rangeStatus(locale, photos.length, selectedLimits.minimum, selectedLimits.maximum);
   const [filters, setFilters] = useState(DEFAULT_TEMPLATE_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [search, setSearch] = useState('');
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const { favorites, isFavorite } = useFavoriteTemplates();
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 950px)');
+    const resetMobileFilters = () => {
+      if (!query.matches) return;
+      setFilters(DEFAULT_TEMPLATE_FILTERS);
+      setFiltersOpen(false);
+    };
+    resetMobileFilters();
+    query.addEventListener('change', resetMobileFilters);
+    return () => query.removeEventListener('change', resetMobileFilters);
+  }, []);
   const compatibleCount = useMemo(() => offered.filter(tpl => isCompatible(tpl.id)).length, [isCompatible]);
-  const choices = useMemo(() => offered.filter(tpl => {
-    if (filters.compatibleOnly && !isCompatible(tpl.id)) return false;
-    const stage = stageFor(tpl);
-    return matchesTemplateFilters(filters, {
-      orientation: stage.width > stage.height ? 'landscape' : 'portrait',
-      durationSeconds: Math.round(referenceSeconds(tpl)),
-      style: templateStyle(tpl.id),
-      themeTags: templateThemeTags(tpl.id),
+  const choices = useMemo(() => {
+    const source = favoritesOnly
+      ? [...offered].sort((a, b) => favorites.indexOf(a.id) - favorites.indexOf(b.id))
+      : offered;
+    const query = search.trim().toLocaleLowerCase(locale);
+    return source.filter(tpl => {
+      if (favoritesOnly && !favorites.includes(tpl.id)) return false;
+      if (query && !templateName(locale, t, tpl.id).toLocaleLowerCase(locale).includes(query) && !tpl.id.toLocaleLowerCase(locale).includes(query)) return false;
+      if (filters.compatibleOnly && !isCompatible(tpl.id)) return false;
+      const stage = stageFor(tpl);
+      return matchesTemplateFilters(filters, {
+        orientation: stage.width > stage.height ? 'landscape' : 'portrait',
+        durationSeconds: Math.round(referenceSeconds(tpl)),
+        style: templateStyle(tpl.id),
+        themeTags: templateThemeTags(tpl.id),
+      });
     });
-  }), [filters, isCompatible]);
+  }, [favoritesOnly, favorites, search, locale, t, filters, isCompatible]);
   const [edges, setEdges] = useState({ left: false, right: false });
 
   const syncEdges = useCallback(() => {
@@ -125,7 +141,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
     const element = row.current;
     if (!element) return;
     const revealSelection = () => {
-      const button = element.querySelector<HTMLButtonElement>('[aria-pressed=true]');
+      const button = element.querySelector<HTMLButtonElement>('[data-template-id][aria-pressed=true]');
       if (!element.clientWidth) return;
       if (!button) {
         element.scrollLeft = 0;
@@ -134,7 +150,12 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
       }
       const viewport = element.getBoundingClientRect();
       const item = button.getBoundingClientRect();
-      if (item.left < viewport.left || item.right > viewport.right) {
+      if (window.matchMedia('(min-width: 951px)').matches) {
+        if (item.top < viewport.top || item.bottom > viewport.bottom) {
+          const offset = item.top - viewport.top + (item.height - viewport.height) / 2;
+          element.scrollTo({ top: element.scrollTop + offset, behavior: 'instant' });
+        }
+      } else if (item.left < viewport.left || item.right > viewport.right) {
         const offset = item.left - viewport.left + (item.width - viewport.width) / 2;
         element.scrollTo({ left: element.scrollLeft + offset, behavior: 'instant' });
       }
@@ -273,16 +294,40 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
     };
   }, [photos, choices, locale, t, scene.templateId, scene.title, scene.subtitle, scene.pairGroups, scene.credits]);
   return (
-    <>
-    <p className={css.selectedName} aria-live="polite">
-      <span>{t.selectedTemplateLabel}</span>
-      <strong>{templateName(locale, t, selected)}</strong>
-      <span className={css.limits}>{rangeLabel(locale, hasClips ? t.mediaRange : undefined, selectedLimits.minimum, selectedLimits.maximum, isFixedMusicTemplate(selected, (adjustments?.[selected] ?? scene.adjustment)?.variant))}</span>
-      {selectedStatus && <span className={css.status}>{selectedStatus}</span>}
-      <span className={css.mix}>{mediaCountHint(t, 'selected', photos.length - videoCount, videoCount)}</span>
-      {hasClips && <span className={css.caveat}>{t.mediaClipCapacityNote}</span>}
-    </p>
-    <TemplateFilters value={filters} onChange={setFilters} locale={locale} compact resultCount={choices.length} totalCount={offered.length} compatibleCount={compatibleCount} />
+    <div className={css.pickerShell}>
+    <div className={css.controls}>
+      <div className={css.searchDesktop}>
+        <label className={css.searchField}>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 4.6 4.6"/></svg>
+          <input aria-label={copy.search} placeholder={copy.search} value={search} onChange={event => setSearch(event.currentTarget.value)} />
+        </label>
+      </div>
+      <div className={css.quickFilters}>
+        <button type="button" aria-label={copy.all} aria-pressed={!favoritesOnly} onClick={() => setFavoritesOnly(false)}>{copy.all}</button>
+        <button type="button" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(current => !current)}>
+          <Icon name="star" filled={favoritesOnly} className="size-3.5" />
+          {copy.favorites}
+          {favorites.length > 0 && <span>{favorites.length}</span>}
+        </button>
+      </div>
+      <button type="button" className={css.mobileSearchToggle} aria-label={mobileSearchOpen ? copy.closeSearch : copy.search} aria-expanded={mobileSearchOpen} onClick={() => {
+        if (mobileSearchOpen) setSearch('');
+        setMobileSearchOpen(!mobileSearchOpen);
+      }}>
+        {mobileSearchOpen ? <Icon name="cross" className="size-4" /> : <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 4.6 4.6"/></svg>}
+      </button>
+      <button type="button" className={css.filterToggle} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)}>
+        <Icon name="tune" className="size-4" />
+        {copy.filters}
+      </button>
+      {mobileSearchOpen && <label className={css.searchMobile}>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 4.6 4.6"/></svg>
+        <input autoFocus aria-label={copy.search} placeholder={copy.search} value={search} onChange={event => setSearch(event.currentTarget.value)} />
+      </label>}
+    </div>
+    {filtersOpen && <div className={css.filterDrawer}>
+      <TemplateFilters value={filters} onChange={setFilters} locale={locale} compact resultCount={choices.length} totalCount={offered.length} compatibleCount={compatibleCount} />
+    </div>}
     <div className={css.picker}>
       <button
         className={css.arrow}
@@ -295,13 +340,14 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
         ‹
       </button>
       <div ref={row} role="group" aria-label={t.templatePicker} className={css.rail}>
-        {!choices.length && <output>{t.noTemplateResults}</output>}
+        {!choices.length && <output>{favoritesOnly && !favorites.length ? copy.noFavorites : t.noTemplateResults}</output>}
         {choices.map(tpl => {
           const { id } = tpl;
           const stage = stageFor(tpl);
           const itemLimits = limits(id);
           const itemAdjustment = adjustments?.[id] ?? (id === selected ? scene.adjustment : undefined);
-          const itemStatus = hasClips && photos.length >= itemLimits.minimum ? '' : rangeStatus(locale, photos.length, itemLimits.minimum, itemLimits.maximum);
+          const itemFits = hasClips ? photos.length >= itemLimits.minimum : photos.length >= itemLimits.minimum && photos.length <= itemLimits.maximum;
+          const itemStatus = itemFits ? '' : rangeStatus(locale, photos.length, itemLimits.minimum, itemLimits.maximum);
           const itemName = templateName(locale, t, id);
           const description = [
             mediaRangeHint(id, t, itemAdjustment, hasClips),
@@ -326,7 +372,7 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
             }}>
               <canvas aria-hidden="true" width={Math.round(stage.width * 192 / stage.height)} height={192} />
               <span className={css.name}>{itemName}</span>
-              <span className={css.cardLimits}>{rangeLabel(locale, hasClips ? t.mediaRange : undefined, itemLimits.minimum, itemLimits.maximum, isFixedMusicTemplate(id, itemAdjustment?.variant))}</span>
+              {isFavorite(id) && <Icon name="star" filled className={css.favoriteMark} />}
               {itemStatus && <span className={css.cardStatus} data-fit={photos.length >= itemLimits.minimum && photos.length <= itemLimits.maximum} aria-hidden="true">{rangeStatus(locale, photos.length, itemLimits.minimum, itemLimits.maximum, true)}</span>}
               <span id={`template-range-${id}`} className={css.srOnly}>{description}</span>
             </button>
@@ -343,8 +389,8 @@ export default function TemplatePicker({ locale, t, scene, photos, disabled, onS
       >
         ›
       </button>
-      <span className={css.hint} aria-hidden="true">{edges.left || edges.right ? t.scrollTemplatesHint : ''}</span>
     </div>
-    </>
+    {children}
+    </div>
   );
 }

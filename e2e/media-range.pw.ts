@@ -14,7 +14,7 @@ async function openMixedClipEditor(page: Page) {
   const offeredRanges = await page.getByTestId('template-media-range').allTextContents();
   expect(offeredRanges.length).toBeGreaterThan(0);
   expect(offeredRanges.every(range => /固定 \d+ 個素材|至少 \d+ 個素材/.test(range)), 'every offered template has a numeric minimum').toBe(true);
-  await homeCard.getByRole('button').click();
+  await homeCard.getByRole('button').first().click();
   const storyRange = page.getByTestId('story-template-range');
   await expect(storyRange).toContainText(/純照片最多/);
   const storyTextOverflows = await storyRange.evaluate(element => element.scrollWidth > element.clientWidth + 1);
@@ -38,9 +38,10 @@ test('mobile shows template range and mixed selected/placed media before export'
   const sheet = page.getByRole('dialog', { name: '匯出設定', exact: true });
   const summary = sheet.getByTestId('media-range-summary');
   await expect(summary).toBeVisible();
+  await summary.locator('summary').click();
   await expect(summary).toContainText(/跟拍|固定|片長/);
   await expect(summary).not.toContainText('純照片');
-  await expect(summary).toContainText('實際可排入數量依影片片長與順序而定');
+  await expect(summary).toContainText('影片依格位裁切或定格；只有手動延長才會改變後續拍點。');
   await expect(summary).toContainText(/已選：14 張照片 · 1 支影片 · 共 15 個素材/);
   await expect(summary).toContainText(/實際排入：\d+ 張照片 · \d+ 支影片 · 共 \d+ 個素材/);
   const exportTextOverflows = await summary.locator('p').evaluateAll(elements => elements.some(element => element.scrollWidth > element.clientWidth + 1));
@@ -50,13 +51,14 @@ test('mobile shows template range and mixed selected/placed media before export'
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1365, height: 900 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
 
-  test('shows the active template range and media counts before direct export', async ({ page }) => {
+  test('shows the active template range and media counts in the expanded editor details', async ({ page }) => {
     await openMixedClipEditor(page);
     const summary = page.getByTestId('media-range-desktop-summary');
     await expect(summary).toBeVisible();
+    await summary.locator('summary').click();
     await expect(summary).toContainText(/跟拍|固定|片長/);
     await expect(summary).not.toContainText('純照片');
-    await expect(summary).toContainText('實際可排入數量依影片片長與順序而定');
+    await expect(summary).toContainText('影片依格位裁切或定格；只有手動延長才會改變後續拍點。');
     await expect(summary).toContainText(/已選：14 張照片 · 1 支影片 · 共 15 個素材/);
     await expect(summary).toContainText(/實際排入：\d+ 張照片 · \d+ 支影片 · 共 \d+ 個素材/);
     const exportTextOverflows = await summary.locator('p').evaluateAll(elements => elements.some(element => element.scrollWidth > element.clientWidth + 1));
@@ -90,6 +92,7 @@ test('updates the range for the selected year-finale version', async ({ page }) 
   await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'year-finale');
   await page.getByRole('button', { name: '模板與配樂' }).click();
   const summary = page.getByTestId('media-range-summary');
+  await summary.locator('summary').click();
   await expect(summary).toContainText('固定 13 個素材');
   await page.getByRole('button', { name: '跨年趨勢版本' }).click();
   await expect(summary).toContainText('至少 14 個素材；純照片最多 62 張');

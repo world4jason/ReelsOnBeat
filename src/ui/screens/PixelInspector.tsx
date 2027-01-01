@@ -1,49 +1,172 @@
-import { useEffect, useState } from 'react';
-import type { Dictionary } from '../../i18n';
+import { useEffect, useRef, useState } from 'react';
 import { originalStillSource, type PhotoAsset } from '../../media/photo-pipeline';
+import Icon from '../Icon';
+import css from './pixel-inspector.module.css';
 
-export default function PixelInspector({ t, photos }: { t: Dictionary; photos: readonly PhotoAsset[] }) {
-  const [open, setOpen] = useState(false);
-  const [selectedId, setSelectedId] = useState(photos[0]?.id ?? '');
+export type PixelInspectorCopy = {
+  title: string;
+  fit: string;
+  sourceSize: string;
+  zoom: string;
+  previous: string;
+  next: string;
+  close: string;
+  itemNumber: (current: number, total: number) => string;
+};
+
+export default function PixelInspector({
+  photos,
+  initialPhotoId,
+  copy,
+  onClose,
+}: {
+  photos: readonly PhotoAsset[];
+  initialPhotoId: string;
+  copy: PixelInspectorCopy;
+  onClose: () => void;
+}) {
+  const [selectedId, setSelectedId] = useState(initialPhotoId);
+  const [url, setUrl] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<'fit' | 'source' | 'zoom'>('fit');
+  const [zoom, setZoom] = useState(100);
+  const [naturalSize, setNaturalSize] = useState<{ width: number; height: number } | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const asset = photos.find(photo => photo.id === selectedId) ?? photos[0];
   const source = asset ? asset.videoOriginal ?? originalStillSource(asset) ?? asset.large : undefined;
-  const [url, setUrl] = useState<string | null>(null);
+  const index = asset ? photos.findIndex(photo => photo.id === asset.id) : -1;
+
   useEffect(() => {
-    if (!open || !source) { setUrl(null); return; }
+    if (!source) { setUrl(null); return; }
     const current = URL.createObjectURL(source);
     setUrl(current);
+    setNaturalSize(null);
     return () => URL.revokeObjectURL(current);
-  }, [open, source]);
-  useEffect(() => {
-    if (!open) return;
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
-    window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [open]);
-  if (!asset) return null;
+  }, [source]);
 
-  return <>
-    <button type="button" onClick={() => setOpen(true)} className="mx-auto mt-1 rounded-full border border-kit-line px-3 py-1 text-xs font-semibold text-kit-text-2 hover:bg-kit-surface">
-      {t.pixelInspect}
-    </button>
-    {open && url && <dialog open aria-modal="true" aria-label={t.pixelInspect} className="fixed inset-0 z-[100] m-0 flex h-dvh w-screen max-w-none flex-col border-0 bg-black/90 p-3 text-white">
-      <header className="flex shrink-0 items-center gap-3 pb-3">
-        <div className="min-w-0 flex-1"><strong className="block truncate text-sm">{asset.name}</strong><span className="text-xs text-white/70">{asset.width} × {asset.height} · 100%</span></div>
-        {photos.length > 1 && <select aria-label={t.photos} value={asset.id} onChange={event => setSelectedId(event.currentTarget.value)} className="max-w-[45%] rounded-md bg-zinc-800 px-2 py-2 text-xs text-white">
-          {photos.map((photo, index) => <option key={photo.id} value={photo.id}>{index + 1}. {photo.name}</option>)}
-        </select>}
-        <button type="button" autoFocus onClick={() => setOpen(false)} className="grid size-10 shrink-0 place-items-center rounded-full bg-white/15 text-xl" aria-label={t.cancel}>×</button>
+  useEffect(() => {
+    if (!url) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    const closeOnCancel = (event: Event) => {
+      event.preventDefault();
+      onClose();
+    };
+    dialog.addEventListener('cancel', closeOnCancel);
+    return () => {
+      dialog.removeEventListener('cancel', closeOnCancel);
+      if (dialog.open) dialog.close();
+    };
+  }, [onClose, url]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        onClose();
+        return;
+      }
+      if (event.target instanceof HTMLInputElement && event.target.type === 'range') return;
+      if (event.key === 'ArrowLeft' && photos.length > 1) {
+        event.preventDefault();
+        setSelectedId(photos[(index - 1 + photos.length) % photos.length]!.id);
+        setViewMode('fit');
+      }
+      if (event.key === 'ArrowRight' && photos.length > 1) {
+        event.preventDefault();
+        setSelectedId(photos[(index + 1) % photos.length]!.id);
+        setViewMode('fit');
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [index, onClose, photos]);
+
+  if (!asset || !url) return null;
+  const dimensions = naturalSize ?? { width: asset.width, height: asset.height };
+  const scaledSize = {
+    width: Math.round(dimensions.width * zoom / 100),
+    height: Math.round(dimensions.height * zoom / 100),
+  };
+
+  function moveSelection(delta: number) {
+    if (photos.length < 2) return;
+    setSelectedId(photos[(index + delta + photos.length) % photos.length]!.id);
+    setViewMode('fit');
+  }
+
+  return (
+    <dialog ref={dialogRef} aria-modal="true" aria-label={copy.title} className={css.dialog}>
+      <header className={css.header}>
+        <button type="button" className={css.navButton} onClick={() => moveSelection(-1)} disabled={photos.length < 2} aria-label={copy.previous}>
+          <Icon name="chevronLeft" className="size-5" />
+        </button>
+        <div className={css.heading}>
+          <strong>{copy.title}</strong>
+          <span className={css.fileName} title={asset.name}>{asset.name}</span>
+          <span className={css.metadata}>{copy.itemNumber(index + 1, photos.length)} · {dimensions.width} × {dimensions.height}</span>
+        </div>
+        <button type="button" className={css.navButton} onClick={() => moveSelection(1)} disabled={photos.length < 2} aria-label={copy.next}>
+          <Icon name="chevronRight" className="size-5" />
+        </button>
+        <button type="button" autoFocus className={css.closeButton} onClick={onClose} aria-label={copy.close}>
+          <Icon name="cross" className="size-5" />
+        </button>
       </header>
-      <p className="shrink-0 pb-2 text-xs text-white/70">{t.pixelInspectDescription}</p>
-      <div className="min-h-0 flex-1 overflow-auto overscroll-contain bg-zinc-950">
-        {asset.videoOriginal
-          ? <video src={url} controls muted playsInline preload="metadata" style={{ width: asset.width, height: asset.height, maxWidth: 'none', maxHeight: 'none' }} />
-          // oxlint-disable-next-line nextjs/no-img-element -- Inspect the original local Blob without resizing.
-          : <>
-            {/* oxlint-disable-next-line nextjs/no-img-element -- Local original media stays at native pixel size for inspection. */}
-            <img src={url} alt={asset.name} style={{ maxWidth: 'none', maxHeight: 'none' }} />
-          </>}
+
+      <div className={css.stage}>
+        <div className={`${css.mediaViewport} ${viewMode === 'fit' ? css.fitViewport : ''}`}>
+          {asset.videoOriginal ? (
+            <video
+              key={asset.id}
+              src={url}
+              controls
+              muted
+              playsInline
+              preload="metadata"
+              className={viewMode === 'fit' ? css.fitMedia : css.scaledMedia}
+              style={viewMode === 'fit' ? undefined : { width: scaledSize.width, height: scaledSize.height }}
+              onLoadedMetadata={event => setNaturalSize({ width: event.currentTarget.videoWidth || asset.width, height: event.currentTarget.videoHeight || asset.height })}
+            />
+          ) : (
+            // oxlint-disable-next-line nextjs/no-img-element -- View local original media without a remote request.
+            <img
+              key={asset.id}
+              src={url}
+              alt={asset.name}
+              draggable={false}
+              className={viewMode === 'fit' ? css.fitMedia : css.scaledMedia}
+              style={viewMode === 'fit' ? undefined : { width: scaledSize.width, height: scaledSize.height }}
+              onLoad={event => setNaturalSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
+            />
+          )}
+        </div>
       </div>
-    </dialog>}
-  </>;
+
+      <footer className={css.footer}>
+        <div className={css.zoomControls}>
+          <button type="button" className={`${css.modeButton} ${viewMode === 'fit' ? css.modeButtonActive : ''}`} onClick={() => setViewMode('fit')} aria-pressed={viewMode === 'fit'}>
+            {copy.fit}
+          </button>
+          <button type="button" className={`${css.modeButton} ${viewMode === 'source' ? css.modeButtonActive : ''}`} onClick={() => { setZoom(100); setViewMode('source'); }} aria-pressed={viewMode === 'source'}>
+            {copy.sourceSize}
+          </button>
+          <label className={css.sliderLabel}>
+            <span>{copy.zoom}</span>
+            <input
+              type="range"
+              min="25"
+              max="400"
+              step="5"
+              value={viewMode === 'source' ? 100 : zoom}
+              onChange={event => { setZoom(Number(event.currentTarget.value)); setViewMode('zoom'); }}
+              aria-label={copy.zoom}
+            />
+            <output>{viewMode === 'fit' ? copy.fit : `${viewMode === 'source' ? 100 : zoom}%`}</output>
+          </label>
+        </div>
+      </footer>
+    </dialog>
+  );
 }

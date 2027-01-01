@@ -6,6 +6,7 @@ import type { Photo } from '../editor-state';
 import Icon from '../Icon';
 import PhotoNumber from '../PhotoNumber';
 import { EditorSheet } from './EditorSheet';
+import PixelInspector from './PixelInspector';
 import { usePhotoDrag } from './use-photo-drag';
 
 const IMAGE = 'size-full rounded-sm object-cover [-webkit-touch-callout:none]';
@@ -39,6 +40,7 @@ function Tile({
   photo,
   number,
   onCaption,
+  onInspect,
   onRemove,
 }: {
   t: Dictionary;
@@ -46,6 +48,7 @@ function Tile({
   number: number;
   /** Absent when the template draws no caption. */
   onCaption?: () => void;
+  onInspect: () => void;
   /** `focused` is whether the delete button had the focus, which goes with the tile. */
   onRemove: (focused: boolean) => void;
 }) {
@@ -93,6 +96,17 @@ function Tile({
           Aa
         </span>
       )}
+      <button
+        type="button"
+        aria-label={`${t.pixelInspect} ${fill(t.photoTile, number)} ${photo.name}`}
+        title={t.pixelInspect}
+        onClick={event => { event.stopPropagation(); onInspect(); }}
+        className="absolute right-0 bottom-0 grid size-11 place-items-center rounded-full"
+      >
+        <span className="grid size-7 place-items-center rounded-full bg-black/70 text-white">
+          <Icon name="image" className="size-3.5" />
+        </span>
+      </button>
       {/* A 44px hit area around a 22px mark. */}
       <button
         type="button"
@@ -140,6 +154,8 @@ export default function PhotoSheet({
   onClose: () => void;
 }) {
   const [dragging, setDragging] = useState<string | null>(null);
+  const [inspectId, setInspectId] = useState<string | null>(null);
+  const closeInspector = useCallback(() => setInspectId(null), []);
   const { grid, sensors, accessibility } = usePhotoDrag(t, photos.map(photo => photo.id));
   const status = useRef<HTMLDivElement>(null);
   /** Where in the grid the last photo was deleted from, which is where an undo puts it back. */
@@ -206,6 +222,7 @@ export default function PhotoSheet({
                 photo={photo}
                 number={i + 1}
                 onCaption={onCaption && (() => onCaption(photo.id))}
+                onInspect={() => setInspectId(photo.id)}
                 onRemove={(focused) => {
                   deletedAt.current = i;
                   if (focused) landing.current = i;
@@ -240,6 +257,23 @@ export default function PhotoSheet({
           />
         )}
       </div>
+      {inspectId && (
+        <PixelInspector
+          photos={photos}
+          initialPhotoId={inspectId}
+          copy={{
+            title: t.pixelViewerTitle,
+            fit: t.pixelViewerFit,
+            sourceSize: t.pixelViewerSourceSize,
+            zoom: t.zoom,
+            previous: t.pixelViewerPrevious,
+            next: t.pixelViewerNext,
+            close: t.close,
+            itemNumber: (current, total) => `${current} / ${total}`,
+          }}
+          onClose={closeInspector}
+        />
+      )}
     </EditorSheet>
   );
 }

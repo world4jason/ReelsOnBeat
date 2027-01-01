@@ -34,9 +34,14 @@
   gap: 12px;
 }
 
+.header > div:first-child { min-width: 0; flex: 1; }
 .header h2 { margin: 0; font-size: 18px; font-weight: 650; }
 .header p { overflow: hidden; margin: 3px 0 0; color: #a8abb1; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .close { width: 44px; height: 44px; flex: none; border-radius: 50%; background: #292b30; color: white; font-size: 28px; line-height: 1; }
+.navigation { display: flex; flex: none; align-items: center; gap: 5px; }
+.navigation button { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 10px; background: #292b30; color: #f7f7f8; font-size: 28px; line-height: 1; }
+.navigation button:disabled { opacity: .38; }
+.navigation span { min-width: 4.5ch; color: #bec1c7; font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
 .hint { margin: 0; color: #bec1c7; font-size: 13px; text-align: center; }
 .workArea { display: grid; min-height: 120px; flex: 1; place-items: center; overflow: auto; }
 .frame {

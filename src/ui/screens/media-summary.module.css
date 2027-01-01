@@ -1,0 +1,30 @@
+.content {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 8px;
+}
+
+.content > strong { grid-column: 1; min-width: 0; overflow-wrap: anywhere; }
+.content > .alert { grid-column: 1 / -1; font-weight: 650; }
+
+.details {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.details summary {
+  width: fit-content;
+  margin-left: auto;
+  cursor: pointer;
+  font-weight: 600;
+  opacity: .85;
+}
+
+.details[open] { grid-column: 1 / -1; grid-row: auto; }
+.details > div { margin-top: 4px; }
+.details p { margin: 2px 0 0; font-size: 12px; line-height: 16px; }

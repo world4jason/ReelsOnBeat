@@ -23,16 +23,18 @@ for (const desktop of [false, true]) {
       const ruler = page.getByTestId('rendered-timeline').locator('..').locator('[aria-hidden="true"]').first();
       await expect(ruler.locator('span')).toHaveText(Array(9).fill(/^\d{2}:\d{2}$/));
 
-      const hint = page.getByText(/^預覽解析度較低/).filter({ visible: true });
-      await expect(hint).toHaveText(/匯出 4K$/);
-      for (const [quality, label] of [['1080', '1080p'], ['720', '720p'], ['2160', '4K']]) {
-        if (!desktop) await page.getByRole('button', { name: '製作影片', exact: true }).click();
-        const picker = page.getByRole('combobox', { name: desktop ? '匯出畫質' : '匯出解析度', exact: true });
+      const hint = page.getByTestId('export-preview-warning');
+      await expect(hint).toBeHidden();
+      await page.getByRole('button', { name: '製作影片', exact: true }).click();
+      const picker = page.getByRole('dialog').getByRole('combobox', { name: '匯出解析度', exact: true });
+      await expect(hint).toContainText('4K');
+      for (const [quality, label] of [['1080', '1080p'], ['720', '720p'], ['2160', '4K']] as const) {
         await picker.selectOption(quality);
         await expect(picker).toHaveValue(quality);
-        if (!desktop) await page.getByRole('dialog').getByRole('button', { name: '取消', exact: true }).click();
-        await expect(hint).toHaveText('預覽解析度較低，畫面可能較模糊。匯出 ' + label);
+        await expect(hint).toContainText(label);
       }
+      await page.getByRole('dialog').getByRole('button', { name: '取消', exact: true }).click();
+      await expect(hint).toBeHidden();
     });
   });
 }

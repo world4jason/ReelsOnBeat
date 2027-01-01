@@ -1,0 +1,178 @@
+.dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  overflow: hidden;
+  border: 0;
+  background: #101114;
+  color: #f7f8fa;
+}
+
+.header {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 10px;
+}
+
+.heading {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 2px;
+  font-size: 14px;
+}
+
+.heading strong {
+  font-size: 15px;
+}
+
+.fileName,
+.metadata {
+  overflow: hidden;
+  color: rgb(255 255 255 / 68%);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metadata {
+  font-variant-numeric: tabular-nums;
+}
+
+.navButton,
+.closeButton {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 999px;
+  background: #22242a;
+  color: #fff;
+}
+
+.navButton:disabled {
+  opacity: 0.35;
+}
+
+.closeButton {
+  background: #303239;
+}
+
+.stage {
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #070809;
+}
+
+.mediaViewport {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  align-items: flex-start;
+  justify-content: flex-start;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.fitViewport {
+  align-items: center;
+  justify-content: center;
+}
+
+.fitMedia {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.scaledMedia {
+  display: block;
+  flex: 0 0 auto;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+}
+
+.footer {
+  padding-top: 12px;
+}
+
+.zoomControls {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.modeButton {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 9px;
+  background: #202227;
+  color: rgb(255 255 255 / 82%);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.modeButtonActive {
+  border-color: #62d8ba;
+  color: #8cebd2;
+}
+
+.sliderLabel {
+  display: flex;
+  min-width: 150px;
+  flex: 1 1 190px;
+  align-items: center;
+  gap: 8px;
+  color: rgb(255 255 255 / 76%);
+  font-size: 12px;
+}
+
+.sliderLabel input {
+  min-width: 40px;
+  flex: 1;
+  accent-color: #62d8ba;
+}
+
+.sliderLabel output {
+  min-width: 38px;
+  color: #fff;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) {
+  .dialog {
+    padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+
+  .navButton,
+  .closeButton {
+    width: 36px;
+    height: 36px;
+  }
+
+  .modeButton {
+    padding: 0 9px;
+  }
+}
