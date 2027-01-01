@@ -191,7 +191,7 @@ type Line = { at: number; text: string; kind?: Kind; holdPrev?: boolean };
 const VERSE: Line[] = [
   { at: 57, text: '' },
   { at: 60.5, text: 'CHASING' },
-  { at: 64, text: 'HEARTS' },
+  { at: 64, text: 'HIGHS' },
   { at: 67, text: 'UNDER' },
   { at: 68.5, text: 'INFLUENCE', holdPrev: true },
   { at: 71, text: 'INFLUENCE', kind: 'collage' }, // still sung until 25.3 s
@@ -216,7 +216,7 @@ const VERSE: Line[] = [
 // soundtracks reach these lines four beats later and lose those beats after MIND.
 const VERSE_AFTER_MOTHER: Line[] = [
   { at: 64.5, text: 'CHASING' },
-  { at: 68, text: 'HEARTS' },
+  { at: 68, text: 'HIGHS' },
   { at: 71, text: 'UNDER' },
   { at: 72.5, text: 'INFLUENCE', holdPrev: true },
   { at: 75, text: 'INFLUENCE', kind: 'collage' },
@@ -677,7 +677,7 @@ const VERSE_LETTERING: Partial<Record<Variant, Record<string, VersePart[]>>> = {
   // photo inverted inside the letters. FELL, IN and LOVE match the chorus.
   condensed: {
     CHASING: [big('CHASING', 0.181)],
-    HEARTS: [big('HEARTS', 0.189, { color: COND_RED, script: true })],
+    HIGHS: [big('HIGHS', 0.189, { color: COND_RED, script: true })],
     UNDER: [big('UNDER', 0.170, { color: COND_RED })],
     INFLUENCE: [
       big('UNDER', 0.170, { color: COND_RED }),
@@ -700,7 +700,7 @@ const VERSE_LETTERING: Partial<Record<Variant, Record<string, VersePart[]>>> = {
   // blinking word and the LOVE face runs.
   serif: {
     CHASING: [big('CHASING', 0.190, didone)],
-    HEARTS: [big('Hearts', 0.265, { ...didone, color: RED })],
+    HIGHS: [big('Highs', 0.265, { ...didone, color: RED })],
     UNDER: [big('Under', 0.190, didone)],
     INFLUENCE: [
       big('Influence', 0.200, { ...didone, color: RED }),
@@ -730,7 +730,7 @@ const VERSE_LETTERING: Partial<Record<Variant, Record<string, VersePart[]>>> = {
   // Free design: the same devices at a smaller size, moved around the frame.
   lyric: {
     CHASING: [{ text: 'CHASING', x: 0.30, y: 0.36, cap: 0.068 }],
-    HEARTS: [{ text: 'HEARTS', x: 0.66, y: 0.60, cap: 0.085, color: RED, script: true }],
+    HIGHS: [{ text: 'HIGHS', x: 0.66, y: 0.60, cap: 0.085, color: RED, script: true }],
     UNDER: [{ text: 'UNDER', x: 0.50, y: 0.50, cap: 0.100, color: RED }],
     INFLUENCE: [
       { text: 'UNDER', x: 0.50, y: 0.50, cap: 0.100, color: RED },
