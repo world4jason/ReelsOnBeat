@@ -14,6 +14,7 @@ import { slots as recap2025Slots, step as recap2025Step } from './local/recap-20
 import { slots as partyRecapSlots, step as partyRecapStep } from './local/party-recap';
 import { slots as momentsCinemaSlots, step as momentsCinemaStep } from './local/moments-cinema';
 import { drawExtensionOverlay as osakaNeonOverlay, slots as osakaNeonSlots, step as osakaNeonStep } from './local/osaka-neon';
+import { osakaTallCadence } from './shared/osaka-tall';
 import { slots as flightAbcSlots, step as flightAbcStep } from './local/flight-abc';
 import { slots as tokyoFlashSlots, step as tokyoFlashStep } from './local/tokyo-flash';
 import { slots as motionSlots, step as motionStep } from './local/year-in-motion';
@@ -30,6 +31,8 @@ export type ReferenceCadence = Readonly<{
   slots: number; step: number; plainExtension?: boolean;
   /** Optional identity overlay drawn over appended plain-extension beats. */
   extensionOverlay?: (ctx: Ctx2D, scene: Scene, beatProgress: number, framesLeft: number) => void;
+  /** Owns where added items go, for a cut whose ending has to stay last. */
+  extend?: (base: Template, plan: ReferencePlan) => Template;
 }>;
 export type ReferencePlan = Readonly<{
   frames: number;
@@ -55,6 +58,8 @@ export const referenceCadences: Partial<Record<TemplateId, ReferenceCadence>> = 
   'party-recap': { slots: partyRecapSlots, step: partyRecapStep },
   'moments-cinema': { slots: momentsCinemaSlots, step: momentsCinemaStep },
   'osaka-neon': { slots: osakaNeonSlots, step: osakaNeonStep, plainExtension: true, extensionOverlay: osakaNeonOverlay },
+  'osaka-neon-tall': osakaTallCadence('fill'),
+  'osaka-neon-stretch': osakaTallCadence('stretch'),
   'flight-abc': { slots: flightAbcSlots, step: flightAbcStep, plainExtension: true },
   'tokyo-flash': { slots: tokyoFlashSlots, step: tokyoFlashStep, plainExtension: true },
 };
@@ -174,6 +179,7 @@ export function extendReference(base: Template, scene: Scene, cadence: Reference
   if (scene.photos.length <= slots) return base;
 
   const plan = planReferenceExtension(cadence, nativeFrames, scene.photos);
+  if (cadence.extend) return cadence.extend(base, plan);
   const slotRange = cadence.plainExtension
     ? { start: Math.max(0, nativeFrames - Math.round(step)), end: nativeFrames }
     : lastSlotRange(base, scene, slots, nativeFrames, step);

@@ -154,7 +154,7 @@ for (const [id, reference] of Object.entries(referenceCadences)) {
 
 // New source-recipe templates keep the authored timing for their minimum and
 // land on the shared 60-second export ceiling after their final added beat.
-for (const id of ['osaka-neon', 'flight-abc', 'tokyo-flash']) {
+for (const id of ['osaka-neon', 'osaka-neon-tall', 'osaka-neon-stretch', 'flight-abc', 'tokyo-flash']) {
   const base = templates[id];
   const reference = referenceCadences[id];
   assert.ok(base && reference, `${id} is registered with a native cadence`);

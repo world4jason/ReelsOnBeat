@@ -1,5 +1,6 @@
 import { ease, FPS } from '../../core/timeline';
 import type { AssetLookup, Ctx2D, Scene, ScenePhoto, Template, TemplateId } from '../contract';
+import type { ReferenceCadence, ReferencePlan } from '../reference-extension';
 import {
   BLACKOUT_START, END_CARD_START, FRAMES, sampleAt, shotProgress, slotAt, slots, template as wide,
 } from '../local/osaka-neon';
@@ -209,8 +210,7 @@ function drawTintRelease(ctx: Ctx2D, frame: number) {
   });
 }
 
-function drawShot(ctx: Ctx2D, frame: number, slot: number, photo: Painter) {
-  const progress = shotProgress(frame, slot);
+function drawShot(ctx: Ctx2D, slot: number, progress: number, photo: Painter) {
   const eased = ease.inOutCubic(progress);
   // The 5.5 s shot before the end card travels further, so a still does not look frozen.
   const long = slot === slots - 2;
@@ -244,7 +244,7 @@ function drawEndCard(ctx: Ctx2D, scene: Scene, frame: number, slot: number, phot
   ctx.save();
   disc(radius - 9);
   ctx.clip();
-  drawShot(ctx, frame, slot, photo);
+  drawShot(ctx, slot, shotProgress(frame, slot), photo);
   ctx.restore();
   ctx.fillStyle = '#d62b25';
   ctx.globalAlpha = alpha * 0.1;
@@ -290,7 +290,7 @@ export function osakaTall(id: TemplateId, fit: PhotoFit): Template {
       }
       const slot = Math.min(slotAt(frame), scene.photos.length - 1);
       if (slot >= 0) {
-        drawShot(ctx, frame, slot, photo);
+        drawShot(ctx, slot, shotProgress(frame, slot), photo);
         ctx.fillStyle = 'rgba(5,8,14,.12)';
         ctx.fillRect(0, 0, W, H);
         drawTintRelease(ctx, frame);
@@ -301,4 +301,71 @@ export function osakaTall(id: TemplateId, fit: PhotoFit): Template {
       } else if (frame >= END_CARD_START && slot >= 0) drawEndCard(ctx, scene, frame, slot, photo);
     },
   };
+}
+
+/** The long tower shot and the end card always close the cut, however many items are added. */
+const TAIL_SLOTS = 2;
+const HEAD_SLOTS = slots - TAIL_SLOTS;
+const INSERT_AT = Math.round(26.12 * FPS);
+/** A still moment of the end card, where a few spare frames can wait for the minute mark. */
+const HOLD_AT = END_CARD_START + 50;
+/** Two beats of the song: the spacing of most full-screen cuts in the reference. */
+const STEP = 0.96 * FPS;
+
+/** Added items continue the full-screen cuts on the beat, before the closing tower shot and end card. */
+function extendTall(base: Template, plan: ReferencePlan, fit: PhotoFit): Template {
+  const count = plan.extra.length;
+  const inserted = Math.round(count * STEP);
+  const tailStart = INSERT_AT + inserted;
+  const spare = plan.frames - FRAMES - inserted;
+  const cutAt = (index: number) => INSERT_AT + Math.round(index * STEP);
+  const nativeFrame = (frame: number) => {
+    if (frame < INSERT_AT) return frame;
+    const tail = frame - inserted;
+    return tail < HOLD_AT ? tail : Math.max(HOLD_AT, tail - spare);
+  };
+  const nativeScene = (scene: Scene): Scene => ({
+    ...scene, photos: [...scene.photos.slice(0, HEAD_SLOTS), ...scene.photos.slice(plan.used - TAIL_SLOTS, plan.used)],
+  });
+  const added = (frame: number) => {
+    if (frame < INSERT_AT || frame >= tailStart) return undefined;
+    let index = Math.min(count - 1, Math.floor((frame - INSERT_AT) / STEP));
+    if (index + 1 < count && frame >= cutAt(index + 1)) index++;
+    if (frame < cutAt(index)) index--;
+    const start = cutAt(index);
+    return { slot: HEAD_SLOTS + index, progress: clamp((frame - start) / Math.max(1, cutAt(index + 1) - start - 1)) };
+  };
+  return {
+    ...base,
+    paced: { used: plan.used, clipped: plan.clipped },
+    frames: () => plan.frames,
+    durationFor: () => plan.frames / FPS,
+    assetsAt(frame, scene) {
+      const shot = added(frame);
+      if (!shot) return base.assetsAt(nativeFrame(frame), nativeScene(scene));
+      const photo = scene.photos[shot.slot];
+      return photo ? [{ id: photo.id, tier: 'L' }] : [];
+    },
+    draw(ctx, frame, scene, get, pixelScale) {
+      const shot = added(frame);
+      if (!shot) {
+        base.draw(ctx, nativeFrame(frame), nativeScene(scene), get, pixelScale);
+        return;
+      }
+      ctx.fillStyle = '#07090e';
+      ctx.fillRect(0, 0, W, H);
+      drawShot(ctx, 0, shot.progress, (_, x, y, width, height, zoom) => {
+        const photo = scene.photos[shot.slot];
+        if (!photo) return false;
+        paint(ctx, fit, get(photo.id, 'L'), photo, x, y, width, height, zoom);
+        return true;
+      });
+      ctx.fillStyle = 'rgba(5,8,14,.12)';
+      ctx.fillRect(0, 0, W, H);
+    },
+  };
+}
+
+export function osakaTallCadence(fit: PhotoFit): ReferenceCadence {
+  return { slots, step: STEP, plainExtension: true, extend: (base, plan) => extendTall(base, plan, fit) };
 }

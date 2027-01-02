@@ -12,9 +12,8 @@
   ],
   "music": true,
   "sourceCount": 38,
-  "musicCoverage": "partial",
-  "durationPolicy": "fixed",
-  "fixedCount": 38,
+  "musicCoverage": "full",
+  "durationPolicy": "extendable",
   "style": "cinematic",
   "themeTags": [
     "travel",

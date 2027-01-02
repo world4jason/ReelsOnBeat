@@ -132,8 +132,8 @@ The minimum count is the number of distinct items in the reference cut, counting
 | alive-ghost | 60 | 206 | Check timing in the editor |
 | alive-serif-wide | 37 | 92 | Check timing in the editor |
 | alive-lyric | 28 | 75 | Check timing in the editor |
-| osaka-neon-stretch | 38 | 38 | About 0.9 seconds |
-| osaka-neon-tall | 38 | 38 | About 0.9 seconds |
+| osaka-neon-stretch | 38 | 64 | About 0.9 seconds |
+| osaka-neon-tall | 38 | 64 | About 0.9 seconds |
 | to-the-moon | 28 | 80 | About 0.2 seconds |
 | nest | 30 | 118 | Varies by slot |
 | rollover | 24 | 96 | Varies by slot |
