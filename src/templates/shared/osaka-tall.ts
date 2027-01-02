@@ -1,5 +1,5 @@
 import { ease, FPS } from '../../core/timeline';
-import type { AssetLookup, Ctx2D, Scene, ScenePhoto, Template, TemplateId } from '../contract';
+import type { AssetLookup, Ctx2D, Scene, Template, TemplateId } from '../contract';
 import type { ReferenceCadence, ReferencePlan } from '../reference-extension';
 import {
   BLACKOUT_START, END_CARD_START, FRAMES, sampleAt, shotProgress, slotAt, slots, template as wide,
@@ -17,8 +17,6 @@ import {
  */
 const W = 1080;
 const H = 1920;
-/** fill: crop the photo to cover its area. stretch: show the whole photo, scaled unevenly to its area. */
-export type PhotoFit = 'fill' | 'stretch';
 
 const SUN = { x: W / 2, y: H * 0.485 };
 const ROWS = { top: H * 0.17, bottom: H * 0.8, inner: 222 };
@@ -28,29 +26,13 @@ const mix = (from: number, to: number, p: number) => from + (to - from) * p;
 /** Panel edges come from a 384 px proof of the landscape frame, whose width maps to our height. */
 const py = (proof: number) => proof / 384 * H;
 
-function paint(
-  ctx: Ctx2D, fit: PhotoFit, image: CanvasImageSource, photo: ScenePhoto,
-  x: number, y: number, width: number, height: number, zoom: number,
-) {
-  if (fit === 'fill') {
-    coverPhoto(ctx, image, photo, x, y, width, height, zoom);
-    return;
-  }
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x, y, width, height);
-  ctx.clip();
-  ctx.drawImage(image, x - width * (zoom - 1) / 2, y - height * (zoom - 1) / 2, width * zoom, height * zoom);
-  ctx.restore();
-}
-
 type Painter = (slot: number, x: number, y: number, width: number, height: number, zoom: number) => boolean;
 
-function painterFor(ctx: Ctx2D, fit: PhotoFit, scene: Scene, frame: number, get: AssetLookup): Painter {
+function painterFor(ctx: Ctx2D, scene: Scene, frame: number, get: AssetLookup): Painter {
   return (slot, x, y, width, height, zoom) => {
     const photo = scene.photos[slot];
     if (!photo) return false;
-    paint(ctx, fit, get(photo.id, 'L', sampleAt(photo, frame, slot)), photo, x, y, width, height, zoom);
+    coverPhoto(ctx, get(photo.id, 'L', sampleAt(photo, frame, slot)), photo, x, y, width, height, zoom);
     return true;
   };
 }
@@ -275,7 +257,7 @@ function drawEndCard(ctx: Ctx2D, scene: Scene, frame: number, slot: number, phot
   ctx.restore();
 }
 
-export function osakaTall(id: TemplateId, fit: PhotoFit): Template {
+export function osakaTall(id: TemplateId): Template {
   return {
     ...wide,
     id,
@@ -283,7 +265,7 @@ export function osakaTall(id: TemplateId, fit: PhotoFit): Template {
     draw(ctx, frame, scene, get) {
       ctx.fillStyle = '#07090e';
       ctx.fillRect(0, 0, W, H);
-      const photo = painterFor(ctx, fit, scene, frame, get);
+      const photo = painterFor(ctx, scene, frame, get);
       if (frame < OPENING_END) {
         drawOpening(ctx, scene, frame, photo);
         return;
@@ -313,7 +295,7 @@ const HOLD_AT = END_CARD_START + 50;
 const STEP = 0.96 * FPS;
 
 /** Added items continue the full-screen cuts on the beat, before the closing tower shot and end card. */
-function extendTall(base: Template, plan: ReferencePlan, fit: PhotoFit): Template {
+function extendTall(base: Template, plan: ReferencePlan): Template {
   const count = plan.extra.length;
   const inserted = Math.round(count * STEP);
   const tailStart = INSERT_AT + inserted;
@@ -357,7 +339,7 @@ function extendTall(base: Template, plan: ReferencePlan, fit: PhotoFit): Templat
       drawShot(ctx, 0, shot.progress, (_, x, y, width, height, zoom) => {
         const photo = scene.photos[shot.slot];
         if (!photo) return false;
-        paint(ctx, fit, get(photo.id, 'L'), photo, x, y, width, height, zoom);
+        coverPhoto(ctx, get(photo.id, 'L'), photo, x, y, width, height, zoom);
         return true;
       });
       ctx.fillStyle = 'rgba(5,8,14,.12)';
@@ -366,6 +348,6 @@ function extendTall(base: Template, plan: ReferencePlan, fit: PhotoFit): Templat
   };
 }
 
-export function osakaTallCadence(fit: PhotoFit): ReferenceCadence {
-  return { slots, step: STEP, plainExtension: true, extend: (base, plan) => extendTall(base, plan, fit) };
-}
+export const osakaTallCadence: ReferenceCadence = {
+  slots, step: STEP, plainExtension: true, extend: extendTall,
+};

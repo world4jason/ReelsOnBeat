@@ -28,8 +28,7 @@ console.log(`osaka-neon opening passed (${checks.length} frames)`);
 
 // The vertical cuts keep the landscape schedule, so each item appears on the same frames.
 const { template: tall } = await import('../src/templates/local/osaka-neon-tall/template.ts');
-const { template: stretch } = await import('../src/templates/local/osaka-neon-stretch/template.ts');
-for (const vertical of [tall, stretch]) {
+for (const vertical of [tall]) {
   assert.deepEqual(vertical.stage, { width: 1080, height: 1920 }, `${vertical.id} stage`);
   assert.equal(vertical.frames(slots), template.frames(slots), `${vertical.id} length`);
   for (let frame = 0; frame < 1044; frame++) {
@@ -40,7 +39,7 @@ console.log('osaka-neon vertical schedules passed');
 
 // Added items go in on the beat before the tower shot, and the last two items always close the cut.
 const { extendReference, referenceCadences, referencePhotoCapacity } = await import('../src/templates/reference-extension.ts');
-for (const vertical of [tall, stretch]) {
+for (const vertical of [tall]) {
   const cadence = referenceCadences[vertical.id];
   const capacity = referencePhotoCapacity(cadence, 1044);
   for (let count = slots; count <= capacity; count++) {

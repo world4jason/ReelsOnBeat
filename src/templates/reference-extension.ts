@@ -58,8 +58,7 @@ export const referenceCadences: Partial<Record<TemplateId, ReferenceCadence>> = 
   'party-recap': { slots: partyRecapSlots, step: partyRecapStep },
   'moments-cinema': { slots: momentsCinemaSlots, step: momentsCinemaStep },
   'osaka-neon': { slots: osakaNeonSlots, step: osakaNeonStep, plainExtension: true, extensionOverlay: osakaNeonOverlay },
-  'osaka-neon-tall': osakaTallCadence('fill'),
-  'osaka-neon-stretch': osakaTallCadence('stretch'),
+  'osaka-neon-tall': osakaTallCadence,
   'flight-abc': { slots: flightAbcSlots, step: flightAbcStep, plainExtension: true },
   'tokyo-flash': { slots: tokyoFlashSlots, step: tokyoFlashStep, plainExtension: true },
 };
