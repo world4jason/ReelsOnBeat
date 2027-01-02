@@ -19,3 +19,27 @@ bun run preview
 GitHub 備份不包含個人音樂庫。若另有可供線上使用的完整配樂，請在獨立的部署目錄加入對應模板的音檔，然後再建置。保留資料夾中的原始影片及私人檔案在站點外。
 
 有密碼的 Cloudflare 站點使用 `worker/private.ts`，靜態資產必須設定 `run_worker_first: true`。登入密碼 `SITE_PASSWORD` 與獨立的隨機簽章金鑰 `SITE_SESSION_KEY` 使用 Cloudflare Secrets 管理。一般預覽設定 `wrangler.jsonc` 沒有登入保護，不可用來發布完整站點。更新後以未登入的瀏覽器確認首頁要求密碼，音檔網址也不能直接播放。
+
+## 使用統計
+
+兩種統計都只在有密碼的站點啟用。建置時沒有設定下列變數，就不會送出任何統計。
+
+| 建置變數 | 作用 |
+| --- | --- |
+| `NEXT_PUBLIC_USAGE_STATS=1` | 記錄模板開啟與匯出成功的次數 |
+| `NEXT_PUBLIC_CF_ANALYTICS_TOKEN` | 載入 Cloudflare 網站分析。值是後台 Web Analytics 程式碼片段中的 token，會公開在網頁中，不是密鑰 |
+
+`wrangler.private.jsonc` 需要加入資料集。首次寫入時 Cloudflare 會自動建立。
+
+```jsonc
+"analytics_engine_datasets": [{ "binding": "USAGE", "dataset": "reelsonbeat_usage" }]
+```
+
+開啟次數以每次載入頁面、每個模板計一次，匯出次數在每次製作成功時計一次。資料只有模板代號、動作和時間，Cloudflare 保留三個月。
+
+查詢排行前，在 Cloudflare 建立只有 Account Analytics Read 權限的 API token，再設定 `CLOUDFLARE_ACCOUNT_ID` 與 `CLOUDFLARE_API_TOKEN`。token 不得寫進 Git。
+
+```sh
+bun run stats       # 最近 30 天
+bun run stats 7     # 最近 7 天，最多 90 天
+```

@@ -52,6 +52,7 @@ import { useDraftStorage } from '../features/drafts/use-draft-storage';
 import { useProjectNavigation } from '../features/navigation/use-project-navigation';
 import { useNewProjectGuard } from '../features/navigation/use-new-project-guard';
 import { useTemplateSelection } from '../features/templates/use-template-selection';
+import { countUsage } from '../platform/usage';
 import { templateName } from './template-names';
 import OnboardingCoach, { resetOnboardingProgress } from './OnboardingCoach';
 
@@ -147,6 +148,9 @@ export default function AppShell({ locale }: { locale: Locale }) {
       if (saved) await draftStorage.removeAfterExport(snapshot, cleanupEpoch);
     },
   });
+  useEffect(() => {
+    if (state.phase === 'edit') countUsage('open', templateId);
+  }, [state.phase, templateId]);
   const captioned = photos.findIndex((photo) => photo.id === captionId);
   const removed = state.removed?.photo;
   const kept = useRef(photos);

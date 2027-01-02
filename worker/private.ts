@@ -1,5 +1,8 @@
+import { recordUsage } from './usage';
+
 interface SiteEnv {
   ASSETS: Fetcher;
+  USAGE?: AnalyticsEngineDataset;
   SITE_PASSWORD?: string;
   SITE_SESSION_KEY?: string;
 }
@@ -133,6 +136,10 @@ export default {
         return issueSession(env.SITE_SESSION_KEY);
       return loginPage(true);
     }
+    if (request.method === 'POST' && url.pathname === '/api/usage') {
+      if (!await sessionValid(request, env.SITE_SESSION_KEY)) return textResponse('Unauthorized', 401);
+      return new Response(null, { status: await recordUsage(request, env.USAGE), headers: privateHeaders() });
+    }
     if (request.method !== 'GET' && request.method !== 'HEAD') return textResponse('Method not allowed', 405);
     if (url.searchParams.has('password') && request.method !== 'GET') return textResponse('Method not allowed', 405);
 
@@ -158,10 +165,13 @@ export default {
     headers.delete('Referer');
     const assetRequest = new Request(request.url, { method: request.method, headers });
     const response = await env.ASSETS.fetch(assetRequest);
+    const assetHeaders = privateHeaders(response.headers);
+    // Cloudflare Web Analytics rejects reports without an origin. Paths and queries stay private.
+    assetHeaders.set('Referrer-Policy', 'strict-origin');
     return new Response(response.body, {
       status: response.status,
       statusText: response.statusText,
-      headers: privateHeaders(response.headers),
+      headers: assetHeaders,
     });
   },
 } satisfies ExportedHandler<SiteEnv>;

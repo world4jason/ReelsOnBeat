@@ -469,7 +469,7 @@ If you cannot operate the site, select files or export, or if the soundtrack is 
   privacyBody: 'ReelsOnBeat processes photos and videos in your browser. It does not upload media to ReelsOnBeat servers.',
   privacyStorageHeading: 'Drafts, history and clearing data',
   privacyStorageBody: 'Drafts, media and finished project history are stored in this browser on this device. They do not sync to other browsers or devices. Up to 10 finished project records are kept. Clearing site data removes them. Safari may also clear records after 7 days without a visit.',
-  privacyTrackingBody: 'The ReelsOnBeat app does not set tracking cookies or load analytics or ad-tracking scripts. Language and favorite-template preferences are stored in browser storage.',
+  privacyTrackingBody: 'The online site anonymously counts how often each template is opened and exported. It records only the template name, the action and the time, never your media, file names or identity. It also uses Cloudflare Web Analytics to see page views, referrers, countries and device types. ReelsOnBeat does not set tracking cookies or load ad-tracking scripts. Language and favorite-template preferences are stored in browser storage.',
   privacyAIHeading: 'When you use AI',
   privacyAI: 'Photos or videos attached to an AI chat are handled by that AI service under its policies. Read the service’s privacy information first and share only media you are comfortable giving to it.',
   privacyMusicHeading: 'Music',

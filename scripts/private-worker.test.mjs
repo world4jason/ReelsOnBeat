@@ -124,4 +124,66 @@ describe('password-protected deployment', () => {
     expect(home.status).toBe(302);
     expect(home.headers.get('Location')).toBe('/zh-tw');
   });
+
+  test('asset pages reveal only the site origin so web analytics accepts the visit', async () => {
+    const { env } = environment();
+    const cookie = await login(env);
+    const response = await siteWorker.fetch(request('/zh-tw', { headers: { Cookie: cookie } }), env);
+    expect(response.headers.get('Referrer-Policy')).toBe('strict-origin');
+  });
+});
+
+describe('template usage counts', () => {
+  const origin = 'https://reelsonbeat.example.workers.dev';
+  async function send(body, { headers = {}, signedIn = true, method = 'POST', usage } = {}) {
+    const points = [];
+    const { env, requests } = environment({ USAGE: usage ?? { writeDataPoint: point => points.push(point) } });
+    const cookie = signedIn ? await login(env) : '';
+    const response = await siteWorker.fetch(request('/api/usage', {
+      method,
+      headers: { 'Content-Type': 'application/json', Origin: origin, Cookie: cookie, ...headers },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    }), env);
+    expect(requests).toHaveLength(0);
+    return { response, points };
+  }
+
+  test('records only the event and the template', async () => {
+    for (const event of ['open', 'export']) {
+      const { response, points } = await send({ event, template: 'calling', file: 'private.jpg' });
+      expect(response.status).toBe(204);
+      expect(points).toEqual([{ indexes: ['calling'], blobs: [event, 'calling'], doubles: [1] }]);
+    }
+  });
+
+  test('rejects visitors without a session and requests from other sites', async () => {
+    const anonymous = await send({ event: 'open', template: 'calling' }, { signedIn: false });
+    expect(anonymous.response.status).toBe(401);
+    expect(anonymous.points).toHaveLength(0);
+    const foreign = await send({ event: 'open', template: 'calling' }, { headers: { Origin: 'https://evil.example' } });
+    expect(foreign.response.status).toBe(403);
+    expect(foreign.points).toHaveLength(0);
+  });
+
+  test('rejects unknown events, unknown templates, broken and oversized bodies', async () => {
+    for (const body of [
+      { event: 'delete', template: 'calling' }, { event: 'open', template: 'not-a-template' },
+      { event: 'open' }, [], 'null', '{', JSON.stringify({ event: 'open', template: 'calling', pad: 'x'.repeat(2000) }),
+    ]) {
+      const { response, points } = await send(body);
+      expect(response.status).toBe(400);
+      expect(points).toHaveLength(0);
+    }
+    expect((await send('x', { headers: { 'Content-Type': 'text/plain' } })).response.status).toBe(415);
+  });
+
+  test('a missing dataset never breaks the site', async () => {
+    const { env } = environment();
+    const cookie = await login(env);
+    const response = await siteWorker.fetch(request('/api/usage', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin, Cookie: cookie },
+      body: JSON.stringify({ event: 'open', template: 'calling' }),
+    }), env);
+    expect(response.status).toBe(204);
+  });
 });

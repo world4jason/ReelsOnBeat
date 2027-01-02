@@ -4,6 +4,7 @@ import { EncoderError, exportVideo, probeExport } from '../../media/exporter';
 import { describeFailure, unsupportedFailure } from './export-failure';
 import { exportDimensions, type ExportQuality } from '../../core/export-size';
 import { blobOfTier } from '../../media/photo-pipeline';
+import { countUsage } from '../../platform/usage';
 import { keepScreenAwake } from '../../platform/wake-lock';
 import { LOCAL_DRAFT_ID } from '../../storage/history';
 import { stageFor, type Scene, type Template } from '../../templates/contract';
@@ -109,6 +110,7 @@ export function useVideoExport({ state, dispatch, onCloseSheet, onSucceeded }: V
         };
         const projectId = snapshot.projectId && snapshot.projectId !== LOCAL_DRAFT_ID ? snapshot.projectId : crypto.randomUUID();
         send({ type: 'exportSucceeded', result, projectId });
+        countUsage('export', snapshot.templateId);
         // A slow IndexedDB write must not hold the finished video behind the
         // export screen. Persistence reports failures through its own UI.
         void Promise.resolve().then(() => succeeded(snapshot, result, projectId))

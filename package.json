@@ -21,6 +21,7 @@
     "sample": "node scripts/sample.mjs",
     "sync:guides": "node scripts/catalog.mjs && bun scripts/sync-guides.ts && bun scripts/check-guides.ts",
     "check:policy": "node scripts/catalog.mjs && node scripts/check-duration-policy.mjs && bun scripts/check-minimum.ts && bun scripts/music-capacity.test.mjs && bun scripts/year-dump-intro.test.mjs && bun scripts/to-the-moon.test.mjs",
+    "stats": "node scripts/catalog.mjs && bun scripts/usage-stats.ts",
     "check:guides": "node scripts/catalog.mjs && bun scripts/check-guides.ts",
     "workspace:create": "node scripts/workspace/create.mjs",
     "workspace:list": "node scripts/workspace/list.mjs",

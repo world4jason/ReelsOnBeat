@@ -34,6 +34,9 @@ import type { Locale } from '../core/locales';
 
 export { homeMetadata, metadataFor } from '../platform/metadata';
 
+// Public site identifier from Cloudflare Web Analytics. Without it no script is loaded.
+const analyticsToken = process.env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN;
+
 export const viewport: Viewport = { themeColor: '#000000', colorScheme: 'dark' };
 
 export default function RootDocument({ locale, children }: { locale: Locale; children: ReactNode }) {
@@ -41,6 +44,9 @@ export default function RootDocument({ locale, children }: { locale: Locale; chi
     <html lang={locale} suppressHydrationWarning>
       <body className="bg-black font-sans text-kit-text antialiased">
         {children}
+        {analyticsToken && (
+          <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: analyticsToken })} />
+        )}
       </body>
     </html>
   );

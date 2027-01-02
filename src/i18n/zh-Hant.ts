@@ -468,7 +468,7 @@ export const zhHant = {
   privacyBody: '本站在你的瀏覽器裡處理照片和影片，不會把素材上傳到 ReelsOnBeat 伺服器。',
   privacyStorageHeading: '草稿、紀錄與清除',
   privacyStorageBody: '草稿、素材和完成作品紀錄存在這台裝置的這個瀏覽器，換裝置或瀏覽器不會同步。完成作品紀錄最多保留 10 筆。清除網站資料會一併刪除它們；Safari 超過 7 天沒開啟本站也可能清除紀錄。',
-  privacyTrackingBody: 'ReelsOnBeat 前端沒有設定追蹤 Cookie，也沒有載入分析或廣告追蹤程式。語言與收藏偏好存在瀏覽器本機。',
+  privacyTrackingBody: '線上站會匿名統計各模板的開啟與匯出次數，只記模板名稱、動作和時間，不含素材、檔名或身分。線上站也使用 Cloudflare 網站分析了解瀏覽量、來源、國家和裝置類型。ReelsOnBeat 不設定追蹤 Cookie，也不載入廣告追蹤程式。語言與收藏偏好存在瀏覽器本機。',
   privacyAIHeading: '使用 AI 時',
   privacyAI: '如果你把照片或影片附到 AI 對話，素材會交由該 AI 服務處理，依該服務的政策保存或使用。請先查看該服務的隱私說明，只分享你願意交給它的素材。',
   privacyMusicHeading: '配樂',

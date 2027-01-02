@@ -463,7 +463,7 @@ export const ja: Record<keyof typeof zhHant, string> = {
   privacyBody: '写真や動画はブラウザー内で処理され、ReelsOnBeat のサーバーにはアップロードされません。',
   privacyStorageHeading: '下書き、履歴、データの削除',
   privacyStorageBody: '下書き、素材、完成した作品の履歴はこの端末のこのブラウザーに保存され、別の端末やブラウザーとは同期しません。完成作品の履歴は最大 10 件です。サイトデータを削除すると一緒に消えます。Safari は 7 日間サイトを開かないと履歴を削除することがあります。',
-  privacyTrackingBody: 'ReelsOnBeat は追跡 Cookie を設定せず、分析や広告追跡のスクリプトも読み込みません。言語とお気に入りの設定はブラウザー内に保存されます。',
+  privacyTrackingBody: 'オンライン版では、各テンプレートが開かれた回数と書き出された回数を匿名で集計します。記録するのはテンプレート名、操作、日時だけで、素材、ファイル名、個人を特定する情報は含みません。また、Cloudflare Web Analytics で閲覧数、参照元、国、端末の種類を確認します。ReelsOnBeat は追跡 Cookie を設定せず、広告追跡のスクリプトも読み込みません。言語とお気に入りの設定はブラウザー内に保存されます。',
   privacyAIHeading: 'AI を使う場合',
   privacyAI: 'AI チャットに添付した写真や動画は、その AI サービスのポリシーに従って処理されます。事前にサービスのプライバシー情報を確認し、共有してよい素材だけを添付してください。',
   privacyMusicHeading: '音楽',

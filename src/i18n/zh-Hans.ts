@@ -469,7 +469,7 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   privacyBody: '本站在你的浏览器中处理照片和视频，不会把素材上传到 ReelsOnBeat 服务器。',
   privacyStorageHeading: '草稿、记录与清除',
   privacyStorageBody: '草稿、素材和完成作品记录保存在这台设备的这个浏览器中，换设备或浏览器不会同步。完成作品记录最多保留 10 条。清除网站数据会一并删除它们；Safari 超过 7 天未打开本站也可能清除记录。',
-  privacyTrackingBody: 'ReelsOnBeat 前端没有设置追踪 Cookie，也没有加载分析或广告追踪程序。语言和收藏偏好保存在浏览器本地。',
+  privacyTrackingBody: '线上站会匿名统计各模板的打开和导出次数，只记录模板名称、动作和时间，不含素材、文件名或身份。线上站也使用 Cloudflare 网站分析了解浏览量、来源、国家和设备类型。ReelsOnBeat 不设置追踪 Cookie，也不加载广告追踪程序。语言和收藏偏好保存在浏览器本地。',
   privacyAIHeading: '使用 AI 时',
   privacyAI: '如果你把照片或视频附到 AI 对话，素材会交由该 AI 服务处理，并按该服务的政策保存或使用。请先查看该服务的隐私说明，只分享愿意交给它的素材。',
   privacyMusicHeading: '配乐',
