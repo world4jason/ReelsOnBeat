@@ -105,6 +105,8 @@ const VIBE_BY_TEMPLATE: Partial<Record<TemplateId, MusicVibe>> = {
   'to-the-moon': 'high-energy',
   'shibuya-night': 'high-energy',
   'osaka-neon': 'high-energy',
+  'osaka-neon-tall': 'high-energy',
+  'osaka-neon-stretch': 'high-energy',
   flash: 'high-energy',
   timeline: 'high-energy',
 
@@ -156,6 +158,8 @@ const PORTRAIT_SHELF_BY_TEMPLATE: Partial<Record<TemplateId, Exclude<ShelfId, 'w
   'city-recap': 'travel',
   'city-moments': 'travel',
   'flight-abc': 'travel',
+  'osaka-neon-tall': 'travel',
+  'osaka-neon-stretch': 'travel',
   'travel-journal': 'travel',
   'platform-diary': 'travel',
 
@@ -186,7 +190,7 @@ const SHELF_PRIORITY: Record<ShelfId, readonly TemplateId[]> = {
   'take-me': ['to-the-moon', 'alive-lyric', 'alive-ghost', 'alive-condensed-wide', 'alive-serif-wide'],
   'fast-beat': ['recap-2025', 'photo-dump', 'year-dump', 'rollover', 'season-end', 'party-recap', 'pop-grid', 'recap-moments'],
   cinema: ['cinema-2026', 'end-roll', 'moments-cinema', 'camera-roll', 'thank-year'],
-  travel: ['travel-record', 'city-recap', 'flight-abc', 'travel-journal', 'platform-diary', 'city-moments'],
+  travel: ['travel-record', 'city-recap', 'flight-abc', 'osaka-neon-tall', 'osaka-neon-stretch', 'travel-journal', 'platform-diary', 'city-moments'],
   'collage-vlog': ['month-book', 'dtmf-grid', 'nest', 'vlog-three', 'vlog-two', 'portal', 'little-moments', 'minute-vlog', 'mosaic'],
   widescreen: ['cinema', 'shibuya-night', 'credits', 'retro-play', 'osaka-neon', 'tokyo-flash', 'year-in-motion', 'year-laurels'],
 };

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "osaka-neon-tall",
+  "name": "大阪霓虹直式滿版",
+  "orientation": "portrait",
+  "originalFrames": 1044,
+  "durations": [
+    "original",
+    "30",
+    "45",
+    "60"
+  ],
+  "music": true,
+  "sourceCount": 38,
+  "musicCoverage": "partial",
+  "durationPolicy": "fixed",
+  "fixedCount": 38,
+  "style": "cinematic",
+  "themeTags": [
+    "travel",
+    "today-vlog"
+  ],
+  "copy": {
+    "title": "通天閣",
+    "subtitle": "新世界"
+  },
+  "editableCopy": {
+    "title": "上方標題",
+    "subtitle": "下方標題"
+  }
+}

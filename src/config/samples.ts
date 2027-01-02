@@ -175,6 +175,8 @@ export const galleryCovers: Readonly<Record<string, number>> = {
   'party-recap': 6,
   'moments-cinema': 65,
   'osaka-neon': 44,
+  'osaka-neon-tall': 27,
+  'osaka-neon-stretch': 39,
   'flight-abc': 45,
   'tokyo-flash': 77,
   'year-in-motion': 47,

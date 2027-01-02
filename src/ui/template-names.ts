@@ -64,6 +64,8 @@ const LOCALIZED_NAMES: Record<Exclude<Locale, 'zh-Hant'>, Partial<Record<LocalId
     'platform-diary': '月台日记',
     'year-laurels': '年度桂冠',
     'to-the-moon': '带我去月球',
+    'osaka-neon-tall': '大阪霓虹竖版满屏',
+    'osaka-neon-stretch': '大阪霓虹竖版拉伸',
   },
   en: {
     'shibuya-night': 'Shibuya Nights',
@@ -108,6 +110,8 @@ const LOCALIZED_NAMES: Record<Exclude<Locale, 'zh-Hant'>, Partial<Record<LocalId
     'platform-diary': 'Platform Diary',
     'year-laurels': 'Year in Laurels',
     'to-the-moon': 'To the Moon',
+    'osaka-neon-tall': 'Osaka Neon Vertical',
+    'osaka-neon-stretch': 'Osaka Neon Vertical Stretch',
   },
   ja: {
     'shibuya-night': '渋谷の夜',
@@ -152,6 +156,8 @@ const LOCALIZED_NAMES: Record<Exclude<Locale, 'zh-Hant'>, Partial<Record<LocalId
     'platform-diary': 'ホーム日記',
     'year-laurels': '一年の月桂冠',
     'to-the-moon': '月まで連れて',
+    'osaka-neon-tall': '大阪ネオン縦型',
+    'osaka-neon-stretch': '大阪ネオン縦型ストレッチ',
   },
 };
 

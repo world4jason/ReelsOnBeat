@@ -7,17 +7,17 @@ const H = 720;
 /** The reference runs at 25 fps. Every time below is one of its frames, read off the footage. */
 const SOURCE_FPS = 25;
 const at = (sourceFrame: number) => Math.round(sourceFrame / SOURCE_FPS * FPS);
-const sourceFrame = (frame: number) => frame / FPS * SOURCE_FPS;
+export const sourceFrame = (frame: number) => frame / FPS * SOURCE_FPS;
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const mix = (from: number, to: number, p: number) => from + (to - from) * p;
 /** Panel edges were measured on a 384 px wide proof. */
 const px = (proof: number) => proof / 384 * W;
 
-const POSTER_CUTS = [0, 20, 42].map(at);
-const MONTAGE = at(65);
+export const POSTER_CUTS = [0, 20, 42].map(at);
+export const MONTAGE = at(65);
 const TRIPTYCHS = [at(102), at(114)] as const;
 export const OPENING_END = at(125);
-const TINT_END = at(129);
+export const TINT_END = at(129);
 
 /** First frame of each of the 12 opening items: three posters, the wide shot, then eight strips. */
 export const OPENING_STARTS = [...POSTER_CUTS, ...[65, 67, 73, 75, 80, 81, 90, 94, 97].map(at)];
@@ -30,14 +30,14 @@ export function openingSpan(slot: number) {
   return { start: OPENING_STARTS[slot]!, end: OPENING_ENDS[slot]! };
 }
 
-type Panel = { slot: number; left: number; right: number; from: number; to: number; tint?: Tint };
+export type Panel = { slot: number; left: number; right: number; from: number; to: number; tint?: Tint };
 type Tint = { light: string; shadow: string };
-const TINTS: readonly Tint[] = [
+export const TINTS: readonly Tint[] = [
   { light: '#86cfe0', shadow: '#04202c' },
   { light: '#ff6275', shadow: '#3d0012' },
   { light: '#d3e02c', shadow: '#1b2704' },
 ];
-const TRIPTYCH_EDGES = [0, 114, 269, 384];
+export const TRIPTYCH_EDGES = [0, 114, 269, 384];
 
 function stripsAt(t: number): Panel[] {
   // The first strip gives way as neighbours open on either side of it.
@@ -61,7 +61,7 @@ function stripsAt(t: number): Panel[] {
   return panels;
 }
 
-function panelsAt(frame: number): Panel[] {
+export function panelsAt(frame: number): Panel[] {
   if (frame < MONTAGE || frame >= OPENING_END) return [];
   if (frame < TRIPTYCHS[0]) return stripsAt(sourceFrame(frame + 0.5));
   const slots = frame < TRIPTYCHS[1] ? [6, 5, 4] : [7, 9, 8];
@@ -80,7 +80,9 @@ export function openingSlots(frame: number): number[] {
 }
 
 /** Turns what is already on the canvas into a two-ink print, inside the current clip. */
-function duotone(ctx: Ctx2D, light: string | CanvasGradient, shadow: string, alpha = 1, paper?: string) {
+export function duotone(
+  ctx: Ctx2D, light: string | CanvasGradient, shadow: string, alpha = 1, paper?: string, width = W, height = H,
+) {
   ctx.save();
   ctx.globalAlpha = alpha;
   // Posters keep a paper-bright floor, so the sun still reads as a sun over a night shot. They are
@@ -91,7 +93,7 @@ function duotone(ctx: Ctx2D, light: string | CanvasGradient, shadow: string, alp
   ] as const) {
     ctx.globalCompositeOperation = mode;
     ctx.fillStyle = fill;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, width, height);
   }
   ctx.restore();
 }

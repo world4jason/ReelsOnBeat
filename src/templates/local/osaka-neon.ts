@@ -12,29 +12,29 @@ export const step = FPS;
 const W = 1280;
 const H = 720;
 const SECONDS = 34.8;
-const FRAMES = Math.round(SECONDS * FPS);
+export const FRAMES = Math.round(SECONDS * FPS);
 const CUTS = [
   6.64, 7.52, 7.76, 8.32, 9.2, 9.84,
   10.8, 11.76, 12.72, 13.68, 14.44, 14.92, 16.8, 17.76, 19.2, 20.16,
   20.64, 22.08, 22.52, 23.48, 23.96, 24.44, 25.4, 26.12, 31.6, 34.6,
 ].map((seconds) => Math.round(seconds * FPS));
 const BOUNDARIES = [...OPENING_STARTS, OPENING_END, ...CUTS, FRAMES];
-const END_CARD_START = Math.round(31.6 * FPS);
-const BLACKOUT_START = Math.round(34.6 * FPS);
+export const END_CARD_START = Math.round(31.6 * FPS);
+export const BLACKOUT_START = Math.round(34.6 * FPS);
 
-function slotAt(frame: number) {
+export function slotAt(frame: number) {
   const found = BOUNDARIES.findIndex((end, index) => index > 0 && frame < end);
   return Math.max(0, Math.min(slots - 1, found - 1));
 }
 
-function shotProgress(frame: number, slot: number) {
+export function shotProgress(frame: number, slot: number) {
   const { start, end } = slot < OPENING_SLOTS
     ? openingSpan(slot)
     : { start: BOUNDARIES[slot]!, end: BOUNDARIES[slot + 1]! };
   return Math.max(0, Math.min(1, (frame - start) / Math.max(1, end - start - 1)));
 }
 
-function sampleAt(photo: ScenePhoto, frame: number, slot: number) {
+export function sampleAt(photo: ScenePhoto, frame: number, slot: number) {
   if (!photo.samples) return undefined;
   return Math.min(photo.samples - 1, Math.floor(shotProgress(frame, slot) * photo.samples));
 }

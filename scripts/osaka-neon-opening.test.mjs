@@ -25,3 +25,15 @@ for (let count = 1; count < slots; count++) {
   for (let frame = 0; frame < end; frame++) assert.ok(idsAt(frame).every(id => id <= count), `${count} items at F${frame}`);
 }
 console.log(`osaka-neon opening passed (${checks.length} frames)`);
+
+// The vertical cuts keep the landscape schedule, so each item appears on the same frames.
+const { template: tall } = await import('../src/templates/local/osaka-neon-tall/template.ts');
+const { template: stretch } = await import('../src/templates/local/osaka-neon-stretch/template.ts');
+for (const vertical of [tall, stretch]) {
+  assert.deepEqual(vertical.stage, { width: 1080, height: 1920 }, `${vertical.id} stage`);
+  assert.equal(vertical.frames(slots), template.frames(slots), `${vertical.id} length`);
+  for (let frame = 0; frame < 1044; frame++) {
+    assert.deepEqual(vertical.assetsAt(frame, scene), template.assetsAt(frame, scene), `${vertical.id} F${frame}`);
+  }
+}
+console.log('osaka-neon vertical schedules passed');

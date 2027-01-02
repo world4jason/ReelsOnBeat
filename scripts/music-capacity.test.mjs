@@ -87,7 +87,7 @@ assert.equal(soundtrackFileName('cinema-2026', 0, 0, 60), 'cinema-2026-60',
 assert.deepEqual(offered, templateCatalog.filter(({ id }) => isTemplateReleased(id)),
   'new-work capacity checks use the released catalog while hidden templates remain registered');
 const activeFixed = offered.filter(({ id }) => fixedMusicPhotoCount(id) !== undefined).map(({ id }) => id).sort();
-assert.deepEqual(activeFixed, ['mosaic', 'photo-dump', 'platform-diary', 'portal', 'year-in-motion', 'year-laurels']);
+assert.deepEqual(activeFixed, ['mosaic', 'osaka-neon-stretch', 'osaka-neon-tall', 'photo-dump', 'platform-diary', 'portal', 'year-in-motion', 'year-laurels']);
 
 
 const photoDumpAdjustment = initialState.adjustments['photo-dump'];
