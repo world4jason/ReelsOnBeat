@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "node scripts/workspace/dev.mjs",
     "build": "node scripts/catalog.mjs && next build",
+    "build:private": "node --env-file=.env.private scripts/build-private.mjs",
     "preview": "node scripts/workspace/preview.mjs",
     "cf:dry": "WRANGLER_SEND_METRICS=false wrangler deploy --dry-run --env=\"\"",
     "lint": "oxlint .",

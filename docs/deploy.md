@@ -29,6 +29,8 @@ GitHub 備份不包含個人音樂庫。若另有可供線上使用的完整配�
 | `NEXT_PUBLIC_USAGE_STATS=1` | 記錄模板開啟與匯出成功的次數 |
 | `NEXT_PUBLIC_CF_ANALYTICS_TOKEN` | 載入 Cloudflare 網站分析。值是後台 Web Analytics 程式碼片段中的 token，會公開在網頁中，不是密鑰 |
 
+兩個變數存在主目錄的 `.env.private`（不進 Git）。部署有密碼的站點前，把它和 `wrangler.private.jsonc` 複製到部署目錄，一律用 `npm run build:private` 建置。用一般的 `build` 部署會讓線上統計停止。
+
 `wrangler.private.jsonc` 需要加入資料集。首次寫入時 Cloudflare 會自動建立。
 
 ```jsonc
